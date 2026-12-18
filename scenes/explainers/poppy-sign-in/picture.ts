@@ -1,8 +1,8 @@
 import { Circle, Group, Polygon, Rectangle, keyed as keyedAs } from '../../../src/index.ts';
 import type { Mobject, Vec } from '../../../src/index.ts';
-import type { DrawContext } from '../../../explain/index.ts';
+import type { DrawContext } from '../../../explain/drawing.ts';
 import { emphasised, keyedParts } from '../../../explain/drawing.ts';
-import { MARGIN, PALETTE as KIT_PALETTE, RADIUS, STROKE, TONE, TYPE, addAll, barrier, codeSlip, counter, key, person, phone, seal, station, ticket, label } from '../lib/poppy-kit.ts';
+import { MARGIN, RADIUS, STROKE, TONE, TYPE, barrier, codeSlip, counter, key, person, phone, seal, station, ticket, label } from '../lib/poppy-kit.ts';
 import type { Parts } from '../lib/poppy-kit.ts';
 import { SID, USER_IDS } from '../poppy/model.ts';
 import { CARDS, DEVICE, ORGANIZATION, OTHER, ruleOf } from './model.ts';
@@ -23,8 +23,6 @@ import type { Flow, OfferedScope, Scope, World } from './model.ts';
 // a barrier and words. Every label is at least TYPE.small. Full URLs and the rule of the draft that
 // decided the picture are in its words (sayWorld), not drawn.
 
-/** The stage's palette: the series' own. */
-export const PALETTE = KIT_PALETTE;
 /** What a step shows that is not the model: step 1's picture of the password shortcut. */
 export type Shown = { password: boolean };
 
@@ -94,13 +92,16 @@ export function reportOf(w: World, shown: Shown): Report | null {
         ? { asked: 'agent: opens the page', phrase: 'Asked', meaning: 'on example.com’s own page' }
         : { asked: 'agent: shows you a code', phrase: 'Asked', meaning: 'its link checked first' };
     case 'approve':
+      if (w.holds) return { asked: `Approved · ${briefly(last.approved)}`, phrase: 'Held access token', meaning: briefly(w.holds.scopes) };
       return { asked: 'you: sign in and approve', phrase: 'Approved', meaning: briefly(last.approved) };
     case 'pending':
       return { asked: 'agent: polls the Company', phrase: 'Not yet', meaning: 'authorization_pending', mono: true };
-    case 'tokens':
+    case 'tokens': {
+      const asked = w.flow === 'direct' ? 'Agent redeems the code' : 'Agent polls the shop';
       return last.replaced
-        ? { asked: 'you: approve again', phrase: 'Old tag replaced', meaning: `${CARDS[w.holds!.card === 0 ? 1 : 0]} revoked`, mono: true }
-        : { asked: w.flow === 'direct' ? 'agent: redeems the code' : 'agent: polls again', phrase: `Key cut: ${last.granted.length === 1 ? '1 tooth' : '2 teeth'}`, meaning: last.saysScope ? `scope: ${scopesOf(last.granted)}` : 'every scope asked', mono: last.saysScope };
+        ? { asked, phrase: 'Old tag replaced', meaning: `${CARDS[w.holds!.card === 0 ? 1 : 0]} revoked`, mono: true }
+        : { asked, phrase: `Key cut: ${last.granted.length === 1 ? '1 tooth' : '2 teeth'}`, meaning: last.saysScope ? `scope: ${scopesOf(last.granted)}` : 'every scope asked', mono: last.saysScope };
+    }
     case 'trick':
       return w.flow === 'direct'
         ? { asked: 'a code from shoes.example', phrase: 'Rejected', meaning: 'iss: not example.com' }
@@ -141,7 +142,7 @@ export function sayWorld(w: World, shown: Shown): string {
     : last.kind === 'approve' ? `You signed in on the Company’s page and approved ${scopesOf(last.approved)}.`
     : last.kind === 'pending' ? 'The agent polled the token endpoint with its client assertion and got authorization_pending.'
     : last.kind === 'tokens' ? (last.replaced
-        ? 'A new sign-in brought a new key and a new refresh token, which replaces the old one; the agent revoked the old one, which is not signing out.'
+        ? `${device ? 'The agent polled the shop' : 'The agent redeemed the new code'} and received a key for ${scopesOf(last.granted)} and a replacement refresh token. It revoked the old tag and stayed signed in.`
         : `${device ? 'The agent’s next poll' : 'Your browser brought a one-time code to the agent’s registered redirect; the agent checked iss and redeemed the code with its client assertion and PKCE verifier, and the token endpoint'} returned a key cut for ${scopesOf(last.granted)}${last.saysScope ? ', its scope saying so' : ''}.`)
     : last.kind === 'trick' ? `${device ? `The agent was offered a link on ${OTHER.issuer.slice(8)}` : `A response from ${OTHER.domain}’s sign-in reached the agent’s redirect`} and rejected it: ${last.reason}.`
     : last.kind === 'thief' ? `A thief sent a copy of the refresh token with its own client assertion and got ${last.error}: ${last.reason}.`
@@ -303,12 +304,12 @@ function agentWith(s: DrawContext, at: Ring, teeth: number, card: string | null,
 }
 
 /** The state as its picture. */
-export function drawWorld(w: World, shown: Shown, s: DrawContext): Group {
+export function drawWorld(w: World, s: DrawContext, shown: Shown): Group {
   const parts = keyedParts();
   if (shown.password) return drawShortcut(s, parts);
   const report = reportOf(w, shown), last = w.last, device = w.flow === 'device', rows = ROWS[w.flow], open = !!w.sign;
 
-  addAll(parts, counter(s, { x: FACE, top: MARGIN.top, bottom: COUNTER_BOTTOM }));
+  parts.add(counter(s, { x: FACE, top: MARGIN.top, bottom: COUNTER_BOTTOM }));
   // Top left, while a sign-in is open: the Company's page, in your browser or on your phone.
   if (w.sign) {
     const typed = !!w.sign.approved;
@@ -359,7 +360,7 @@ export function drawWorld(w: World, shown: Shown, s: DrawContext): Group {
   // The empty-key guide is always background, beneath both the printed card
   // and the physical ring/key. Approval removes the card, not this layer.
   const emptyKeyGuide = ring.find(part => part.key === 'agent:key:slot');
-  if (emptyKeyGuide) addAll(parts, [emptyKeyGuide]);
+  if (emptyKeyGuide) parts.add([emptyKeyGuide]);
   // What lies between: the code the agent shows you, a swapped code stopped short of the agent, a lookalike link kept from you.
   if (showsCard) {
     const card = deviceCard(s, [FACE - 0.15, STRIP_Y - 0.12], false);
@@ -381,7 +382,8 @@ export function drawWorld(w: World, shown: Shown, s: DrawContext): Group {
   // Both products of the grant reach the same stable recipient.
   const held = ring.find((m) => m.key === 'agent:key');
   if (held && last?.kind === 'tokens') emphasised(held, `changed: the agent holds a key with ${w.holds!.scopes.length === 1 ? 'one tooth' : 'two teeth'}`);
-  addAll(parts, ring.filter(part => part !== emptyKeyGuide));
+  // The current credential stays readable until its replacement arrives.
+  parts.add(ring.filter(part => part !== emptyKeyGuide));
   if (last?.kind === 'thief') parts.add(tag(s, { at: THIEF_AT, value: null, foreign: true }), 'thief');
 
   readout(s, parts, report);
@@ -408,7 +410,7 @@ function readout(s: DrawContext, parts: Parts, report: Report | null) {
 /** Step 1's picture: the shortcut. Your password hangs on the agent's keyring, where a key would, and the agent types it in. */
 function drawShortcut(s: DrawContext, parts: Parts): Group {
   const rows = ROWS.direct;
-  addAll(parts, counter(s, { x: FACE, top: MARGIN.top, bottom: COUNTER_BOTTOM }));
+  parts.add(counter(s, { x: FACE, top: MARGIN.top, bottom: COUNTER_BOTTOM }));
   browser(parts, s, 'example.com', rows);
   parts.add(label(s, 'Sign in', { at: [PAGE_X, rows.title], bold: true, align: 'start' }), 'page:title');
   parts.add(new Rectangle({ width: 3.9, height: 0.74, fill: TONE.ground, stroke: TONE.steel, strokeWidth: STROKE.fine, cornerRadius: 0.1 }).moveTo([PAGE_X + 1.95, rows.field]), 'page:field');
@@ -420,7 +422,7 @@ function drawShortcut(s: DrawContext, parts: Parts): Group {
   parts.add(label(s, 'not your agent', { at: [RACK_X, 0.2], color: TONE.soft, align: 'start' }), 'sees:not');
   parts.add(person(s, { at: YOU.direct.you, size: YOU.direct.size }), 'you');
   const at = AGENT_AT.open;
-  addAll(parts, agentWith(s, at, 0, null, false));
+  parts.add(agentWith(s, at, 0, null, false));
   const card: Vec = [at.ring[0] + 0.2 + 0.9 + 0.02, at.ring[1]];
   parts.add(passwordCard(s, { at: card }), 'agent:password');
   parts.add(label(s, 'your password', { at: [card[0] - 0.9, card[1] - 0.8], color: TONE.soft, align: 'start' }), 'agent:password:label');

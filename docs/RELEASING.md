@@ -6,7 +6,7 @@ This is the maintainer's npm release procedure.
 
 Each version is one npm package, `rayner`, published from the root `package.json`, as 0.1.0 was. It holds:
 
-- the vocabulary and runtime that scenes and hosts import (`src/`, `explain/` and `extras/`, diagram snapshot replay and lettering replay among them, and their compiled `dist/`, with the vendored shaper in `dist/vendor/glyph.js`), the guides, the skill, the tutorial scenes and the recipes;
+- the vocabulary and runtime that scenes and hosts import (`src/`, `explain/` and `extras/`, diagram snapshot replay and lettering replay among them, and their compiled `dist/`, with the vendored shaper in `dist/vendor/glyph.js`), the guides, the skill, the tutorial scenes and the Pythagoras proof;
 - the `rayner` command (the package's `bin`), bundled into `dist/tools/`, with the player (`app/`) it bundles into each page, diagram capture (bundled from `integrations/agentic-mermaid/`), lettering capture (`tools/lettering.py`, its requirements, the outline font script, `vendor/glyph-math.js`, `vendor/lettering/`) and the page build's font inputs (`vendor/font-data-sfnt.json`, the embedded faces as SFNT, and `vendor/glyph.pin.json`, the pin of the shaper whose Brotli decoder the page build strips).
 
 It depends on esbuild, TypeScript, Playwright and resvg, at exact versions, for the command; Agentic Mermaid and svgpath, the diagram add-on, are optional peer dependencies at exact versions, which an author installs only to capture diagrams ([add-ons](REFERENCE.md#add-ons)). The checkout installs the two peers as devDependencies at the same versions.
@@ -73,7 +73,7 @@ After publication, confirm the version and dist-tag with `npm view rayner versio
 
 ## Prepare the website collection
 
-Use the [curated export instructions](PUBLISHING.md#export-the-collection) to prepare the Oshineye.dev showcase. The full source collection remains the coverage inventory. Export and deployment are separate actions.
+Use the [curated export instructions](PUBLISHING.md#export-the-collection) to prepare the Oshineye.dev showcase. Review the complete catalog before selecting the showcase. Test fixtures stay outside the export. Export and deployment are separate actions.
 
 ## Verify the deployed collection
 

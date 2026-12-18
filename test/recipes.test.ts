@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Scene, Succession, linear, keyed, StringSink, renderFrame, toSvgString } from 'rayner';
+import { Scene, Dot, Line, Succession, linear, keyed, StringSink, renderFrame, toSvgString } from 'rayner';
 import { traceScene, TraceSink, sampleAnimation, pictureWordsAt } from 'rayner/testing';
 import { requestScene, route } from '../recipes/document.ts';
 import ExtensionScene, { Diamond, StatusBadge } from '../recipes/extensions.ts';
@@ -8,6 +8,8 @@ import ContinuousScene, { orbit, makeOrbit, FollowAngle } from '../recipes/conti
 import { outputs, recipes } from '../recipes/render.ts';
 import { SampledOrbit, MorphedOrbit, invariantFailures } from '../recipes/invariants.ts';
 import SharedOrbit from '../recipes/shared-orbit.ts';
+import '../recipes/how-rayner-works/model.test.ts';
+import '../recipes/how-rayner-works/scene.test.ts';
 
 test('document recipe accepts data, computes both routes, and exposes the model result in picture text and trace', async () => {
   for (const cached of [false, true]) {
@@ -113,19 +115,25 @@ test('every supported recipe produces nonempty SVG, its state and a named-step t
 
 test('one shared orbit sample keeps both mounted views consistent on every frame and after seeking', async () => {
   const full = new StringSink();
-  let checked = 0;
+  const samples = new Map<number, number>();
   await new SharedOrbit({ async frame(scene) {
     await full.frame(scene);
-    if (!scene.find('orbit:point') || !scene.find('orbit:radius')) return;
+    const point = scene.find('orbit:point'), radius = scene.find('orbit:radius');
+    if (!point && !radius) return;
+    assert.ok(point instanceof Dot && radius instanceof Line);
     const angle = scene.stateJson().angle as number;
-    const point = scene.find('orbit:point')!.children[0] as { center(): number[] };
-    const radius = scene.find('orbit:radius')!.children[0] as unknown as { end(): number[] };
+    if (!samples.has(angle)) samples.set(angle, full.frames.length - 1);
     const expected = [3 * Math.cos(angle), 3 * Math.sin(angle)];
     for (const got of [point.center(), radius.end()]) for (let i = 0; i < 2; i++) assert.ok(Math.abs(got[i]! - expected[i]!) < 1e-5);
-    checked++;
   } }).run();
-  assert.ok(checked >= 30, 'intermediate frames were actually checked');
-  for (const frame of [0, 7, 15, 30]) assert.equal(toSvgString(await renderFrame(SharedOrbit, frame)), full.frames[frame]);
+  const angles = [...samples.keys()];
+  assert.ok(angles.length >= 30, 'the dot actually visits distinct angles');
+  assert.equal(angles[0], 0);
+  assert.equal(angles.at(-1), Math.PI);
+  const middle = samples.get(Math.PI / 2);
+  assert.ok(middle, 'the dot crosses the top of the circle');
+  for (const frame of [0, 7, 15, 30, middle, middle + 1, full.frames.length - 1])
+    assert.equal(toSvgString(await renderFrame(SharedOrbit, frame)), full.frames[frame]);
 });
 
 test('invariant recipe: the sampled orbit holds its claim on every frame, the morphed one fails exactly where it cuts across', async () => {
@@ -148,20 +156,19 @@ test('invariant recipe: the sampled orbit holds its claim on every frame, the mo
 });
 
 test('a claim that reads a misspelt key finds nothing on every frame: it is reported as vacuous, not as held', async () => {
-  const { Scene, Dot, linear } = await import('rayner');
-  const { view } = await import('rayner/explain');
+  const { Scene, Dot } = await import('rayner');
+  const { stage } = await import('rayner/testing');
   class Misspelt extends Scene {
     override state = { angle: 0 };
     override async construct() {
-      const dot = view(this, (st) => keyed(new Dot().moveTo([2 * Math.cos(st.angle as number), 2 * Math.sin(st.angle as number)]), 'orbit:dot'), { place: false });
-      this.add(dot);
       this.addInvariant('the dot stays on its circle', (scene) => {
         const found = scene.find('orbit:dto');
         if (!found) return;
         return Math.abs(Math.hypot(...found.center()) - 2) <= 1e-3 || 'off its circle';
       });
-      await this.step('turn');
-      await dot.tween((t) => ({ angle: t }), { runTime: 0.3, rateFunc: linear });
+      await stage(this).present([{ id: 'turn', title: 'Turn', caption: 'Follow the dot.', change: { angle: 1 }, runTime: 0.3 }], {
+        draw: st => keyed(new Dot().moveTo([2 * Math.cos(st.angle), 2 * Math.sin(st.angle)]), 'orbit:dot'),
+      });
     }
   }
   const result = await invariantFailures(Misspelt);

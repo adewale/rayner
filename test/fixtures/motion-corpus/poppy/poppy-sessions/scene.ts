@@ -1,6 +1,8 @@
 import { AnimationGroup, Scene } from '../../../src/index.ts';
 import type { Vec } from '../../../src/index.ts';
-import { answerOf, isRefusal, settingsOf, stage, Machine, view } from '../../../explain/index.ts';
+import { isRefusal, stage, Machine } from '../../../explain/index.ts';
+import { view } from '../../../explain/view.ts';
+import { settingsOf } from '../../../explain/testing.ts';
 import type { ExplainerMeta, Setting, Transition } from '../../../explain/index.ts';
 import { beats, flight } from '../lib/poppy-kit.ts';
 import type { Beat } from '../lib/poppy-kit.ts';
@@ -147,7 +149,7 @@ export default class Sessions extends Scene {
       caption:
         'Your agent sends example.com the jacket exchange, sealed as in chapter 1. The shop has never met this agent and shares no secret with it. Still it must learn which agent sent this and which User it is for, without learning who that User is. Each line on the ticket is a claim the seal makes. What would make a copy of this seal useless to anyone else?',
     });
-    await s.enter(world, { describe: () => sayWorld(this.state, this.shown) });
+    await s.present({ add: world, describe: () => sayWorld(this.state, this.shown) });
 
     await this.step('address', {
       title: 'The sender’s name is an address',
@@ -161,7 +163,7 @@ export default class Sessions extends Scene {
     await this.step('delegation', {
       title: 'The published key never touches a request',
       line: 'It signs a short pass; the pass’s key seals.',
-      caption: `${answerOf(this)}. The published key signs a delegation: a pass lasting at most 24 hours, this one until 06:00, naming a delegated key and nothing about you or the shop. That key presses a fresh seal for each request. So the key all shops trust records nowhere which shops you use. Two signatures and an address: three links.`,
+      caption: `${s.answer}. The published key signs a delegation: a pass lasting at most 24 hours, this one until 06:00, naming a delegated key and nothing about you or the shop. That key presses a fresh seal for each request. So the key all shops trust records nowhere which shops you use. Two signatures and an address: three links.`,
     });
     this.shown = ALL_SHOWN;
     await world.sync();

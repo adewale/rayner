@@ -7,17 +7,15 @@ import { HOME } from '../../app/embed-share.ts';
  * the default scenario's poster step; gallery links open at step one instead.
  */
 /** What one build publishes, in the words of PRODUCT.description's last sentence. */
-const PUBLISHES = 'one HTML page of steps and a transcript, with no runtime network requests';
+const PUBLISHES = 'one interactive HTML page, with no runtime network requests';
 
 export const PRODUCT = {
   /** The project's home, where every page's footer mark links (app/embed-share.ts). */
   home: HOME,
   /** The one summary and audience: README.md's opening paragraph is `${summary} ${audience}`, and the gallery's (test/explain-gallery.test.ts). */
-  summary: 'Rayner makes an explanation of what this version of this system does, drawn from a model checked against that system where it can be, with a short receipt the person who commissioned it can review.',
-  audience: 'It is for the person who commissions an explainer of a protocol, an algorithm or a data structure, and for the agent or person who writes it.',
-  /** README.md's second paragraph, and the gallery's. Its last sentence is `The result is ${PUBLISHES}.` */
-  description:
-    `The writer models the system in TypeScript and tests the model against the real system where it can: run live, recorded once, or read from its specification. Rayner checks pictures against that model with documented limits on visual fidelity and state exploration. The page states the author's declared grounding; its build receipt identifies the inputs and output. The result is ${PUBLISHES}.`,
+  summary: 'Rayner turns a tested model and a story into an illustrated essay and an embeddable player.',
+  audience: 'Readers can compare two moments on the page, try a different move or watch the system change.',
+  description: `Write a model and test it against the system it describes. Tell the story in TypeScript and choose what each picture reveals. Rayner animates the changes and records the state at each stop. A test can compare that trace with an independent prediction, even when the animation looks convincing. The result is ${PUBLISHES}.`,
   /** What a build publishes, as the description says it: catalog.json's `facts.publishes`. */
   publishes: PUBLISHES[0]!.toUpperCase() + PUBLISHES.slice(1) + '.',
   requirements: 'Node 24 or later to write, check and build. Chromium for rayner review and to capture Mermaid diagrams. Authoring targets Ubuntu and macOS.',
@@ -44,11 +42,9 @@ export const PRODUCT = {
  * mostly subjects, plus any toolchain lesson that stands on its own, each with a model run against
  * the real system or checked against a recording of it (its script's Grounding is `live` or
  * `recorded`; test/explain-gallery.test.ts). Selection is editorial; it is not evidence of learning or benchmark superiority.
- * `gallery`: worth reading, behind "More". `coverage`: kept because it is
- * the only scene exercising some engine feature, diagram family or check (or until it is rebuilt);
- * its page is built and tested but not listed in the gallery or llms.txt.
+ * `gallery`: listed behind "More". The catalog contains only published lessons.
  */
-export type Tier = 'showcase' | 'gallery' | 'coverage';
+export type Tier = 'showcase' | 'gallery';
 
 export const EXPLAINERS: readonly { id: string; step: string; group: 'topic' | 'toolchain'; tier: Tier }[] = [
   { id: 'python-dict', step: 'marker', group: 'topic', tier: 'showcase' },
@@ -63,11 +59,13 @@ export const EXPLAINERS: readonly { id: string; step: string; group: 'topic' | '
   { id: 'unified-diff', step: 'search', group: 'topic', tier: 'showcase' },
   { id: 'latest-search', step: 'reader-guard', group: 'topic', tier: 'showcase' },
   { id: 'monty-hall', step: 'worlds', group: 'topic', tier: 'gallery' },
+  { id: 'reservoir-sampling', step: 'third', group: 'topic', tier: 'gallery' },
   { id: 'birthday-paradox', step: 'chance', group: 'topic', tier: 'gallery' },
   { id: 'galton-board', step: 'pile', group: 'topic', tier: 'gallery' },
   { id: 'melody-rhythm', step: 'bar', group: 'topic', tier: 'gallery' },
   { id: 'seasons', step: 'latitude', group: 'topic', tier: 'gallery' },
   { id: 'henge', step: 'crossings', group: 'topic', tier: 'showcase' },
+  { id: 'analemma', step: 'year', group: 'topic', tier: 'gallery' },
   { id: 'great-circle', step: 'turn', group: 'topic', tier: 'gallery' },
   { id: 'oauth-pkce', step: 'attack', group: 'topic', tier: 'gallery' },
   { id: 'poppy', step: 'both', group: 'topic', tier: 'gallery' },
@@ -79,13 +77,11 @@ export const EXPLAINERS: readonly { id: string; step: string; group: 'topic' | '
   { id: 'poppy-conversations', step: 'direct', group: 'topic', tier: 'gallery' },
   { id: 'poppy-coverage', step: 'sort', group: 'topic', tier: 'gallery' },
   { id: 'exgit', step: 'change', group: 'topic', tier: 'gallery' },
-  { id: 'mr-cache', step: 'reader-outcome', group: 'topic', tier: 'coverage' },
   { id: 'state-machine', step: 'answer', group: 'topic', tier: 'gallery' },
-  { id: 'statecharts', step: 'regions', group: 'topic', tier: 'showcase' },
+  { id: 'statecharts', step: 'frother', group: 'topic', tier: 'showcase' },
   { id: 'ring-buffer', step: 'result', group: 'topic', tier: 'gallery' },
   { id: 'cache-policies', step: 'try', group: 'topic', tier: 'gallery' },
   { id: '2password', step: 'reader-boundary', group: 'topic', tier: 'gallery' },
-  { id: 'just-bash', step: 'reader-values', group: 'topic', tier: 'coverage' },
   { id: 'cert-renewal', step: 'year', group: 'topic', tier: 'gallery' },
   { id: 'quotient-familial', step: 'multiplie', group: 'topic', tier: 'gallery' },
   { id: 'gtfs', step: 'day', group: 'topic', tier: 'gallery' },
@@ -95,18 +91,12 @@ export const EXPLAINERS: readonly { id: string; step: string; group: 'topic' | '
   { id: 'periodic-groups', step: 'stack', group: 'topic', tier: 'showcase' },
   { id: 'ical-recurrence', step: 'copy', group: 'topic', tier: 'gallery' },
   { id: 'tailwind-gamut', step: 'reader-display', group: 'topic', tier: 'gallery' },
-  { id: 'gnome-files', step: 'reader-sample', group: 'topic', tier: 'coverage' },
-  { id: 'wcag-map', step: 'reader-levels', group: 'topic', tier: 'coverage' },
   { id: 'lantern', step: 'seek', group: 'toolchain', tier: 'showcase' },
-  { id: 'fork', step: 'untested', group: 'toolchain', tier: 'gallery' },
   { id: 'agentic-mermaid', step: 'meaning', group: 'toolchain', tier: 'gallery' },
-  { id: 'glyph', step: 'letterforms', group: 'toolchain', tier: 'gallery' },
+  { id: 'glyph', step: 'measure', group: 'toolchain', tier: 'gallery' },
   { id: 'font-metrics', step: 'diagram', group: 'toolchain', tier: 'gallery' },
-  { id: 'layout-direction', step: 'updates', group: 'toolchain', tier: 'coverage' },
   { id: 'pen-and-pencil', step: 'plate', group: 'toolchain', tier: 'gallery' },
 ];
 
-/** The showcase tier, in gallery order; the complete collection above remains the coverage inventory. */
+/** The showcase tier, in gallery order. */
 export const SHOWCASE: readonly string[] = EXPLAINERS.filter((e) => e.tier === 'showcase').map((e) => e.id);
-/** Explainers listed in the gallery and llms.txt: every tier but coverage. */
-export const LISTED: readonly string[] = EXPLAINERS.filter((e) => e.tier !== 'coverage').map((e) => e.id);

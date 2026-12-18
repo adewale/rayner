@@ -2,7 +2,7 @@
 // draws Greek letters in Inter (a card and free text) and in JetBrains Mono (code).
 // Its cut faces are pinned beside it in scene.lettering.json.
 import { Scene, Text } from '../../../src/index.ts';
-import { stage, settingsOf } from '../../../explain/index.ts';
+import { stage, settingsOf } from '../../../explain/testing.ts';
 import type { LetteringRequest } from '../../../src/index.ts';
 
 const WORDS: Record<string, { word: string; meaning: string }> = {
@@ -40,6 +40,6 @@ export default class GreekLettering extends Scene {
     );
     await this.step('code', { title: 'The same word in code', caption: 'Code keeps the Greek letters in the monospaced face.' });
     await s.code([`const word = '${word}';`, `const αβγ = word.length; // ${[...word].length}`], { title: 'greek.ts', at: [3.6, 0.4] });
-    await s.enter(new Text('Ελληνικά', { fontSize: 0.5 }).moveTo([0, -3]));
+    await s.present({ add: new Text('Ελληνικά', { fontSize: 0.5 }).moveTo([0, -3]) });
   }
 }

@@ -12,18 +12,18 @@ import { collectProject, writeSnapshots, ROOT } from '../tools/lib/explain-proje
 import { checkProject } from '../tools/lib/explain-check.ts';
 import { scenariosOf, resolveSettings } from '../explain/settings.ts';
 import { diagramKey } from '../explain/diagram-snapshot.ts';
-import type { DiagramSnapshot } from '../explain/index.ts';
+import type { DiagramSnapshot } from '../explain/drawing.ts';
 import { fixedSnapshot, square } from './lib/random-snapshot.ts';
 
 const folder = await mkdtemp(join(tmpdir(), 'rayner-gates-'));
 after(() => rm(folder, { recursive: true, force: true }));
 
-const HEAD = `import{Scene,Text,Dot,Rectangle,Line,FadeIn,keyed}from'rayner';import{stage,settingsOf}from'rayner/explain';`;
+const HEAD = `import{Scene,Text,Dot,Rectangle,Line,FadeIn,keyed}from'rayner';import { stage, settingsOf } from 'rayner/testing';`;
 /** A scene module: `pre` at module level, `body` inside construct() after `const s=stage(this)`. */
 const scene = (body: string, pre = '', statics = '') =>
   `${HEAD}${pre}export default class Seeded extends Scene{${statics}async construct(){const s=stage(this);${body}}}`;
 const label = (words: string, at = '[0,0]', size = 0.4) =>
-  `await s.enter(new Text(${JSON.stringify(words)},{fontSize:${size}}).moveTo(${at}),{describe:${JSON.stringify(words)}});`;
+  `await s.present({ add: new Text(${JSON.stringify(words)},{fontSize:${size}}).moveTo(${at}), describe: ${JSON.stringify(words)} });`;
 
 let n = 0;
 async function write(source: string, snapshots?: Record<string, DiagramSnapshot>): Promise<string> {
@@ -38,6 +38,38 @@ const checked = async (dir: string) => checkProject(await collectProject(dir, { 
 test('a clean scene passes every gate', async () => {
   const report = await checked(await write(scene(`await this.step('one',{caption:'A label.'});${label('hello')}await this.step('two',{caption:'Another.'});${label('world', '[0,-2]')}`)));
   assert.equal((report.scenarios as unknown[]).length, 1);
+});
+
+async function notes(source: string) {
+  const { scenarios } = await checked(await write(source));
+  return (scenarios as {script: {notes: string[]}}[])[0]!.script.notes;
+}
+
+test('editorial note only when a step ends unchanged', async () => {
+  const result = await notes(`import{Scene,Text,FadeIn}from'rayner';import{stage}from'rayner/testing';export default class Same extends Scene{async construct(){const s=stage(this);await this.step('one',{title:'One'});await this.play(new FadeIn(new Text('hello',{color:s.look.ink})));await this.step('two',{title:'Two',caption:'Nothing new is drawn.'});await this.wait(.5);}}`);
+  assert.equal(result.length, 1);
+  assert.match(result[0]!, /two.*holds the preceding picture/);
+});
+
+test('editorial note only when a caption names a colour absent from the key', async () => {
+  const result = await notes(scene(`await this.step('one',{caption:'The red dot is the answer.'});await s.present({ add: new Dot({color:s.look.bad}), describe:'A dot' });`));
+  assert.equal(result.length, 1);
+  assert.match(result[0]!, /one: the caption names “red”/);
+});
+
+test('a held picture with new controls passes silently and repeated controls get an editorial note', async () => {
+  const held = (repeat: boolean) => scene(`
+    await s.present([
+      { id:'one', title:'A switch', caption:'Look at the lamp.' },
+      { id:'two', title:'Try it', caption:'Press toggle.', live:true },
+      ${repeat ? "{ id:'three', title:'Again', caption:'Same controls.', live:true }" : ''}
+    ], {
+      events:['toggle'], next: state => ({on: !state.on}),
+      draw: state => new Text(state.on ? 'Lit' : 'Dark', {fontSize:0.65})
+    });
+  `, '', 'state={on:false};');
+  assert.deepEqual(await notes(held(false)), []);
+  assert.match((await notes(held(true)))[0]!, /three.*holds the preceding picture/);
 });
 
 test('view fidelity compares rendered paint, paths and clips, with clean and position controls', async (t) => {
@@ -58,11 +90,11 @@ test('view fidelity compares rendered paint, paths and clips, with clean and pos
   };
   for (const [name, alter] of Object.entries(alterations)) await t.test(name, async () => {
     const source = scene(`await this.step('one',{caption:'The count is one.'});
-      const picture=view(this,st=>new Group(new Text('Count '+st.n,{fontSize:0.8}).shift([0,2]),
+      const picture=await s.present({add:st=>new Group(new Text('Count '+st.n,{fontSize:0.8}).shift([0,2]),
         new Polygon([[-1,-1],[1,-1],[1,1],[-1,1]],{fill:'#ff0000',stroke:'#000000',strokeWidth:0.05})
-        ${name === 'paint-order' ? ",new Polygon([[-1,-1],[1,-1],[1,1],[-1,1]],{fill:'#0000ff',stroke:'#000000',strokeWidth:0.05})" : ''}),{place:false});
-      this.add(picture);const shape=picture.current.children[1];${alter}await this.wait(0.1);`,
-      `import{Group,Polygon}from'rayner';import{view}from'rayner/explain';`, 'state={n:1};');
+        ${name === 'paint-order' ? ",new Polygon([[-1,-1],[1,-1],[1,1],[-1,1]],{fill:'#0000ff',stroke:'#000000',strokeWidth:0.05})" : ''}),runTime:0});
+      const shape=picture.current.children[1];${alter}await this.wait(0.1);`,
+      `import{Group,Polygon}from'rayner';`, 'state={n:1};');
     const dir = await write(source);
     if (name === 'clean' || name === 'equivalent') await checked(dir);
     else await assert.rejects(checked(dir), /Views in the scene/, name);
@@ -78,7 +110,7 @@ test('numerals outside Latin draw from the fallback faces and pass every gate, i
   const report = await checked(
     await write(
       scene(
-        `await this.step('one',{caption:'Numerals.'});${label('٣ ۳ ३ ３ 三 Ⅻ ² ½ ①')}await this.step('two',{caption:'In code.'});await s.enter(new Text('n = int("٣") # 三 Ⅻ',{fontSize:.4,font:'mono'}).moveTo([0,-2]),{describe:'code'});`,
+        `await this.step('one',{caption:'Numerals.'});${label('٣ ۳ ३ ３ 三 Ⅻ ² ½ ①')}await this.step('two',{caption:'In code.'});await s.present({ add: new Text('n = int("٣") # 三 Ⅻ',{fontSize:.4,font:'mono'}).moveTo([0,-2]), describe:'code' });`,
       ),
     ),
   );
@@ -122,7 +154,7 @@ const gates: { gate: string; source: string; message: RegExp; snapshots?: () => 
   {
     // Module state survives between runs, so the seeked run draws a different count than the played one.
     gate: 'seek = play',
-    source: scene(`await this.step('one');await s.enter(new Text('run '+(++runs),{fontSize:.4}),{describe:'runs'});`, 'let runs=0;'),
+    source: scene(`await this.step('one');await s.present({ add: new Text('run '+(++runs),{fontSize:.4}), describe:'runs' });`, 'let runs=0;'),
     message: /Seek mismatch at frame \d+/,
   },
   {
@@ -144,18 +176,18 @@ const gates: { gate: string; source: string; message: RegExp; snapshots?: () => 
   {
     // Same trace; only the last frame's words differ.
     gate: 'bare runtime: a last frame drawn differently outside Node',
-    source: scene(`await this.step('one');${label('hello')}await this.step('two');await s.enter(new Text(typeof process==='object'?'node':'bare',{fontSize:.4}).moveTo([0,-2]),{describe:'where it runs'});`),
+    source: scene(`await this.step('one');${label('hello')}await this.step('two');await s.present({ add: new Text(typeof process==='object'?'node':'bare',{fontSize:.4}).moveTo([0,-2]), describe:'where it runs' });`),
     message: /The bare runtime \(no DOM, no Node\) disagrees with the trace .*: its last frame draws differently/,
   },
   {
     gate: 'motion: a text removed without an animation',
-    source: scene(`await this.step('one');const t=new Text('hello',{fontSize:.4});await s.enter(t,{describe:'hello'});await this.step('two');this.remove(t);${label('bye', '[0,-2]')}`),
+    source: scene(`await this.step('one');const t=new Text('hello',{fontSize:.4});await s.present({ add: t, describe:'hello' });await this.step('two');this.remove(t);${label('bye', '[0,-2]')}`),
     message: /Motion failures .*cut-out/,
   },
   {
     // The film holds, and the player stops on, the picture where the caption hold begins.
     gate: 'hold: the picture moves after the step’s last play()',
-    source: scene(`await this.step('moves',{caption:'A caption long enough to need a hold of a few seconds at reading pace.'});const d=new Dot();await s.enter(d,{describe:'a dot'});d.addUpdater((m,dt)=>{m.shift([dt*0.5,0])});`),
+    source: scene(`await this.step('moves',{caption:'A caption long enough to need a hold of a few seconds at reading pace.'});const d=new Dot();await s.present({ add: d, describe:'a dot' });d.addUpdater((m,dt)=>{m.shift([dt*0.5,0])});`),
     message: /The picture changes after the caption hold begins/,
   },
   {
@@ -165,11 +197,6 @@ const gates: { gate: string; source: string; message: RegExp; snapshots?: () => 
     message: /runs into the heading's "A line under the title\."/,
   },
   {
-    gate: 'step change: a step that ends on the same picture',
-    source: `import{Scene,Text,FadeIn}from'rayner';import{stage}from'rayner/explain';export default class Same extends Scene{async construct(){const s=stage(this);await this.step('one',{title:'One'});await this.play(new FadeIn(new Text('hello',{color:s.look.ink})));await this.step('two',{title:'Two',caption:'Nothing new is drawn.'});await this.wait(.5);}}`,
-    message: /Each step must change the picture[^]*two/,
-  },
-  {
     gate: 'text collision',
     source: scene(`await this.step('one');${label('first label')}${label('second label', '[0.2,0.05]')}`),
     message: /Resting frames have colliding or cut-off text/,
@@ -177,12 +204,12 @@ const gates: { gate: string; source: string; message: RegExp; snapshots?: () => 
   {
     // Every key is an identity, whatever it looks like: what the stage's chrome is for is its role.
     gate: 'keys: two parts on the stage with one key',
-    source: scene(`await this.step('one');const a=new Text('a',{fontSize:.4});keyed(a,'__shared');const b=new Text('b',{fontSize:.4}).shift([0,-1.5]);keyed(b,'__shared');await s.enter(a,b,{describe:'two letters'});`),
+    source: scene(`await this.step('one');const a=new Text('a',{fontSize:.4});keyed(a,'__shared');const b=new Text('b',{fontSize:.4}).shift([0,-1.5]);keyed(b,'__shared');await s.present({ add: [a, b], describe:'two letters' });`),
     message: /Keys in the scene: at the end of a step, a key names one mobject/,
   },
   {
     gate: 'a connector through a resting label',
-    source: scene(`await this.step('one');const wire=new Line([-2,0],[2,0]);await s.enter(wire,{describe:'wire'});${label('target')}`),
+    source: scene(`await this.step('one');const wire=new Line([-2,0],[2,0]);await s.present({ add: wire, describe:'wire' });${label('target')}`),
     message: /A connector crosses "target"/,
   },
   {
@@ -201,7 +228,7 @@ const gates: { gate: string; source: string; message: RegExp; snapshots?: () => 
   },
   {
     gate: 'imported legibility: a label readable only mid-sweep',
-    source: `import{Scene}from'rayner';import{stage}from'rayner/explain';export default class Camera extends Scene{async construct(){const s=stage(this);await this.step('one',{caption:'Read the label.'});const d=await s.show(${JSON.stringify(spec)});await d.enlarge(['B']);await this.wait(.5);await d.enlarge('all');await this.wait(.5);}}`,
+    source: `import{Scene}from'rayner';import{stage}from'rayner/testing';export default class Camera extends Scene{async construct(){const s=stage(this);await this.step('one',{caption:'Read the label.'});const d=await s.show(${JSON.stringify(spec)});await d.enlarge(['B']);await this.wait(.5);await d.enlarge('all');await this.wait(.5);}}`,
     snapshots: () => ({ [diagramKey(spec)]: smallLabel() }),
     message: /Imported labels need a readable completed-step view/,
   },
@@ -248,13 +275,13 @@ const gates: { gate: string; source: string; message: RegExp; snapshots?: () => 
   },
   {
     gate: 'picture descriptions: a drawing with no words',
-    source: scene(`await this.step('one');await s.enter(new Rectangle({width:1,height:1}));`),
+    source: scene(`await this.step('one');await s.present({ add: new Rectangle({width:1,height:1}) });`),
     message: /Every drawing needs words for readers who cannot see it/,
   },
   {
     gate: 'missing glyphs, named by scenario, step and code point',
     source: scene(
-      `await this.step('one');${label('ok')}await this.step('two');await s.enter(new Text(settingsOf(this).k==='b'?'a中b':'ab',{fontSize:.4}).moveTo([0,-2]),{describe:'text'});`,
+      `await this.step('one');${label('ok')}await this.step('two');await s.present({ add: new Text(settingsOf(this).k==='b'?'a中b':'ab',{fontSize:.4}).moveTo([0,-2]), describe:'text' });`,
       '',
       `static settings=[{id:'k',label:'Kind',default:'a',options:[{value:'a',label:'Plain'},{value:'b',label:'Han'}]}];`,
     ),
@@ -264,7 +291,7 @@ const gates: { gate: string; source: string; message: RegExp; snapshots?: () => 
     // The fallback faces hold digits and a few numerals, not their scripts: an Arabic letter, which
     // would need shaping, and a Thai digit still fail, and only they are named.
     gate: 'missing glyphs: a fallback face covers numerals, not its whole script',
-    source: scene(`await this.step('one');await s.enter(new Text('٣ب ३ ๓',{fontSize:.4}),{describe:'text'});`),
+    source: scene(`await this.step('one');await s.present({ add: new Text('٣ب ३ ๓',{fontSize:.4}), describe:'text' });`),
     message: /step one: "٣ب ३ ๓" has ب \(U\+0628\), ๓ \(U\+0E53\)$/m,
   },
   {
@@ -284,12 +311,6 @@ const gates: { gate: string; source: string; message: RegExp; snapshots?: () => 
     message: /meta\.id: "\.\.\/escape" is not a page id; an id is one path segment of lowercase letters, digits and -/,
   },
   {
-    // The caption keys a colour the stage never names: hidden, the caption takes the key with it.
-    gate: 'a caption names a colour no word on the stage says',
-    source: scene(`await this.step('one',{caption:'The red dot is the answer.'});await s.enter(new Dot({color:s.look.bad}),{describe:'A dot'});`),
-    message: /Captions name a look the stage does not in the scene: one: the caption names “red”/,
-  },
-  {
     // Built by a function, where the ExplainerMeta type does not reach: collection still refuses the key.
     gate: 'an unknown meta key',
     source: scene(`await this.step('one',{caption:'A label.'});${label('hello')}`, `const meta=()=>({title:'T',soruces:[]});`, 'static meta=meta();'),
@@ -299,7 +320,8 @@ const gates: { gate: string; source: string; message: RegExp; snapshots?: () => 
     // The authored run never draws the diagram (the box grows to 2 wide); a reader's second press does,
     // so the page, built without diagram code since no scenario made a diagram, could not draw it.
     gate: "a diagram only a reader's event draws",
-    source: `import{Scene,Rectangle,keyed}from'rayner';import{stage,Machine,view,Diagram}from'rayner/explain';const snap=${JSON.stringify(smallLabel())};export default class Reader extends Scene{async construct(){const s=stage(this);this.state={n:0};const v=view(this,(st)=>st.n>1?new Diagram(this,snap.spec,snap).root:keyed(new Rectangle({width:1+st.n,height:1}), 'box'));const m=new Machine(this,{start:{n:0},events:['UP'],next:(st)=>({n:Math.min(2,st.n+1)}),views:[v]});await this.step('one',{caption:'Press up.'});await s.enter(v,{describe:'box'});await this.play(m.sendSequence(['UP']));}}`,
+    source: `import{Scene,Rectangle,keyed}from'rayner';import { Machine } from 'rayner/drawing';
+import { Diagram } from 'rayner/drawing';import { stage } from 'rayner/testing';const snap=${JSON.stringify(smallLabel())};export default class Reader extends Scene{async construct(){const s=stage(this);this.state={n:0};const v=await s.present({add:(st)=>st.n>1?new Diagram(this,snap.spec,snap).root:keyed(new Rectangle({width:1+st.n,height:1}), 'box'),runTime:0});const m=new Machine(this,{start:{n:0},events:['UP'],next:(st)=>({n:Math.min(2,st.n+1)}),views:[v]});await this.step('one',{caption:'Press up.'});s.keep(v,{describe:'box'});await this.play(m.sendSequence(['UP']));}}`,
     message: /Diagrams .*: a reader's event draws a diagram no scenario draws, so the page, built without diagram code, cannot draw it; draw the diagram in a scenario too/,
   },
   {
@@ -310,7 +332,7 @@ const gates: { gate: string; source: string; message: RegExp; snapshots?: () => 
   {
     // finish() recolours the box after the last frame drew it: a link, describe and the shots would show another picture.
     gate: 'a step that ends on a different picture from its last frame',
-    source: `import{Scene,Rectangle,Animation}from'rayner';import{stage}from'rayner/explain';class Recolour extends Animation{override doFinish(){super.doFinish();this.mobject.setFill('#ff0000',1);}}export default class Bad extends Scene{async construct(){const s=stage(this);await this.step('one');await this.play(new Recolour(new Rectangle({width:1,height:1})));await this.step('two');await this.wait(.5);}}`,
+    source: `import{Scene,Rectangle,Animation}from'rayner';import{stage}from'rayner/testing';class Recolour extends Animation{override doFinish(){super.doFinish();this.mobject.setFill('#ff0000',1);}}export default class Bad extends Scene{async construct(){const s=stage(this);await this.step('one');await this.play(new Recolour(new Rectangle({width:1,height:1})));await this.step('two');await this.wait(.5);}}`,
     message: /These steps end on a different picture from their last frame in the scene/,
   },
   {
@@ -344,7 +366,7 @@ for (const { gate, source, message, snapshots } of gates)
 test('the key check names every key held twice, with no exception for the stage, whose chrome has a role instead', async () => {
   const { KeySink } = await import('../tools/lib/explain-check.ts');
   const { Scene, Text, keyed } = await import('../src/index.ts');
-  const { stage } = await import('../explain/index.ts');
+  const { stage } = await import('../explain/testing.ts');
   const keys = new KeySink();
   class Twice extends Scene {
     override async construct() {
@@ -353,7 +375,7 @@ test('the key check names every key held twice, with no exception for the stage,
       for (const step of ['one', 'two', 'three']) await this.step(step, { title: step, line: `the ${step} step` });
       const a = new Text('a'), b = new Text('b').shift([0, -1.5]);
       keyed(a, '__shared'); keyed(b, '__shared');
-      await s.enter(a, b, { describe: 'two letters' });
+      await s.present({ add: [a, b], describe: 'two letters' });
     }
   }
   await new Twice(keys).run();
@@ -379,7 +401,7 @@ test('rayner check exits 1 and names the failing gate on stderr', async () => {
 
 // A scene with two settings (2 × 3 scenarios) and three steps; `nudgeIn` names the one scenario whose last
 // step moves its dot by a nudge each frame instead of by blending, as the lantern explainer's tiny scene does.
-const CASES_HEAD = `import{Scene,Text,Dot,Animation}from'rayner';import{stage,settingsOf}from'rayner/explain';`;
+const CASES_HEAD = `import{Scene,Text,Dot,Animation}from'rayner';import { stage, settingsOf } from 'rayner/testing';`;
 const scenariosScene = (nudgeIn?: { motion: string; size: string }) =>
   `${CASES_HEAD}class Nudge extends Animation{constructor(m){super(m,{runTime:1});this.live=false}doBegin(){super.doBegin();this.live=true}doInterpolate(){if(this.live)this.mobject.shift([0.1,0])}doFinish(){}}` +
   `export default class Scenarios extends Scene{static settings=[` +
@@ -388,7 +410,7 @@ const scenariosScene = (nudgeIn?: { motion: string; size: string }) =>
   `async construct(){const s=stage(this);const v=settingsOf(this);` +
   `await this.step('one',{caption:'A label.'});${label('one')}await this.wait(0.3);` +
   `await this.step('two',{caption:'Another.'});${label('two', '[0,2]')}await this.wait(0.3);` +
-  `await this.step('three',{caption:'The dot moves.'});const d=new Dot({radius:0.2}).moveTo([-3,-2]);await s.enter(d,{describe:'A dot'});` +
+  `await this.step('three',{caption:'The dot moves.'});const d=new Dot({radius:0.2}).moveTo([-3,-2]);await s.present({ add: d, describe:'A dot' });` +
   `const nudge=${nudgeIn ? `v.motion===${JSON.stringify(nudgeIn.motion)}&&v.size===${JSON.stringify(nudgeIn.size)}` : 'false'};` +
   `await this.play(nudge?new Nudge(d):d.animate.moveTo([0,-2]),{runTime:1});}}`;
 

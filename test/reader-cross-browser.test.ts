@@ -144,7 +144,7 @@ test('native macOS Safari runs the introduction, scenario changes, requested let
     await driver.wait('return window.__readyStep==="diff"');
     await driver.open('/mr-cache.html?request=hit&step=request');
     await driver.click('input[name=request][value=miss]');
-    await driver.wait('return window.__readyStep==="request" && document.querySelector(".caption").textContent.startsWith("Walked through the edited diagram and code, the miss")');
+    await driver.wait('return window.__readyStep==="request" && document.querySelector(".described").textContent.includes("Two request paths, miss highlighted")');
     assert.equal(await driver.execute('return document.documentElement.scrollWidth>innerWidth'), false);
     await driver.open('/font-metrics.html?step=cuts');
     assert.equal(await driver.execute('return document.querySelectorAll(".stage path").length>=9'), true);

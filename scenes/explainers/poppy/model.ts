@@ -1,5 +1,5 @@
-import { isRefusal, refuse } from '../../../explain/index.ts';
-import type { Refusal } from '../../../explain/index.ts';
+import { isRefusal, refuse } from '../../../explain/model.ts';
+import type { Refusal } from '../../../explain/model.ts';
 
 // Poppy (Personal Agent Protocol, draft 1.0): how a Company decides what one request from a
 // Personal Agent may do. Two proofs travel separately. The Session header (5.2) is a JWT the agent
@@ -168,9 +168,9 @@ export type World = {
   last: Exchange | null;
 };
 
-export type PoppyEvent = 'discover' | 'cart' | 'browse' | 'chat' | 'exchange' | 'sign-in' | 'thief' | 'sign-out';
 /** Every event, in the order the player shows its buttons. */
-export const POPPY_EVENTS: readonly PoppyEvent[] = ['discover', 'cart', 'browse', 'chat', 'exchange', 'sign-in', 'thief', 'sign-out'];
+export const POPPY_EVENTS = ['discover', 'cart', 'browse', 'chat', 'exchange', 'sign-in', 'thief', 'sign-out'] as const;
+export type PoppyEvent = typeof POPPY_EVENTS[number];
 
 /** Before anything is sent: the Company knows nothing, and the agent holds no token. */
 export const start = (approves: readonly Scope[]): World => ({ approves, found: false, started: false, cart: false, grant: false, linked: 'no', last: null });
@@ -264,5 +264,16 @@ export function ruleOf(last: Exchange | null): Rule {
   return { section: '5.2', says: 'A signed-out request carries the Session header alone.' };
 }
 
-/** The events of the story, in order: what the steps replay. */
-export const STORY: readonly PoppyEvent[] = ['discover', 'cart', 'browse', 'chat', 'exchange', 'sign-in', 'exchange', 'thief', 'sign-out'];
+/** Each stop owns its events, including both requests made on the other lanes. */
+export const STEPS = [
+  { id: 'errand', send: [] },
+  { id: 'discover', send: ['discover'] },
+  { id: 'seal', send: ['cart'] },
+  { id: 'lanes', send: ['browse', 'chat'] },
+  { id: 'challenge', send: ['exchange'] },
+  { id: 'approve', send: ['sign-in'] },
+  { id: 'both', send: ['exchange'] },
+  { id: 'thief', send: ['thief'] },
+  { id: 'sign-out', send: ['sign-out'] },
+] as const;
+export const STORY: readonly PoppyEvent[] = STEPS.flatMap<PoppyEvent>(step => step.send);

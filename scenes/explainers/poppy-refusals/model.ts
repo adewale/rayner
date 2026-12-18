@@ -1,5 +1,5 @@
-import { isRefusal, refuse } from '../../../explain/index.ts';
-import type { Refusal } from '../../../explain/index.ts';
+import { isRefusal, refuse } from '../../../explain/model.ts';
+import type { Refusal } from '../../../explain/model.ts';
 import { AGENT, COMPANY, OPERATIONS, POPPY_JSON, SCOPES, SID, USER_IDS, answer, sign } from '../poppy/model.ts';
 import type { AccessToken, HttpRequest, Operation, Scope, SessionJwt } from '../poppy/model.ts';
 
@@ -289,8 +289,8 @@ export function healthy(key: OpKey = 'exchange', o: Setup = {}) {
 }
 
 /** The troubles the reader can cause, each sending the request into one refusal. */
-export type Trouble = 'expire' | 'read-only' | 'delegation' | 'end' | 'old-copy' | 'too-fast' | 'mcp';
-export const TROUBLES: readonly Trouble[] = ['expire', 'read-only', 'delegation', 'end', 'old-copy', 'too-fast', 'mcp'];
+export const TROUBLES = ['expire', 'read-only', 'delegation', 'end', 'old-copy', 'too-fast', 'mcp'] as const;
+export type Trouble = typeof TROUBLES[number];
 /** The operation a trouble sends: the jacket exchange, or the MCP sizing call. */
 export const opFor = (t: Trouble): OpKey => (t === 'mcp' ? 'sizes' : 'exchange');
 
@@ -466,6 +466,9 @@ export function next(w: World, event: RefusalEvent): World | Refusal {
 }
 
 /** The events of the story, in order: what the steps replay. */
-export const STORY: readonly RefusalEvent[] = [
-  'expire', 'answer', 'read-only', 'answer', 'delegation', 'answer', 'end', 'answer', 'old-copy', 'answer', 'mcp', 'answer', 'too-fast', 'answer',
-];
+// Pause at the first refusal for the prediction. Later steps show the refusal and answer together.
+export const STEPS = [
+  'expire', 'answer', ['read-only', 'answer'], ['delegation', 'answer'], ['end', 'answer'],
+  ['old-copy', 'answer'], ['mcp', 'answer'], ['too-fast', 'answer'],
+] as const;
+export const STORY: readonly RefusalEvent[] = STEPS.flat();

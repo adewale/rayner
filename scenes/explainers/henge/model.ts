@@ -98,16 +98,16 @@ export function sunFrom(place: Place, utc: number) {
   return { utc, azimuth: v.azimuth, altitude: v.altitude - parallax, declination: s.declination, hourAngle, semidiameter: s.semidiameter, overhead: s.overhead };
 }
 export type Seen = ReturnType<typeof sunFrom>;
-export type Kind = 'half' | 'full';
+export type Kind = 'half' | 'full' | 'last';
 /** How far below the flat horizon the Sun's centre is at each event: refraction lifts it by REFRACTION. */
-export const target = (kind: Kind, semidiameter: number) => -REFRACTION + (kind === 'full' ? semidiameter : 0);
+export const target = (kind: Kind, semidiameter: number) => -REFRACTION + ({ full: 1, half: 0, last: -1 }[kind] * semidiameter);
 const DAY = 86400000;
 /** The UTC midnight that starts a date, 'YYYY-MM-DD'. */
 export const midnight = (date: string) => Date.parse(`${date}T00:00:00Z`);
 /** A date moved by `days`. */
 export const shifted = (date: string, days: number) => new Date(midnight(date) + days * DAY).toISOString().slice(0, 10);
 /**
- * The evening moment of half or full Sun at a place on a date: bisection on the Sun's altitude between the
+ * The evening moment of full Sun, half Sun or last contact at a place on a date: bisection on the Sun's altitude between the
  * place's mean solar noon and twelve hours later, where it only falls, once. `lift` raises the horizon by that many
  * degrees (refraction kept at 34′), for asking how buildings or terrain above the flat horizon would move the dates.
  */
@@ -194,7 +194,7 @@ export function henge(place: Place) {
   ];
   // The idealised sky at this latitude, for the dome and the year's turn: the street's crossings as orbital
   // longitudes in the year the turn runs, from the December solstice (-90) to the next (270).
-  const ideal = crossings(latitude, bearing).map((c) => (c > 270 ? c - 360 : c)).sort((x, y) => x - y);
+  const ideal = idealCrossings(latitude, bearing);
   const seasons = [-TILT, 0, TILT].map((d) => sunset(latitude, d));
   // Seen from above on the first alignment day: where the Sun sets and rises, and where the street's other end points.
   const back = (bearing + 180) % 360;
@@ -209,3 +209,43 @@ export function henge(place: Place) {
     meets };
 }
 export type Henge = ReturnType<typeof henge>;
+
+/** Two stops on the same downward path near an alignment. Solve for direction
+ * independently of height. Below the horizon we are tracing a hidden Sun. */
+export function eveningPair(place: Place, date: string) {
+  const half = moment(place, date, 'half');
+  const bearing = PLACES[place].bearing;
+  let lo = half.utc - 30 * 60000, hi = half.utc + 30 * 60000;
+  if (sunFrom(place, lo).azimuth > bearing || sunFrom(place, hi).azimuth < bearing)
+    throw new RangeError('The Sun does not cross the street direction within half an hour of sunset.');
+  for (let i = 0; i < 32; i++) {
+    const mid = (lo + hi) / 2;
+    if (sunFrom(place, mid).azimuth < bearing) lo = mid;
+    else hi = mid;
+  }
+  return { half, centre: { ...sunFrom(place, (lo + hi) / 2), date } };
+}
+
+/** One physical instant is the only moving input to all three projections.
+ * Azimuth increases to the right as we face west. The constant correction is
+ * the same near-horizon approximation used by the year and evening pair. */
+export function atDusk(place: Place, utc: number) {
+  const sun = sunFrom(place, utc);
+  return { utc, horizontal: sun.azimuth - PLACES[place].bearing, height: sun.altitude + REFRACTION, radius: sun.semidiameter };
+}
+export type Dusk = ReturnType<typeof atDusk>;
+
+/** Same evening, different definitions. SunCalc 1.9.0 uses -0.3° geometric
+ * altitude for sunsetStart. Apply its threshold to our observer and orbit. */
+export function sunsetStops(place: Place, date: string) {
+  const { centre, half } = eveningPair(place, date);
+  const start = moment(place, date, 'half', REFRACTION - 0.3);
+  const last = moment(place, date, 'last');
+  return { centre: atDusk(place, centre.utc), start: atDusk(place, start.utc),
+    half: atDusk(place, half.utc), last: atDusk(place, last.utc) };
+}
+
+// Start the orbit at the December solstice so both crossings fall in the same sweep.
+export function idealCrossings(latitude: number, bearing: number) {
+  return crossings(latitude, bearing).map((c) => (c > 270 ? c - 360 : c)).sort((x, y) => x - y);
+}

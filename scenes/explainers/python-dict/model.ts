@@ -1,5 +1,5 @@
-import { refuse } from '../../../explain/index.ts';
-import type { Refusal } from '../../../explain/index.ts';
+import { refuse } from '../../../explain/model.ts';
+import type { Refusal } from '../../../explain/model.ts';
 // CPython v3.12.14, Objects/dictobject.c: do_lookup(), insertdict(), delitem_common().
 // This lesson fixes capacity at eight and uses three small integer keys. It
 // models the compact combined table; resizing, insertion after deletion (reusing a deleted
@@ -62,7 +62,9 @@ export function dictionary(): DictTable {
  * not find the key: Python raises KeyError and the dict is unchanged.
  */
 export function remove(table: DictTable, key: number, policy: 'marker' | 'clear'): DictTable | undefined {
-  const found = lookup(table, key);
+  return removeAt(table, lookup(table, key), policy);
+}
+function removeAt(table: DictTable, found: DictLookup, policy: 'marker' | 'clear'): DictTable | undefined {
   if (!found.found) return undefined;
   const slot = found.slots.at(-1)!, entry = table.indices[slot]!;
   const next: DictTable = {indices: [...table.indices], entries: table.entries.map(e => ({...e}))};
@@ -111,7 +113,7 @@ const eventKey = (event: DictEvent) => Number(/\[(\d+)\]/.exec(event)![1]);
 export function dictNext(state: DictState, event: DictEvent): DictState | Refusal {
   const key = eventKey(event), result = lookup(state.dict, key), seen = route(state.dict, result);
   if (!event.startsWith('del ')) return {dict: state.dict, policy: state.policy, op: 'lookup', result, route: seen};
-  const dict = remove(state.dict, key, state.policy === 'CPython marker' ? 'marker' : 'clear');
+  const dict = removeAt(state.dict, result, state.policy === 'CPython marker' ? 'marker' : 'clear');
   return dict ? {dict, policy: state.policy, op: 'del', result, route: seen}
     : refuse(`the search for ${key} stops at never-used slot ${result.slots.at(-1)}, so del d[${key}] raises KeyError and changes nothing`);
 }

@@ -15,7 +15,7 @@ import { loadFonts } from '../../explain/testing.ts';
 import { exploreMachines, keyedMotionSink } from '../lib/explain-check.ts';
 import { collectProject } from '../lib/explain-project.ts';
 import { ROOT } from '../lib/roots.ts';
-import type { CorpusEntry, Edit } from '../../test/fixtures/motion-corpus/corpus.ts';
+import { CORPUS, type CorpusEntry, type Edit } from '../../test/fixtures/motion-corpus/corpus.ts';
 
 /** The folders a variant copies: every Poppy chapter (they import each other's models) and the shared kit. */
 export const POPPY_FOLDERS = ['lib', 'poppy', 'poppy-browser', 'poppy-conversations', 'poppy-coverage', 'poppy-discovery', 'poppy-refusals', 'poppy-sessions', 'poppy-sign-in'] as const;
@@ -73,23 +73,104 @@ export type Variant = Pick<CorpusEntry, 'id' | 'chapter' | 'edits' | 'events' | 
 /** The baseline of `chapter`: its frozen scene with no edits, which the full corpus run requires to be free of findings. */
 export const baseline = (chapter: string): Variant => ({ id: `base-${chapter}`, chapter, edits: [] });
 
+// Live proof runs give variants fresh IDs. Match the exact historical edits instead.
+// Only these known changes of location or calling convention have a second anchor.
+function currentEdit(edit: Edit): Edit {
+  const id = CORPUS.find(entry => entry.edits.some(
+    e => e.file === edit.file && e.find === edit.find && e.replace === edit.replace,
+  ))?.id;
+  // Some anchors start mid-line. Shift only the lines that include their indentation.
+  const indent = (spaces: number) => {
+    const shift = (text: string) => text.replace(/^(?= )/gm, ' '.repeat(spaces));
+    return { ...edit, find: shift(edit.find), replace: shift(edit.replace) };
+  };
+  switch (id) {
+    case 'sign-in-tokens-over-labels':
+      return { ...edit, find: edit.find.replace('s.drawing', 'drawing'), replace: edit.replace.replace('s.drawing', 'drawing') };
+    case 'sign-in-poll-over-card': return { ...edit, find: edit.find.replace(/^  /gm, '') };
+    case 'sign-in-password-hand-and-flight':
+    case 'sign-in-tag-over-scopes': return indent(4);
+    case 'sign-in-ask-people-slide': {
+      const shared = 'c = t.choreograph(world), ';
+      return { ...edit, find: edit.find.replace(shared, ''), replace: edit.replace.replace(shared, '') };
+    }
+    // These two imports no longer include PALETTE. Keep the original route reversals.
+    case 'refusals-ticket-over-station':
+      return { ...edit, find: edit.find.replace('PALETTE, ', ''), replace: edit.replace.replace('PALETTE, ', '') };
+    case 'browser-read-over-its-copy':
+      return edit.find === 'PALETTE, ROAD_A_FROM'
+        ? { ...edit, find: 'PAGE_AT, ROAD_A_FROM, ROAD_B,', replace: 'PAGE_AT, READ_FROM, ROAD_A_FROM, ROAD_B,' }
+        : edit;
+    case 'browser-record-after-halves': return edit.replace === '' ? indent(2) : edit;
+    case 'browser-halves-together': {
+      // The shared helper takes a list of flights instead of variadic arguments.
+      const shifted = indent(2);
+      shifted.replace = shifted.replace.replace('...together(', '...together([').replace(/\),$/, ']),');
+      return shifted;
+    }
+    case 'browser-forge-tiny-words':
+      return { ...edit, find: edit.find.replace('shortCode(ATTACK_CODE)', 'id') };
+    case 'coverage-skill-card-twice':
+      return { ...edit, find: edit.find.replace('sent.at(-1) as Animation', 'sent.at(-1)!') };
+    default: return edit;
+  }
+}
+
 /**
  * Builds a variant: the Poppy folders, from the frozen copy or the current scenes, copied to
  * out/motion-corpus-<id>/ (three levels below the root, as scenes/explainers/<id>/ is, so the scenes'
  * relative imports resolve) with its edits made. Returns the path of the edited chapter's scene.
  */
 export async function buildVariant(entry: Variant, root = ROOT, { from = 'current' }: { from?: VariantSource } = {}): Promise<string> {
+  return (await buildVariantWithEdits(entry, root, { from })).file;
+}
+
+/** The audit records the exact substitutions made, in the order they were applied. */
+export async function buildVariantWithEdits(entry: Variant, root = ROOT, { from = 'current' }: { from?: VariantSource } = {}) {
   const dir = join(root, 'out', `motion-corpus-${entry.id}`);
   await rm(dir, { recursive: true, force: true });
   await mkdir(dir, { recursive: true });
   for (const f of POPPY_FOLDERS) await cp(join(root, poppySource(from), f), join(dir, f), { recursive: true });
-  const byFile = new Map<string, Edit[]>();
-  for (const e of entry.edits) byFile.set(e.file, [...(byFile.get(e.file) ?? []), e]);
-  for (const [file, edits] of byFile) {
-    const path = join(dir, file);
-    await writeFile(path, applyEdits(await readFile(path, 'utf8'), edits, `${entry.id}, ${file}`));
+  const files = new Map<string, string>();
+  const edits: Edit[] = [];
+  // Adapt the harness import only on the runnable copy, for both baselines and defects.
+  const substitutions = from === 'current' ? entry.edits : [{
+    file: `${entry.chapter}/scene.ts`,
+    find: "import { isRefusal, stage, Machine } from '../../../explain/index.ts';",
+    replace: "import { isRefusal } from '../../../explain/model.ts';\nimport { Machine } from '../../../explain/drawing.ts';\nimport { stage } from '../../../explain/testing.ts';",
+  }, ...entry.edits];
+  if (from !== 'current') {
+    for (const f of POPPY_FOLDERS) {
+      for (const name of ['model.ts', 'answers.ts', f === 'lib' ? 'poppy-kit.ts' : 'picture.ts']) {
+        const path = join(dir, f, name);
+        const text = await readFile(path, 'utf8').catch((e: NodeJS.ErrnoException) => {
+          if (e.code !== 'ENOENT') throw e;
+        });
+        if (!text) continue;
+        // The historical kit passed lists of keyed parts to a standalone helper.
+        // Keep the frozen sources intact and use the collector on the runnable copy.
+        const migrated = name === 'model.ts' || name === 'answers.ts'
+          ? text.replaceAll('explain/index.ts', 'explain/model.ts')
+          : text.replaceAll(', addAll, ', ', ').replaceAll('addAll(parts, ', 'parts.add(');
+        if (migrated !== text) await writeFile(path, migrated);
+      }
+    }
   }
-  return join(dir, entry.chapter, 'scene.ts');
+  for (const original of substitutions) {
+    const file = original.file, where = `${entry.id}, ${file}`;
+    const text = files.get(file) ?? await readFile(join(dir, file), 'utf8');
+    const translated = from === 'current' ? currentEdit(original) : original;
+    // Earlier current revisions can still match the original. Never guess between
+    // two anchors or retry a duplicated anchor with a looser match.
+    const found = text.includes(original.find);
+    if (found && translated.find !== original.find && text.includes(translated.find))
+      throw new Error(`${where}: both historical and current anchors match the same corpus edit`);
+    const edit = found ? original : translated;
+    files.set(file, applyEdits(text, [edit], where));
+    edits.push(edit);
+  }
+  for (const [file, text] of files) await writeFile(join(dir, file), text);
+  return { file: join(dir, entry.chapter, 'scene.ts'), edits };
 }
 
 /** Normalize older textual receipts at ingestion; new results carry these fields as JSON. */

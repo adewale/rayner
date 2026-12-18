@@ -14,8 +14,8 @@ test('transient responses replay through live links and Reset without changing d
   const dir = await mkdtemp(join(tmpdir(), 'rayner-responses-'));
   let server: Awaited<ReturnType<typeof serve>> | undefined, browser: Awaited<ReturnType<typeof launch>> | undefined;
   try {
-    await writeFile(join(dir,'scene.ts'), `import{Scene,Text,Group,keyed}from'rayner';import{Machine,stage,view}from'rayner/explain';
-export default class Responses extends Scene{static meta={id:'responses'};state={ready:true};shown={guide:'keep'};async construct(){const s=stage(this,{heading:false,style:'blueprint'});await this.step('try',{title:'Send a request',caption:'The response is shown after each request.'});const v=view(this,(st,sh)=>new Group(keyed(new Text(sh.result?.message??'Ready',{fontSize:.65}),'response')));await s.enter(v,{describe:()=>this.shown.result?.message??'Ready'});const m=new Machine(this,{start:{ready:true},events:['ok','denied','clear'],next:st=>({...st}),result:({event})=>event==='clear'?undefined:{message:event==='ok'?'200 success':'403 denied'},views:[v],runTime:.2});await m.send('clear');}}`);
+    await writeFile(join(dir,'scene.ts'), `import{Scene,Text,Group,keyed}from'rayner';import { Machine } from 'rayner/drawing';import { stage } from 'rayner/testing';
+export default class Responses extends Scene{static meta={id:'responses'};state={ready:true};shown={guide:'keep'};async construct(){const s=stage(this,{heading:false,style:'blueprint'});await this.step('try',{title:'Send a request',caption:'The response is shown after each request.'});const v=await s.present({add:(st,_,sh)=>new Group(keyed(new Text(sh.result?.message??'Ready',{fontSize:.65}),'response')),runTime:0});s.keep(v,{describe:()=>this.shown.result?.message??'Ready'});const m=new Machine(this,{start:{ready:true},events:['ok','denied','clear'],next:st=>({...st}),result:({event})=>event==='clear'?undefined:{message:event==='ok'?'200 success':'403 denied'},views:[v],runTime:.2});await m.send('clear');}}`);
     const project = await collectProject(dir,{write:false});
     await buildExplainer(project,join(dir,'scene.html'));
     await buildLoader(join(dir,'loader.js'));

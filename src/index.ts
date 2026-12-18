@@ -8,19 +8,18 @@ export { Mobject, Group, keyed } from './mobject.ts';
 export type { Style, StyleRecord, Box, Updater, AnimateBuilder, AboutOptions } from './mobject.ts';
 export { VMobject } from './vmobject.ts';
 export { Arc, Arrow, Circle, CurvedArrow, Dot, Labeled, Line, Polygon, Rectangle } from './shapes.ts';
-export type { RectangleOptions, CircleOptions, DotOptions, ArrowOptions, ArcOptions, CurvedArrowOptions } from './shapes.ts';
+export type { DotOptions } from './shapes.ts';
 export { SurroundingRectangle, Cross, Brace, BraceLabel } from './shapes.ts';
-export type { SurroundingRectangleOptions, CrossOptions, BraceOptions, BraceLabelOptions } from './shapes.ts';
+export type { BraceOptions } from './shapes.ts';
 export { Text, DecimalNumber, Code } from './text.ts';
-export type { TextOptions, DecimalNumberOptions, CodeOptions } from './text.ts';
+export type { TextOptions } from './text.ts';
 export type { CodeSpan, ColorSpan } from './text.ts';
 export { NumberLine, Axes } from './graphing.ts';
-export type { AxisRange, NumberLineOptions, AxisStyle, AxesOptions, PlotOptions, BarOptions, GuideLineOptions } from './graphing.ts';
+export type { AxisRange, NumberLineOptions, AxisStyle, AxesOptions, PlotOptions } from './graphing.ts';
 
 // Motion
-export { Animation, Transform, FadeIn, FadeOut, Create, AnimationGroup, LaggedStart } from './animation.ts';
+export { Animation, Transform, FadeIn, FadeOut, Create, AnimationGroup } from './animation.ts';
 export { MoveAlongPath } from './animation.ts';
-export type { MoveAlongPathOptions } from './animation.ts';
 export type { AnimationOptions, PlayOptions, Playable, ScheduledAnimation, TransformOptions, Match, KeyMatch, MatchKey, MatchSummary, FadeOptions, AnimationPhase } from './animation.ts';
 export { Circumscribe } from './animation.ts';
 export type { CircumscribeOptions } from './animation.ts';

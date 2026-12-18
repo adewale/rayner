@@ -5,11 +5,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Arc, Arrow, Circle, Dot, Group, Line, Polygon, Rectangle, Text, Transform, VMobject, Brace, Cross, DecimalNumber } from '../src/index.ts';
-import type { Mobject } from '../src/index.ts';
+import type { Mobject, Vec } from '../src/index.ts';
 import { loadFonts } from '../explain/testing.ts';
 import { beginAnimation, interpolateAnimation, finishAnimation } from '../src/animation.ts';
 import { affine } from '../src/mobject.ts';
-import { insertCurves, pathD, pathData } from '../src/vmobject.ts';
+import { appendPolyline, insertCurves, pathD, pathData } from '../src/vmobject.ts';
 
 await loadFonts();
 
@@ -101,4 +101,25 @@ test('deliberate defect: a write to a path\'s points that skips touchPoints is c
     c.touchPoints();
     assert.deepEqual(stale(c, relative), []);
   }
+});
+
+test('bulk projected lines preserve every rounded cubic and refresh cached parent bounds and SVG', () => {
+  const bulk = new VMobject(), sequential = new VMobject(), parent = new Group(bulk);
+  const lines: Vec[][] = [[], [[-1, 2]], [[1/3, -1/7], [0.1, 0.2], [0.1, 0.2]],
+    Array.from({ length: 513 }, (_, i) => [i / 51, Math.sin(i) * 4])];
+  for (const points of lines) {
+    parent.box();
+    pathData(bulk, true);
+    appendPolyline(bulk, points);
+    if (points.length) {
+      sequential.startNewPath(points[0]!);
+      for (const point of points.slice(1)) sequential.addLineTo(point);
+    }
+    assert.deepEqual(bulk.subpaths, sequential.subpaths);
+    assert.deepEqual(bulk.closed, sequential.closed);
+    assert.deepEqual(parent.box(), sequential.box());
+    assert.deepEqual(pathData(bulk, true), pathData(sequential, true));
+  }
+  assert.equal(bulk.subpaths.length, 3);
+  assert.equal(pathD(bulk.closePath()), pathD(sequential.closePath()));
 });

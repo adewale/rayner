@@ -4,14 +4,14 @@ import { Text, VMobject, toSvgString } from '../../../src/index.ts';
 import { loadFonts, loadProject } from '../../../explain/testing.ts';
 import { routeInkCheck } from '../lib/route-ink/fidelity.ts';
 import Refusals from './scene.ts';
-import { SEAL_AT, RAIL, FIX_NAME, drawWorld, PALETTE } from './picture.ts';
+import { SEAL_AT, RAIL, FIX_NAME, drawWorld } from './picture.ts';
 import type { World } from './model.ts';
 import type { Box, Mobject, Scene } from '../../../src/index.ts';
 import {renderAsync} from '@resvg/resvg-js';
 import {drawContext} from '../../../explain/drawing.ts';
-import {isRefusal} from '../../../explain/index.ts';
+import {isRefusal} from '../../../explain/model.ts';
 import {STORY,next,start} from './model.ts';
-import {SPACE,STROKE,TONE} from '../lib/poppy-kit.ts';
+import {PALETTE,SPACE,STROKE,TONE} from '../lib/poppy-kit.ts';
 
 await loadFonts();
 
@@ -172,7 +172,7 @@ test('tickets preserve station ink and lane signs; delegations preserve the stat
   assert.deepEqual([...rows].map(([key, ys]) => [key, [...ys]]).sort(), [
     ['lane:api:name', [3]], ['lane:mcp-api:name', [3.92]], ['lane:mcp-mcp:name', [2.85]],
   ]);
-  assert.equal(trips.size, 8, 'all authored ticket steps and trouble identities were witnessed');
+  assert.equal(trips.size, 9, 'all authored ticket steps and trouble identities were witnessed');
   assert.equal(tickets.size, 14, 'all fourteen authored request journeys paint');
 });
 
@@ -203,11 +203,15 @@ function railAbsent(scene: Scene, object: Mobject, width: number): string {
 
 test('the remedy rail keeps all six lit names and their native glyph ink above fixed underlines and within the outcome/frame corridor', async()=>{
   const project=await loadProject(Refusals,import.meta.dirname);
-  assert.equal(project.scenarios.length,1);assert.equal(project.scenarios[0]!.trace.steps.length,9);
+  assert.equal(project.scenarios.length,1);assert.equal(project.scenarios[0]!.trace.steps.length,10);
   const lit=new Set<string>(),oldIntersections=new Set<string>();let resting=0,pairs=0,nativePairs=0;
   await new project.scenarios[0]!.Scene({skipUntil:Infinity,async frame(){},async stepEnd(scene){
     resting++;const find=(key:string)=>{const matches=scene.familyMembers().filter(part=>part.key===key);assert.equal(matches.length,1,key);return matches[0]!;};
     const outcome=scene.familyMembers().find(part=>part.key==='outcome');
+    if (scene.currentStep?.name === 'expired-delegation') {
+      assert.equal(outcome, undefined);
+      assert.equal(scene.familyMembers().some(m => m.key?.startsWith('rail:') && m.key.endsWith(':mark')), false);
+    }
     for(const fix of RAIL){
       const object=find(`rail:${fix}`),name=find(`rail:${fix}:name`),word=railInkBounds(name),icon=railInkBounds(object);
       assert.equal((name as Text).text,FIX_NAME[fix]);
@@ -235,7 +239,7 @@ test('the remedy rail keeps all six lit names and their native glyph ink above f
       }
     }
   }}).run();
-  assert.equal(resting,9);assert.equal(pairs,8);assert.equal(nativePairs,32);
+  assert.equal(resting,10);assert.equal(pairs,8);assert.equal(nativePairs,32);
   assert.deepEqual([...lit].sort(),[...RAIL].sort());assert.deepEqual([...oldIntersections].sort(),['fix','sign-in']);
 });
 
@@ -258,7 +262,7 @@ test('actual MCP and later credential histories paint one square service key wit
   const mcp=next(base,'mcp'),oldCopy=next(base,'old-copy');assert.ok(!isRefusal(mcp)&&!isRefusal(oldCopy));
   const answered=next(oldCopy,'answer');assert.ok(!isRefusal(answered));let checked=0;
   for(const [name,state] of [['mcp',mcp],['old-copy,answer',answered]] as const){
-    const scene=new (await import('../../../src/index.ts')).Scene({async frame(){}});scene.colors={...scene.colors,paper:PALETTE.paper};scene.add(drawWorld(state,{},drawContext({palette:PALETTE})));
+    const scene=new (await import('../../../src/index.ts')).Scene({async frame(){}});scene.colors={...scene.colors,paper:PALETTE.paper};scene.add(drawWorld(state,drawContext({palette:PALETTE}),{}));
     const owners=name==='mcp'?['ticket','agent:mcp-key']:['agent:mcp-key'];
     for(const ownerKey of owners){
       const owner=scene.familyMembers().find(part=>part.key===ownerKey)!;assert.ok(owner);
@@ -275,4 +279,31 @@ test('actual MCP and later credential histories paint one square service key wit
     }
   }
   assert.equal(checked,6);
+});
+
+test('predictions distinguish an expired token from a missing token and a read-only grant', async () => {
+  const project = await loadProject(Refusals, import.meta.dirname);
+  assert.equal(project.scenarios.length, 1);
+  const { steps } = project.scenarios[0]!.trace;
+  assert.equal(steps.find(s => s.step === 'turned-back')!.meta.predict?.answer, 'Refresh');
+  const trial = steps.find(s => s.step === 'slip')!.meta.predict!;
+  assert.match(trial.prompt!, /without an access token/);
+  assert.equal(trial.answer, 'orders:write');
+  assert.match(steps.find(s => s.step === 'scope')!.meta.caption!, /401.*orders:write.*no error code.*invalid_token.*read-only.*orders:write.*403 insufficient_scope/);
+});
+
+test('saved stops preserve the cart through the repaired seal and lose it at the ended Session', async () => {
+  const { scenarios } = await loadProject(Refusals, import.meta.dirname);
+  const { steps } = scenarios[0]!.trace;
+  assert.deepEqual(steps.map(({ step, after }) => [step, after.last?.fix, after.cart, after.mcpKey]), [
+    ['turned-back', null, true, false], ['slip', 'refresh', true, false], ['scope', 'sign-in', true, false],
+    ['expired-delegation', null, true, false], ['seal', 'fix', true, false], ['why-400', 'fix', true, false], ['ended', 'new-session', false, false],
+    ['version', 'reread', false, false], ['one-door', 'refresh', false, true], ['pace', 'wait', false, true],
+  ]);
+  const pending = steps.find(s => s.step === 'expired-delegation')!;
+  assert.equal(pending.meta.predict?.answer, 'Delegation and seal');
+  assert.equal(pending.after.last?.reply.error, 'invalid_session');
+  const example = steps.find(s => s.step === 'why-400')!;
+  assert.deepEqual(example.after, example.before);
+  assert.equal(example.shown?.whatIf, true);
 });

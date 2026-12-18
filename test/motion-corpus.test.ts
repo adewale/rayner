@@ -11,13 +11,13 @@
 // needs its own current finding or explicitly named native construction owner.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { CORPUS } from './fixtures/motion-corpus/corpus.ts';
-import { FROZEN_POPPY, applyEdits } from '../tools/repo/motion-corpus-lib.ts';
+import { FROZEN_POPPY, POPPY_FOLDERS, applyEdits, buildVariantWithEdits } from '../tools/repo/motion-corpus-lib.ts';
 import { recall, runCorpus } from '../tools/repo/motion-corpus.ts';
 import { ROOT } from '../tools/lib/roots.ts';
 import { analyzeKeyedMotion } from '../src/keyed-motion.ts';
@@ -159,6 +159,36 @@ test('every corpus entry applies to the frozen Poppy scenes, and names its event
   }
   assert.equal(new Set(CORPUS.map((e) => e.id)).size, CORPUS.length, 'corpus ids are unique');
   for (const id of [...CAUGHT, ...SAMPLE.keys()]) assert.ok(CORPUS.some((e) => e.id === id), `${id} is a corpus entry`);
+});
+
+test('an audit receipt replays the exact live poll edit and refuses missing or competing anchors', async () => {
+  const entry = CORPUS.find(e => e.id === 'sign-in-poll-over-card')!;
+  const original = entry.edits[0]!;
+  const root = await mkdtemp(join(tmpdir(), 'rayner-live-edit-'));
+  try {
+    const source = join(root, 'scenes/explainers');
+    for (const folder of POPPY_FOLDERS) await mkdir(join(source, folder), { recursive: true });
+    const path = join(source, original.file);
+    const live = await readFile(join(ROOT, 'scenes/explainers', original.file), 'utf8');
+    const build = async (text: string, edits = entry.edits) => {
+      await writeFile(path, text);
+      return buildVariantWithEdits({ ...entry, id: 'proof-copy', edits: structuredClone(edits) }, root);
+    };
+    const { file, edits } = await build(live);
+    assert.equal(edits.length, 1);
+    const applied = edits[0]!;
+    assert.equal(applied.file, original.file);
+    assert.equal(applied.replace, 'const poll = (p: Pt) => toDesk(p);');
+    assert.equal(live.split(applied.find).length, 2);
+    assert.equal(await readFile(file, 'utf8'), live.replace(applied.find, applied.replace));
+    assert.deepEqual((await build(live, edits)).edits, edits, 'a receipt can be replayed unchanged');
+    assert.deepEqual((await build(original.find)).edits, entry.edits, 'an older source uses the original anchor');
+    await assert.rejects(build(live, [{ ...original, replace: 'different edit' }]), /found 0 times/);
+    await assert.rejects(build('no poll'), /found 0 times/);
+    for (const anchor of [original.find, applied.find])
+      await assert.rejects(build(anchor + anchor), /found 2 times/);
+    await assert.rejects(build(original.find + applied.find), /both historical and current anchors/);
+  } finally { await rm(root, { recursive: true, force: true }); }
 });
 
 test('a sample of the corpus: geometry, occlusion and authored context are caught', async () => {

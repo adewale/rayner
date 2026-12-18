@@ -55,7 +55,6 @@ export interface Words {
   beside: (text: string, part: string) => string;
   newInStep: string;
   /** A sub-list that would repeat the previous step's. */
-  restAsBefore: string;
   /** A range: "from 0 to 500". */
   span: (from: string, to: string) => string;
   /** The axis the values are plotted against. */
@@ -148,7 +147,6 @@ const EN: Words = {
   newInStep: 'new in this step',
   yes: 'yes',
   no: 'no',
-  restAsBefore: 'the rest as in the previous step',
   span: (from, to) => `from ${from} to ${to}`,
   by: (axis) => `by ${axis}`,
   series: (k) => (k ? `Line ${k}` : 'Line'),
@@ -190,7 +188,7 @@ const NUMERALS: Readonly<Record<string, { decimal: string; group: string }>> = {
  * here): its digits grouped by three, with at most `fractionDigits` decimals, rounded half away
  * from zero on the number's shortest decimal form, and trailing zeros dropped. 1234.567 is
  * "1,234.57" in English and "1 234,57" in French with two decimals. The repository writes it
- * rather than `Intl`, whose separators differ between Node and browsers, so a transcript and its
+ * rather than `Intl`, whose separators differ between Node and browsers, so the CLI and the
  * page agree; a value that rounds to zero is "0", never "-0".
  */
 export function writeNumber(n: number, lang = 'en', fractionDigits = 20): string {
@@ -274,7 +272,6 @@ const FR: Partial<Words> = {
   newInStep: 'nouveau à cette étape',
   yes: 'oui',
   no: 'non',
-  restAsBefore: 'le reste comme à l’étape précédente',
   span: (from, to) => `${de(from)} ${a(to)}`,
   by: (axis) => `selon ${axis}`,
   series: (k) => (k ? `Courbe ${k}` : 'Courbe'),

@@ -1,8 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Scene, Text } from '../src/index.ts';
-import { stage } from '../explain/index.ts';
-import { traceScene, describeExplainer } from '../explain/testing.ts';
+import { stage, traceScene, describeExplainer } from '../explain/testing.ts';
 import { playerTrace } from '../app/embed-trace.ts';
 
 class Channels extends Scene {
@@ -12,12 +11,12 @@ class Channels extends Scene {
     const s = stage(this, { heading: false });
     this.addJson(() => ({ doubled: this.state.tokens * 2 }));
     this.record('setup', { tokens: this.state.tokens });
-    await s.steps([{ id: 'specimen', title: 'A local example', line: 'Zero tokens.', caption: 'A local example.',
-      state: { tokens: 0 }, draw: st => new Text(String(st.tokens)) }]);
+    await s.present([{ id: 'specimen', title: 'A local example', line: 'Zero tokens.', caption: 'A local example.',
+      example: { tokens: 0 }, draw: st => new Text(String(st.tokens)) }]);
     this.record('checkpoint', { tokens: this.state.tokens });
     await this.step('model', { title: 'One more token', caption: 'The persistent model gains a token.' });
     this.state.tokens++;
-    await s.enter(new Text(String(this.state.tokens)).moveTo([0, -1]));
+    await s.present({ add: new Text(String(this.state.tokens)).moveTo([0, -1]) });
   }
 }
 

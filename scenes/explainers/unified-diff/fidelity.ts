@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import type { Trace } from '../../../explain/testing.ts';
 import { assertStepState, assertSteps } from '../../../explain/testing.ts';
-import { AFTER, BEFORE, COPIES, HUNK, LOOKALIKE, NAME, apply, header, oldSide, report, sectionAt } from './model.ts';
+import { ORIGINAL as BEFORE, AFTER, EXPECTED_HUNK as HUNK } from './fixtures/files.ts';
+import { COPIES, LOOKALIKE, NAME, apply, header, oldSide, report, sectionAt } from './model.ts';
 import type { CopyId } from './model.ts';
 
 /** Every file, place and message a step shows is the model's, in both copies; the model's own test runs Git on each. */
@@ -9,8 +10,16 @@ export function check(trace: Trace, values: Record<string, string>): void {
   const copy = [...COPIES[values.copy as CopyId]], head = header(HUNK);
   const made = apply(BEFORE, [HUNK]), yours = apply(copy, [HUNK]), wrong = apply(LOOKALIKE, [HUNK]);
   assert.ok(made.ok && wrong.ok);
-  assertSteps(trace, ['patch', 'header', 'apply', 'yours', 'search', 'result', 'wrong']);
-  for (const step of trace.steps) assertStepState(trace, step.step, { header: head });
+  assertSteps(trace, ['patch', 'header', 'apply', 'yours', 'search', 'result', 'wrong', 'guard']);
+  // The animation must retain the full context hunk at the actual placement.
+  const diffs = trace.steps.flatMap(s => (s.evidence ?? []).filter(e => e.kind === 'diff').map(e => [s.step, e.hunks]));
+  assert.deepEqual(diffs, values.copy === 'moved'
+    ? [['apply', [HUNK]], ['result', [{ ...HUNK, oldStart: 4, newStart: 4 }]]]
+    : [['apply', [HUNK]]]);
+  for (const step of trace.steps.filter(s => ['yours', 'search'].includes(s.step))) {
+    for (const key of ['applied', 'report', 'result']) assert.ok(!Object.hasOwn(step.after, key), `${step.step} reveals ${key} early`);
+  }
+  for (const step of trace.steps.filter(s => s.step !== 'interior')) assertStepState(trace, step.step, { header: step.step === 'guard' ? '@@ -1,6 +1,7 @@' : head });
   // The author's file, and the patch applied to it where its header says.
   for (const step of ['patch', 'header']) assertStepState(trace, step, { file: BEFORE });
   assertStepState(trace, 'apply', { file: BEFORE, tried: [2], at: 2, offset: 0, applied: true, result: AFTER, report: report(made, NAME) });
@@ -35,5 +44,11 @@ export function check(trace: Trace, values: Record<string, string>): void {
     assert.equal(meta('result').line, 'git apply: “error: patch failed: app.ini:2”');
     assert.match(String(meta('search').caption), /The frame returns to line 2, the line Git will name/);
   }
-  assert.match(String(meta('wrong').caption), /at line 2 and Git applies it without a word: to \[admin\], though the author changed \[web\]/);
+  assert.match(String(meta('result').predict?.prompt), /The author edited \[web\]/);
+  assert.equal(meta('result').predict?.answer, sectionAt(LOOKALIKE, wrong.placements[0]!.at));
+  assert.match(String(meta('wrong').caption), /\[admin\] already matches at line 2, so Git stops looking\. \[web\] still has two workers/);
+  assert.equal(meta('wrong').predict?.answer, 'Neither');
+  assertStepState(trace, 'guard', { file: LOOKALIKE, expected: BEFORE, tried: [1], applied: false });
+  assert.match(String(meta('guard').caption), /three lines of context this hunk would include \[web\] itself and Git would refuse it here/);
+  assert.equal(meta('wrong').title, 'A patch can apply cleanly in the wrong place');
 }

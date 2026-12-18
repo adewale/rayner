@@ -2,11 +2,30 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { loadProject } from '../../../explain/testing.ts';
 import FontMetrics from './scene.ts';
+import { Line, Text } from '../../../src/index.ts';
 import type { RulersState } from './picture.ts';
 
-test('font metrics: every Garamond glyph in the phrase advances less than a JetBrains Mono cell', async () => {
+test('font metrics: every Garamond glyph in the phrase advances less than a JetBrains Mono cell and the heavy line connects the two ends of Ink', async () => {
   // Its lettering is replayed from the scene.lettering.json beside it, as the page draws it.
-  const project = await loadProject(FontMetrics, import.meta.dirname);
+  let rulers = 0;
+  const project = await loadProject(FontMetrics, import.meta.dirname, {
+    atRest(scene, step, values) {
+      if (step.name === 'diagram' && values.widths === 'natural') {
+        const words = scene.familyMembers().filter(m => m instanceof Text).map(m => m.text);
+        assert.equal(words.filter(w => w === 'stretched ×1.000').length, 2);
+        assert.ok(words.includes('Inter ×1.135') && words.includes('Inter ×1.399'), words.join(', '));
+      }
+      if (step.name !== 'rulers') return;
+      const links = scene.familyMembers().filter(m => m instanceof Line && m.height() > 1 && m.width() > 0.05);
+      assert.equal(links.length, 12);
+      const heavy = links.filter(m => (m.style.strokeWidth ?? 0) > 0.04);
+      assert.equal(heavy.length, 1);
+      // Three Mono cells less Ink's source-font advance in Garamond at the displayed size.
+      assert.ok(Math.abs(heavy[0]!.width() - (3 * 0.54 - 1.337 * 0.9)) < 1e-4);
+      rulers++;
+    },
+  });
+  assert.equal(rulers, 2);
   for (const { trace } of project.scenarios) {
     const step = trace.steps.find((s) => s.step === 'rulers')!;
     const { measured, drawn } = step.state!.rulers as RulersState['rulers'];

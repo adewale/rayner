@@ -1,12 +1,12 @@
-import { AnimationGroup, Scene } from '../../../src/index.ts';
+import { AnimationGroup } from '../../../src/index.ts';
 import type { Vec } from '../../../src/index.ts';
-import { answerOf, isRefusal, settingsOf, stage, Machine, view } from '../../../explain/index.ts';
-import type { ExplainerMeta, Setting, Transition } from '../../../explain/index.ts';
-import { beats, flight } from '../lib/poppy-kit.ts';
+import { setting, explain } from '../../../explain/index.ts';
+import type { Choreography, Transition } from '../../../explain/drawing.ts';
+import { POPPY_STAGE, beats, flight, storyStates } from '../lib/poppy-kit.ts';
 import type { Beat } from '../lib/poppy-kit.ts';
-import { OTHER_USER, STORY, TAMPERS, next, start } from './model.ts';
-import type { SealWorld, Tamper, Verdict } from './model.ts';
-import { ALL_SHOWN, PALETTE, SOURCE, TICKET_PORT, drawWorld, punchOrder, sayWorld, sourceOf } from './picture.ts';
+import { OTHER_USER, STEPS, TAMPERS, TIME, WINDOW, attempt as requestAt, clock, next, receive, renewedExchange, start } from './model.ts';
+import type { SealWorld, Tamper } from './model.ts';
+import { ALL_SHOWN, SOURCE, TICKET_PORT, drawWorld, punchOrder, sayWorld, sourceOf } from './picture.ts';
 import type { Shown } from './picture.ts';
 
 // What is inside the seal: the chain of vouching behind a Session header, and the claims inside
@@ -18,8 +18,8 @@ import type { Shown } from './picture.ts';
 // punches it check by check, in the order 5.2 and 5.3 give: down the chain, then down the claims,
 // until one check breaks. The answer appears only after the punching. Each tamper is an authored
 // transition, so the reader's own presses move as the story's do.
-export default class Sessions extends Scene {
-  static meta = {
+export default explain({
+  meta: {
     watch: [{source:'model',key:'sent',label:'Request sent'}, {source:'shown',key:'links',label:'Links on the ticket'}] as const,
     sources: [
       'https://personalagentprotocol.org/docs/1.0/spec',
@@ -27,37 +27,22 @@ export default class Sessions extends Scene {
       'https://www.rfc-editor.org/rfc/rfc7800',
     ],
     claims: [
-      { says: 'never touches a request', test: 'model.test.ts: a header signed directly by a published key' },
+      { says: 'Even your agent would fail if it signed with its long-term key and skipped the delegation', test: 'model.test.ts: a header signed directly by a published key' },
       { says: 'every User ID its own delegated key', test: 'model.test.ts: one delegated key per User ID' },
     ],
-  } satisfies ExplainerMeta;
-  static settings = [
-    {
-      id: 'company',
-      label: 'The Company remembers',
-      default: 'remembers',
-      options: [
-        { value: 'remembers', label: 'jtis and keys (optional)' },
-        { value: 'required', label: 'nothing optional' },
-      ],
-    },
-  ] as const satisfies readonly Setting[];
-  override state: SealWorld = start(settingsOf(this, Sessions).company);
-  override shown: Shown = { links: 0 };
+  },
+  settings: [
+    setting('company', 'The Company remembers', [
+      ['remembers', 'jtis and keys (optional)'],
+      ['required', 'nothing optional'],
+    ]),
+  ],
+  ...POPPY_STAGE,
+  model: (options): SealWorld => start(options.company),
+  shown: { links: 0 } as Shown,
+  narrative(say) {
+    const { policy } = this.state, remembers = policy === 'remembers';
 
-  override async construct() {
-    const policy = settingsOf(this, Sessions).company, remembers = policy === 'remembers';
-    // The world after each tamper of the story, from the model, so the words say what it computed.
-    const after = STORY.reduce<SealWorld[]>((worlds, t) => {
-      const world = next(worlds.at(-1)!, t);
-      if (isRefusal(world)) throw new Error(`the story's ${t} is refused: ${world.reason}`);
-      return [...worlds, world];
-    }, [start(policy)]);
-    const verdict = (t: Tamper): Verdict => after[STORY.indexOf(t) + 1]!.last!.verdict;
-    const sent = verdict('send'), url = verdict('url'), replay = verdict('replay'), leaked = verdict('other-user');
-
-    const s = stage(this, { palette: { ...PALETTE }, heading: false });
-    const world = view(this, (w, shown, drawing) => drawWorld(w, shown, drawing), { drawing: s.drawing, place: false });
     // The wax meets the stamp's foot. The rest of the stamp is a protected graphic:
     // a sheet may rise from below or come level from the side, never through its body.
     this.addInvariant('the ticket enters below the stamp body', (scene) => {
@@ -76,8 +61,9 @@ export default class Sessions extends Scene {
      * when it arrived, and the Company punches it check by check, in the draft's order; the answer
      * shows only after the last punch.
      */
-    const check = (t: Transition<SealWorld, Tamper>) => {
-      const c = t.choreograph(world), from = SOURCE[sourceOf(t.event)];
+    type Change = Pick<Transition<SealWorld, Tamper>, 'before' | 'event' | 'after'>;
+    const check = (c: Choreography, t: Change) => {
+      const from = SOURCE[sourceOf(t.event)];
       /** A part's trip from where another part rests, the other leaving as the trip begins, so the thing is never in two places. */
       const trip = (k: string, fromKey: string, also: string[] = []): Beat[] => {
         const [appear, ...rest] = flight(c, k, [c.from(fromKey).center() as Vec], { appear: 0.25, move: 0.35, leave: 0.2 })();
@@ -106,143 +92,172 @@ export default class Sessions extends Scene {
         return [...moved, ...arrived, ...(punches.length ? [new AnimationGroup(punches, { lagRatio: 0.3 })] : [])];
       }, { fresh: ['verdict:', 'ticket', 'hole', 'tear', 'link'], lead: ['chain:'] });
     };
-    const machine = new Machine<SealWorld, Tamper>(this, {
-      start: start(policy),
+
+    const controls = {
+      draw: drawWorld, describe: sayWorld, live: false,
+
       events: TAMPERS,
       labels: {
         send: 'Send the exchange', replay: 'Copy it 10 s later', url: 'Copy it to another URL', aud: 'Replay from shoes.example',
         thief: 'Thief seals the token', published: 'Seal with the published key', expired: 'Leaked key at 07:00', 'other-user': 'Leaked key for another User',
       },
       next,
-      views: [world],
-      motion: ({event, before}) => {
-        if (this.shown.links < 3) return [];
+      motion: ({event, before}: Change, shown: Readonly<object>) => {
+        if (!('links' in shown) || shown.links !== 3) return [];
         if (event !== 'published' && before.last?.tamper === 'published') return [
-          {view: world, during: 'chain:ring:flight', absent: ['chain:ring:on-wax']},
-          {view: world, during: 'ticket:flight', present: ['chain:ring', 'chain:stamp', 'chain:cert']},
+          {during: 'chain:ring:flight', absent: ['chain:ring:on-wax']},
+          {during: 'ticket:flight', present: ['chain:ring', 'chain:stamp', 'chain:cert']},
         ];
         if (event !== 'published') return [];
         if (before.last?.tamper === 'published') return [
-          {view: world, during: 'ticket:flight', present: ['chain:ring:on-wax']},
+          {during: 'ticket:flight', present: ['chain:ring:on-wax']},
         ];
         return [
-          {view: world, during: 'chain:ring:on-wax:flight', absent: ['chain:ring']},
-          {view: world, during: 'ticket:flight', present: ['chain:ring:on-wax'], absent: ['chain:ring']},
+          {during: 'chain:ring:on-wax:flight', absent: ['chain:ring']},
+          {during: 'ticket:flight', present: ['chain:ring:on-wax'], absent: ['chain:ring']},
         ];
       },
       // Each transition's own length, so the machine plays it at its authored pace: the words and the old
       // ticket go (0.25 s), the ticket travels (0.9 s), the validator stamps it (0.2 s), eleven punches
       // (1.0 s), then the answer (0.45 s); the published key's trip to or from the wax adds its own time.
-      runTime: ({ before, after }) => {
+      runTime: ({ before, after }: Change) => {
         const toWax = after.last?.tamper === 'published' && before.last?.tamper !== 'published';
         const fromWax = before.last?.tamper === 'published' && after.last?.tamper !== 'published';
         return 2.85 + (toWax || fromWax ? 1.05 : 0);
       },
-      transition: Object.fromEntries(TAMPERS.map((t) => [t, check])),
-    });
+      transition: check,
+    };
 
-    await this.step('stranger', {
-      title: 'A seal from a stranger',
-      line: 'Predict: why should the shop believe this seal?',
+    const after = storyStates(this.state, STEPS.flat(), next);
+    const sentAt = clock(TIME.signed), expiresAt = clock(TIME.expires).slice(0, 5);
+    const originalAt = clock(requestAt('send').now), lateAt = clock(requestAt('late').now);
+    const age = requestAt('late').now - TIME.signed;
+    say('stranger', {
+      draw: drawWorld, describe: sayWorld,
+      title: 'One signed request, two clocks',
+      line: `Signed at ${sentAt}. The delegation lasts until ${expiresAt}.`,
       caption:
-        'Your agent sends example.com the jacket exchange, sealed as in chapter 1. The shop has never met this agent and shares no secret with it. Still it must learn which agent sent this and which User it is for, without learning who that User is. Each line on the ticket is a claim the seal makes. What would make a copy of this seal useless to anyone else?',
+        `You asked for one jacket exchange. At ${sentAt} your agent signs the request. Two minutes later the shop receives an exact copy. The signature on the copy is just as good as the original. What could stop the shop from acting twice?\n\nIn the 13 November 2026 draft of Poppy, the Personal Agent Protocol, each request carries a signed record of the visit, called a Session header. There’s more to checking that seal than checking the signature.`,
     });
-    await s.enter(world, { describe: () => sayWorld(this.state, this.shown) });
 
-    await this.step('address', {
+    const attempt = (tamper: Tamper) => after.find(w => w.last?.tamper === tamper)!;
+    const sent = attempt('send').last!.verdict, url = attempt('url').last!.verdict;
+    const replay = attempt('replay').last!.verdict, leaked = attempt('other-user').last!.verdict;
+    const expired = attempt('expired');
+    // Each alternate history starts at the stranger's ticket. Its answer supplies the
+    // caption and its fresh ticket key keeps the two histories apart even on a seek.
+    const alternate = (tamper: 'other-user' | 'late') => {
+      const [events, take] = tamper === 'late'
+        ? [['send', tamper], 3] as const
+        : [[tamper, 'send'], 2] as const;
+      const history = storyStates(this.state, events, next).at(-1)!;
+      return {
+        verdict: history.last!.verdict,
+        state: history, shown: { ...ALL_SHOWN, take },
+      };
+    };
+
+    const late = alternate('late'), lateVerdict = late.verdict;
+    const lateResult = lateVerdict.failed === 'time'
+      ? `The shop rejects its signing time (iat) with ${lateVerdict.answer.status} even though the delegation lasts until ${expiresAt}.`
+      : lateVerdict.failed
+        ? `The shop returns ${lateVerdict.answer.status} because ${lateVerdict.answer.reason}.`
+        : `The shop accepts the copy with ${lateVerdict.answer.status}. It is inside the time window and this shop skips the request ID check.`;
+    const quickResult = replay.failed === 'replay'
+      ? 'the shop recognizes the request ID (jti) and refuses the copy.'
+      : replay.failed ? `the shop refuses the copy because ${replay.answer.reason}.`
+        : `the shop skips the jti check and answers ${replay.answer.status}.`;
+
+    say('address', {
+      shown: { links: 1 },
       title: 'The sender’s name is an address',
-      line: 'iss is a URL that returns the agent’s keys.',
+      kind: 'detail',
+      line: 'The iss URL leads to the agent’s public keys.',
       caption:
-        'Inside the seal, a claim called iss names the agent as a URL, https://agent.example/agent.json, and the shop fetches it. The document there must give that same URL as its client_id, and it lists the agent’s published keys on the same domain. Anyone can claim to be agent.example. Only agent.example decides which keys hang at that address.',
+        'The seal names its signer in a field called iss. It reads https://agent.example/agent.json. Anyone could write that address down.\n\nThe shop fetches the document, checks that its client_id matches the address and finds the public keys on the same domain. Anyone can check a signature with a public key. Creating it takes the matching private key.',
     });
-    this.shown = { links: 1 };
-    await world.sync();
 
-    await this.step('delegation', {
-      title: 'The published key never touches a request',
-      line: 'It signs a short pass; the pass’s key seals.',
-      caption: `${answerOf(this)}. The published key signs a delegation: a pass lasting at most 24 hours, this one until 06:00, naming a delegated key and nothing about you or the shop. That key presses a fresh seal for each request. So the key all shops trust records nowhere which shops you use. Two signatures and an address: three links.`,
+    say('delegation', {
+      shown: ALL_SHOWN,
+      title: 'Two signatures to check',
+      line: `The shop allows ${WINDOW} seconds for a signed request.`,
+      caption: `Your agent signs a pass, called a delegation, with its long-term key. The shop checks that pass, then checks the request against the temporary key the pass names.\n\n${this.answer}.\n\nThe pass expires at ${expiresAt}. The shop gives each request just ${WINDOW} seconds from signing.`,
     });
-    this.shown = ALL_SHOWN;
-    await world.sync();
 
-    await this.step('send', {
-      title: 'Punched in order',
+    say('send', { ...controls, send: [STEPS[0]],
+      title: 'The original arrives one second after signing',
       line: remembers ? `All ${sent.passed.length} checks hold, two of them optional.` : `All ${sent.passed.length} required checks hold.`,
-      caption: `The shop walks the chain from iss down to the seal, then the claims: typed as a Session JWT, addressed to this shop, for this method and URL, signed a second ago, covering the token it carries. ${
-        remembers ? 'Then two optional checks: a jti it has not seen, and a key that has signed for no other User.' : 'This shop skips the two optional checks, so the once and who rows stay unpunched.'
-      } ${sent.answer.status}. Some agents also sign for the network edge with Web Bot Auth; that replaces none of this.`,
+      caption: `Signed at ${sentAt} and received at ${originalAt}, the original request is within the ${WINDOW}-second window. Its delegation is valid and it carries permission to change the order. The exchange succeeds (${sent.answer.status}).\n\nWhat could stop a second exchange while the signature is still fresh? ${
+        remembers ? 'This shop also records the request ID (jti) and which User the signing key served.' : 'This shop skips two optional checks. It keeps no record of request IDs (jti) or which User a signing key served.'
+      }`,
     });
-    await this.play(machine.sendSequence(STORY.slice(0, 1)));
 
-    await this.step('moved', {
-      title: 'Copied to another address',
+    say('moved', { ...controls, send: STEPS[1],
+      title: 'Could the copy work somewhere else?',
+      kind: 'detail',
       line: 'Another URL, or another shop: refused.',
-      caption: `A thief copies the whole request, seal and token, to read the order instead: the seal says POST /exchanges, so ${url.answer.status} ${url.answer.error}. Next, shoes.example. Its own poppy.json named example.com’s cart URL, which nobody checks, so the agent signed for that URL with aud shoes.example. Replayed here, every signature is genuine, and aud refuses it. Look at who: you are usr_m4Tz9P there, under another key.`,
+      caption: `The agent signed both the HTTP method and the destination, POST /exchanges. Move that seal to the order lookup and the shop replies ${url.answer.status} ${url.answer.error}.\n\nNow suppose shoes.example advertises the real shop’s cart address as its own. The address matches, but the request still names shoes.example as its intended audience (aud). The shop rejects a request addressed to another company.`,
     });
-    await this.play(machine.sendSequence(STORY.slice(1, 3)));
 
-    await this.step('signer', {
-      title: 'The wrong hand on the seal',
-      line: 'Another agent’s seal, or the published key: refused.',
+    say('signer', { ...controls, send: STEPS[2],
+      title: 'What if someone signs again?',
+      line: 'What if the original request arrives again ten seconds after signing?',
+      predict: { options: ['Accepted', 'Refused'], answer: replay.answer.status === 200 ? 'Accepted' : 'Refused' },
       caption:
-        'A thief copies your access token and seals it with its own valid chain. The chain holds, as thief.example’s, but the token was issued to agent.example, so the token check refuses it. Then an agent seals with its published key directly. There is no delegation, so it is refused: a shop that took it would let the published key sign things that name you and a shop.',
+        'A thief copies the access token that grants permission to change the order. The thief can make a perfectly good signature with its own key, but the shop issued that token to your agent. Even your agent would fail if it signed with its long-term key and skipped the delegation.\n\nAn exact copy avoids both problems. It still has the right signature, the pass and the token. It also has the original request ID.',
     });
-    await this.play(machine.sendSequence(STORY.slice(3, 5)));
 
-    await this.step('clock', {
-      title: 'Copies go stale',
-      line: remembers ? 'The quick copy is refused by jti, an optional check.' : `Without the optional jti check, the quick copy gets ${replay.answer.status}.`,
-      caption: remembers
-        ? 'Ten seconds later an exact copy arrives. This shop remembers jtis, an optional check, so it refuses the copy; a shop that does not would answer 200 inside the 60-second window. Two minutes later, iat refuses a copy anywhere. At 07:00 a thief signs a fresh request with your leaked key, and the delegation that expired at 06:00 refuses it.'
-        : `Ten seconds later an exact copy arrives, and this shop answers ${replay.answer.status}: it skips the optional jti check, and inside the 60-second window an exact copy can repeat the same request. Two minutes later, iat refuses a copy anywhere. At 07:00 a thief signs a fresh request with your leaked key, and the delegation that expired at 06:00 refuses it.`,
+    const fresh = renewedExchange();
+    const checked = receive(fresh.request, fresh.now, policy, expired.memory);
+    say('copies', { ...controls, send: [STEPS[3][0]],
+      title: 'Ten seconds later',
+      line: `Ten seconds later this shop answers ${replay.answer.status}. What changes at two minutes?`,
+      caption: `After ten seconds ${quickResult} ${remembers ? "A shop that skipped this optional check would accept the same copy with 200." : "A shop that kept a record of the first ID would refuse the repeat, even with a fresh timestamp."}\n\nThat leaves a different worry. What if someone steals the temporary signing key itself and can put a fresh time and a new ID on a request of their own?`,
     });
-    await this.play(machine.sendSequence(STORY.slice(5, 7)));
 
-    await this.step('one-user', {
-      title: 'One key, one User',
-      line: 'Now tamper yourself: each refusal names its check.',
-      caption: remembers
-        ? 'The agent gives every User ID its own delegated key, so a leaked key exposes one User at one shop. A thief signs with your key for another User; this shop remembers, an optional check, that the key signed for usr_Q7c1vK, and refuses. Press the tampers and predict each check. The details show the leaked key used first, and an exact copy arriving too late.'
-        : `The agent gives every User ID its own delegated key, so a leaked key exposes one User at one shop. A thief signs with your key for another User. This shop skips the optional check, so it accepts the header as that User, signed out: ${leaked.answer.status}, naming ${leaked.answer.needs}. No account opens. Press the tampers and predict each check. The detail compares an exact copy's signing and arrival times.`,
+    say('clock', { ...controls, send: [STEPS[3][1]],
+      title: 'A fresh request with an expired delegation',
+      line: `The key expired at 06:00. A new timestamp still gets ${expired.last!.verdict.answer.status}.`,
+      caption: `At 07:00 a thief signs a fresh request with the leaked temporary key. The pictured request gets ${expired.last!.verdict.answer.status} because the delegation ended at 06:00. Must the Session ID change? Assume the Session is still open. Imagine a different request signed with newly delegated key ${fresh.request.session.signedBy}, keeping ID ${fresh.request.session.sid}. The header ${checked.failed ? "fails" : "passes"}. Without a token the exchange gets ${checked.answer.status}.\n\nA fresh signature can identify the agent on the same visit. Account permission is a separate question.`,
     });
-    await this.play(machine.sendSequence(STORY.slice(7, 8)));
+
+    say('one-user', { ...controls, send: [STEPS[4]], live: true,
+      title: 'Before the pass expires',
+      line: 'The thief chose a new request ID. Does the shop remember the User?',
+      predict: {
+        prompt: `Back to the original request. At ${lateAt}, which check stops an exact copy first?`,
+        options: ['Key expiry', 'Request age', 'Neither'],
+        answer: lateVerdict.failed === 'time' ? 'Request age' : lateVerdict.failed === 'delegation' ? 'Key expiry' : 'Neither',
+      },
+      caption: remembers
+        ? `Go back to when the leaked key still worked. The agent gives every User ID its own delegated key. A thief uses yours to sign for a different User. The request ID is new, so a list of past requests wouldn’t help.\n\nThis shop also recorded the first User ID it saw with this key, usr_Q7c1vK. The change gives the thief away (${leaked.answer.status}).`
+        : `Go back to when the leaked key still worked. The agent gives every User ID its own delegated key. A thief uses yours to sign for a different User. The pass names the key and says nothing about the User.\n\nThis shop kept no record of the previous User, so the header passes. The thief still lacks account permission. The exchange gets ${leaked.answer.status}, asking for ${leaked.answer.needs}.`,
+    });
 
     // A detail, where the shop remembers: the other history, in which the leaked key is used before
     // the agent sends. The picture is the model's state after those two tampers, from the start.
     if (remembers) {
-      const first = ['other-user', 'send'].reduce<SealWorld>((w, t) => {
-        const n = next(w, t as Tamper);
-        if (isRefusal(n)) throw new Error(`the detail's ${t} is refused: ${n.reason}`);
-        return n;
-      }, start(policy));
-      await this.step('first-use', {
-        title: 'If the leaked key comes first',
+      const first = alternate('other-user');
+      say('first-use', {
+        state: first.state, shown: first.shown,
+        title: 'What if the thief signs first?',
         line: 'The shop refuses your own request.',
         kind: 'detail',
-        caption: `Suppose the thief uses your leaked key for another User before your agent sends the exchange. This shop accepts that header as the other User, signed out, and notes, an optional check, that the key signed for ${OTHER_USER}. Then your agent's genuine exchange arrives under the same key and is refused: ${first.last!.verdict.answer.reason}. The shop cannot tell which use came first.`,
+        caption: `The shop records ${OTHER_USER} against the key. When your agent’s genuine exchange arrives, the shop refuses it because ${first.verdict.answer.reason}. The record can reveal a change of User. It can’t tell the shop which signer was legitimate.`,
       });
-      this.state = first;
-      this.shown = { links: 3, take: 2 };
-      await world.sync();
     }
 
     // The minute-old limit is independent of optional replay memory and the
     // delegation's lifetime. Keep the eight tamper controls, and show this other
-    // history as a separately keyed detail, as with the leaked key used first.
-    const late = ['send', 'late'].reduce<SealWorld>((w, event) => {
-      const n = next(w, event as Tamper);
-      if (isRefusal(n)) throw new Error(`the late-copy detail's ${event} is refused: ${n.reason}`);
-      return n;
-    }, start(policy));
-    await this.step('late-copy', {
-      title: 'An exact copy, two minutes later',
-      line: 'Compare when it was signed with when it arrived.',
-      kind: 'detail',
-      caption: `The same sealed exchange arrives two minutes after it was signed. The delegation still lasts until 06:00, and every signature holds, but the when row tears at iat: ${late.last!.verdict.answer.reason}. Both kinds of Company refuse it with ${late.last!.verdict.answer.status} ${late.last!.verdict.answer.error}, before the optional jti check. A fresh delegation alone would not make this old header fresh.`,
+    // history on a separately keyed ticket at the end of the main reading.
+    say('late-copy', {
+      state: late.state, shown: late.shown,
+      title: 'Two minutes later, both shops reject the copy',
+      line: lateVerdict.failed === 'time' ? 'The delegation is valid. The request is too old.' : lateResult,
+      caption: `Return to the original exchange. The copy arrives at ${lateAt}. The request is ${age} seconds old. ${lateResult} After just ten seconds ${quickResult}` +
+        (lateVerdict.failed === 'time'
+          ? `\n\nBoth shops check age before checking the ID. With ID checks off, a copy at 60 seconds passes and one at 61 fails. Remembering IDs closes the gap while a copy is still fresh.`
+          : ' Change the memory setting and compare the two replies.'),
     });
-    this.state = late;
-    this.shown = { links: 3, take: 3 };
-    await world.sync();
-  }
-}
+  },
+});

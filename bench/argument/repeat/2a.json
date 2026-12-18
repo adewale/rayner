@@ -1,0 +1,102 @@
+[
+  {
+    "id": "how-rayner-works",
+    "pick": "A",
+    "reason": "Subtracting each rectangle’s dimensions from the frame proves that both remaining patches must be squares."
+  },
+  {
+    "id": "cache-policies",
+    "pick": "C",
+    "reason": "Starting from the same eviction, it traces why a scan and an alternating pair each force one policy to keep losing the next key."
+  },
+  {
+    "id": "fork",
+    "pick": "B",
+    "reason": "The half-token counterexample shows exactly when expanding the built menu forces a caption to change."
+  },
+  {
+    "id": "gtfs",
+    "pick": "B",
+    "reason": "Restoring the Monday exception’s seven trips while the four weekend trips stay off shows how to count each service independently."
+  },
+  {
+    "id": "latest-search",
+    "pick": "C",
+    "reason": "Reversing the replies shows why starting B immediately disqualifies A even when B has yet to finish."
+  },
+  {
+    "id": "pen-and-pencil",
+    "pick": "C",
+    "reason": "Subtracting the maximum inward stroke from the available margin gives a reusable test for whether a new label fits."
+  },
+  {
+    "id": "poppy-coverage",
+    "pick": "B",
+    "reason": "Holding the hostile guide fixed while removing write access isolates why a matching digest cannot authorize an exchange."
+  },
+  {
+    "id": "quotient-familial",
+    "pick": "A",
+    "reason": "Working out both per-share bills shows exactly how the extra half-share moves the last €685 per original share out of the 30% bracket."
+  },
+  {
+    "id": "string-length",
+    "pick": "B",
+    "reason": "The incomplete Hindi cluster explains why even a valid UTF-8 prefix can fail and how to budget bytes one whole cluster at a time."
+  },
+  {
+    "id": "wcag-map",
+    "pick": "C",
+    "reason": "Changing focus visibility and the title separately shows how one checkout can fail different targets under the same version."
+  },
+  {
+    "id": "2password",
+    "pick": "B",
+    "reason": "The editable server example shows why fixing the launch command still leaves the key accessible to an agent that can alter the program."
+  },
+  {
+    "id": "cert-renewal",
+    "pick": "C",
+    "reason": "The checks at hours 72 and 84 show how to turn a renewal threshold into an actual attempt time."
+  },
+  {
+    "id": "galton-board",
+    "pick": "C",
+    "reason": "Swapping turns preserves the bin while changing any one of six left turns produces six distinct routes to its neighbor."
+  },
+  {
+    "id": "henge",
+    "pick": "C",
+    "reason": "Comparing the street bearing with the June limit explains why a different street can have two alignments or none."
+  },
+  {
+    "id": "layout-direction",
+    "pick": "C",
+    "reason": "The End card crosses the stage while its explicit LTR setting keeps the field name on the left."
+  },
+  {
+    "id": "periodic-groups",
+    "pick": "C",
+    "reason": "Keeping the p columns aligned forces a ten-column gap that places row three’s seventh element in column seventeen."
+  },
+  {
+    "id": "poppy-discovery",
+    "pick": "B",
+    "reason": "The upload and false issuer claim each pass other checks, isolating why both the reserved path and reciprocal listing matter."
+  },
+  {
+    "id": "ring-buffer",
+    "pick": "C",
+    "reason": "Computing the next write from head and count explains why E takes A’s old slot while B stays first."
+  },
+  {
+    "id": "tailwind-gamut",
+    "pick": "A",
+    "reason": "Comparing lime and cyan against their own limits explains how the lower chroma can exceed its gamut by a larger percentage."
+  },
+  {
+    "id": "door",
+    "pick": "B",
+    "reason": "Trying the same push before and after unlocking isolates how state determines acceptance and how refusal leaves state unchanged."
+  }
+]

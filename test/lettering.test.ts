@@ -13,7 +13,7 @@ import { buildExplainer } from '../tools/lib/explain-build.ts';
 import { checkProject } from '../tools/lib/explain-check.ts';
 import { SCRIPTS, letteringRequest, pageFaces, useProjectLettering } from '../tools/lib/explain-lettering.ts';
 import type { LetteringFace } from '../tools/lib/explain-lettering.ts';
-import { EXPLAINERS } from '../scenes/explainers/catalog.ts';
+import { TEST_SCENES } from './lib/scene-inventory.ts';
 import { shaperFor } from '../src/index.ts';
 import { renderFrame } from '../src/timeline.ts';
 import { SnapshotSink } from '../src/svg.ts';
@@ -36,8 +36,8 @@ const embedded = { sans: shaperFor('sans'), mono: shaperFor('mono') };
 const built = (project: Project, name: string) => buildExplainer(project, join(folder, name + '.html'));
 
 // Catalog policy is metadata; actual page/receipt assertions run in demos:build.
-test('the catalog’s lettering requests are the three it names, each for what its subject needs, and no other explainer asks for any', async () => {
-  for (const { id } of EXPLAINERS) {
+test('only the three lessons that need lettering request it across the catalog and test fixtures', async () => {
+  for (const { id } of TEST_SCENES) {
     const { Scene } = await loadScene(join(ROOT, 'scenes/explainers', id));
     if (id === 'font-metrics') {
       assert.equal(Scene.meta?.lettering?.faces?.sans, 'eb-garamond');
@@ -142,7 +142,7 @@ test('a loadProject with no lettering takes its turn too: overlapping a lettered
 
 // Fail closed: a script nobody asked for fails every command, as it did before lettering existed.
 const scene = (meta: string, text: string) =>
-  `import{Scene,Text,FadeIn}from'rayner';import{stage}from'rayner/explain';export default class L extends Scene{static meta={${meta}};async construct(){stage(this);await this.step('one',{title:'One'});await this.play(new FadeIn(new Text(${JSON.stringify(text)})));}}`;
+  `import{Scene,Text,FadeIn}from'rayner';import{stage}from'rayner/testing';export default class L extends Scene{static meta={${meta}};async construct(){stage(this);await this.step('one',{title:'One'});await this.play(new FadeIn(new Text(${JSON.stringify(text)})));}}`;
 async function collectSource(name: string, source: string) {
   const file = join(folder, name + '.ts');
   await writeFile(file, source);

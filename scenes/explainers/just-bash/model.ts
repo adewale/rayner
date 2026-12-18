@@ -1,5 +1,5 @@
-import { refuse } from '../../../explain/index.ts';
-import type { Refusal } from '../../../explain/index.ts';
+import { refuse } from '../../../explain/model.ts';
+import type { Refusal } from '../../../explain/model.ts';
 /**
  * The just-bash explainer's script as a machine: the caller runs its command lines through `exec` (below),
  * keeps the shell each write returns, and reads what cat prints on the newest shell or on the shell it started with.
@@ -46,19 +46,9 @@ export const PIPELINE = [
 ] as const;
 export const FILE = 'shout.txt';
 
-/**
- * The script's command lines: the pipeline with its redirect, run on the newest shell, whose returned shell the caller
- * keeps; cat shout.txt on the newest shell; cat shout.txt on s0, the shell the caller started with; and ls.
- */
-export type BashEvent = 'RUN_PIPELINE' | 'CAT_NEWEST' | 'CAT_S0' | 'LS';
-export const BASH_EVENTS: readonly BashEvent[] = ['RUN_PIPELINE', 'CAT_NEWEST', 'CAT_S0', 'LS'];
-/** The command line each event runs, as the reader types it. */
-export const COMMAND: Record<BashEvent, string> = {
-  RUN_PIPELINE: `echo hello | tr a-z A-Z > ${FILE}`,
-  CAT_NEWEST: `cat ${FILE}`,
-  CAT_S0: `cat ${FILE}`,
-  LS: 'ls',
-};
+// Keep the command IDs in old links. A fresh session lets the reader choose their order.
+export const BASH_EVENTS = ['FRESH', 'RUN_PIPELINE', 'CAT_NEWEST', 'CAT_S0', 'LS'] as const;
+export type BashEvent = typeof BASH_EVENTS[number];
 
 export interface ShellSession {
   /** Every shell the caller holds: s0, then the shell each write returned, newest last. */
@@ -82,6 +72,8 @@ export function sessionOfShells(): ShellSession {
 export function sessionNextShell(state: ShellSession, event: BashEvent): ShellSession | Refusal {
   const newest = state.shells.length - 1;
   switch (event) {
+    case 'FRESH':
+      return state.shells.length === 1 && state.cats[0] === null ? refuse('this session is already fresh') : sessionOfShells();
     case 'RUN_PIPELINE': {
       const { shell } = exec(state.shells[newest]!, PIPELINE, FILE);
       return { shells: [...state.shells, shell], cats: [...state.cats, null] };

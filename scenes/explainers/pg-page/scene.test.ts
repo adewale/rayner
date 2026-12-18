@@ -1,14 +1,34 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { diagramOf, loadSnapshots, loadProject, loadFonts } from '../../../explain/testing.ts';
-import { Diagram } from '../../../explain/index.ts';
-import type { DiagramSnapshot } from '../../../explain/index.ts';
-import { Scene, VMobject, toSvgString } from '../../../src/index.ts';
+import { Diagram } from '../../../explain/drawing.ts';
+import type { DiagramSnapshot } from '../../../explain/drawing.ts';
+import { Scene, Text, VMobject, toSvgString } from '../../../src/index.ts';
 import { renderAsync } from '@resvg/resvg-js';
 import { readFile } from 'node:fs/promises';
 import PgPage from './scene.ts';
 
 const store = await loadSnapshots('scenes/explainers/pg-page');
+
+test('row and comparison legends fit inside the picture for every column', async () => {
+  const project = await loadProject(PgPage, import.meta.dirname);
+  for (const scenario of project.scenarios) {
+    await new scenario.Scene({
+      skipUntil: Infinity,
+      async frame() {},
+      async stepEnd(scene, step) {
+        if (step.name !== 'row' && step.name !== 'swap') return;
+        const labels = scene.familyMembers().filter((m): m is Text => m instanceof Text && /^(header|padding|values?),/.test(m.text));
+        assert.equal(labels.length, step.name === 'row' ? 3 : 6);
+        const [left, bottom, right, top] = scene.frame.box()!;
+        for (const label of labels) {
+          const [x0, y0, x1, y1] = label.box()!;
+          assert.ok(x0 >= left && x1 <= right && y0 >= bottom && y1 <= top, `${scenario.values.column}/${step.name} clips ${label.text}`);
+        }
+      },
+    }).run();
+  }
+});
 
 const pie = (text: string): DiagramSnapshot => {
   const matches = Object.values(store).filter((x) => x.family === 'pie' && x.spec.source.includes(text));

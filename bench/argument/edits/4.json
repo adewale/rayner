@@ -1,0 +1,72 @@
+[
+  {
+    "id": "birthday-paradox",
+    "prose": "In a room of 23 people, you have 22 chances to meet someone with your birthday, but the room has 23 × 22 ÷ 2 = 253 pairs. Several pairs can match in the same room, so adding their chances would count some rooms twice. Assume birthdays are independent and each of 365 dates is equally likely. For everyone to miss, the second person must avoid one date, the third must avoid two, and the 23rd must avoid 22. Multiply those chances to get 49.27% for all different, leaving 50.73% for at least one match.",
+    "picture": "People   Pairs   Any match   Match you\n22        231      47.57%       5.60%\n23        253      50.73%       5.86%\nAll miss = 364/365 × 363/365 × … × 343/365",
+    "direction": "Let the reader add one person. Light the 22 new pairs together and outline the single new pair involving you, then hold both counts.",
+    "revision": "By inspection, show the 22-to-23 transition. In bench/argument/method/birthday-paradox.ts keep the middle rows of the table and change pct to two decimals. In birthday-paradox/scene.ts use 22 for the initial roomSize and the existing arrival step for 23. Refresh the room fixture for 22 and outline column zero of the new row in pairGrid in picture.ts."
+  },
+  {
+    "id": "float-sum",
+    "prose": "A finite binary fraction has a power of two underneath, so JavaScript has to round tenths when it reads them. It stores 0.1 and 0.2 slightly high. Their stored values add to the midpoint between two neighboring numbers, while exact 0.3 lies only a fifth of the way across that gap. A midpoint tie goes to the number whose last binary digit is zero, here the upper one, so the sum prints as 0.30000000000000004. Change the second input to 0.3 and the tie still goes up, but this time the target 0.4 rounds up too.",
+    "picture": "Fraction of each gap from the lower end\nInputs      Stored sum   Target       Equal?\n0.1 + 0.2   50% → high   20% → low      no\n0.1 + 0.3   50% → high   60% → high    yes",
+    "direction": "Hold the midpoint fixed on two aligned scales. Reveal the second target after asking whether the same tie rule will make the comparison pass.",
+    "revision": "By inspection, put both gaps in a single view. In bench/argument/method/float-sum.ts bring line(first) and line(next) together. In float-sum/scene.ts draw rows from m and other using expectedAt and sumAt in the predict step, then keep both visible through round in place of the single moving sumMark."
+  },
+  {
+    "id": "gnome-files",
+    "prose": "Six new GNOME users tried eleven tasks in Files. All eleven abandoned attempts involved menu commands, which accounted for nine of the tasks. P1 finished Select All easily but abandoned Undo, and P5 did the reverse. Those observations leave open whether a visible Undo button would have helped. To find out, randomly assign new users to the two layouts, give them the same move to undo and compare the shares who stop.",
+    "picture": "Task        P1       P5       Stopped / scored\nSelect All  easy     stopped        3 / 5\nUndo        stopped  easy           3 / 6\nP6’s Select All attempt was excluded.",
+    "direction": "Hold the two rows together so the reader can follow one participant down a column and compare denominators across tasks. Animation adds little to that check.",
+    "revision": "By inspection, show the number of scored attempts beside each count. In bench/argument/method/gnome-files.ts count participants with colourOf other than gray in stopped.map. In gnome-files/picture.ts make the same calculation in giveUpTable, widen TW for the fractions and update the give-ups description in scene.ts."
+  },
+  {
+    "id": "just-bash",
+    "prose": "In this teaching shell, echo hello passes its text to tr, which turns it into HELLO. Redirecting to shout.txt stores that output in a copy of the file map and clears standard output. Keep the shell returned by exec as s1 and the original as s0. An empty result from cat on s0 could also mean an empty file, so check for the filename. Start the next write from s1 to keep both files.",
+    "picture": "Shell    shout.txt     cat shout.txt\ns0       missing       \"\"\ns1       present       \"HELLO\\n\"\ns2       empty         \"\"\ns2 comes from running cat missing > shout.txt on s1.",
+    "direction": "Hold s0 and s1 in view while the reader predicts the third row. Reveal s2 to separate an empty file from a missing name without losing either earlier state.",
+    "revision": "By inspection, add the empty-file example. In bench/argument/method/just-bash.ts append exec(written.shell, [['cat','missing']], FILE).shell to the table input and reuse read. In just-bash/picture.ts compute the same branch from run.shell inside frames and extend bothShells and the reader-values table. Keep the live session’s one-write limit unchanged."
+  },
+  {
+    "id": "mr-cache",
+    "prose": "Ask for Ada twice with an empty cache. The first request checks the cache, reads the database and saves the row for 300 seconds. If that row is visible and fresh, the second request returns it at if (hit), saving a database read and another cache write. For a missing user the cache returns JSON null, which fails that test, so both requests run the query. Count usable repeats before deciding whether the extra cache work pays off.",
+    "picture": "Two requests      Cache reads   DB reads   Cache writes\nAda twice              2           1            1\nMissing user twice     2           2            2",
+    "direction": "Hold the two totals next to if (hit). Let the reader swap the saved object for null and predict the second query count before updating the totals.",
+    "revision": "By inspection, compare all three operation counts for two requests. In bench/argument/method/mr-cache.ts expand the Ada caption into rows using miss+hit and 2*miss. In mr-cache/picture.ts extend frames’ lookups and the cached-null table with gets and puts. Each lookup gets once and each miss puts once in AFTER_CODE in code.ts."
+  },
+  {
+    "id": "poppy-browser",
+    "prose": "In Poppy, the shop gives the agent’s browser a one-use code on a page and a matching cookie. The agent takes the code only from that page and authorizes it through its own signed request. To sign in to account A, it includes an access token with the poppy:browser-sign-in permission on that request. The browser submits the code with its cookie and receives a Session cookie, so the access token stays out of the browser. A second browser with a copy of the code lacks the matching cookie and fails even if it submits first. That failed submission spends the code.",
+    "picture": "Browser loads  ← code + join cookie\nAgent requests → code + signed header + token\nBrowser posts  → code + join cookie\nShop responds  ← Session cookie + redirect",
+    "direction": "Pause before the form post and let the reader choose which browser submits first. A second attempt with the original cookie shows that a failed submission spends the code. Reset before comparing two first attempts.",
+    "revision": "By inspection, add the retry after a failed submission. In bench/argument/method/poppy-browser.ts save the successful authorization state inside run and call submit twice, carrying forward the first result’s company. In poppy-browser/scene.ts retain the whole result behind other, then submit with that company and stamped.browser. Add the second failure to the submit caption."
+  },
+  {
+    "id": "poppy-sign-in",
+    "prose": "To exchange a jacket, an agent asks the shop for permission to read and change orders. You sign in on the shop’s page and approve reading alone, so the password stays with the shop. In Poppy’s direct flow, the agent checks the issuer and state, then redeems a one-use code with its signed client assertion and PKCE verifier. It receives a read-only access token and a refresh token. Even after you approve both permissions on a new request, the agent can only read until it collects the replacement tokens. The shop can revoke the agent’s access independently.",
+    "picture": "Event                  Agent can do\nApprove reading        Nothing yet\nCollect first tokens   Read\nApprove both           Read\nCollect replacements   Read and exchange",
+    "direction": "Pause after the second approval and ask whether the jacket can be exchanged yet. Update the agent’s permissions only on collection. Replaying the approval without collection exposes the distinction.",
+    "revision": "By inspection, ask what the agent can do while approval is pending. In bench/argument/method/poppy-sign-in.ts split steps after pending and reveal the full row on demand using the existing TASK checks. In poppy-sign-in/scene.ts replace the reask tag question with permission choices keyed to allowed(prior), then use allowed(replacement) for the reveal."
+  },
+  {
+    "id": "state-machine",
+    "prose": "A WebSocket checks its state each time you call send(). During CONNECTING it throws InvalidStateError before anything enters the queue, so catching the error leaves nothing to deliver later. Once the socket opens, send(\"hi\") queues a message. Call close() and the state changes to CLOSING immediately, so a following send(\"bye\") returns normally and queues nothing. On a healthy connection only hi arrives, and waiting until CLOSED to send bye gives the same result.",
+    "picture": "State at send   Result                 Queued?\nCONNECTING      InvalidStateError      no\nOPEN            returns normally       yes\nCLOSING         returns normally       no\nCLOSED          returns normally       no",
+    "direction": "Move bye from just after close() to just before it. Keep both return values visible while the healthy server’s count changes from one to two, so return and receipt can be judged separately.",
+    "revision": "By inspection, compare both call orders. In bench/argument/method/state-machine.ts place program(false).delivered and program(true).delivered together outside details. In state-machine/scene.ts add a second machine.preview in the open step with the two sends before close(), and use both final counts in the send reveal."
+  },
+  {
+    "id": "trust-proxy",
+    "prose": "Express starts with the socket peer, then reads X-Forwarded-For from right to left until it reaches an untrusted address or runs out of entries. Suppose each proxy appends the address it saw and a sender at 198.51.100.9 supplied 1.2.3.4. With trust proxy set to 2, Express skips the first two positions. Through a CDN and a load balancer, that leaves the sender’s address. Without the CDN, the sender occupies the second trusted position and Express reports 1.2.3.4. Trusting only the known proxy addresses stops at the sender on both routes.",
+    "picture": "From Express    Via CDN        Short route\n1  trusted      Balancer       Balancer\n2  trusted      CDN            Sender\n3  req.ip       198.51.100.9   1.2.3.4",
+    "direction": "Keep the two route columns aligned by distance from Express. Switching from a count to an address list should move the short route’s stopping point up one row while the long route stays fixed.",
+    "revision": "By inspection, align both routes in one table. In bench/argument/method/trust-proxy.ts replace the two lists from walk with rows keyed by positions(...).index. Rayner’s trust-proxy/picture.ts already aligns them in drawRoutesPanel via rowY. To foreground that view, bring the routes step in scene.ts forward and preserve the byCount and byList inputs."
+  },
+  {
+    "id": "sort",
+    "prose": "Run [10, 9, 1].sort() and the largest number lands in the middle. JavaScript compares the values as strings by default. The key “1” ends before “10” does, so it comes first, and the first digit of “10” puts it ahead of “9”. To sort by size, use (a, b) => a - b. The positive result of 10 − 9 puts 10 after 9, leaving it last.",
+    "picture": "Input          [10, 9, 1]\nOrdered keys   [\"1\", \"10\", \"9\"]\nDefault sort   [ 1,   10,   9 ]\nNumeric sort   [ 1,    9,  10 ]",
+    "direction": "Hold the two results together. Ask which rule a test using only single digits would expose, then add 10 to reveal why the original test could pass either way.",
+    "revision": "By inspection, display both orders beside the same input. In bench/argument/method/sort.ts reuse rows(input) in the opening figure and keep the string keys. In scenes/tutorial/sort/scene.ts add compare(input) to the result example alongside Keys, with the selected rule identified in the caption."
+  }
+]

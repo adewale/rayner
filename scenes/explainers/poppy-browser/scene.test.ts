@@ -23,14 +23,13 @@ test('frame zero starts in the selected browser sign-in world before the guided 
 
 // These assertions name the chapter's choreography rather than prohibiting ordinary movement.
 // Native glyph/occlusion evidence belongs to this chapter's fidelity.ts.
-import { loadFonts, loadProject } from '../../../explain/testing.ts';
+import { stage, loadFonts, loadProject } from '../../../explain/testing.ts';
 import { Scene, Text, VMobject } from '../../../src/index.ts';
 import type { Mobject } from '../../../src/index.ts';
-import { stage } from '../../../explain/index.ts';
 import { drawWorld, shortCode } from './picture.ts';
 import { next } from './model.ts';
 import type { World } from './model.ts';
-import { isRefusal } from '../../../explain/index.ts';
+import { isRefusal } from '../../../explain/model.ts';
 
 await loadFonts();
 
@@ -103,4 +102,47 @@ test('legend positions are independent of rack length in an explicit legend-visi
   assert.equal(legends[0]!.length, 4);
   assert.equal(pictures.at(-1)!.company.codes.length, 4, 'the independent fixture has two own rack records');
   for (const legend of legends) assert.deepEqual(legend, legends[0]);
+});
+
+test('predictions distinguish account access from joining with a matching cookie', async () => {
+  const project = await loadProject(PoppyBrowser, import.meta.dirname);
+  assert.equal(project.scenarios.length, 3);
+  for (const { trace, values } of project.scenarios) {
+    assert.equal(trace.steps.find(s => s.step === 'submit')!.meta.predict?.answer, values.signin === 'signed-in' ? 'Yes' : 'No');
+    const ask = trace.steps.findIndex(s => s.step === 'authorize');
+    assert.doesNotMatch(trace.steps.slice(0, ask + 1).map(s => s.meta.caption).join(' '), /works only with the cookie/);
+    const trial = trace.steps[ask]!.meta.predict!;
+    assert.match(trial.prompt!, /independent trials .*unused stamped code Vn3q/);
+    assert.equal(trial.answer, 'Original only');
+    assert.equal(trace.steps[ask + 1]!.step, 'submit');
+    const reveal = trace.steps[ask + 1]!.meta.caption!;
+    assert.match(reveal, /works only with the cookie/);
+    assert.match(reveal, /joins with Vn3q \(303\).*Vn3q unused.*400 because the browser sent no join cookie/);
+    assert.doesNotMatch(reveal, /submitted before/);
+    for (const [event, missing] of [['forge', 'no matching cookie'], ['phish', 'no stamp']] as const) {
+      const step = trace.steps.find(s => s.step === event)!;
+      const attempt = step.after.last;
+      assert.ok(attempt?.event === event);
+      assert.equal(attempt.answer.status, 400);
+      assert.ok(step.meta.line?.includes(shortCode(attempt.code)));
+      assert.ok(step.meta.line?.includes(missing));
+    }
+  }
+});
+
+test('submit varies the cookie on a fresh code, then browse varies account access on two successful joins', async () => {
+  let cases = 0, trials = 0;
+  await loadProject(PoppyBrowser, import.meta.dirname, { atRest(scene, step) {
+    if (step.name === 'submit') {
+      const rows = scene.familyMembers().filter((m): m is Text => m instanceof Text && !!m.key?.startsWith('answer:trial:'));
+      assert.deepEqual(rows.map(m => m.text), ['First attempt with Vn3q', 'Original · cookie · 303', 'Fresh · no cookie · 400']);
+      assert.equal(scene.find('answer:join:0'), undefined);
+      trials++;
+    }
+    if (step.name !== 'browse') return;
+    const lines = scene.familyMembers().filter((m): m is Text => m instanceof Text && !!m.key?.startsWith('answer:join:'));
+    assert.deepEqual(lines.map(m => m.text), ['No key  ·  303  ·  signed out', 'With key  ·  303  ·  account A']);
+    cases++;
+  } });
+  assert.deepEqual([trials, cases], [3, 3]);
 });

@@ -1,74 +1,172 @@
-import { Scene, FadeIn, Create, Transform, AnimationGroup, Succession, keyed } from '../../../src/index.ts';
+import { Group, Transform, AnimationGroup, Succession, keyed } from '../../../src/index.ts';
 import { rushFrom, thereAndBack } from '../../../extras/index.ts';
-import type { View, ExplainerMeta } from '../../../explain/index.ts';
 import type { ScheduledAnimation, VMobject } from '../../../src/index.ts';
-import { stage, settingsOf, Machine, view } from '../../../explain/index.ts';
+import type { DrawContext, Choreography } from '../../../explain/drawing.ts';
+import { explain } from '../../../explain/index.ts';
 import { code } from '../../../explain/drawing.ts';
-import type { CodeBlock } from '../../../explain/drawing.ts';
-import { TokenBucket, bucketStart, bucketRequest } from './model.ts';
-import type { BucketCall as Call, BucketState } from './model.ts';
+import { RATES, RATE_SETTING, TIMES, replay } from './example.ts';
+import { CAPACITY, bucketStart, bucketRequest } from './model.ts';
+import type { BucketState } from './model.ts';
 import { counted, listed } from '../lib/format.ts';
 import {
-  CHIP_Y, SHELL_X, barAt, cappedAt as capAt, chipX, climb, climbTo, coin, drawArrivals, drawAxes, drawBucketLabel, drawChart, drawChips, drawComparison,
+  CHIP_Y, SHELL_X, barAt, cappedAt, chipX, climb, climbTo, coin, drawArrivals, drawAxes, drawBucketLabel, drawChart, drawChips, drawComparison,
   drawGauge, drawLevel, drawReadout, drawShell, fmt, levelY, missingRing, name, startOf,
 } from './picture.ts';
 
-// Six at once, three within the next second, then one after a four-second quiet spell:
-// long enough at 2 and 4 tokens a second for min(5, …) to throw refill away, not at 1.
-const TIMES = [0, 0, 0, 0, 0, 0, 0.5, 1, 1, 5];
-const GROUPS = [
-  [0, 6],
-  [6, 9],
-  [9, 10],
-] as const;
-const RATES = [1, 2, 4];
-const CAPACITY = 5;
 const CODE = [
   'function allow(now) {',
   '  tokens = min(5,',
-  '    tokens + (now - lastRefill) * rate)',
-  '  lastRefill = now',
+  '    saved + (now - lastSpend) * rate)',
   '  if (tokens < 1) return 429',
-  '  tokens -= 1',
+  '  saved = tokens - 1',
+  '  lastSpend = now',
   '  return 200',
   '}',
 ];
 /** Code lines, by what they do: refill, refuse, spend. */
-const REFILL = [1, 3] as const,
-  REFUSE = [4, 4] as const,
-  SPEND = [5, 6] as const;
-/** Seconds as the captions write them: 5, 1.5. */
-const seconds = (t: number) => (Number.isInteger(t) ? String(t) : t.toFixed(1));
+const REFILL = [1, 2] as const,
+  REFUSE = [3, 3] as const,
+  SPEND = [4, 6] as const;
 const perSecond = (r: number) => `${r} token${r > 1 ? 's' : ''} a second`;
 
-/** The ten requests through the model at one refill rate. */
-function runAt(rate: number): Call[] {
-  const bucket = new TokenBucket(rate, CAPACITY);
-  return TIMES.map((at) => {
-    const ok = bucket.allow(at);
-    return { at, ok, found: bucket.tokens + (ok ? 1 : 0), after: bucket.tokens };
-  });
-}
 const START = startOf(CAPACITY);
-/** How the readout and its description write a value of scene.state. */
-const formatState = (v: unknown) =>
-  Array.isArray(v)
-    ? v.length
-      ? v.join(', ')
-      : 'none'
-    : typeof v === 'number'
-      ? Number.isInteger(v)
-        ? String(v)
-        : v.toFixed(1)
-      : String(v);
 
-export default class TokenBucketExplainer extends Scene {
-  override state: BucketState = bucketStart(Number(settingsOf(this, TokenBucketExplainer).rate), CAPACITY);
+const chartSays = ({ calls, rate }: BucketState) => {
+  const refused = calls.flatMap((c, i) => (c.ok ? [] : [`${name(i)} at ${fmt(c.found)}`]));
+  const capped = calls.flatMap((c, i) => {
+    const full = cappedAt(calls[i - 1] ?? START, c, rate, CAPACITY);
+    return full == null ? [] : [`The line reaches five at ${full} s and runs flat until ${name(i)} arrives at ${c.at} s`];
+  });
+  return !calls.length
+    ? `A chart of tokens, 0 to ${CAPACITY}, against time, 0 to ${TIMES.at(-1)} s, with a dashed line at the one token a request needs`
+    : `A chart of the balance over time: it climbs at ${rate} a second between calls and drops one token for each 200. ` +
+        `Dots mark what R1–${name(calls.length - 1)} found; ` +
+        (refused.length
+          ? `${listed(refused)} ${refused.length > 1 ? 'are' : 'is'} under the one-token line and got 429`
+          : 'none is under the one-token line') +
+        capped.map((c) => `. ${c}`).join('');
+};
+const chipsSay = ({ calls, allowed, rejected }: BucketState) => {
+  return (
+    'Requests R1 to R10 at their arrival times: ' +
+    (calls.length
+      ? `${allowed} answered 200${rejected.length ? `, ${listed(rejected)} 429` : ''}${calls.length < TIMES.length ? `, ${TIMES.length - calls.length} waiting` : ''}`
+      : 'none answered yet')
+  );
+};
 
-  static meta = {
+function describe(state: BucketState, shown: { compare: boolean }) {
+  if (shown.compare) return 'Requests R1 to R10, left to right. ' +
+    RATES.map(replay).map(({ rate, rejected }) => `${rate} / s: ${listed(rejected)} ${rejected.length > 1 ? 'get' : 'gets'} 429; all other requests get 200`).join('. ') +
+    `. The ${state.rate} / s row is outlined.`;
+  return `The bucket, filled to ${fmt(state.tokens)} of ${CAPACITY} tokens. ${chartSays(state)}. ${chipsSay(state)}.`;
+}
+
+// The code panel is a view of the state: its bar is on the refill lines before any request,
+// then on the lines that answered the last one, spend or refuse.
+const litOf = (st: BucketState) => {
+  const last = st.calls.at(-1);
+  return !last ? { lines: REFILL, as: 'refill' } : last.ok ? { lines: SPEND, as: 'spend' } : { lines: REFUSE, as: 'refuse' };
+};
+
+function panelFor(state: BucketState, drawing: DrawContext) {
+  const panel = code(drawing, CODE, {
+    at: [2.15, -2.25, 7.75, 1.55], title: `bucket.allow(now), rate = ${state.rate}`,
+    size: 0.22, lit: litOf(state),
+  });
+  keyed(panel.bar, 'code:bar');
+  keyed(panel.code, 'code');
+  keyed(panel.code.lines[1]!, 'balance:cap');
+  return panel;
+}
+
+function draw(state: BucketState, drawing: DrawContext) {
+  const colours = drawing.look;
+  const { times, names } = drawArrivals(TIMES, colours);
+  const { axes, need, needLabel } = drawAxes(TIMES.at(-1)!, CAPACITY, colours);
+  return keyed(new Group(
+    drawShell(colours), drawGauge(state, colours), drawBucketLabel(colours),
+    axes, need, needLabel, drawChart(state, axes, TIMES.length - 1, colours),
+    drawChips(state, TIMES.length, colours), ...times, ...names,
+    panelFor(state, drawing), keyed(drawReadout(drawing, state), 'bucket:readout'),
+  ), 'bucket:picture');
+}
+
+// Give the focus bar at least 0.3 s. A longer gap needs more screen time
+// so even the fastest climb remains visible before the line flattens.
+const refillSeconds = (before: BucketState, after: BucketState) =>
+  Math.max(0.3, (after.lastRefill - before.lastRefill) * 0.075);
+const ANSWER_S = 0.6;
+
+function transition(c: Choreography, { before, after }: { before: BucketState; after: BucketState }, drawing: DrawContext) {
+  const { rate } = before, colours = drawing.look;
+  const refillTime = refillSeconds(before, after);
+  const { axes } = drawAxes(TIMES.at(-1)!, CAPACITY, colours);
+  const fill = (n: number) => drawLevel(n, CAPACITY, colours);
+  const i = before.calls.length,
+    call = after.calls[i]!,
+    prev = before.calls.at(-1) ?? START,
+    n = name(i);
+  // Refill: one elapsed time drives the line's climb and the gauge from allow()'s own
+  // formula, so the two agree at every frame, the corner where min(5, …) takes over included.
+  const level = c.own('bucket:level');
+  const rise = c.has(`balance:refill:${n}`, 'to') ? c.insert(`balance:refill:${n}`, c.to(`balance:refill:${n}`)) : null;
+  const climbed = climb(prev, call, rate, CAPACITY);
+  const balanceAt = (t: number) => (t >= call.at ? call.found : Math.min(CAPACITY, prev.after + (t - prev.at) * rate));
+  const refill = c.follow(
+    { from: prev.at, to: call.at, draw: (t) => (rise ? [fill(balanceAt(t)), climbTo(axes, climbed, t, colours.emphasis)] : fill(balanceAt(t))) },
+    { targets: [level, ...(rise ? [rise] : [])], runTime: refillTime },
+  );
+  // The answer. A 200 takes the top token out of the bucket to the request, as the level
+  // and the line drop by one; a 429 finds no whole token there, and the request turns red.
+  const top = levelY(call.found, CAPACITY);
+  // A 200 is written on the request only as the token lands there (0.45 s in), never before
+  // its cause arrives; a 429 has no token to wait for.
+  const chipOut = c.leave(`request:${n}`, { runTime: call.ok ? 0.3 : ANSWER_S });
+  const chipIn = c.enter(`request:${n}`, {}, { runTime: call.ok ? 0.15 : ANSWER_S });
+  const answer: ScheduledAnimation[] = [
+    ...(call.ok ? [c.enter(`balance:spend:${n}`, { create: true }, { runTime: ANSWER_S })] : []),
+    c.enter(`balance:found:${n}`, {}, { runTime: ANSWER_S }),
+    new Transform(level, c.to('bucket:level'), { runTime: ANSWER_S }),
+    chipOut,
+    ...(call.ok ? [] : [chipIn]),
+    c.morph('bucket:readout', { match: 'index', runTime: ANSWER_S }),
+  ];
+  if (call.ok) {
+    const token = c.insert('bucket:token', coin([SHELL_X, top - 0.14], colours));
+    answer.push(
+      new Succession([
+        new Transform(token, coin([SHELL_X, top - 0.14], colours), { runTime: 0.18 }),
+        // rushFrom: the token is sent off, leaving the bucket at full speed and easing into the request.
+        new Transform(token, coin([chipX(i), CHIP_Y], colours), { runTime: 0.27, rateFunc: rushFrom }),
+        new AnimationGroup([c.leave('bucket:token', { runTime: 0.15 }), chipIn]),
+      ]),
+    );
+  } else {
+    const ring = (opacity: number) => missingRing(opacity, call.found, CAPACITY, colours);
+    const missing = c.insert('bucket:missing', ring(0));
+    // thereAndBack: the request looks for a token where one would be and comes back empty: the empty ring
+    // shows and goes in one there-and-back, and is gone by the end of the answer.
+    answer.push(new Succession([new Transform(missing, ring(1), { runTime: 0.58, rateFunc: thereAndBack }), c.leave('bucket:missing', { runTime: 0.02 })]));
+  }
+  // The focus bar follows allow(): on the refill lines while the bucket refills, then on the
+  // line that answered.
+  const bar = c.own('code:bar');
+  return new Succession([
+    new AnimationGroup([refill, new Transform(bar, barAt(panelFor(after, drawing), REFILL), { runTime: refillTime })]),
+    new AnimationGroup([
+      ...answer,
+      new Transform(bar, c.to('code:bar'), { runTime: ANSWER_S }),
+      c.rest({ runTime: ANSWER_S }),
+    ]),
+  ]);
+}
+
+export default explain({
+  meta: {
     sources: [
       'https://github.com/ivarvong/lantern/blob/2c7bad5/scenes/token-bucket.ts',
-      // The oracle: oracle/ runs this schedule through rate.Limiter.
+      // The oracle: oracle/ runs the five-second reference schedule through rate.Limiter.
       'https://pkg.go.dev/golang.org/x/time@v0.15.0/rate',
       'https://www.rfc-editor.org/rfc/rfc6585#section-4',
     ],
@@ -77,74 +175,20 @@ export default class TokenBucketExplainer extends Scene {
     claims: [
       { says: 'A burst can spend only the tokens saved up, and only elapsed time adds more', test: 'model.test.ts: a burst can spend only the tokens saved up' },
       { says: 'R6 is refused at every rate', test: 'model.test.ts: R6 is refused at every refill rate' },
-      { says: 'R10 is accepted at every rate', test: 'model.test.ts: R10 is accepted at the three offered rates and refused below a fifth of a token a second' },
+      { says: 'R10 is accepted at every rate', test: 'model.test.ts: R10 is accepted at the three offered rates and refused below the first-token threshold' },
     ],
-  } satisfies ExplainerMeta;
-  static settings = [
-    {
-      id: 'rate',
-      label: 'Refill per second',
-      default: '2',
-      options: [
-        { value: '1', label: '1 token' },
-        { value: '2', label: '2 tokens' },
-        { value: '4', label: '4 tokens' },
-      ],
-    },
-  ] as const;
-  /** The state readout: a View of scene.state, checked against the trace at every step. */
-  readout: View | null = null;
-
-  override async construct() {
-    const rate = Number(settingsOf(this, TokenBucketExplainer).rate),
-      s = stage(this, { headingSize: 0.6, style: 'github-dark' });
-    const colours = s.look;
-
-    // A dry run of the same model at every rate, so titles and captions can name its answers.
-    const runs = new Map(RATES.map((r) => [r, runAt(r)] as const)),
-      plan = runs.get(rate)!;
-    const refusedAt = (r: number) => runs.get(r)!.flatMap((c, i) => (c.ok ? [] : [name(i)]));
-    /** When a climb from `prev` to `call` reached the capacity, where min(capacity, …) took over; null when it stayed under. */
-    const cappedAt = (prev: { at: number; after: number }, call: Call) => capAt(prev, call, rate, CAPACITY);
-    /** The model's state: the bucket and every call so far, which every picture and description is drawn from. */
-    const bucketOf = () => this.state;
-
-    // ---- descriptions of the drawings, read at every step boundary from the state
-    const chartSays = () => {
-      const { calls } = bucketOf();
-      const refused = calls.flatMap((c, i) => (c.ok ? [] : [`${name(i)} at ${fmt(c.found)}`]));
-      const capped = calls.flatMap((c, i) => {
-        const full = cappedAt(calls[i - 1] ?? START, c);
-        return full == null ? [] : [`The line reaches five at ${seconds(full)} s and runs flat until ${name(i)} arrives at ${seconds(c.at)} s`];
-      });
-      return !calls.length
-        ? `A chart of tokens, 0 to ${CAPACITY}, against time, 0 to ${TIMES.at(-1)} s, with a dashed line at the one token a request needs`
-        : `A chart of the balance over time: it climbs at ${rate} a second between calls and drops one token for each 200. ` +
-            `Dots mark what R1–${name(calls.length - 1)} found; ` +
-            (refused.length
-              ? `${listed(refused)} ${refused.length > 1 ? 'are' : 'is'} under the one-token line and got 429`
-              : 'none is under the one-token line') +
-            capped.map((c) => `. ${c}`).join('');
-    };
-    const chipsSay = () => {
-      const { calls } = bucketOf();
-      const ok = calls.filter((c) => c.ok).length,
-        no = calls.flatMap((c, i) => (c.ok ? [] : [name(i)]));
-      return (
-        'Requests R1 to R10 at their arrival times: ' +
-        (calls.length
-          ? `${ok} answered 200${no.length ? `, ${listed(no)} 429` : ''}${calls.length < TIMES.length ? `, ${TIMES.length - calls.length} waiting` : ''}`
-          : 'none answered yet')
-      );
-    };
-    const gaugeSays = () => `The bucket, filled to ${fmt(bucketOf().tokens)} of ${CAPACITY} tokens`;
-
-    // ---- request chips: one per call, filled in as each answer comes back (picture.ts).
-    const { times, names } = drawArrivals(TIMES, colours);
-    // ---- the chart: tokens over time, on the gauge's scale; the gauge: a bucket whose level is the balance.
-    const { axes, need, needLabel } = drawAxes(TIMES.at(-1)!, CAPACITY, colours);
-    const shell = drawShell(colours);
-    const fill = (n: number) => drawLevel(n, CAPACITY, colours);
+  },
+  settings: [RATE_SETTING],
+  headingSize: 0.6, style: 'github-dark',
+  model: (options) => bucketStart(Number(options.rate)),
+  shown: { compare: false },
+  draw, describe, transition,
+  events: ['request'],
+  next: st => bucketRequest(st, TIMES[st.calls.length] ?? TIMES.at(-1)!),
+  bound: st => st.calls.length >= TIMES.length ? `The client sends ${TIMES.length} requests` : undefined,
+  runTime: ({ before, after }) => refillSeconds(before, after) + ANSWER_S,
+  narrative(say) {
+    const { rate } = this.state;
     // The claim the shared scale makes, checked on every frame by rayner check: wherever the balance
     // line has got to, refilling or spending, the bucket's level stands at the same height. The line's
     // tip is the drawn end furthest along in time; at equal times, the one drawn last.
@@ -163,242 +207,91 @@ export default class TokenBucketExplainer extends Scene {
       // The exact zero baseline and the line's endpoint agree within geometry rounding.
       return Math.abs(top - tip[1]) <= 0.002 || `the bucket's top is at ${top.toFixed(3)}, the line ends at ${tip[1].toFixed(3)}`;
     });
-    const bucketLabel = drawBucketLabel(colours);
 
-    // ---- the pictures of the model's state: every part keyed, so a transition can move each
-    /** The balance in the bucket. */
-    const gaugePicture = (st: BucketState) => drawGauge(st, CAPACITY, colours);
-    /** Each call's climb, its drop when it spent a token, its dot, and the tags on the calls the captions name. */
-    const chartPicture = (st: BucketState) => drawChart(st, axes, { rate, capacity: CAPACITY, last: TIMES.length - 1 }, colours);
-    const chipsPicture = (st: BucketState) => drawChips(st, TIMES.length, colours);
-    const part = (v: View, key: string) => v.current.find(key)!;
-
-    // ------------------------------------------------------------- balance
-    await this.step('balance', {
-      title: 'Ten requests from one client, and a bucket of five tokens',
+    say('balance', {
+      title: 'Six requests arrive together',
       line: 'Predict: R1–R6 arrive at the same instant. How many get 200?',
-      // The model's answers to the burst: how many of R1–R6 it serves.
-      predict: { options: ['4', '5', '6'], answer: String(plan.slice(0, 6).filter((c) => c.ok).length) },
-      caption:
-        'A server limits each client: a request it serves gets 200, OK; one it refuses gets 429, Too Many Requests, telling the client to slow down. A short burst should still get through, so the server keeps the client a balance of at most five tokens: the bucket. Each accepted request spends one token; one that finds less than one, under the 1 token line, gets 429. Ten requests arrive at the times above their boxes.',
-    });
-    await s.clear();
-    const start = this.state;
-    const gauge = view(this, gaugePicture, { place: false });
-    const chart = view(this, chartPicture, { place: false });
-    const chips = view(this, chipsPicture, { place: false });
-    // The balance card describes itself, its values as the readout writes them.
-    const readout = view(this, (state, _shown, drawing) => drawReadout(drawing, state, formatState), { drawing: s.drawing, place: false });
-    this.readout = readout;
-    s.keep(readout);
-    await s.enter(shell, gauge, bucketLabel, { describe: gaugeSays });
-    s.keep(axes, { describe: chartSays });
-    await this.play(new Create(axes), { runTime: 2 });
-    await s.enter(need, needLabel, { describe: chartSays });
-    // The chart's balance line, dots and tags, drawn from the calls (none yet).
-    this.add(chart);
-    s.keep(chart, { describe: chartSays });
-    s.keep(chips, ...times, ...names, { describe: chipsSay });
-    await this.play(new FadeIn(chips, { runTime: 0.4 }), ...[...times, ...names].map((t) => new FadeIn(t)));
-    // The code panel is a view of the state: its bar is on the refill lines before any request,
-    // then on the lines that answered the last one, spend or refuse.
-    const litOf = (st: BucketState) => {
-      const last = st.calls.at(-1);
-      return !last ? { lines: REFILL, as: 'refill' } : last.ok ? { lines: SPEND, as: 'spend' } : { lines: REFUSE, as: 'refuse' };
-    };
-    const codeView = view(
-      this,
-      (st, _shown, drawing) => {
-        const panel = code(drawing, CODE, {
-          at: [2.15, -2.25, 7.75, 1.55],
-          title: `bucket.allow(now), rate = ${rate}`,
-          size: 0.22,
-          lit: litOf(st),
-          key: 'code',
-        });
-        // The min(5, …) line keyed by what it is, not by its text as the key option keys it:
-        // scene.review.json and the embed tests target it.
-        keyed(panel.code.lines[1]!, 'balance:cap');
-        return panel;
-      },
-      { drawing: s.drawing, place: false },
-    );
-    await s.enter(codeView, { runTime: 0.4 });
-    await this.play(new FadeIn(readout));
-
-    // ---------------------------------------- the machine: one request at a time
-    // Each request is one call of allow() on the model, at the time the schedule gives it. The
-    // client sends ten, so an eleventh is refused; every balance stays within 0 and the capacity.
-    // A call takes 0.3 s to refill and 0.6 s to answer.
-    const REFILL_S = 0.3,
-      ANSWER_S = 0.6;
-    const machine = new Machine<BucketState, 'request'>(this, {
-      start,
-      events: ['request'],
-      // The bucket would take a request at any time; this client sends ten. Past the schedule, another
-      // request at the last request's time shows the model would go on, and the bound stops the story.
-      next: (st) => bucketRequest(st, TIMES[st.calls.length] ?? TIMES.at(-1)!),
-      bound: (st) => (st.calls.length >= TIMES.length ? `The client sends ${TIMES.length} requests` : undefined),
-      views: [gauge, chart, chips, readout, codeView],
-      runTime: REFILL_S + ANSWER_S,
-      transition: {
-        request: (t) => {
-          const { before, after } = t;
-          const g = t.choreograph(gauge),
-            c = t.choreograph(chart),
-            q = t.choreograph(chips),
-            k = t.choreograph(codeView);
-          const i = before.calls.length,
-            call = after.calls[i]!,
-            prev = before.calls.at(-1) ?? START,
-            n = name(i);
-          // Refill: one elapsed time drives the line's climb and the gauge from allow()'s own
-          // formula, so the two agree at every frame, the corner where min(5, …) takes over included.
-          const level = g.own('bucket:level');
-          const rise = c.has(`balance:refill:${n}`, 'to') ? c.insert(`balance:refill:${n}`, c.to(`balance:refill:${n}`)) : null;
-          const climbed = climb(prev, call, rate, CAPACITY);
-          const balanceAt = (t: number) => (t >= call.at ? call.found : Math.min(CAPACITY, prev.after + (t - prev.at) * rate));
-          const refill = g.follow(
-            { from: prev.at, to: call.at, draw: (t) => (rise ? [fill(balanceAt(t)), climbTo(axes, climbed, t, s.look.emphasis)] : fill(balanceAt(t))) },
-            { targets: [level, ...(rise ? [rise] : [])], runTime: REFILL_S },
-          );
-          // The answer. A 200 takes the top token out of the bucket to the request, as the level
-          // and the line drop by one; a 429 finds no whole token there, and the request turns red.
-          const top = levelY(call.found, CAPACITY);
-          // A 200 is written on the request only as the token lands there (0.45 s in), never before
-          // its cause arrives; a 429 has no token to wait for.
-          const chipOut = q.leave(`request:${n}`, { runTime: call.ok ? 0.3 : ANSWER_S });
-          const chipIn = q.enter(`request:${n}`, {}, { runTime: call.ok ? 0.15 : ANSWER_S });
-          const answer: ScheduledAnimation[] = [
-            ...(call.ok ? [c.enter(`balance:spend:${n}`, { create: true }, { runTime: ANSWER_S })] : []),
-            c.enter(`balance:found:${n}`, {}, { runTime: ANSWER_S }),
-            new Transform(level, g.to('bucket:level'), { runTime: ANSWER_S }),
-            chipOut,
-            ...(call.ok ? [] : [chipIn]),
-            readout.sync({ match: 'index', runTime: ANSWER_S }),
-          ];
-          if (call.ok) {
-            const token = g.insert('bucket:token', coin([SHELL_X, top - 0.14], colours));
-            answer.push(
-              new Succession([
-                new Transform(token, coin([SHELL_X, top - 0.14], colours), { runTime: 0.18 }),
-                // rushFrom: the token is sent off, leaving the bucket at full speed and easing into the request.
-                new Transform(token, coin([chipX(i), CHIP_Y], colours), { runTime: 0.27, rateFunc: rushFrom }),
-                new AnimationGroup([g.leave('bucket:token', { runTime: 0.15 }), chipIn]),
-              ]),
-            );
-          } else {
-            const ring = (opacity: number) => missingRing(opacity, call.found, CAPACITY, colours);
-            const missing = g.insert('bucket:missing', ring(0));
-            // thereAndBack: the request looks for a token where one would be and comes back empty: the empty ring
-            // shows and goes in one there-and-back, and is gone by the end of the answer.
-            answer.push(new Succession([new Transform(missing, ring(1), { runTime: 0.58, rateFunc: thereAndBack }), g.leave('bucket:missing', { runTime: 0.02 })]));
-          }
-          // The focus bar follows allow(): on the refill lines while the bucket refills, then on the
-          // line that answered.
-          const bar = k.own('code:bar');
-          return new Succession([
-            new AnimationGroup([refill, new Transform(bar, barAt(t.target(codeView) as CodeBlock, REFILL), { runTime: REFILL_S })]),
-            new AnimationGroup([
-              ...answer,
-              new Transform(bar, k.to('code:bar'), { runTime: ANSWER_S }),
-              g.rest({ runTime: ANSWER_S }),
-              c.rest({ runTime: ANSWER_S }),
-              q.rest({ runTime: ANSWER_S }),
-              k.rest({ runTime: ANSWER_S }),
-            ]),
-          ]);
-        },
-      },
+      // No time elapses during the burst. Only the initial tokens can be spent.
+      predict: { options: ['4', '5', '6'], answer: String(Math.min(this.state.tokens, 6)) },
+      caption: 'A client opens a dashboard after lunch. Six panels request data at once. You want them to load quickly, but what if a broken client keeps sending six more requests?\n\nGive this client a bucket that can hold five tokens. It starts full. Each request needs one token. If there’s enough, your server spends one and replies 200 (OK). Otherwise it replies 429 (Too Many Requests) immediately and spends nothing.',
     });
 
-    // ---------------------------------------- burst, refill, later: the calls
+    // The same ten arrivals drive predictions and the three rows of the comparison.
+    const requests = TIMES.map(() => 'request' as const);
+    const runs = RATES.map(replay);
+    const run = (r: number) => runs.find(st => st.rate === r)!;
+    const { calls: plan, responses } = run(rate);
+
     const f = (i: number) => fmt(plan[i]!.found);
     const tokens = (n: number) => counted(n, 'token', { digits: 1 });
     const r7 = plan[6]!,
+      r8 = plan[7]!,
       r9 = plan[8]!,
       r10 = plan[9]!;
-    const code7 = r7.ok ? 200 : 429;
-    // What the same half second buys at each rate, from the same dry runs.
-    const halfSecond = RATES.map((r) => {
-      const c = runs.get(r)![6]!;
-      return `${tokens(c.found)} at ${r} a second (${c.ok ? 200 : 429})`;
-    });
-    // Which of R7–R9 found under one token, with the balance each one found.
-    const low = [6, 7, 8].filter((i) => !plan[i]!.ok),
-      lowNames = low.map((i) => `${name(i)} (${f(i)})`).join(' and ');
-    const verdict = !low.length
-      ? 'All three dots stay at or above the 1 token line, so all three get 200.'
-      : `${lowNames} ${low.length > 1 ? 'are' : 'is'} under the 1 token line, so ${low.length > 1 ? 'they get' : 'it gets'} 429.`;
+    const code7 = responses[6]!;
     // The long wait: what refill would add without the cap, and when the balance reaches five.
     const wait = r10.at - r9.at,
       uncapped = r9.after + wait * rate,
-      fullAt = r9.at + (CAPACITY - r9.after) / rate;
+      fullAt = cappedAt(r9, r10, rate, CAPACITY);
+    const found = runs.map(st => st.calls[9]!.found);
     // The rates at which the same wait would pass five, for the case where this one does not.
-    const capped = RATES.filter((r) => {
-      const c = runs.get(r)!;
-      return c[8]!.after + wait * r > CAPACITY;
-    });
-    const titles = [
-      'Answer: five 200s, then a 429',
-      `Answer: ${code7}. R7 finds ${tokens(r7.found)} after half a second`,
-      uncapped > CAPACITY
-        ? `R10 waits ${seconds(wait)} s, but the bucket stops at ${formatState(r10.found)} tokens`
-        : `R10 waits ${seconds(wait)} s and finds ${formatState(r10.found)} tokens`,
-    ];
-    const lines = [
-      'Predict: R7 arrives half a second later, at 0.5 s. 200 or 429?',
-      `R8 at 1 s finds ${f(7)}; R9 at the same instant finds what R8 left.`,
-      uncapped > CAPACITY
-        ? 'The line runs flat along five: min(5, …) throws the rest away.'
-        : `The line climbs to ${fmt(uncapped)}, under the cap of five.`,
-    ];
-    const captions = [
-      `No time passed between R1 and R6, so the line drops one token per request and R6 finds ${f(5)}, under the 1 token line: 429. A burst can spend only the tokens saved up, and only elapsed time adds more. On each arrival the server adds elapsed time multiplied by the refill rate, here ${perSecond(rate)}, before deciding whether to spend a token. The line between arrivals shows available credit; no background timer needs to update the balance.`,
-      `Between calls the line climbs ${perSecond(rate)}. Half a second after the burst, R7 finds ${tokens(r7.found)}, ${r7.ok ? 'enough for one request' : 'less than the one a request needs'}, so it gets ${code7}. The rate decides it: the same half second buys ${listed(halfSecond)}. ${verdict}`,
-      uncapped > CAPACITY
-        ? `R9 left ${formatState(r9.after)}. A wait of ${seconds(wait)} s at ${perSecond(rate)} would bring the balance to ${formatState(uncapped)}, but min(5, …) stops it at five, reached at ${seconds(fullAt)} s, and the line runs flat from there. However long a client waits, its next burst is at most five requests. R10 spends one and leaves ${formatState(r10.after)}.`
-        : `R9 left ${formatState(r9.after)}, and a wait of ${seconds(wait)} s at ${perSecond(rate)} brings the balance to ${formatState(uncapped)}, under min(5, …)'s cap. R10 spends one and leaves ${formatState(r10.after)}.${capped.length ? ` At ${listed(capped.map(perSecond))} the same wait would pass five, and min(5, …) would stop the balance there.` : ''}`,
-    ];
-    for (const [index, [from, to]] of GROUPS.entries()) {
-      await this.step(['burst', 'refill', 'later'][index]!, {
-        title: titles[index],
-        line: lines[index],
-        caption: captions[index],
-        ...(index === 0 ? { predict: { options: ['200', '429'], answer: String(code7) } } : {}),
-      });
-      // Ask the program, one request at a time; the code's focus bar moves with each call.
-      for (let i = from; i < to; i++) await this.play(machine.send('request'));
-      // What a phone reader is shown first: R5's 200 beside R6's 429, then what R7 found.
-      if (index === 0) s.opening(part(chips, 'request:R5'), part(chips, 'request:R6'), names[4]!, names[5]!);
-      // R7 (its climb, dot, drop and tag) and R6's tag, where the climb to R7 starts, are read together.
-      if (index === 1)
-        s.opening(...['balance:refill:R7', 'balance:found:R7', 'balance:spend:R7', 'balance:found:R7:value', 'balance:tag:R6'].flatMap((k) => chart.current.find(k) ?? []));
-      // The live step: a phone shows the whole picture after each press, so its close-ups take in every
-      // view the reader drives, and each label reads 12 px in one of them.
-      if (index === 2) s.opening(shell, gauge, bucketLabel, axes, need, needLabel, chart, chips, ...times, ...names, readout, codeView);
-    }
+    const capped = runs.filter(st => cappedAt(st.calls[8]!, st.calls[9]!, st.rate, st.capacity) !== null).map(st => st.rate);
 
-    // --------------------------------------------------------------- trace
-    // Below a fifth of a token a second, R6–R9 all fail, the bucket refills from empty at 0 s, and R10 at 5 s finds
-    // under 5 × 0.2 = 1 token (model.test.ts).
-    await this.step('trace', {
-      title: 'The same ten requests at 1, 2 and 4 tokens a second',
-      line: `429s at 4 / s: ${listed(refusedAt(4))}; at 1 / s: ${listed(refusedAt(1))}.`,
-      caption: `Each row runs the same ten requests at its rate; outlined: this scenario. Circles are 200s, crosses 429s. R6 is refused at every rate, since no time passes inside the burst, and R10 is accepted at every rate: after its ${seconds(wait)}-second wait it finds at least ${formatState(Math.min(...RATES.map((r) => runs.get(r)![9]!.found)))} tokens. Below a fifth of a token a second, R10 too would be refused. The bucket’s capacity sets the burst; its rate sets how soon the client can send again.`,
+    say('burst', {
+      send: requests.slice(0, 6), opening: ['request:R5', 'request:R6', 'name:R5', 'name:R6'],
+      title: 'The sixth panel gets a refusal',
+      line: 'Predict: R7 arrives half a second later, at 0.5 s. 200 or 429?',
+      caption: `R1 through R6 have the same timestamp. R1 leaves four tokens, R2 leaves three, and R5 spends the last one. R6 finds zero and gets 429.\n\nA burst can spend only the tokens saved up, and only elapsed time adds more. Here the client earns ${perSecond(rate)}. On each arrival, multiply the seconds since the last spend by the rate, add the balance left then and stop at five.`,
+      predict: { options: ['200', '429'], answer: String(code7) },
     });
+
+    say('refill', {
+      send: requests.slice(6, 9),
+      opening: ['balance:refill:R7', 'balance:found:R7', 'balance:spend:R7', 'balance:found:R7:value', 'balance:tag:R6'],
+      title: 'Half a second later',
+      predict: {
+        prompt: `R9 leaves ${tokens(r9.after)}. After ${wait} seconds at ${perSecond(rate)}, how many tokens will R10 find?`,
+        options: [...new Set([r10.after, ...found, CAPACITY, uncapped])].sort((a, b) => a - b).map(String),
+        answer: String(r10.found),
+      },
+      line: `R8 finds ${f(7)} at 1 s and spends one. R9 finds ${f(8)} at the same instant and gets ${responses[8]}.`,
+      caption: `The client retries. R7 finds ${tokens(r7.found)}. ${r7.ok ? `It gets 200 and leaves ${tokens(r7.after)}.` : 'It gets another 429. The refusal costs nothing, so the client keeps the half token.'}\n\nAt one second, R8 and R9 arrive together. ${r7.ok ? 'Another half second of refill brings' : 'The second half token brings'} the balance to ${tokens(r8.found)}. R8 spends one. R9 finds ${tokens(r9.found)}, gets ${responses[8]} and leaves ${tokens(r9.after)}.`,
+    });
+
+    const empty = TIMES.slice(0, 6).reduce(bucketRequest, bucketStart(rate));
+    // From the same empty bucket after R6, vary only the wait before another six arrive together.
+    const burstAfter = (seconds: number) => Array.from({ length: 6 }, () => empty.lastRefill + seconds).reduce(bucketRequest, empty).allowed - empty.allowed;
+    const retry = `Go back to the empty bucket after R6. If all six panels retry together, the server admits ${burstAfter(1)} of six after 1 s and ${burstAfter(4)} of six after 4 s.`;
+    const slow = replay(0.1);
+    say('later', {
+      send: requests.slice(9), live: true,
+      predict: {
+        prompt: 'Keep the same arrivals. At 0.1 token per second, which request first changes from 200 to 429 compared with 1 per second?',
+        options: ['R6', 'R7', 'R8', 'R10'],
+        answer: name(slow.calls.findIndex((call, i) => !call.ok && run(1).calls[i]!.ok)),
+      },
+      title: fullAt !== null
+        ? `R10 waits ${wait} s, but the bucket stops at ${r10.found} tokens`
+        : `R10 waits ${wait} s and finds ${r10.found} tokens`,
+      line: fullAt !== null
+        ? 'The line runs flat along five: min(5, …) throws the rest away.'
+        : r10.found === CAPACITY ? 'The line reaches five just as R10 arrives.' : `The line climbs to ${fmt(uncapped)}, under the cap of five.`,
+      caption: fullAt !== null
+        ? `The client goes quiet until ${r10.at} seconds. Starting with ${r9.after}, the ${wait} seconds of refill would bring the balance to ${uncapped}. But the bucket is full by ${fullAt} seconds. Waiting longer earns nothing. R10 spends one and leaves ${r10.after}.\n\n${retry}`
+        : `The client goes quiet until ${r10.at} seconds. The ${wait} seconds of refill bring the balance from ${r9.after} to ${uncapped}. R10 spends one and leaves ${r10.after}.${capped.length ? ` At ${listed(capped.map(perSecond))} the same wait fills the bucket to five.` : ''}\n\n${retry}`,
+    });
+
+    // A slower refill cannot earn even one token between the burst and R10.
     // The curves explain refill in earlier steps. End on a large comparison of
     // their outcomes, so a phone reader sees all three rates together.
-    await s.clear();
-    const comparison = view(this, (state) =>
-      drawComparison(RATES.map((r) => [r, r === rate ? state.responses : runs.get(r)!.map((c) => (c.ok ? 200 : 429))] as const), rate, TIMES.length, colours),
-    );
-    this.readout = comparison;
-    await s.enter(comparison, {
-      describe: () =>
-        'Requests R1 to R10, left to right. ' +
-        RATES.map((r) => `${r} / s: ${listed(refusedAt(r))} ${refusedAt(r).length > 1 ? 'get' : 'gets'} 429; all other requests get 200`).join('. ') +
-        `. The ${rate} / s row is outlined.`,
+    say('trace', {
+      shown: { compare: true },
+      draw: (state, drawing) => keyed(new Group(
+        keyed(drawComparison(runs, state, drawing.look), 'bucket:readout'),
+      ), 'bucket:picture'),
+      title: 'How would you let all six panels load?',
+      line: `429s at 4 / s: ${listed(run(4).rejected)}; at 1 / s: ${listed(run(1).rejected)}.`,
+      caption: `Try 1, 2 and 4 tokens a second. R6 is refused at every rate. Twice zero is still zero. To let all six through together, increase capacity to six.\n\nR10 is accepted at every rate shown. Slow the refill from 1 to 0.1 per second and R8 fails first among the previous successes. Even R10 finds only ${slow.calls[9]!.found}.\n\nCapacity controls the burst. Rate controls sustained use. Returning 429 is this server’s choice.`,
     });
-  }
-}
+  },
+});

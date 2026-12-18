@@ -1,5 +1,5 @@
-import { refuse } from '../../../explain/index.ts';
-import type { Refusal } from '../../../explain/index.ts';
+import { refuse } from '../../../explain/model.ts';
+import type { Refusal } from '../../../explain/model.ts';
 /**
  * The PKCE exchange as data: which message carries which parameter over which channel, and what the token endpoint
  * answers (RFC 7636 §4.3–4.6, RFC 6749 §4.1). No drawing here; oauth-pkce draws its sequence diagrams from these
@@ -177,14 +177,15 @@ export function pkceFlow(attacker: boolean, verifier = VERIFIER, guess = GUESS):
  * One sign-in as a machine: the client's authorization request (with or without a challenge), the redirect that
  * brings the code back to the client, the same redirect caught by the malicious app, and each app's token request
  * with the server's answer. The order is the network's and the device's, so any order the protocol allows can
- * happen; `signInNext` refuses what it does not allow. The state is who holds what, not the order that got there.
+ * happen; `signInNext` refuses what it does not allow. Each reply records whether the code was spent when the request arrived.
  */
-export type SignInEvent = 'AUTHORIZE' | 'AUTHORIZE_S256' | 'REDIRECT' | 'INTERCEPT' | 'CLIENT_REDEEMS' | 'APP_REDEEMS';
-export const SIGN_IN_EVENTS: readonly SignInEvent[] = ['AUTHORIZE', 'AUTHORIZE_S256', 'REDIRECT', 'INTERCEPT', 'CLIENT_REDEEMS', 'APP_REDEEMS'];
+export const SIGN_IN_EVENTS = ['AUTHORIZE', 'AUTHORIZE_S256', 'REDIRECT', 'INTERCEPT', 'CLIENT_REDEEMS', 'APP_REDEEMS'] as const;
+export type SignInEvent = typeof SIGN_IN_EVENTS[number];
 /** What one app holds: the code, once a redirect brought it, and the server's answer to its token request. */
 export interface Holder {
   code: boolean;
   answer: Answer | null;
+  spentAtArrival?: boolean;
 }
 export interface SignIn {
   /** Whether the client has sent its authorization request (one per sign-in). */
@@ -208,7 +209,7 @@ export function signInStart(): SignIn {
  * the verifier, sends a guess in its place, and sends the code alone when no challenge was stored. A refused request
  * leaves the code unused, as pkceFlow assumes when the client redeems after the guess.
  */
-function answerFor(state: SignIn, who: 'client' | 'app'): Answer {
+export function answerFor(state: SignIn, who: 'client' | 'app'): Answer {
   if (state.spent) return 'invalid_grant';
   const bound = state.challenge ?? undefined;
   return redeem(bound, bound === undefined ? undefined : who === 'client' ? VERIFIER : GUESS);
@@ -239,7 +240,7 @@ export function signInNext(state: SignIn, event: SignInEvent): SignIn | Refusal 
       if (!state[who].code) return refuse(`${named[who]} has no code to redeem: no redirect has brought it one`);
       if (state[who].answer !== null) return refuse(`${named[who]} has redeemed the code already, and the server answered ${state[who].answer}`);
       const answer = answerFor(state, who);
-      return { ...state, [who]: { ...state[who], answer }, spent: state.spent || answer === 'Access token' };
+      return { ...state, [who]: { ...state[who], answer, spentAtArrival: state.spent }, spent: state.spent || answer === 'Access token' };
     }
   }
 }

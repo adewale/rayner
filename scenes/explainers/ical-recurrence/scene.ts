@@ -1,8 +1,9 @@
-import { Scene, Group, Text, diffLines } from '../../../src/index.ts';
+import type { Diagram, CodeBlock, DrawContext, DiagramPicture } from '../../../explain/drawing.ts';
+import { Group, Text, diffLines } from '../../../src/index.ts';
 import type { Box, MatchKey, Mobject } from '../../../src/index.ts';
-import { stage, settingsOf, answerOf, view, having } from '../../../explain/index.ts';
+import { studio, type View } from '../../../explain/testing.ts';
+import { explain, setting } from '../../../explain/index.ts';
 import { card, code } from '../../../explain/drawing.ts';
-import type { Diagram, DrawContext, Side, DiagramPicture, ExplainerMeta } from '../../../explain/index.ts';
 import {
   DTSTART,
   GUEST_MEETING,
@@ -11,10 +12,7 @@ import {
   MOVED_TO,
   SERIES,
   SERVER_CASES,
-  copyOf,
-  counts,
   erSource,
-  expand,
   guestCopy,
   lines,
   long,
@@ -24,10 +22,11 @@ import {
   validate,
   weeks,
 } from './model.ts';
-import type { Change, Copy, Meeting, Relation, VEvent } from './model.ts';
+import type { Change, Copy, Relation } from './model.ts';
 import { counted, numberWord, upperFirst } from '../lib/format.ts';
-import { RULE_STARTS, week, rows, guestRows, day, copiesPicture } from './picture.ts';
-import type { CopiesState } from './picture.ts';
+import { RULE_STARTS, week, calendarObject, rows, guestRows, day, copiesPicture } from './picture.ts';
+import type { CopiesState, StoredObject } from './picture.ts';
+import { field } from '../lib/field.ts';
 
 // Sources: RFC 5545 and RFC 4791 (sections and lines are quoted in model.ts), and
 // sabre/vobject 4.5.7 with sabre/dav 4.7.0, the library and server inside Baïkal.
@@ -43,16 +42,8 @@ const CODE_SIZE = 0.28;
 const LIST_SIZE = 0.3;
 const LIST_WIDTH = 7.3;
 
-const CHANGES: Record<Change, string> = {
-  none: 'No other change',
-  move: 'Move the second meeting',
-  skip: 'Skip Bob’s meeting',
-};
-const COPIES: Record<Copy, string> = { organiser: 'Alice’s, the organiser', guest: 'Bob’s, a guest at one meeting' };
-
-
 /**
- * A card's parts paired by what they say and where, so a sync keeps an unchanged row still and crossfades a changed
+ * Code and card parts paired by what they say and where, so a sync keeps an unchanged row still and crossfades a changed
  * value, as Card.set does; the panel and its bar pair by place.
  */
 const sameWords: MatchKey = (part, root) => {
@@ -61,38 +52,17 @@ const sameWords: MatchKey = (part, root) => {
   return `${part.constructor.name}|${root.family().indexOf(part)}`;
 };
 
-/** An object as a step records it: what it stores, its meetings' starts, and its VEVENTs. */
-type StoredObject = { vevents?: number; stored?: ReturnType<typeof counts>; meetings: string[]; components: readonly VEvent[] };
-/** A copy as the copy step records it: whose it is, what it stores, its meetings and whether each is cancelled. */
-type CopyRecord = {
-  copy: Copy;
-  stored: ReturnType<typeof counts>;
-  meetings: (readonly [Meeting['start'], Meeting['cancelled']])[];
-  components: readonly VEvent[];
-};
-/** Alice's object after each edit, then (after the staged copies) the schema, the copy inspected and the server's rules. */
 type IcalState = {
   series?: StoredObject;
   invite?: StoredObject;
-  change?: StoredObject & { change: Change; moved?: { from: string; to: string } };
+  change?: StoredObject & { change: Change };
   schema?: { relations: Relation[] };
-  copy?: CopyRecord;
+  copy?: StoredObject & { copy: Copy };
   server?: { relations: Relation[]; refused: Record<string, string[]> };
 };
-// Alice's stored object is a view: its lines are the model's VEVENTs; the lines each edit added and
-// the lines in focus are how the step shows them, in `shown.stored`. The panel is as wide as the widest
-// object shown so far, and keys each line by its text, so a line that stays glides to its row.
-type StoredShown = { added: number[]; focus: [number, number] | null; focusAs?: string };
-// How the schema is shown, apart from its source: its notes and what stays undimmed.
-type ErShown = { notes: { id: string; text: string; side: Side }[]; dim: string[] | null };
-/** The stored object's marks, the meeting the list lights (and what it is called), and the schema's notes. */
-type IcalShown = { stored?: StoredShown; listMark?: { row: string; as: string } | null; er?: ErShown };
 
-export default class IcalRecurrenceExplainer extends Scene {
-  override state: IcalState = {};
-  override shown: IcalShown = {};
-
-  static meta = {
+export default explain({
+  meta: {
     sources: [
       'https://www.rfc-editor.org/rfc/rfc5545#section-3.6.1',
       'https://www.rfc-editor.org/rfc/rfc5545#section-3.3.10',
@@ -118,113 +88,58 @@ export default class IcalRecurrenceExplainer extends Scene {
       { says: 'Bob has no rule, only that meeting', test: 'model.test.ts: the copies view' },
       { says: 'puts every VEVENT with one UID in one calendar object', test: 'model.test.ts: every marker in the ER source says what the model allows' },
     ],
-  } satisfies ExplainerMeta;
-  static settings = [
-    {
-      id: 'change',
-      label: 'Alice’s change',
-      default: 'skip',
-      options: (Object.keys(CHANGES) as Change[]).map((value) => ({ value, label: CHANGES[value] })),
-    },
-    {
-      id: 'copy',
-      label: 'Whose copy',
-      default: 'guest',
-      options: (Object.keys(COPIES) as Copy[]).map((value) => ({ value, label: COPIES[value] })),
-    },
-  ] as const;
+  },
+  settings: [
+    setting('change', 'Alice’s change', [['none', 'No other change'], ['move', 'Move the second meeting'], ['skip', 'Skip Bob’s meeting']], 'skip'),
+    setting('copy', 'Whose copy', [['organiser', 'Alice’s, the organiser'], ['guest', 'Bob’s, a guest at one meeting']], 'guest'),
+  ],
+  style: STYLE, headingSize: 0.6,
+  model: (): IcalState => ({}),
+  shown: {} as DiagramPicture,
+  narrative(say, options) {
+    const answer = this.answer;
+    const { change, copy } = options;
 
-  override async construct() {
-    const answer = answerOf(this);
-    const values = settingsOf(this, IcalRecurrenceExplainer);
-    const change = values.change,
-      copy = values.copy;
-    const s = stage(this, { style: STYLE, headingSize: 0.6 });
-    const after = organiserCopy(change);
+    const delivery = guestCopy(change);
+    const alice = calendarObject(organiserCopy(change)), bob = calendarObject(delivery.copy);
+    const sent = delivery.messages.map(m => m.method);
 
     // ------------------------------------------------------------------ series
-    await this.step('series', {
-      title: 'A weekly stand-up is stored as one VEVENT',
+    say('series', {
+      render: paintSeries,
+      title: `Six Mondays for Alice, one for Bob`,
       line: 'DTSTART is the first meeting; RRULE with COUNT=6 makes six.',
       // RFC 5545 §3.3.10, lines 2272–2274: COUNT; DTSTART counts as the first occurrence.
-      caption: `Alice cancels one meeting of her weekly stand-up. Bob, invited to that meeting alone, can still find it in his calendar, marked cancelled. Alice’s app stores the series as one VEVENT, the iCalendar record for an event. DTSTART is the first meeting, ${long(DTSTART)} 2026 at 09:00 UTC. RRULE repeats it weekly, and COUNT=6 stops after six meetings, with DTSTART counting as the first. The list shows the meetings a calendar computes from those two lines.`,
+      caption: `Alice runs a weekly stand-up. She invites Bob to the third meeting only. ${change === "skip" ? "Then she cancels it. If his app hides cancellations, Bob sees two empty weeks in a row. Can he tell which Monday he was once expected to attend?" : change === "move" ? "Then she moves the second meeting. Why would Bob receive another invitation?" : "How can Bob save his one date without also booking the other five?"}\n\nAlice starts with one iCalendar record, called a VEVENT. DTSTART sets the first meeting on ${long(DTSTART)} 2026 at 09:00 UTC. A recurrence rule, RRULE, repeats it weekly. COUNT=6 includes that first Monday.`,
     });
-    await s.clear();
-    // `components`: the VEVENTs Alice's object holds after each step, which her meeting list is computed from.
-    this.state.series = { vevents: SERIES.length, meetings: expand(SERIES).map((m) => m.start), components: SERIES };
-    /** The object as it stands: the change's, else the invitation's, else the series'. */
-    const stored = (st: IcalState) => (st.change ?? st.invite ?? having(st, 'series').series).components;
-    const codeOpts = { at: CODE, align: 'top', size: CODE_SIZE, title: 'Alice’s stored object, some lines left out', fitHeight: true } as const;
-    const naturalWidth = (vs: readonly VEvent[]) => code(s.drawing, lines(vs), codeOpts).panel.width();
-    // The widest of the objects shown so far: the panel widens for wider lines and then stays wide.
-    const widthFor = (st: IcalState) =>
-      Math.max(...[SERIES, ...(st.invite || st.change ? [INVITED] : []), ...(st.change ? [stored(st)] : [])].map(naturalWidth));
-    this.shown.stored = { added: [], focus: null } satisfies StoredShown;
-    const codeView = view(
-      this,
-      (st, sh, drawing) => {
-        const shownCode = having(sh, 'stored').stored;
-        const panel = code(drawing, lines(stored(st)), {
-          ...codeOpts,
-          width: widthFor(st),
-          added: shownCode.added,
-          lit: shownCode.focus && { lines: shownCode.focus, ...(shownCode.focusAs ? { as: shownCode.focusAs } : {}) },
-          key: 'stored',
-        });
-        return panel;
-      },
-      { drawing: s.drawing, place: false },
-    );
-    /** The lines of `next` that a line diff from `before` adds: the indices of its hunks' new lines. */
-    const addedLines = (before: readonly string[], next: readonly string[]) =>
-      diffLines(before, next).flatMap((h) => Array.from({ length: h.newLines }, (_, k) => h.newStart - 1 + k));
-    const showStored = async (change: StoredShown) => {
-      this.shown.stored = change;
-      await this.play(codeView.sync());
-    };
-    await s.enter(codeView, { runTime: 0.4 });
-    // `shown.listMark`: the meeting the list lights and what the description calls it, or none.
-    const list = view(
-      this,
-      (st, shown, drawing) => {
-        const mark = shown.listMark;
-        return card(drawing, rows(stored(st)), {
-          at: LIST,
-          align: 'top',
-          width: LIST_WIDTH,
-          size: LIST_SIZE,
-          title: 'Meetings Alice’s calendar shows',
-          lit: mark ?? null,
-        });
-      },
-      { drawing: s.drawing, place: false },
-    );
-    await s.enter(list, { runTime: 0.35, shift: [0, -0.08] });
 
     // ------------------------------------------------------------------ invite
-    await this.step('invite', {
-      title: 'Inviting Bob to one meeting stores a second VEVENT',
-      line: `Same UID, and RECURRENCE-ID ${GUEST_MEETING} names the third meeting.`,
+    say('invite', {
+      render: paintInvite,
+      title: `A second record without a seventh meeting`,
+      line: `RECURRENCE-ID ${GUEST_MEETING} ties Bob’s invitation to an existing date.`,
       // RFC 5545 §3.8.4.4, lines 6294–6306: UID names the set, RECURRENCE-ID one instance, by its original start.
-      caption: `Alice invites Bob to the third meeting only. The app keeps the first VEVENT as it was and adds a second with the same UID, an override. Its RECURRENCE-ID, ${GUEST_MEETING}, is the start the rule gave that meeting, kept even if the meeting moves. Bob is sent this override and nothing else. His copy has one occurrence, not the master rule that generates Alice’s whole series.`,
+      caption: `Alice keeps the repeating record, called the master. Her app writes a second VEVENT for ${day(GUEST_MEETING)}, naming Bob as a guest. Both records have the same series identifier, UID standup.\n\nA field called RECURRENCE-ID gives the original start of week three, ${GUEST_MEETING}. It tells the calendar which occurrence to replace. This replacement is an override. Alice’s app sends him the override. Bob has no rule, only that meeting.`,
     });
-    this.state.invite = { stored: counts(INVITED), meetings: expand(INVITED).map((m) => m.start), components: INVITED };
-    await showStored({ added: addedLines(lines(SERIES), lines(INVITED)), focus: null });
-    this.shown.listMark = { row: week(GUEST_MEETING), as: 'the override' };
-    await this.play(list.sync({ runTime: 0.45, match: sameWords, staged: false }));
 
     // ------------------------------------------------------------------ change
-    const moved = expand(after).find((m) => m.slot === MOVED_FROM)!;
-    await this.step('change', {
+    const guestMeeting = bob.meetings.find(m => m.slot === GUEST_MEETING);
+    say('change', {
+      render: paintChange,
+      predict: {
+        prompt: 'Rebuild week three using only what Bob received. What remains on this server?',
+        options: ['Meeting', 'Cancelled meeting', 'No entry'],
+        answer: !guestMeeting ? 'No entry' : guestMeeting.cancelled ? 'Cancelled meeting' : 'Meeting',
+      },
       title:
         change === 'move'
           ? 'Moving the second meeting stores a third VEVENT'
           : change === 'skip'
-            ? `Skipping Bob’s meeting adds an EXDATE; ${numberWord(expand(after).length)} meetings remain`
+            ? `Skipping Bob’s meeting adds an EXDATE; ${numberWord(alice.meetings.length)} meetings remain`
             : 'Five meetings come from the rule, one from the override',
       line:
         copy === 'guest'
-          ? 'Predict: what does Bob’s calendar show now?'
+          ? 'Which change to Alice’s list reaches Bob’s copy of week three?'
           : change === 'move'
             ? 'RECURRENCE-ID keeps the rule’s start; DTSTART holds the new one.'
             : change === 'skip'
@@ -232,171 +147,109 @@ export default class IcalRecurrenceExplainer extends Scene {
               : 'The override replaces the start that equals its RECURRENCE-ID.',
       caption:
         change === 'move'
-          ? `Alice moves the second meeting to ${long(MOVED_TO)} at 14:00. The first VEVENT does not change, and its rule still gives ${long(MOVED_FROM)}. A third VEVENT, an override with RECURRENCE-ID ${MOVED_FROM}, that original start, carries the new DTSTART, and calendars show it in the Monday’s place.`
+          ? `Alice moves the second meeting to ${long(MOVED_TO)} at 14:00. The rule still generates ${long(MOVED_FROM)}. The override keeps RECURRENCE-ID ${MOVED_FROM} to say which Monday it replaces. Its DTSTART gives the new time on Tuesday. Alice still has six meetings.`
           : change === 'skip'
             ? // RFC 5545 §3.8.5.1, lines 6630–6634: the set is the rule's starts with the EXDATEs taken out.
-              `Alice cancels the third meeting. Her app adds EXDATE:${GUEST_MEETING} to the first VEVENT and deletes the override that invited Bob. COUNT=6 still counts the excluded start, because RFC 5545 generates the rule’s starts first and then removes EXDATEs, so ${numberWord(expand(after).length)} meetings remain.`
+              `Alice cancels week three. Her app deletes the override that invited Bob. That alone would bring back the original week three from the rule. So it also adds EXDATE:${GUEST_MEETING} to the master. The rule generates six starts before the calendar removes the excluded date. That leaves ${numberWord(alice.meetings.length)} meetings. No seventh week takes its place.`
             : 'Alice changes nothing else, so the object keeps two VEVENTs. A calendar takes all six starts from the rule, then puts the override in place of the start that equals its RECURRENCE-ID. Five meetings come from the first VEVENT and one from the second.',
     });
-    this.state.change = {
-      change,
-      stored: counts(after),
-      meetings: expand(after).map((m) => m.start),
-      ...(change === 'move' ? { moved: { from: moved.slot, to: moved.start } } : {}),
-      components: after,
-    };
-    if (change === 'none') {
-      await showStored({ added: [], focus: [0, 4], focusAs: 'the master' });
-      this.shown.listMark = null;
-      await this.play(list.sync({ runTime: 0.3, match: sameWords, staged: false }));
-    } else {
-      await showStored({ added: addedLines(lines(INVITED), lines(after)), focus: null });
-      this.shown.listMark = { row: week(change === 'move' ? MOVED_FROM : GUEST_MEETING), as: change === 'move' ? 'moved' : 'skipped' };
-      await this.play(list.sync({ runTime: 0.45, match: sameWords, staged: false }));
-    }
 
     // ------------------------------------------------------------------ copies
-    // Alice's and Bob's stored objects side by side, each over the six weeks of Alice's rule (weeks() in
-    // the model): Alice's master generates them and excludes one; Bob's copy has nothing to generate them.
-    // Alice's and Bob's stored objects side by side, each over the six weeks of Alice's rule: Alice's master
-    // generates them and excludes one; Bob's copy has nothing to generate them. A staged step: the stage is
-    // cleared and the picture drawn from the step's state.
+    // Keep both timelines aligned to the organiser’s six slots, even when a copy has no rule.
     const copiesStep = () => {
-      const bob = guestCopy(change),
-        alice = after;
-      const na = counts(alice),
-        nb = counts(bob.copy);
-      const wa = weeks(alice),
-        wb = weeks(bob.copy);
-      const sent = bob.messages.map((m) => m.method);
+      const na = alice.stored, nb = bob.stored;
+      const wa = weeks(alice.components), wb = weeks(bob.components);
       if (nb.masters || nb.rrules || na.masters !== 1 || na.rrules !== 1)
         throw new Error('Alice’s copy must hold one master with its RRULE, Bob’s none');
       if (wa.some((w, i) => w.slot !== RULE_STARTS[i]) || wb.some((w, i) => w.slot !== RULE_STARTS[i]))
         throw new Error('Each copy’s weeks must be the six weeks of Alice’s rule, in order');
-      const meetingsA = wa.filter((w) => w.week !== 'excluded' && w.week !== 'absent').length;
       // `change` and `components`: the edit the subtitle names and the VEVENTs each column lists and each strip dates.
       const state: { copies: CopiesState } = {
         copies: {
-          alice: { stored: na, weeks: wa.map((w) => w.week), components: alice },
-          bob: { stored: nb, weeks: wb.map((w) => w.week), sent, components: bob.copy },
+          alice: { ...alice, weeks: wa.map((w) => w.week) },
+          bob: { ...bob, weeks: wb.map((w) => w.week), sent },
           change,
         },
       };
-      return {
-        id: 'copies',
+      say('copies', {
         title:
           change === 'skip'
-            ? 'Alice’s rule loses a week to EXDATE; Bob has no rule, only that meeting'
+            ? 'Alice excludes week three and Bob’s server keeps the cancellation'
             : change === 'move'
               ? 'Alice’s object gains an override for the move; Bob’s keeps its one meeting'
               : 'Alice’s object holds the rule; Bob’s holds one meeting and no rule',
         line: 'Each row is one calendar, over the six weeks of Alice’s rule.',
         caption:
           change === 'skip'
-            ? `The same cancellation reaches two different objects. Alice’s holds the master, whose RRULE gives six weeks, so her app takes the third out with EXDATE:${GUEST_MEETING}, leaving ${numberWord(meetingsA)} meetings. Bob’s holds the override for ${day(GUEST_MEETING)} and no master. His other five weeks are empty because nothing in his copy generates them, and the iTIP ${sent.at(-1)} marks the one VEVENT he has STATUS:CANCELLED.`
+            ? `Bob has no meeting to attend in weeks three or four. His stored calendar can tell those weeks apart. Week four is blank because he received no invitation. Week three still has a record with RECURRENCE-ID ${GUEST_MEETING}. Its STATUS:CANCELLED tells him that he once had an invitation for ${day(GUEST_MEETING)}.`
             : change === 'move'
-              ? `Alice’s object now holds the master and ${counted(na.overrides, 'override', { words: true })}: the one that invited Bob, and a new one that moves the second meeting to ${short(MOVED_TO)}. Bob’s holds the one override he attends and no master. The iTIP ${sent.at(-1)} the server sends him carries that override again, so his calendar shows the third week and nothing of the move.`
+              ? `Alice moves week two to ${short(MOVED_TO)}. Her calendar now has ${counted(na.overrides, 'override', { words: true })}, one for the move and one for Bob’s invitation. Bob does receive a fresh scheduling message, an iTIP ${sent.at(-1)}. It carries his week three invitation again. He gets exactly the same meeting despite the change on Alice’s calendar.`
               : `Alice’s object holds the master, whose RRULE gives all six weeks, and the override that puts Bob in the third. Bob’s holds that override and no master, so his calendar shows the third week and no other.`,
-        state,
+        example: state,
         draw: copiesPicture,
         opening: ['copies-weeks'],
-      };
+      });
     };
-    if (copy === 'organiser') await s.steps([copiesStep()]);
-
-    // ------------------------------------------------------------------ schema
-    // A detail step: before Alice's copy, which counts its parts on the schema, or after Bob's.
-    const schemaStep = async () => {
-      await this.step('schema', {
-        kind: 'detail',
-        title: 'One UID: at most one master, any number of overrides',
+    const schemaStep = () => {
+      say('schema', {
+        render: paintSchema,
+        kind: 'detail' as const,
+        title: `Can an override live alone?`,
         line: 'At a line’s end, a bar is one, a circle zero, a crow’s foot many.',
         // RFC 4791 §4.1, lines 479–487.
         caption:
-          'The storage rules explain why Bob can keep one occurrence without Alice’s master rule. Marks at a line’s ends say how many: a bar is one, a circle zero, a crow’s foot many. RFC 4791 puts every VEVENT with one UID in one calendar object: the master, which it defines as the one without RECURRENCE-ID, and the overrides, which may be stored without it, as Bob’s is.',
+          `Yes. Within a calendar, RFC 4791 puts every VEVENT with one UID in one calendar object. There can be at most one master, the record without a RECURRENCE-ID. There may be many overrides, each tied to an original start.\n\nThe master is optional. That’s how Bob can keep his record of the third Monday without storing Alice’s rule.`,
       });
-      await s.clear();
-      const drawn = await s.show({ source: erSource('rfc') }, { box: FULL });
-      this.state.schema = { relations: schema('rfc') };
-      // How the schema is shown, apart from its source: its notes and what stays undimmed. That is
-      // `shown`, not the model; its view draws it, and each change is a sync.
-      this.shown.er = plainEr;
-      erView = s.diagramView(drawn, drawEr);
-      return drawn;
-    };
-    const plainEr: ErShown = { notes: [], dim: null };
-    const drawEr = (_st: IcalState, sh: IcalShown): DiagramPicture => {
-      const e = having(sh, 'er').er;
-      return { notes: e.notes, dim: e.dim };
-    };
-    let erView: ReturnType<typeof s.diagramView> | undefined;
-    const showEr = async (change: Partial<ErShown>) => {
-      this.shown.er = { ...having(this.shown, 'er').er, ...change };
-      await this.play(erView!.sync());
     };
 
     // ------------------------------------------------------------------ copy
     // The prediction's answer, and the end of the story: the copy the reader chose to inspect.
-    const mine = copyOf(change, copy),
-      n = counts(mine),
-      bob = guestCopy(change);
+    const mine = copy === 'guest' ? bob : alice, n = mine.stored;
     const parts = `${n.masters ? `one master with ${counted(n.rrules, 'RRULE', { words: true })} and ${counted(n.exdates, 'EXDATE', { words: true })}` : 'no master'}, and ${counted(n.overrides, 'override', { words: true })}`;
     // `components`: the VEVENTs the copy holds, which Bob's stored object lists.
-    const copyState = { copy, stored: counts(mine), meetings: expand(mine).map((m) => [m.start, m.cancelled] as const), components: mine };
-    let er: Diagram | undefined;
+    const copyState = { copy, ...mine };
     if (copy === 'organiser') {
-      er = await schemaStep();
-      await this.step('copy', {
+      copiesStep();
+      schemaStep();
+      say('copy', {
+        render: paintCopy,
         title: `Alice’s copy: ${counted(n.vevents, 'VEVENT', { words: true })}, one UID`,
-        line: `${n.masters ? 'One master' : 'No master'} and ${counted(n.overrides, 'override', { words: true })}; her calendar shows ${numberWord(expand(mine).length)} meetings.`,
-        caption: `The server stores Alice’s object as her app saved it: ${parts}, ${n.vevents > 1 ? 'all ' : ''}with UID standup. The notes on the schema count each part, and parts her copy lacks are dimmed. Bob’s copy is different: ${answer}.`,
-      });
-      const present = [
-        'entity:CALENDAR_OBJECT',
-        ...(n.masters ? ['entity:MASTER'] : []),
-        ...(n.overrides ? ['entity:OVERRIDE'] : []),
-        ...(n.rrules ? ['entity:RRULE'] : []),
-        ...(n.exdates ? ['entity:EXDATE'] : []),
-      ];
-      this.state.copy = copyState;
-      const count = (k: number, word: string) =>
-        k ? counted(k, word, { words: true }).replace(/^one /, '1 ').replace(/^two /, '2 ') : `no ${word}`;
-      await showEr({
-        dim: present,
-        notes: [
-          { id: 'entity:MASTER', text: count(n.masters, 'master'), side: 'above' },
-          { id: 'entity:OVERRIDE', text: count(n.overrides, 'override'), side: 'above' },
-          { id: 'entity:RRULE', text: count(n.rrules, 'RRULE'), side: 'above' },
-          { id: 'entity:EXDATE', text: count(n.exdates, 'EXDATE'), side: 'above' },
-        ],
+        line: `${n.masters ? 'One master' : 'No master'} and ${counted(n.overrides, 'override', { words: true })}; her calendar shows ${numberWord(copyState.meetings.length)} meetings.`,
+        caption: `The server stores ${parts}, ${n.vevents > 1 ? 'all ' : ''}with UID standup. That gives Alice ${numberWord(copyState.meetings.length)} meetings.\n\nBob’s copy follows a different rule. ${upperFirst(answer)}.`,
       });
     } else {
-      const [first, second] = bob.messages;
-      /** Bob's stored object and the meetings his calendar shows, drawn from the step's state alone. */
-      const bobsCopy = (st: { copy: typeof copyState }, s: DrawContext) =>
-        new Group(
+      const cancellation = delivery.messages.find(m => m.method === 'CANCEL')?.components[0] ?? null;
+      if (change === 'skip' && (!cancellation || cancellation.recurrenceId !== null || cancellation.uid !== bob.components[0]?.uid))
+        throw new Error('Bob’s cancellation must name his series without selecting a date');
+      const example = { copy: copyState, messages: sent, cancellation };
+      const bobsCopy = (st: typeof example, s: DrawContext) => {
+        const incoming = st.cancellation;
+        return new Group(
           code(s, lines(st.copy.components), {
             at: CODE,
             align: 'top',
             size: CODE_SIZE,
             title: 'Bob’s stored object, some lines left out',
           }),
-          card(s, guestRows(st.copy.meetings), {
+          card(s, incoming ? [
+            ['UID', incoming.uid],
+            ['DTSTART', short(incoming.dtstart)],
+            ['RECURRENCE-ID', incoming.recurrenceId ?? 'absent'],
+          ] : guestRows(st.copy.meetings), {
             at: LIST,
             align: 'top',
             width: LIST_WIDTH,
             size: LIST_SIZE,
-            title: 'Meetings Bob’s calendar shows',
+            title: incoming ? 'Incoming CANCEL' : 'On Bob’s server',
           }),
         );
-      // A staged step: the stage is cleared and Bob's copy drawn from its VEVENTs and meetings.
-      const copyStep = {
-        id: 'copy',
+      };
+      say('copy', {
         title:
           change === 'skip'
-            ? 'Answer: Bob’s copy keeps the meeting, marked cancelled'
+            ? 'The cancellation reaches Bob'
             : change === 'move'
-              ? 'Answer: Alice’s move leaves Bob’s copy as it was'
+              ? 'Bob gets the same invitation again'
               : 'Bob’s copy is one override and no master',
         line:
           change === 'skip'
@@ -407,59 +260,124 @@ export default class IcalRecurrenceExplainer extends Scene {
         // Broker.php:459–620 (what each attendee is sent), :269–317 (how it is stored).
         caption:
           change === 'skip'
-            ? `${upperFirst(answer)}. Bob is now in no meeting, so the server, Baïkal running sabre/dav, sends him an iTIP CANCEL, which sets STATUS:CANCELLED on the one VEVENT he holds. Alice excluded the third meeting’s start from her rule; Bob had no rule to exclude it from, so his copy still contains ${long(GUEST_MEETING)}, marked cancelled.`
+            ? `Bob has no rule for Alice’s EXDATE to change. He receives an iTIP CANCEL, a scheduling message for UID ${cancellation!.uid}. Its DTSTART is the series start, ${day(cancellation!.dtstart)}. It has no RECURRENCE-ID, so the server cancels Bob’s whole copy of the series. He has just one invitation, for ${day(GUEST_MEETING)}.\n\n${upperFirst(answer)}.`
             : change === 'move'
               ? `${upperFirst(answer)}. Saving the move sends Bob an iTIP REQUEST, a scheduling message carrying a meeting’s details, but the server, Baïkal running sabre/dav, puts in it only the VEVENTs Bob attends: the third meeting’s override again. His copy still holds that one VEVENT, and the moved Tuesday meeting never appears in it.`
-              : `${upperFirst(answer)}. The invitation reached Bob as an iTIP REQUEST, a scheduling message carrying a meeting’s details, holding only the VEVENTs he attends. The server stored it as it came: the third meeting’s override, with RECURRENCE-ID and no master, which RFC 4791 allows. His stored copy contains ${counted(expand(mine).length, 'meeting', { words: true })} and no rule to generate the others.`,
-        state: { copy: copyState, messages: [first, second].filter(Boolean).map((m) => m!.method) },
+              : `${upperFirst(answer)}. The invitation reached Bob as an iTIP REQUEST, a scheduling message carrying a meeting’s details, holding only the VEVENTs he attends. The server stored it as it came: the third meeting’s override, with RECURRENCE-ID and no master, which RFC 4791 allows. His stored copy contains ${counted(copyState.meetings.length, 'meeting', { words: true })} and no rule to generate the others.`,
+        example,
         draw: bobsCopy,
-      };
-      await s.steps([copyStep]);
+      });
+      copiesStep();
+      schemaStep();
     }
-    // Bob's copy comes first, then the two copies side by side, then the schema as a detail; Alice's copy was drawn on it.
-    if (copy === 'guest') await s.steps([copiesStep()]);
-    er ??= await schemaStep();
 
-    // ------------------------------------------------------------------ server
-    const refused = Object.fromEntries(
-      (['two masters', 'two RRULEs', 'override only'] as const).map((k) => [
-        k,
-        validate(SERVER_CASES[k]).map((r) => r.message),
-      ]),
-    );
-    await this.step('server', {
-      kind: 'detail',
-      title: 'The server refuses a second master or a second RRULE',
+    say('server', {
+      render: paintServer,
+      kind: 'detail' as const,
+      title: `Which calendar can answer the question?`,
       line: 'It answers 415, though RFC 5545 says just that RRULE SHOULD NOT repeat.',
       // sabre/dav Plugin.php:843–874; sabre/vobject VCalendar.php:448–455, Component.php:626–647.
       // RFC 5545 §3.8.5.3, lines 6808–6812: RRULE SHOULD NOT repeat; the set is then undefined.
       caption:
-        'Baïkal, running sabre/dav, checks each object saved to it and answers 415 to two VEVENTs without RECURRENCE-ID or to two RRULEs in one VEVENT. RFC 5545 recommends against a repeated RRULE, saying it SHOULD NOT occur, but does not forbid it; sabre is stricter, so the RRULE line now allows at most one. Bob’s copy, with no master, is accepted.',
+        `Baïkal, running sabre/dav, accepts Bob’s copy with no master. Try to save two masters together, or put two RRULEs in one VEVENT, and this server answers 415. RFC 5545 recommends against repeating RRULE. This server goes further and rejects it.\n\nTo reconstruct the series, read Alice’s rule and its exceptions. For Bob, follow messages with the same UID. A CANCEL without a RECURRENCE-ID applies to his whole copy. ${change === "skip" ? "His app can hide a cancellation. His server kept it. Two empty Mondays can have different histories." : "On this server a guest can hold one date without learning what happened to any of the others."}`,
     });
-    // The edit, replayed on the schema: the RRULE relationship is removed and added back as zero or one.
-    const ops = [
-      // erSource puts the RRULE relationship last.
-      { kind: 'remove_relation', index: schema('rfc').length - 1 },
-      {
-        kind: 'add_relation',
-        from: 'MASTER',
-        to: 'RRULE',
-        leftCard: 'one-only',
-        rightCard: 'zero-or-one',
-        label: 'repeats by',
-      },
-    ] as const;
-    // The notes and dimming go first, since the live schema the morph moves shows neither; it takes the edit, then its view shows it again.
-    if (copy === 'organiser') await showEr(plainEr);
-    s.liveDiagram(er);
-    await er.morph({ source: erSource('sabre') }, { ops });
-    erView = s.diagramView(er, drawEr);
-    await showEr({
-      notes: [
-        { id: 'entity:MASTER', text: 'a second one: 415', side: 'above' },
-        { id: 'entity:RRULE', text: 'a second one: 415', side: 'above' },
-      ],
-    });
-    this.state.server = { relations: schema('sabre'), refused };
-  }
-}
+
+    const { scene: canvas, stage: s } = studio(this);
+    let masterLength: number;
+    let codeView: View<CodeBlock, IcalState, DiagramPicture>;
+    let updateCalendar: (state: IcalState, runTime: number) => PromiseLike<void>;
+    let drawn: Diagram;
+
+    async function paintSeries() {
+      canvas.state.series = calendarObject(SERIES);
+      masterLength = lines(SERIES).length;
+      // Only the latest edit contributes added lines.
+      codeView = await s.code(st => {
+        const history = [field(st, 'series'), st.invite, st.change].filter(v => v !== undefined);
+        const versions = history.map(v => lines(v.components));
+        const current = versions.at(-1)!;
+        const previous = versions.at(-2) ?? current;
+        const added = diffLines(previous, current).flatMap(h => Array.from({ length: h.newLines }, (_, k) => h.newStart - 1 + k));
+        return {
+          at: CODE, align: 'top', size: CODE_SIZE, width: 6, fitHeight: true,
+          title: 'Alice’s stored object, some lines left out',
+          lines: current,
+          added,
+          lit: st.change?.change === 'none' ? { lines: [masterLength, current.length - 1], as: 'the override' } : null,
+          key: 'stored',
+        };
+      });
+      await s.card(st => {
+        const current = st.change ?? st.invite ?? field(st, 'series');
+        const edit = st.change?.change;
+        return {
+          rows: rows(current),
+          at: LIST, align: 'top', width: LIST_WIDTH, size: LIST_SIZE,
+          title: 'Meetings Alice’s calendar shows',
+          lit: !st.invite || edit === 'none' ? null : edit === 'move'
+            ? { row: week(MOVED_FROM), as: 'moved' }
+            : { row: week(GUEST_MEETING), as: edit === 'skip' ? 'skipped' : 'the override' },
+        };
+      });
+      // A single edit changes both the stored object and the six-week projection.
+      updateCalendar = (state: IcalState, runTime: number) =>
+        s.action({ state, runTime, match: sameWords, staged: false });
+    }
+
+    async function paintInvite() {
+      await updateCalendar({ ...canvas.state, invite: calendarObject(INVITED) }, 0.45);
+    }
+
+    async function paintChange() {
+      await updateCalendar({ ...canvas.state, change: { ...alice, change } }, change === 'none' ? 0.3 : 0.45);
+      if (change === 'none') s.opening(...codeView.current.code.lines.slice(0, masterLength));
+    }
+
+    async function paintSchema() {
+      drawn = await s.action({ draw: s.show({ source: erSource('rfc') }, { box: FULL }) });
+      canvas.state.schema = { relations: schema('rfc') };
+      s.diagramView(drawn, (_st, shown) => shown);
+    }
+
+    async function paintCopy() {
+        canvas.state.copy = copyState;
+        const entities = [
+          ['MASTER', n.masters, 'master'], ['OVERRIDE', n.overrides, 'override'],
+          ['RRULE', n.rrules, 'RRULE'], ['EXDATE', n.exdates, 'EXDATE'],
+        ] as const;
+        await s.action({ shown: {
+          dim: ['entity:CALENDAR_OBJECT', ...entities.flatMap(([id, k]) => k ? ['entity:' + id] : [])],
+          notes: entities.map(([id, k, word]) => ({
+            id: 'entity:' + id, text: k ? counted(k, word) : `no ${word}`, side: 'above' as const,
+          })),
+        } });
+    }
+
+    async function paintServer() {
+      const refused = Object.fromEntries(
+        (['two masters', 'two RRULEs', 'override only'] as const).map((k) => [
+          k,
+          validate(SERVER_CASES[k]).map((r) => r.message),
+        ]),
+      );
+      // The edit, replayed on the schema: the RRULE relationship is removed and added back as zero or one.
+      const relations = schema('sabre');
+      const rule = relations.find(r => r.to === 'RRULE')!;
+      const ops = [
+        // erSource puts the RRULE relationship last.
+        { kind: 'remove_relation', index: field(canvas.state, 'schema').relations.length - 1 },
+        { kind: 'add_relation', from: rule.from, to: rule.to, leftCard: rule.left, rightCard: rule.right, label: rule.label },
+      ] as const;
+      // The notes and dimming go first, since the live schema the morph moves shows neither; it takes the edit, then its view shows it again.
+      if (copy === 'organiser') await s.action({ shown: {} });
+      await s.liveDiagram(drawn, () => drawn.morph({ source: erSource('sabre') }, { ops }));
+      await s.action({ shown: {
+        notes: [
+          { id: 'entity:MASTER', text: 'a second one: 415', side: 'above' as const },
+          { id: 'entity:RRULE', text: 'a second one: 415', side: 'above' as const },
+        ],
+      } });
+      canvas.state.server = { relations, refused };
+    }
+  },
+});

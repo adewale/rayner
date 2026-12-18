@@ -15,7 +15,7 @@ test('served simple clip rectangles reject modified clipPath/rect apertures in g
   const browser = await launch();
   let server: Awaited<ReturnType<typeof serve>> | undefined;
   try {
-    await writeFile(join(directory, 'scene.ts'), `import{Scene,Text}from'rayner';import{stage}from'rayner/explain';
+    await writeFile(join(directory, 'scene.ts'), `import{Scene,Text}from'rayner';import{stage}from'rayner/testing';
 export default class Clip extends Scene{static meta={id:'clip-contract',title:'Read the clipped word'};
 async construct(){stage(this,{heading:false});await this.step('read',{caption:'The word is SIX.'});
 const word=new Text('SIX',{fontSize:1.2});word.clipBox=[-1.8,-1,1.8,1];this.add(word);}}`);

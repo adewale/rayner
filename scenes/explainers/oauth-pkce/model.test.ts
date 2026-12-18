@@ -1,9 +1,10 @@
+import { exploreModel } from '../../../explain/testing.ts';
 import { test } from 'node:test';
-import { isRefusal } from '../../../explain/index.ts';
+import { isRefusal } from '../../../explain/model.ts';
 import assert from 'node:assert/strict';
 import { fc, params } from '../lib/pbt.ts';
 import { createHash } from 'node:crypto';
-import { sha256, pkceChallenge, redeem, theftFlow, pkceFlow, lanes, readable, signInStart, signInNext, SIGN_IN_EVENTS, VERIFIER, GUESS } from './model.ts';
+import { answerFor, sha256, pkceChallenge, redeem, theftFlow, pkceFlow, lanes, readable, signInStart, signInNext, SIGN_IN_EVENTS, VERIFIER, GUESS } from './model.ts';
 import type { SignIn, SignInEvent } from './model.ts';
 
 test('SHA-256 and PKCE agree with independent crypto and the RFC 7636 vector', () => {
@@ -135,15 +136,9 @@ test('in every order of the sign-in’s messages, only a request without a chall
   }
   assert.ok(orders.some(({ state }) => state.challenge === null && state.app.answer === 'Access token'), 'without a challenge the theft can work');
   // Every state on the way, not only the ends: with the challenge stored, the app never holds a token.
-  const seen = new Map<string, SignIn>(), queue = [signInStart()];
-  while (queue.length) {
-    const state = queue.shift()!;
-    if (seen.has(JSON.stringify(state))) continue;
-    seen.set(JSON.stringify(state), state);
-    for (const e of SIGN_IN_EVENTS) { const s = after(state, e); if (s) queue.push(s); }
-  }
-  assert.equal(seen.size, 20);
-  assert.ok([...seen.values()].every((s) => s.challenge === null || s.app.answer !== 'Access token'));
+  const seen = exploreModel({ start: signInStart(), events: SIGN_IN_EVENTS, next: signInNext });
+  assert.equal(seen.length, 21);
+  assert.ok(seen.every(({ state: s }) => s.challenge === null || s.app.answer !== 'Access token'));
 });
 
 test('the sign-in refuses what the protocol refuses, and agrees with the flows the diagrams draw', () => {
@@ -168,4 +163,12 @@ test('the sign-in refuses what the protocol refuses, and agrees with the flows t
   const answers = pkceFlow(true).filter((m) => m.from === 'S' && m.channel === 'tls').map((m) => m.text);
   assert.deepEqual([pkce.app.answer, pkce.client.answer], answers);
   assert.equal(run(['AUTHORIZE', 'REDIRECT', 'INTERCEPT', 'APP_REDEEMS'])!.app.answer, theftFlow().at(-1)!.text);
+});
+
+test('a second matching verifier fails because the code has already been spent', () => {
+  const ready = after(after(signInStart(), 'AUTHORIZE_S256')!, 'REDIRECT')!;
+  const issued = after(ready, 'CLIENT_REDEEMS')!;
+  assert.equal(issued.client.answer, 'Access token');
+  assert.equal(issued.challenge, ready.challenge);
+  assert.equal(answerFor(issued, 'client'), 'invalid_grant');
 });

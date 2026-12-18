@@ -48,8 +48,6 @@ class Probe extends Transform {
   }
 }
 
-Scene.captionWpm = Infinity;
-
 test('clock: frame k is t = k / fps in every run, whatever the sink’s pace, a seek to frame k included', async () => {
   /** The scene time at each frame number, from a sink that takes `pause` before returning each frame. */
   const times = async (pause: () => Promise<void>) => {
@@ -115,7 +113,7 @@ test('an animation blends its start and end by its elapsed share of its run time
   }
 });
 
-test('seek: unless the scene has updaters, a still computes no frame before t, and matches playback when each frame depends on the time alone', async () => {
+test('seek: in the time-only scene a still computes no frame before t, and matches playback when each frame depends on the time alone', async () => {
   const full = await played(TimeOnly);
   for (let k = 1; k < full.length; k++) {
     // Frames a run seeking to k hands its sink before k: none (frame 0, the empty stage, computes nothing).
@@ -134,7 +132,7 @@ test('seek: unless the scene has updaters, a still computes no frame before t, a
   }
 });
 
-test('seek: in a scene with updaters a still computes every frame before t, so a nudge written as an updater seeks exactly', async () => {
+test('seek: with an updater active throughout a still computes every frame before t, so a nudge written as an updater seeks exactly', async () => {
   const step: Vec = [0.2, 0];
   class Nudged extends Scene {
     override async construct() {
@@ -162,5 +160,32 @@ test('seek: in a scene with updaters a still computes every frame before t, so a
     ).run().catch((e: unknown) => { if (!(e instanceof Seen)) throw e; });
     assert.deepEqual(computed, Array.from({ length: k }, (_, i) => i + 1), `seeking to frame ${k}`);
     assert.equal(toSvgString(await renderFrame(Nudged, k)), full[k], `frame ${k}`);
+  }
+});
+
+test('seek: an updater added after the fade requires the intervening frames only while active', async () => {
+  class LateUpdater extends Scene {
+    override async construct() {
+      const dot = new Dot({ radius: 0.3 });
+      await this.play(new FadeIn(dot), { runTime: 0.5 });
+      dot.addUpdater(m => { m.shift([0.1, 0]); });
+      await this.wait(0.5);
+      dot.clearUpdaters();
+      await this.wait(0.5);
+    }
+  }
+  const full = await played(LateUpdater);
+  for (const target of [24, 40]) {
+    const computed: number[] = [];
+    await new LateUpdater({
+      skipUntil: target / FPS,
+      async frame(scene) {
+        if (scene.frameCount > 0) computed.push(scene.frameCount);
+        if (scene.frameCount === target) throw new Seen();
+      },
+    }).run().catch((e: unknown) => { if (!(e instanceof Seen)) throw e; });
+    const active = Array.from({ length: 15 }, (_, i) => i + 16);
+    assert.deepEqual(computed, [...active.filter(k => k < target), target]);
+    assert.equal(toSvgString(await renderFrame(LateUpdater, target)), full[target]);
   }
 });

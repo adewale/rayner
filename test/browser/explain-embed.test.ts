@@ -61,19 +61,27 @@ before(async () => {
   const camera = await collectProject('test/fixtures/camera-composition', { write: false });
   projects.set('camera-composition', camera);
   await buildExplainer(camera, join(folder, 'camera-composition.html'));
-  // A real scene counts executions without adding player hooks or changing its artwork; a run after
-  // the first (a step rendered on demand) can wait as it reaches step-1, as an asynchronous render does.
+  // Count actual scene executions and delay the second drawing without a player hook.
   const probe=join(folder,'playback-probe');await mkdir(probe);
   await writeFile(join(probe,'scene.ts'),`import{Scene,Text,FadeIn}from'rayner';
+    import{stage}from'rayner/testing';
     export default class PlaybackProbe extends Scene {
       override async construct(){
         const w=globalThis as any;w.__sceneRuns=(w.__sceneRuns??0)+1;
         for(let i=0;i<4;i++){
           await this.step('step-'+i,{title:'Step '+i,caption:('Picture '+i+' ').repeat(12)});
           const delay=typeof window==='undefined'?0:Number(new URLSearchParams(location.search).get('renderDelay'));
-          if(i===1&&w.__sceneRuns>1&&delay>0){w.__renderDelays=(w.__renderDelays??0)+1;await new Promise(r=>setTimeout(r,delay));}
+          if(i===1&&delay>0){
+            await new Promise(r=>setTimeout(r,delay));
+            w.__settlesBeforeDrawing=w.__settles;
+            w.__renderDelays=(w.__renderDelays??0)+1;
+          }
           await this.play(new FadeIn(new Text('Picture '+i)),{runTime:2});
         }
+        await stage(this).present([4,5,6].map(n=>({
+          id:'step-'+n,title:'Step '+n,caption:'Read the new number.',
+          example:{n},draw:({n})=>new Text('Picture '+n),
+        })));
       }
     }`);
   playbackProbe=await collectProject(probe,{write:false});
@@ -128,12 +136,12 @@ test('missing steps fall back to the explanation when reference notes precede it
   const source = join(folder, 'leading-note.ts');
   await writeFile(
     source,
-    `import{Scene,Text}from'rayner';import{stage,settingsOf}from'rayner/explain';
+    `import{Scene,Text}from'rayner';import { stage, settingsOf } from 'rayner/testing';
 export default class Leading extends Scene{
 static meta={id:'leading-note',title:'Start with the explanation'};
 static settings=[{id:'case',label:'Case',default:'one',options:[{value:'one',label:'One'},{value:'two',label:'Two'}]}];
 async construct(){const s=stage(this);for(const id of ['note','start',...(settingsOf(this).case==='one'?['extra']:[]),'ending']){
-await this.step(id,{title:id,caption:id,kind:id==='note'?'detail':'main'});await s.clear();await s.enter(new Text(id,{fontSize:1}));}}}`,
+await this.step(id,{title:id,caption:id,kind:id==='note'?'detail':'main'});await s.clear();await s.present({ add: new Text(id,{fontSize:1}) });}}}`,
   );
   const project = await collectProject(source, { write: false });
   await buildExplainer(project, join(folder, 'leading-note.html'));
@@ -155,12 +163,12 @@ await this.step(id,{title:id,caption:id,kind:id==='note'?'detail':'main'});await
 
 test('Next view leaves an authored whole-frame opening and distinguishes Whole picture from its first stop', options, async () => {
   const source = join(folder, 'identity-opening.ts');
-  await writeFile(source, `import{Scene,Text}from'rayner';import{stage}from'rayner/explain';
+  await writeFile(source, `import{Scene,Text}from'rayner';import{stage}from'rayner/testing';
 export default class IdentityOpening extends Scene{
 static meta={id:'identity-opening',title:'Readable comparison'};
 async construct(){const s=stage(this);await this.step('compare',{title:'Compare',caption:'The large labels compare.'});
 const subject=new Text('COMPARISON',{fontSize:1}),detail=new Text('tiny detail',{fontSize:0.15}).moveTo([4,-3]);
-await s.enter(subject,detail);s.opening(subject);}}`);
+await s.present({ add: [subject, detail] });s.opening(subject);}}`);
   const project = await collectProject(source, {write: false});
   await buildExplainer(project, join(folder, 'identity-opening.html'));
   await readerPage({viewport: {width: 390, height: 844}, reducedMotion: 'reduce'}, `${embed}/identity-opening.html`, async page => {
@@ -311,11 +319,8 @@ test('Next is on screen at load', options, async () => {
   }
 });
 
-readerTest('a scenario change keeps the reader\'s step by name, each transcript step links its scenario, and Back returns through the change', { viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' }, () => embed + '/mr-cache.html?request=hit&step=diff', async page => {
-    // Every step of every scenario is a link in the transcript, to that scenario at that step.
-    const links = await page.locator('.transcript section a').evaluateAll(anchors => anchors.map(a => { const q = new URL((a as HTMLAnchorElement).href).searchParams; return `${q.get('request')}:${q.get('step')}`; }));
-    const project = projects.get('mr-cache')!;
-    assert.deepEqual(links, project.scenarios.flatMap(({ values, trace }) => trace.steps.map((s) => `${values.request}:${s.step}`)));
+readerTest('a scenario change keeps the reader\'s step by name, and Back returns through the change', { viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' }, () => embed + '/mr-cache.html?request=hit&step=diff', async page => {
+    assert.equal(await page.locator('.transcript').count(), 0);
     await page.locator('fieldset.scenario input[value="miss"]').check();
     await page.waitForURL(/request=miss&step=diff/);
     assert.equal(await page.locator('.steps button[aria-current="step"]').getAttribute('data-step'), 'diff');
@@ -493,8 +498,10 @@ test('reader shell recognizes phone event controls without accepting empty gaps 
   const { PRODUCT } = await import('../../scenes/explainers/catalog.ts');
   const project = projects.get('token-bucket')!, scenario = defaultScenario(project);
   const step = [...scenario.live!.keys()][0]!;
+  // The six requests form one scrubbable burst. The teaching steps are in the rail.
+  assert.equal(scenario.trace.steps.find(s => s.step === 'burst')?.meta.raynerMoveCount, 6);
   const contract = { chrome: readerChrome(chromeFor(project.Scene.meta?.lang)), home: PRODUCT.home,
-    scenarios: project.Scene.settings?.length ?? 0, steps: teachingSpecs(project, scenario.values).map(s => s.step) };
+    timed: true, scenarios: project.Scene.settings?.length ?? 0, steps: teachingSpecs(project, scenario.values).map(s => s.step) };
   await readerPage({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' },
     `${embed}/token-bucket.html?${new URLSearchParams({ ...scenario.values, step })}`, async page => {
       const row = page.locator('.player > .live:not([hidden])');
@@ -548,7 +555,6 @@ readerTest('what changed: token-bucket\'s burst step lists its three watched cha
     for (const scene of ['exgit', 'send-sync']) {
       await visitReader(page, `${embed}/${scene}.html`);
       assert.equal(await page.locator('.changes').count(), 0, `${scene}: no changes row`);
-      assert.doesNotMatch((await page.locator('.transcript').textContent())!, /What changed/, `${scene}: no line in the transcript`);
     }
     });
 // player-guidance G3: the controls teach their keys, and the footer how to move.
@@ -731,16 +737,16 @@ test('the current segment fills while a step plays and is full when it rests', o
       new MutationObserver((records) => {
         for (const r of records) {
           const b = r.target as HTMLElement;
-          if (b.matches?.('.step-bar button[data-step="reader-outcome"]')) w.__fills.push(getComputedStyle(b).getPropertyValue('--progress').trim());
+          if (b.matches?.('.step-bar button[data-step="step-1"]')) w.__fills.push(getComputedStyle(b).getPropertyValue('--progress').trim());
         }
       }).observe(document, { subtree: true, attributes: true, attributeFilter: ['style'] });
     });
-    const { page, errors } = await counted(context, `${embed}/mr-cache.html?step=reader-request&request=hit`);
+    const { page, errors } = await counted(context, `${embed}/playback-probe.html?step=step-0`);
     await quiet(page);
     const fills = () => page.evaluate(() => (window as unknown as { __fills: Array<string | 'settled'> }).__fills);
     const before = (await fills()).length;
     await page.getByRole('button', { name: 'Next step', exact: true }).click();
-    await page.waitForFunction(() => (window as unknown as { __last: { step: string } | null }).__last?.step === 'reader-outcome', undefined, { timeout: 30_000 });
+    await page.waitForFunction(() => (window as unknown as { __last: { step: string } | null }).__last?.step === 'step-1', undefined, { timeout: 30_000 });
     await quiet(page);
     const seen = (await fills()).slice(before),
       settled = seen.indexOf('settled');
@@ -784,13 +790,12 @@ test('arrow keys inside the step bar move the step and the focus', options, asyn
 });
 
 test('pressing the current segment while a step plays rests the picture', options, async () => {
-  const p = projects.get('mr-cache')!,
-    step = p.scenarios.find((v) => v.values.request === 'hit')!.trace.steps[1]!,
+  const step = playbackProbe.scenarios[0]!.trace.steps[1]!,
     motion = (step.hold ?? step.t1) - step.t0;
-  assert.equal(step.step, 'reader-outcome');
+  assert.equal(step.step, 'step-1');
   await readerContext({ viewport: { width: 1280, height: 800 }, reducedMotion: 'no-preference' }, async context => {
 
-    const { page, errors } = await counted(context, `${embed}/mr-cache.html?step=reader-request&request=hit`);
+    const { page, errors } = await counted(context, `${embed}/playback-probe.html?step=step-0`);
     await quiet(page);
     await page.getByRole('button', { name: 'Next step', exact: true }).click();
     // Early in the step's motion, press its segment.
@@ -802,7 +807,7 @@ test('pressing the current segment while a step plays rests the picture', option
           const look = () => {
             const b = document.querySelector<HTMLButtonElement>('.step-bar [aria-current=step]')!,
               progress = Number(getComputedStyle(b).getPropertyValue('--progress'));
-            if (b.dataset.step === 'reader-outcome' && progress > 0 && progress < 0.5) {
+            if (b.dataset.step === 'step-1' && progress > 0 && progress < 0.5) {
               const settles = w.__settles;
               b.click();
               resolve({ progress, settles, at: performance.now() });
@@ -823,7 +828,7 @@ test('pressing the current segment while a step plays rests the picture', option
     );
     const remaining = (1 - pressed.progress) * motion * 1000;
     assert.ok(rested - pressed.at < remaining, `rested ${Math.round(rested - pressed.at)} ms after the press, before the ${Math.round(remaining)} ms of motion left`);
-    assert.equal(await page.evaluate(() => (window as unknown as { __last: { step: string } }).__last.step), 'reader-outcome');
+    assert.equal(await page.evaluate(() => (window as unknown as { __last: { step: string } }).__last.step), 'step-1');
     assert.equal((await stepBarOf(page))[1]!.progress, '1', 'full once rested');
     await quiet(page);
     // Pressing the current segment at rest does nothing.
@@ -831,7 +836,7 @@ test('pressing the current segment while a step plays rests the picture', option
     await page.locator('.step-bar [aria-current=step]').click();
     await page.waitForTimeout(300);
     assert.equal(await page.evaluate(() => (window as unknown as { __settles: number }).__settles), settles, 'a press at rest changes nothing');
-    const link = await counted(context, `${embed}/mr-cache.html?step=reader-outcome&request=hit`);
+    const link = await counted(context, `${embed}/playback-probe.html?step=step-1`);
     assert.equal(await stagePicture(page), await stagePicture(link.page), 'the rested picture is the link\'s picture');
     assert.deepEqual([...errors, ...link.errors], []);
   });
@@ -880,10 +885,10 @@ test('the rail is a pane beside the card when wide and a closed details row insi
       );
       const expected = (reached: number) =>
         list.map((s, i) => (i < reached ? { title: s.title, line: s.line, shown: true, weight: '400' } : { title: `Step ${i + 1}`, line: s.line, shown: false, weight: '400' }));
-      assert.equal(list.length, 2, 'mr-cache has two teaching steps');
+      assert.deepEqual(list.map(s => s.step), ['reader-request', 'reader-outcome', 'cached-null']);
       assert.deepEqual(await items(), expected(1), `${where}: only the first step is named at load`);
       const segment = (i: number) => page.locator('.step-bar button').nth(i).evaluate((b) => [b.getAttribute('title'), b.getAttribute('aria-label')]);
-      assert.deepEqual(await segment(1), ['Step 2', 'Step 2 of 2'], `${where}: the unreached segment does not name its step`);
+      assert.deepEqual(await segment(1), ['Step 2', 'Step 2 of 3'], `${where}: the unreached segment does not name its step`);
       // Changing step moves neither the page nor the card.
       const place = () => page.evaluate(() => [scrollY, document.querySelector('.player')!.getBoundingClientRect().top, document.querySelector('.rail')!.getBoundingClientRect().top]);
       const before = await place();
@@ -897,15 +902,20 @@ test('the rail is a pane beside the card when wide and a closed details row insi
       await page.waitForFunction((step) => document.querySelector('.steps [aria-current=step]')?.getAttribute('data-step') === step, list[1]!.step);
       assert.deepEqual(await place(), before, `${where}: Next kept the page and the card in place`);
       // Reaching a step names it, and going back keeps it named.
-      assert.deepEqual(await items(), expected(2), `${where}: both steps are named once reached`);
-      assert.deepEqual(await segment(1), [list[1]!.title, `Step 2 of 2: ${list[1]!.title}`], `${where}: the reached segment names its step`);
+      assert.deepEqual(await items(), expected(2), `${where}: only the two reached steps are named`);
+      assert.deepEqual(await segment(1), [list[1]!.title, `Step 2 of 3: ${list[1]!.title}`], `${where}: the reached segment names its step`);
+      assert.deepEqual(await segment(2), ['Step 3', 'Step 3 of 3'], `${where}: the null case stays hidden until reached`);
+      await page.getByRole('button', { name: 'Next step', exact: true }).click();
+      await page.waitForFunction(() => document.querySelector('.steps [aria-current=step]')?.getAttribute('data-step') === 'cached-null');
+      assert.deepEqual(await items(), expected(3), `${where}: the null case is now named too`);
+      assert.deepEqual(await segment(2), [list[2]!.title, `Step 3 of 3: ${list[2]!.title}`]);
     });
   }
   for (const [width, height] of [[390, 844], [768, 1024]] as const) {
     await readerPage({ viewport: { width, height }, reducedMotion: 'reduce' }, `${embed}/mr-cache.html?request=hit`, async page => {
       const seen = await rail(page);
       const where = `at ${width}×${height}`;
-      assert.deepEqual([seen.tag, seen.rails, seen.summary, seen.open, seen.holdsList], ['DETAILS', 1, 'All 2 steps', false, true], where);
+      assert.deepEqual([seen.tag, seen.rails, seen.summary, seen.open, seen.holdsList], ['DETAILS', 1, 'All 3 steps', false, true], where);
       // player-tile T2: a row of the card, under the words.
       assert.ok(seen.afterWords && seen.box.top < seen.card.bottom, `${where}: the rail is a row in the card, under the words ${JSON.stringify(seen)}`);
       assert.equal(await page.locator('.steps:not(.supporting-steps) button').count(), list.length, `${where}: the list is in the page`);
@@ -936,7 +946,7 @@ test('the rail is a pane beside the card when wide and a closed details row insi
 });
 
 // player-tile T2: one tile holds everything the page shows.
-test('one tile: the border is on .layout.tile alone, the rail pane runs its height, and the steps and transcript rows are in the card', options, async () => {
+test('one tile: the border is on .layout.tile alone, the rail pane runs its height, and the steps and sources rows are in the card', options, async () => {
   for (const [width, height] of [[1280, 800], [1440, 900], [390, 844], [768, 1024]] as const) {
     await readerPage({ viewport: { width, height }, reducedMotion: 'reduce' }, `${embed}/mr-cache.html?request=hit`, async page => {
       const seen = await page.evaluate(() => {
@@ -954,7 +964,7 @@ test('one tile: the border is on .layout.tile alone, the rail pane runs its heig
           tileHeight: tile.getBoundingClientRect().height,
           railHeight: rail?.getBoundingClientRect().height ?? null,
           railRule: rail ? getComputedStyle(rail).borderInlineStartWidth : null,
-          rows: [...player.children].filter((e) => e.matches('.words, details.rail, details.transcript')).map((e) => e.className),
+          rows: [...player.children].filter((e) => e.matches('.words, details.rail, details.sources')).map((e) => e.className),
         };
       });
       const where = `at ${width}×${height}`;
@@ -964,10 +974,10 @@ test('one tile: the border is on .layout.tile alone, the rail pane runs its heig
       if (width >= 1100) {
         assert.equal(seen.railHeight, seen.tileHeight, `${where}: the rail's rule runs the tile's height`);
         assert.equal(seen.railRule, '1px', where);
-        assert.deepEqual(seen.rows, ['words', 'transcript'], where);
+        assert.deepEqual(seen.rows, ['words', 'sources'], where);
       } else {
         assert.equal(seen.railHeight, null, where);
-        assert.deepEqual(seen.rows, ['words', 'rail', 'transcript'], `${where}: the steps row, then the transcript row, under the words`);
+        assert.deepEqual(seen.rows, ['words', 'rail', 'sources'], `${where}: the steps row, then the sources row, under the words`);
       }
     });
   }
@@ -1087,11 +1097,11 @@ test(
       // player-tile T3: the loader adds the iframe and nothing else; the way out is the page's footer.
       assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('#a > *, #b > *')].map((e) => e.tagName)), ['IFRAME', 'IFRAME']);
       assert.equal(await page.locator('a').count(), 0, 'no link outside the frames');
-      await a.locator('.transcript > summary').click();
+      await a.locator('.sources > summary').click();
       const grown = await assertHeight(page, 'a', a);
       assert.ok(grown > ah);
       await assertHeight(page, 'b', b);
-      await a.locator('.transcript > summary').click();
+      await a.locator('.sources > summary').click();
       assert.equal(await assertHeight(page, 'a', a), ah);
       // Same origin, wrong window: a's valid message must never resize b.
       await deliver(page, a, 7777);
@@ -1100,7 +1110,7 @@ test(
         bh + 'px',
       );
       // Restore a through a genuine content change.
-      await a.locator('.transcript > summary').click();
+      await a.locator('.sources > summary').click();
       await assertHeight(page, 'a', a);
       // Correct WindowProxy after navigation, wrong origin: origin check remains necessary.
       await page.route('http://localhost:43219/**', (r) =>
@@ -1301,12 +1311,12 @@ test('the loader passes theme=light or theme=dark from the host page\'s computed
   }
 });
 // player-tile T5: no catalog explainer changes style between scenarios, so this scene does.
-const TWO_PAPERS = `import{Scene,Text}from'rayner';import{stage,settingsOf}from'rayner/explain';
+const TWO_PAPERS = `import{Scene,Text}from'rayner';import { stage, settingsOf } from 'rayner/testing';
 export default class TwoPapers extends Scene{static meta={id:'two-papers',title:'Two papers'};
 static settings=[{id:'look',label:'Look',default:'cream',options:[{value:'cream',label:'Cream'},{value:'night',label:'Night'}]}];
 async construct(){const s=stage(this,{style:settingsOf(this).look==='night'?'nord':'hand-drawn'});
-await this.step('one',{caption:'A label.'});await s.enter(new Text('paper',{fontSize:0.4}),{describe:'paper'});
-await this.step('two',{caption:'Another.'});await s.enter(new Text('again',{fontSize:0.4}).moveTo([0,-1]),{describe:'again'});}}`;
+await this.step('one',{caption:'A label.'});await s.present({ add: new Text('paper',{fontSize:0.4}), describe:'paper' });
+await this.step('two',{caption:'Another.'});await s.present({ add: new Text('again',{fontSize:0.4}).moveTo([0,-1]), describe:'again' });}}`;
 test('the neutral tile stays independent of the scenario palette, including before its script runs', options, async () => {
   const dir = join(folder, 'two-papers');
   await mkdir(dir, { recursive: true });
@@ -1502,7 +1512,7 @@ test('stepping keeps Next, the heading line and the caption in place', options, 
   assert.ok(detailScenes >= 2 * 3, `the detail path was exercised in at least three scenes at each width (${detailScenes / 2})`);
 });
 test(
-  'mobile controls and transcript work offline with storage disabled and no page errors',
+  'mobile controls and sources work offline with storage disabled and no page errors',
   options,
   async () => {
     const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
@@ -1524,7 +1534,9 @@ test(
     });
     try {
       await visitReader(page, embed + '/mr-cache.html?request=miss&step=after');
-      assert.match(await page.locator('.caption').innerText(), /removes the handler’s edge to D1/);
+      const after = stepsOf(projects.get('mr-cache')!, { request: 'miss' }).find(s => s.step === 'after')!;
+      assert.match(after.caption, /KV first.*saved null.*D1/);
+      assert.equal(await page.locator('.caption').innerText(), after.caption);
       // The first Tab stop is the scenario picker; the page's main region is not one (WCAG 2.4.7).
       await page.keyboard.press('Tab');
       assert.equal(await page.evaluate(() => document.activeElement?.getAttribute('type')), 'radio');
@@ -1626,7 +1638,7 @@ test(
       assert.equal(await page.getByRole('button', { name: 'Close-up of each step' }).isHidden(), true);
       await page.getByRole('button', { name: 'Whole picture' }).click();
       await until(async () => zoomOf(await paintedView(page)) === null, 'Whole picture');
-      await page.locator('.transcript > summary').click();
+      await page.locator('.sources > summary').click();
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
       await page.locator('#content').focus();
       await page.keyboard.press('ArrowLeft');
@@ -1744,7 +1756,7 @@ test(
   },
 );
 test(
-  'raw iframe and standalone artifact contain a useful poster and all-scenario transcript without JavaScript',
+  'raw iframe and standalone artifact contain a useful poster and sources without JavaScript',
   options,
   async () => {
     await readerContext({ javaScriptEnabled: false }, async context => {
@@ -1752,8 +1764,9 @@ test(
 
       await page.goto(embed + '/mr-cache.html');
       assert.ok((await page.locator('.poster path').count()) > 10);
-      assert.match(await page.locator('.transcript').innerText(), /Follow a request: Cache hit/);
-      assert.match(await page.locator('.transcript').innerText(), /Follow a request: Cache miss/);
+      assert.ok((await page.locator('.caption').innerText()).length);
+      assert.ok(await page.locator('.sources a').count());
+      assert.equal(await page.locator('details.transcript').count(), 0);
       hostBody = `<!doctype html><iframe title="Raw explanation" src="${embed}/mr-cache.html" style="width:390px;height:640px"></iframe><a href="${embed}/mr-cache.html">Open standalone</a>`;
       await page.goto(host);
       const frame = page.frames().find((f) => f.url().startsWith(embed));
@@ -1804,7 +1817,7 @@ interface PlayerModel {
   index: number;
   notice: string;
   k: number;
-  transcript: boolean;
+  sources: boolean;
   settles: number;
   /** On a narrow stage, each step opens on its close-up (docs/REFERENCE.md); Whole picture turns this off, Close-up on. */
   follow: boolean;
@@ -1886,7 +1899,6 @@ function resolveLoad(p: Project, request: Record<string, string>, step: string |
 }
 
 /** The parts of the card the reader model checks, in order (player-tile T2). */
-const CARD_ORDER = 'head frame stepper words transcript foot';
 /** Everything the reader can see or the host can read, in one snapshot. */
 function observe(ids: string[]) {
   const q = new URL(location.href).searchParams;
@@ -1947,10 +1959,9 @@ function observe(ids: string[]) {
     closeUpHidden: button('Close-up of each step')!.hidden,
     overviewHidden: document.querySelector<HTMLButtonElement>('.overview')!.hidden,
     viewCount: document.querySelector('.view-controls > span')!.textContent,
-    transcriptOpen: (document.querySelector('details.transcript') as HTMLDetailsElement).open,
-    transcriptLinks: [...document.querySelectorAll<HTMLAnchorElement>('.transcript section:not([hidden]) a')].map((a) => a.href),
+    sourcesOpen: document.querySelector<HTMLDetailsElement>('details.sources')?.open,
     // player-tile T2: the card's parts, in the card's order, and nothing of the page outside the tile.
-    card: [...document.querySelector('.player')!.children].flatMap((e) => ['head', 'frame', 'stepper', 'words', 'transcript', 'foot'].filter((c) => e.classList.contains(c))),
+    card: [...document.querySelector('.player')!.children].flatMap((e) => ['head', 'frame', 'stepper', 'words', 'sources', 'foot'].filter((c) => e.classList.contains(c))),
     outside: [...document.getElementById('content')!.children].map((e) => e.className),
   };
 }
@@ -2030,7 +2041,7 @@ async function verify(m: PlayerModel, r: PlayerReal, what: string) {
   await twoFrames(r.page);
   await settledZoom(r.page);
   // Whatever moved the stage across NARROW_PX (a resize, or a scrollbar appearing when the
-  // transcript opens at a width on the boundary), the player redraws the resting picture in
+  // Sources opens at a width on the boundary), the player redraws the resting picture in
   // place, with or without the stage's heading: one more attachment, not a settle.
   const narrowNow = (await stageSize(r)).narrow;
   if (m.narrow !== undefined && narrowNow !== m.narrow) {
@@ -2098,17 +2109,11 @@ async function verify(m: PlayerModel, r: PlayerReal, what: string) {
   eq('notice', seen.notice, m.notice);
   eq('history length', seen.history, r.base + m.entries.length);
   eq('horizontal overflow', seen.overflow, false);
-  eq('transcript open', seen.transcriptOpen, m.transcript);
-  eq('card order', seen.card.join(' '), CARD_ORDER);
+  const meta = m.project.Scene.meta;
+  const hasSources = !!(meta?.sources?.length || meta?.checkedAgainst);
+  eq('sources open', seen.sourcesOpen, hasSources ? m.sources : undefined);
+  eq('card order', seen.card.join(' '), hasSources ? 'head frame stepper words sources foot' : 'head frame stepper words foot');
   eq('only the tile in the page', seen.outside.join(' '), 'layout tile');
-  eq(
-    'transcript links',
-    seen.transcriptLinks.map((h) => {
-      const q = new URL(h).searchParams;
-      return [q.get('step'), ...ids.map((id) => q.get(id))];
-    }),
-    list.map((s) => [s.step, ...ids.map((id) => entry.values[id])]),
-  );
   // Zoom: the scale the model predicts, painted so the drawing covers the stage.
   eq('Zoom out disabled', seen.zoomOutDisabled, m.k <= 1);
   eq('Zoom in disabled', seen.zoomInDisabled, m.k >= ZOOM_MAX);
@@ -2266,15 +2271,6 @@ const ClickSegment = (i: number) =>
       if (target !== selected(m)) goTo(m, target);
     },
   );
-const TranscriptLink = (i: number) =>
-  command(
-    `TranscriptLink(${i})`,
-    (m) => m.transcript && i < steps(m).length,
-    async (m, r) => {
-      await r.page.locator('.transcript section:not([hidden]) a').nth(i).click();
-      goTo(m, i);
-    },
-  );
 const ChooseScenario = (setting: number, option: number) =>
   command(
     `ChooseScenario(${setting}, ${option})`,
@@ -2424,9 +2420,9 @@ const Drag = (dx: number, dy: number) =>
     await r.page.mouse.move(p.x + dx, p.y + dy, { steps: 3 });
     await r.page.mouse.up();
   });
-const ToggleTranscript = command('ToggleTranscript', always, async (m, r) => {
-  await r.page.locator('.transcript > summary').click();
-  m.transcript = !m.transcript;
+const ToggleSources = command('ToggleSources', always, async (m, r) => {
+  await r.page.locator('.sources > summary').click();
+  m.sources = !m.sources;
 });
 /** On a narrow page, open or close the steps row in the card; a wide page has no such row, and nothing happens. */
 const ToggleSteps = command('ToggleSteps', always, async (_m, r) => {
@@ -2470,7 +2466,6 @@ function commandArbs(p: Project): fc.Arbitrary<Cmd>[] {
     fc.constant(TryScenario),
     fc.nat({ max: 7 }).map(ClickStep),
     fc.nat({ max: 7 }).map(ClickSegment),
-    fc.nat({ max: 7 }).map(TranscriptLink),
     ...(settings.length
       ? [fc.tuple(fc.nat({ max: settings.length - 1 }), fc.nat({ max: 2 })).map(([s, o]) => ChooseScenario(s, o))]
       : []),
@@ -2484,7 +2479,7 @@ function commandArbs(p: Project): fc.Arbitrary<Cmd>[] {
     ),
     fc.integer({ min: -5000, max: 5000 }).map(CtrlWheel),
     fc.tuple(fc.integer({ min: -400, max: 400 }), fc.integer({ min: -400, max: 400 })).map(([x, y]) => Drag(x, y)),
-    fc.constant(ToggleTranscript),
+    fc.constant(ToggleSources),
     fc.constant(ToggleSteps),
     viewportArb.map((v) => Resize(v.width, v.height)),
     fc.constant(CloseUpButton),
@@ -2514,7 +2509,7 @@ async function openPlayer(name: string, initial: { values: (string | undefined)[
     const {page,errors}=await counted(context,`${embed}/${name}.html${query.size ? '?' + query : ''}`);
     const base = (await page.evaluate(() => history.length)) - 1;
     const parsed = (await page.evaluate(() => (window as unknown as { __attaches: number }).__attaches)) - 1;
-    const model: PlayerModel = { project: p, entries: [entry], index: 0, notice, k: 1, transcript: false, settles: 1, follow: true, tourStop: 0, reached: new Set(), redraws: 0 };
+    const model: PlayerModel = { project: p, entries: [entry], index: 0, notice, k: 1, sources: false, settles: 1, follow: true, tourStop: 0, reached: new Set(), redraws: 0 };
     const real: PlayerReal = { page, errors, base, parsed };
     await reframe(model, real);
     await verify(model, real, `opening ${page.url()}`);
@@ -2541,14 +2536,14 @@ test('Left at the first story step leaves its picture, URL and settle count unch
 });
 test('crossing the narrow width redraws the resting picture in place, including when a scrollbar moves the stage across it', options, async () => {
   // Found by the property test (seed 1364731003): at 632 px the stage is exactly 600 px wide, so
-  // the transcript's scrollbar narrows it again and the heading-less picture is redrawn.
+  // the scrollbar narrows it again and the heading-less picture is redrawn.
   // Since oauth-pkce has no notes, no step change alters the heading reserve. At 704 px tall the
   // header and heading measured at the phone width keep the stage under 600 px; at 800 px the
   // resize reaches the full 600 px, so it crosses NARROW_PX itself.
   await withPlayer('oauth-pkce', {
     values: [undefined], viewport: {width: 200, height: 400},
   }, async (model, real) => {
-    await fc.asyncModelRun(() => ({model, real}), [ClickStep(3), Resize(632, 800), ToggleTranscript, TranscriptLink(0)]);
+    await fc.asyncModelRun(() => ({model, real}), [ClickStep(3), Resize(632, 800), ToggleSources, ClickStep(0)]);
     assert.ok(model.redraws >= 1, 'the stage crossed NARROW_PX at least once');
   });
 });
@@ -2610,8 +2605,11 @@ test('reader model fixed runs: teaching and source navigation, segments, scenari
   assert.notEqual(stepsOf(references,{case:'one'}).length,stepsOf(references,{case:'two'}).length,'the second scenario adds a source step');
   assert.equal(teachingSpecs(references,{case:'one'}).length,teachingSpecs(references,{case:'two'}).length,'the teaching inventory stays fixed');
   assert.notEqual(teachingSpecs(references,{case:'one'}).length,teachingSpecs(references,{case:'all'}).length,'all-notes scenario rebuilds the inventory');
+  const toEnd = teachingSpecs(projects.get('mr-cache')!, {request:'hit'}).slice(1).map(() => Next);
   const runs = [
-    ...[{width:390,height:568},{width:1280,height:800}].flatMap(viewport=>['reader-request','before'].map(step=>({name:'mr-cache',values:['hit'],step,viewport,commands:[Next]}))),
+    ...[{width:390,height:568},{width:1280,height:800}].flatMap(viewport=>['reader-request','before'].map(step=>({
+      name:'mr-cache',values:['hit'],step,viewport,commands:step === 'reader-request' ? toEnd : [Next],
+    }))),
     {name:'references',values:['one'],commands:[ClickSegment(0),ClickSegment(1),ClickSegment(0),ClickSegment(1)]},
     {name:'mr-cache',values:['hit'],step:'after',commands:[Next,Key('ArrowRight'),StartAgain]},
     {name:'mr-cache',values:['hit'],step:'request',commands:[TryScenario,ClickSegment(1),Previous]},
@@ -2623,6 +2621,7 @@ test('reader model fixed runs: teaching and source navigation, segments, scenari
       await fc.asyncModelRun(()=>({model,real}),run.commands);
       if (run.name === 'mr-cache' && 'step' in run && run.step === 'reader-request' &&
           'viewport' in run && run.viewport.width === 390) {
+        assert.ok(isLast(model), 'reach the last teaching stop before poisoning the placement');
         const tryButton = real.page.locator('.player .button.try');
         await tryButton.evaluate(button => document.querySelector('.stepper .primary')!.after(button));
         await assert.rejects(verify(model, real, 'misplaced phone Try'), /Try follows explanation/);
@@ -2732,13 +2731,34 @@ const scenarioQuery = (p: Project, values: Settings, step: string) => {
   return q.toString();
 };
 
-test('player: resting-step readiness waits for a 1000 ms asynchronous render', options, async () => {
+test('Next across independent examples reuses the original drawings with motion enabled', options, async () => {
+  await readerContext({ reducedMotion: 'no-preference' }, async context => {
+    const { page, errors } = await counted(context, `${embed}/playback-probe.html?step=step-4`);
+    const runs = () => page.evaluate(() => (window as any).__sceneRuns);
+    await quiet(page);
+    assert.equal(await runs(), 1, 'a still next step needs no background run');
+    const first = await stagePicture(page);
+    await page.getByRole('button', { name: 'Next step', exact: true }).click();
+    await stepReady(page, []);
+    await quiet(page);
+    assert.equal(await runs(), 1, 'no playback or preparation of the following still');
+    assert.equal(new URL(page.url()).searchParams.get('step'), 'step-5');
+    const next = await stagePicture(page);
+    assert.notEqual(next, first);
+    const direct = await counted(context, `${embed}/playback-probe.html?step=step-5`);
+    assert.equal(next, await stagePicture(direct.page));
+    assert.deepEqual([...errors, ...direct.errors], []);
+  });
+});
+
+test('player: readiness waits for a 1000 ms asynchronous drawing and a later step reuses it', options, async () => {
   await readerContext({reducedMotion:'reduce'}, async context => {
     const {page,errors}=await counted(context,`${embed}/playback-probe.html?step=step-0&renderDelay=1000`);
-    const before=await page.evaluate(()=>(window as any).__renderDelays??0);
+    assert.equal(await page.evaluate(()=>(window as any).__renderDelays),1,'the asynchronous drawing finished');
+    assert.equal(await page.evaluate(()=>(window as any).__settlesBeforeDrawing),0,'no early step-ready event');
     await page.locator('.steps button').nth(1).click();
     await stepReady(page,[]);
-    assert.equal(await page.evaluate(()=>(window as any).__renderDelays),before+1,'the uncached render exercised the delay');
+    assert.equal(await page.evaluate(()=>(window as any).__renderDelays),1,'navigation reused the finished drawing');
     assert.equal(await page.evaluate(()=>(window as any).__last.step),'step-1');
     const fresh=await counted(context,`${embed}/playback-probe.html?step=step-1`);
     assert.equal(await stagePicture(page),await stagePicture(fresh.page));
@@ -2935,15 +2955,14 @@ test(
   'player, motion on: Next plays a run prepared before the tap, and a revisited step is a copy, not a re-run',
   options,
   async () => {
-    // mr-cache has both paths: its teaching steps and, under them, its source notes.
-    const name = 'mr-cache',
-      p = projects.get(name)!,
-      v = p.scenarios[0]!,
-      lists = [v.trace.steps.filter(s => s.meta.kind !== 'detail'), v.trace.steps.filter(s => s.meta.kind === 'detail')];
-    for (const list of lists) {
+    // The cache lesson's short path now consists of stills. Exercise two
+    // consecutive animated steps on both the teaching and reference paths.
+    for (const [name, reference] of [['oauth-pkce', false], ['mr-cache', false], ['mr-cache', true]] as const) {
+    const p = projects.get(name)!, v = p.scenarios[0]!;
+    const list = v.trace.steps.filter(s => (s.meta.kind === 'detail') === reference);
     assert.ok(list.length >= 2);
-    await readerContext({ reducedMotion: 'no-preference' }, async context => {
-
+    // Only wide stages cache DOM copies. Narrow stages re-evaluate clipping.
+    await readerContext({ viewport: { width: 1280, height: 1100 }, reducedMotion: 'no-preference' }, async context => {
       await context.addInitScript(() => {
         const born = new WeakMap<Node, number>(),
           w = window as unknown as { __shown: Array<{ at: number; born: number | null }> };
@@ -2972,7 +2991,8 @@ test(
       };
       const next = await shownDuring(() => page.locator('.stepper button[aria-label="Next step"]').click());
       assert.ok(next.shown.length >= 1, 'Next showed a picture');
-      assert.ok(next.shown[0]!.born !== null && next.shown[0]!.born < next.t, `Next's first picture was drawn after the tap: ${JSON.stringify(next)}`);
+      if (name === 'mr-cache' && !reference) assert.equal(next.shown.length, 1, 'a still goes straight to its recorded picture');
+      else assert.ok(next.shown[0]!.born !== null && next.shown[0]!.born < next.t, `Next's first picture was drawn after the tap: ${JSON.stringify(next)}`);
       for (const i of [0, 1]) {
         const back = await shownDuring(() => page.locator(`.steps button[data-step="${list[i]!.step}"]`).click());
         assert.ok(back.shown.length >= 1, `step ${list[i]!.step} showed a picture`);
@@ -2987,8 +3007,7 @@ test(
 const earlyControls = (page: Page, actions: string[]) => page.addInitScript((actions: string[]) => {
   const w = window as unknown as { __early: number };
   w.__early = 0;
-  // The stepper's primary button, by its place: on a link to the last step it is already Start again
-  // when the player builds it, since a shipped scenario shows its step at once.
+  // Look for the primary button before the requested step settles and sets its final label.
   const observer = new MutationObserver(() => {
     if (!document.querySelector('.stepper button.primary')) return;
     observer.disconnect();
@@ -3189,12 +3208,12 @@ async function recordPosts(context: import('playwright-core').BrowserContext) {
 }
 const postsOf = (frame: Frame) => frame.evaluate(() => (window as unknown as { __posts: Post[] }).__posts);
 type HeightAction =
-  | { kind: 'transcript' | 'next' | 'prev' | 'away' | 'back' }
+  | { kind: 'sources' | 'next' | 'prev' | 'away' | 'back' }
   | { kind: 'scenario'; option: number }
   | { kind: 'resize'; width: number; height: number };
 const heightActions = fc.array(
   fc.oneof(
-    fc.record({ kind: fc.constantFrom('transcript' as const, 'next' as const, 'prev' as const, 'away' as const, 'back' as const) }),
+    fc.record({ kind: fc.constantFrom('sources' as const, 'next' as const, 'prev' as const, 'away' as const, 'back' as const) }),
     fc.record({ kind: fc.constant('scenario' as const), option: fc.nat({ max: 2 }) }),
     fc.record({ kind: fc.constant('resize' as const), width: fc.integer({ min: 200, max: 1600 }), height: fc.integer({ min: 300, max: 1200 }) }),
   ),
@@ -3206,7 +3225,7 @@ async function heightAct(page: Page, frame: Frame, a: HeightAction) {
   if (a.kind === 'away') return page.evaluate(() => scrollTo(0, document.body.scrollHeight));
   if (a.kind === 'back') return page.evaluate(() => scrollTo(0, 0));
   await frame.evaluate((a) => {
-    if (a.kind === 'transcript') document.querySelector<HTMLElement>('.transcript > summary')!.click();
+    if (a.kind === 'sources') document.querySelector<HTMLElement>('.sources > summary')!.click();
     // On the last step Next is Start again, named otherwise; pressing nothing there is as before.
     else if (a.kind === 'next') document.querySelector<HTMLButtonElement>('button[aria-label="Next step"]')?.click();
     else if (a.kind === 'prev') document.querySelector<HTMLButtonElement>('button[aria-label="Previous step"]')!.click();
@@ -3232,7 +3251,7 @@ async function heightsSettle(page: Page, frame: Frame) {
   return last!;
 }
 test(
-  'reportHeight: after any mix of transcript, scenario, step, viewport and scroll changes, the last posted height equals the content root\'s height, every resize message is a new height the host accepts, and every other message is a step report it accepts',
+  'reportHeight: after any mix of sources, scenario, step, viewport and scroll changes, the last posted height equals the content root\'s height, every resize message is a new height the host accepts, and every other message is a step report it accepts',
   options,
   async () => {
     const { resizeHeight, stepDetail } = await import('../../app/embed-protocol.ts');
@@ -3327,7 +3346,7 @@ test(
           const page = await context.newPage();
           await page.goto(host);
           const frame = await readyFrame(page, 'oauth-pkce');
-          if (toggle) await frame.evaluate(() => document.querySelector<HTMLElement>('.transcript > summary')!.click());
+          if (toggle) await frame.evaluate(() => document.querySelector<HTMLElement>('.sources > summary')!.click());
           await page.waitForTimeout(100);
           const posts = await postsOf(frame);
           assert.deepEqual([...new Set(posts.map((p) => p.origin))], exact ? [value] : [], `parentOrigin ${JSON.stringify(value)}`);
@@ -3469,6 +3488,7 @@ test('the PKCE attack opens with the stolen-code, guessed-verifier and rejection
 });
 
 test('source tours show the token-cap calculation and send()’s answer in every scenario', options, async () => {
+  const {TIMES} = await import('../../scenes/explainers/token-bucket/example.ts');
   const {reviewSubjects} = await import('../../tools/lib/explain-review-scene.ts');
   const {storyFrames,reviewStoryScenario,inspectStoryFrame,covered} = await import('../../tools/lib/explain-story-review.ts');
   const roles = {
@@ -3501,11 +3521,11 @@ test('source tours show the token-cap calculation and send()’s answer in every
             const m=keyed(key);assert.ok(m instanceof Text);assert.equal(m.text,value);
           };
           if(id==='token-bucket'){
-            // R10 arrives at 5 s: 4 tokens at 1 / s; 2 and 4 / s reach the cap of five.
-            const rate=scenario.values.rate!, found={1:4,2:5,4:5}[rate as '1'|'2'|'4']!,
-              after={1:3,2:4,4:4}[rate as '1'|'2'|'4']!;
+            // R9 spends the last token at 2/s, finds none at 1/s and leaves one at 4/s.
+            const rate=Number(scenario.values.rate), arrival=TIMES[9]!;
+            const found=Math.min(5,(rate===4?1:0)+(arrival-1)*rate), after=found-1;
             text('balance:cap','  tokens = min(5,');text('balance:label','Tokens left');
-            text('balance:value',String(after));text('arrival:R9','t = 1');text('arrival:R10','t = 5');
+            text('balance:value',String(after));text('arrival:R9','t = 1');text('arrival:R10',`t = ${arrival}`);
             // R10's box holds its answer; its name is written under it.
             assert.deepEqual(keyed('request:R10').family().filter((m):m is Text=>m instanceof Text).map(m=>m.text),['200']);
             text('name:R10','R10');

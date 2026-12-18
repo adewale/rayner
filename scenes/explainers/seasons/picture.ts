@@ -1,7 +1,5 @@
 import { Circle, Line, Text, Group, Polygon, Dot, Arc, Arrow, Rectangle, Axes, keyed } from '../../../src/index.ts';
 import type { Box, Mobject, Vec, Style } from '../../../src/index.ts';
-import type { DrawContext } from '../../../explain/index.ts';
-import { card } from '../../../explain/drawing.ts';
 import { percent } from '../lib/format.ts';
 import { MID_MONTH, sunlight } from './model.ts';
 
@@ -89,6 +87,7 @@ const latitudeSpan = (span: readonly [Vec, Vec], absent: boolean, style: Style):
 
 /** The model's state from the June step on: the fields each view reads. */
 export type SeasonState = {
+  opposites?: { latitude: number; north: number; south: number };
   place: string;
   latitude: number;
   june: Result;
@@ -574,9 +573,6 @@ export function drawLatitudeCircles(places: readonly { name: string; lat: number
 
 /** Where a solstice's daylight table sits: under its globe. */
 export const tableBox = (center: Vec): Box => [center[0] - 2.8, -4.2, center[0] + 2.8, CY - R - 0.2];
-/** One solstice's daylight at each place, with the observed place's row lit. */
-export const drawDaylightTable = (s: DrawContext, rows: [string, string][], title: string, box: Box, lit: string) =>
-  card(s, rows, { at: box, title, size: 0.27, align: 'top', direction: 'ltr', lit: { row: lit } });
 
 // ------------------------------------------------------------------ the year chart
 export const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -681,7 +677,7 @@ export function drawJanuaryMarker(axes: Axes, value: number) {
 /**
  * The place's curve named at its end and, away from the equator, the same model at the mirrored
  * latitude: its curve, its 15 January dot at `mirrorJanuary` and its name. `daylightAt(lat)` is the
- * model's daylight at each x of the chart. Its members enter one by one.
+ * model's daylight at each x of the chart. The two curves share a calendar.
  */
 export function drawMirror(
   axes: Axes,
@@ -698,24 +694,17 @@ export function drawMirror(
     color: CURVE,
     edge: [-1, 0],
   });
-  const second = new Group(own);
-  let other: Mobject | undefined;
-  if (lat !== 0) {
-    other = axes.plot(daylightAt(-lat), { samples: 145, color: MIRROR, strokeWidth: 0.035 });
-    keyed(other, 'mirror-daylight-curve');
-    const point = new Dot({ radius: 0.09, color: MIRROR }).moveTo(axes.c2p(0.5, mirrorJanuary));
-    keyed(point, 'mirror-january-point');
-    second.add(
-      other,
-      point,
-      label(latitudeName(-lat), [end(-lat)[0] + 0.15, end(-lat)[1]], {
-        size: 0.2,
-        color: MIRROR,
-        edge: [-1, 0],
-      }),
-    );
-  }
-  return { own, second, other };
+  if (lat === 0) return { own };
+  const other = axes.plot(daylightAt(-lat), { samples: 145, color: MIRROR, strokeWidth: 0.035 });
+  keyed(other, 'mirror-daylight-curve');
+  const point = new Dot({ radius: 0.09, color: MIRROR }).moveTo(axes.c2p(0.5, mirrorJanuary));
+  keyed(point, 'mirror-january-point');
+  const opposite = label(latitudeName(-lat), [end(-lat)[0] + 0.15, end(-lat)[1]], {
+    size: 0.2,
+    color: MIRROR,
+    edge: [-1, 0],
+  });
+  return { own, other, point, opposite };
 }
 
 /**
@@ -809,4 +798,28 @@ export function drawTags(st: SeasonState, axes: Axes, paper: string) {
     tags.push(julyPoint);
   }
   return new Group(...tags);
+}
+
+// Start at midnight, split at 24 equal angles and cut the circle open there.
+export function dayClock(daylight: number, ink: string) {
+  const center: Vec = [3.65, 0.48], hour = Math.PI / 12;
+  const point = (h: number, r: number): Vec =>
+    [center[0] - r * Math.sin(h * hour), center[1] - r * Math.cos(h * hour)];
+  const g = new Group(), label = labeller(ink);
+  const strip = (h: number): Vec => [center[0] + (h - 12) * 0.23, -2.31];
+  for (const [duration, stroke] of [[24, DIMLINE], [daylight, SUN]] as const) {
+    if (!duration) continue;
+    g.add(new Arc({ center, radius: 1.63, startAngle: (12 - duration) * hour / 2 - Math.PI / 2,
+      angle: duration * hour, stroke, strokeWidth: 0.27 }),
+      new Line(strip(12 - duration / 2), strip(12 + duration / 2), { stroke, strokeWidth: 0.34 }));
+  }
+  for (let h = 0; h <= 24; h++) {
+    if (h < 24) g.add(keyed(new Line(point(h, 1.42), point(h, 1.85), { stroke: ink, strokeWidth: 0.034 }), 'hour-' + h));
+    const x = strip(h)[0];
+    g.add(new Line([x, -2.56], [x, -2.06], { stroke: ink, strokeWidth: 0.027 }));
+    if (h % 6 === 0) g.add(label(String(h), [x, -2.97], { size: 0.46 }));
+  }
+  g.add(label('Noon', point(12, 2.21), { size: 0.46 }),
+    label(hours(daylight), center, { size: 0.55, color: SUN }));
+  return keyed(g, 'day-clock');
 }

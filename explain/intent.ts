@@ -5,9 +5,9 @@ import type { Grounding } from './grounding.ts';
 /**
  * A script's intent: what the explainer must achieve, written for its author. The script states
  * the question (its `#` heading), a few labelled lines, and the questions a reader should be able
- * to answer afterwards (`## Check yourself`); the rest is the author's own prose. Rayner holds the
- * scene to the parts it can check: the page's title is the question, some step states the answer,
- * and the player asks the reader questions. A script with no `**Answer:**` line has no intent
+ * to answer afterwards (`## Check yourself`); the rest is the author's own prose. Rayner uses the
+ * heading as the title, reports where the declared wording occurs if anywhere, and offers
+ * the optional questions at the end. A script with no `**Answer:**` line has no intent
  * header and is not read, so scripts written as reader prose keep working.
  *
  *     # How few moves can carry a tower to another peg?
@@ -31,7 +31,7 @@ export interface Intent {
   questions: { question: string; answer: string }[];
 }
 
-/** The labels an intent header must have: the answer the scene must state, and what the model is checked against. */
+/** The labels an intent header must have: the intended answer, and what the model is checked against. */
 export const REQUIRED = ['Answer', 'Checked against'] as const;
 
 /** The intent in a script's text, or null when it has no `**Answer:**` line. Throws on a header that cannot work. */
@@ -155,7 +155,7 @@ export function declaredMetaOf(source: { meta?: object }): object | undefined {
 
 /**
  * A scene class that a test runs directly, with its script's intent adopted as the tools adopt it, so
- * `answerOf` and the page's metadata work the same: `withIntent(MyScene, readFileSync('script.md', 'utf8'))`.
+ * `s.answer` and the page's metadata work the same: `withIntent(MyScene, readFileSync('script.md', 'utf8'))`.
  * Each call adopts afresh (see adoptIntent): a script with no intent header takes out what an
  * earlier adoption put in. Returns the class.
  */

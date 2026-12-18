@@ -1,0 +1,21 @@
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>What does Git store when a file changes?</title><style>
+*{box-sizing:border-box}body{max-width:690px;margin:auto;padding:5vh min(5vw,36px) 7vh;font:17px/1.5 system-ui;color:#192e35;background:#f8f7f1}small{font:bold 13px monospace;text-transform:uppercase;letter-spacing:.09em;color:#10665b}h1{font: bold clamp(31px,5vw,43px)/1.1 Georgia;margin:.4em 0}h2{font-size:21px;margin:1.3em 0 .4em}figure{background:white;border:1px solid #d3ded7;border-radius:14px;margin:1.4em 0;padding:4%;font-size:15px}svg{width:100%;display:block}figcaption{margin-top:12px}aside{border-left:4px solid #d88346;padding-left:14px;margin-top:1.5em}button{font:inherit;background:#11695c;color:white;padding:9px 13px;border:0;border-radius:8px;cursor:pointer}button:disabled{opacity:.45}code,pre{font-size:.9em;color:#0c6258}pre{overflow:auto}</style>
+<small>Git · Object storage</small><h1>What does Git store when a file changes?</h1><p>Say you change <code>tea.txt</code> from “hot” to “iced” and leave <code>cake.txt</code> alone. Git can describe the whole new directory by writing a short list of names and object IDs. One ID on that list already exists.</p>
+<figure>
+<svg viewBox="0 0 320 246" role="img" aria-label="Two commits point to separate trees. Both trees point to the same cake blob. Only the second tree points to the iced tea blob.">
+<g fill="none" stroke="#66888a" stroke-width="2">
+<path d="M88 26H229M70 44V68M250 44V68M41 132V195M279 132V195M98 132L160 195L222 132"/></g>
+<path fill="#66888a" d="M122 21l-9 5 9 5"/>
+<g fill="#e3eeeb"><rect x="18" y="8" width="104" height="36" rx="7"/><rect y="68" width="140" height="64" rx="7"/><rect y="195" width="88" height="40" rx="7"/><rect x="102" y="195" width="116" height="40" rx="7"/></g>
+<g fill="#ffddc6"><rect x="198" y="8" width="104" height="36" rx="7"/><rect x="180" y="68" width="140" height="64" rx="7"/><rect x="232" y="195" width="88" height="40" rx="7"/></g>
+<g text-anchor="middle" font-size="14"><text x="70" y="31">Commit A</text><text x="250" y="31">Commit B</text><text x="160" y="20" font-size="11">parent</text>
+<text x="70" y="90">Tree 1</text><text x="250" y="90">Tree 2</text>
+<text x="70" y="117">tea.txt · cake.txt</text><text x="250" y="117">cake.txt · tea.txt</text>
+<text x="44" y="220">“hot”</text><text x="160" y="220">“chocolate”</text><text x="276" y="220">“iced”</text>
+<text x="160" y="186" fill="#10665b">shared blob</text></g></svg>
+<figcaption>Orange marks the three new objects. The lines represent references by ID. File names sit in the trees, so a blob can serve many snapshots and even many names.</figcaption></figure>
+<h2>When each object appears</h2>
+<p><b>1 · Save.</b> The editor changes the working file. The last commit stays intact.</p>
+<p><b>2 · Stage.</b> <code>git add tea.txt</code> hashes the staged content with a blob header and stores the blob if needed. The index, Git’s staging area, records the path, mode and ID. Edit again now and the staged version still says “iced”.</p>
+<p><b>3 · Commit.</b> Git writes the index as a tree, then writes a commit containing the root tree ID, parent ID, author and committer details, dates and message. The current branch advances to B. For a nested file, each tree on its path to the root changes. Other subtrees can be shared wholesale.</p>
+<aside><b>Snapshot cost follows what changed.</b> A new blob logically holds the full staged content, so a one-byte edit in a large file can still cost space. Git can compress objects and later pack similar ones as deltas. To show a diff, Git compares snapshots.</aside></html>

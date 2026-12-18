@@ -1,7 +1,43 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { diagramOf, loadSnapshots } from '../../../explain/testing.ts';
-import type { DiagramSnapshot } from '../../../explain/index.ts';
+import type { DiagramSnapshot } from '../../../explain/drawing.ts';
+
+import { frames } from './picture.ts';
+import { summarize, SHADES } from './model.ts';
+
+test('the digits on both rulers reproduce the percentage to one decimal place', () => {
+  for (const shade of SHADES) {
+    const summary = summarize(shade);
+    const [raw, , ratios] = frames(summary, 'p3');
+    assert.deepEqual(raw.example.pair, ratios.example.pair);
+    for (const [name, written, limit] of raw.example.pair) {
+      const share = (100 * Number(written) / Number(limit)).toFixed(1);
+      assert.equal(share, summary.rows.find(r => r.family === name)!.ofSrgb.toFixed(1));
+      if (shade === '500' && name === 'cyan') assert.equal(share, '113.1');
+    }
+  }
+});
+
+test('the mapped colour lands at its new limit above the original edge for all three shades', () => {
+  for (const shade of SHADES) {
+    for (const screen of ['srgb', 'p3'] as const) {
+      const [, display] = frames(summarize(shade), screen);
+      const { original, replacement } = display.example;
+      assert.ok(Number(original.chroma) > Number(replacement.chroma));
+      assert.ok(Number(replacement.chroma) > Number(original.limit));
+      assert.equal(replacement.chroma, replacement.limit);
+      assert.notEqual(replacement.lightness, original.lightness);
+      assert.notEqual(replacement.hue, original.hue);
+      for (const text of [original.limit, replacement.limit, replacement.lightness, replacement.hue])
+        assert.ok(display.caption.includes(text), text);
+      if (shade === '500') {
+        assert.equal(original.limit, '0.126454');
+        assert.deepEqual(replacement, { lightness: '72.2%', hue: '217.7°', chroma: '0.129541', limit: '0.129541' });
+      }
+    }
+  }
+});
 
 const store = await loadSnapshots('scenes/explainers/tailwind-gamut');
 

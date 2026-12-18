@@ -1,5 +1,5 @@
 // Build-time live event obligations. This module has no browser inspection or receipt acceptance.
-import type { Machine } from '../../explain/index.ts';
+import type { Machine } from '../../explain/drawing.ts';
 import { logStart, runLive } from '../../explain/internal.ts';
 import { canonicalJson } from '../../src/internal.ts';
 import type { Project } from './explain-project.ts';
@@ -16,7 +16,7 @@ export const LIVE_STATES = 6;
  * distinct picture one press away (durable state and transient result, regardless of limit); then, breadth first, the
  * states further on, until LIVE_STATES less one; and last the farthest state exploration reaches,
  * by its shortest events. A state the same as the start is not visited again, except that a
- * machine whose every event returns to the start (just-bash's lesson) has its first event pressed once.
+ * machine whose every event returns to the start has its first event pressed once.
  *
  * Why: the pictures one press away are the ones every reader who touches the buttons sees, and
  * there are few (two to five here); breadth first keeps each further state's link the shortest

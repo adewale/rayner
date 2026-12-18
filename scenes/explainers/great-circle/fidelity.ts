@@ -6,8 +6,8 @@ import { assertStepState, assertSteps } from '../../../explain/testing.ts';
 /** Every number a step draws or says comes from the route model; the model has its own GeographicLib oracle. */
 export function check(trace: Trace, values: Record<string, string>): void {
   const L = london(), M = madrid();
-  assertSteps(trace, ['question', 'shorter', 'stretch', 'globe', 'turn', 'north', 'another', 'gnomonic', 'limits']);
-  for (const step of ['question', 'shorter', 'globe', 'turn', 'north', 'limits']) assertStepState(trace, step, { route: L });
+  assertSteps(trace, ['question', 'shorter', 'stretch', 'arcs', 'globe', 'pause', 'turn', 'north', 'another', 'gnomonic', 'limits']);
+  for (const step of ['question', 'shorter', 'arcs', 'globe', 'pause', 'turn', 'north', 'limits']) assertStepState(trace, step, { route: L });
   assertStepState(trace, 'stretch', { route: L, stretch: L.stretch, km: 1000 });
   assertStepState(trace, 'gnomonic', { routes: [L, M] });
   // The turn ends with the eye in the route's plane: the viewpoint faces the route's midpoint.
@@ -19,6 +19,7 @@ export function check(trace: Trace, values: Record<string, string>): void {
   assert.match(caption('shorter'), /8,760 kilometres against 9,730/);
   assert.match(caption('north'), /62 degrees north, over southern Greenland/);
   // The second route is the reader's: Madrid–New York beside its line of latitude, or two equator-map routes.
+  assert.equal(trace.steps.find(s => s.step === 'north')!.meta.predict?.answer, values.second === 'madrid' ? 'Yes' : 'No');
   if (values.second === 'madrid') {
     assertStepState(trace, 'another', { route: M, westKm: rhumb(M.from, M.to).km });
     assert.match(caption('another'), /5,930 kilometres.*46 degrees north.*5,760/);

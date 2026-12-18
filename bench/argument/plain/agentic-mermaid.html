@@ -1,0 +1,19 @@
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>What does a Mermaid verifier check?</title><style>
+*{box-sizing:border-box}body{max-width:690px;margin:auto;padding:5vh min(5vw,36px) 7vh;font:17px/1.5 system-ui;color:#192e35;background:#f8f7f1}small{font:bold 13px monospace;text-transform:uppercase;letter-spacing:.09em;color:#10665b}h1{font: bold clamp(31px,5vw,43px)/1.1 Georgia;margin:.4em 0}h2{font-size:21px;margin:1.3em 0 .4em}figure{background:white;border:1px solid #d3ded7;border-radius:14px;margin:1.4em 0;padding:4%;font-size:15px}svg{width:100%;display:block}figcaption{margin-top:12px}aside{border-left:4px solid #d88346;padding-left:14px;margin-top:1.5em}button{font:inherit;background:#11695c;color:white;padding:9px 13px;border:0;border-radius:8px;cursor:pointer}button:disabled{opacity:.45}code,pre{font-size:.9em;color:#0c6258}pre{overflow:auto}</style>
+<small>Agent reports · Mermaid</small><h1>What does a Mermaid verifier check?</h1><p>“Verified” tells you very little until you know which test ran. A parser can accept a diagram whose arrows say exactly the wrong thing.</p>
+<figure>
+<b>Requested edit</b> &nbsp; Charge only after approval.
+<pre>flowchart LR
+  R[Request] --&gt; C[Charge]
+  C --&gt; A[Approve]</pre>
+<svg viewBox="0 0 316 62" role="img" aria-label="Request leads to charge before approval">
+<path stroke="#466" stroke-width="2" d="M80 31H230"/><path fill="#466" d="M110 26l9 5-9 5m107-10l9 5-9 5"/>
+<rect y="9" width="89" height="44" rx="6" fill="#deefea"/><rect x="120" y="9" width="77" height="44" rx="6" fill="#ffdcc9"/><rect x="227" y="9" width="89" height="44" rx="6" fill="#deefea"/>
+<g text-anchor="middle"><text x="45" y="36">Request</text><text x="158" y="36">Charge</text><text x="271" y="36">Approve</text></g></svg>
+<figcaption>Reading the source from left to right, charging comes first. Both lines are legal Mermaid. Even a successful render would faithfully draw the error.</figcaption>
+</figure>
+<h2>How far did the test go?</h2>
+<p><b>Source check.</b> A tool might just find the Mermaid blocks in Markdown. Parsing goes further. It asks whether a particular Mermaid version recognizes the diagram and accepts its grammar. A missing bracket can fail here.</p>
+<p><b>Render check.</b> Generating SVG exercises layout and drawing too. For a clipped label or overlapping edge, look at the actual output at the target width or seek a specific check for that defect. Merely writing an SVG file gives no such guarantee.</p>
+<p><b>Meaning check.</b> Compare the connections with the requirement. For this example, trace every route from Request to Charge. Each must pass through Approve first. You could test that rule on the graph or inspect it yourself.</p>
+<aside><b>Before accepting a pass,</b> ask for the command, tool version, edited revision, blocks checked and result. Confirm the changed block was included. A clean run over zero diagrams tells you nothing. The precise guarantee depends on the verifier and its options.</aside></html>

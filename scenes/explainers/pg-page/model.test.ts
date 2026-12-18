@@ -159,3 +159,13 @@ test('a filled page refuses the next row and took every row before it, and a low
     params(),
   );
 });
+
+test('a third int4 grows the measured tuple by four but the allocation by eight', () => {
+  for (const [attrs, lengths] of [
+    [[INT4, INT4], [32, 32, 36]],
+    [[INT4, INT4, INT4], [36, 40, 44]],
+  ] as const) {
+    const { lpLen, stored, perRow } = tuple(attrs);
+    assert.deepEqual([lpLen, stored, perRow], lengths);
+  }
+});

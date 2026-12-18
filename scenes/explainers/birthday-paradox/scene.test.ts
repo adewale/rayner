@@ -2,16 +2,29 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { birthdayChance, birthdayStory, evenOdds, pairCount, pairShortcut, dateOf } from './model.ts';
 import BirthdayParadox from './scene.ts';
+import { drawn, recorded, selected } from './oracle/rooms.ts';
 import { readFileSync } from 'node:fs';
 import { withIntent } from '../../../explain/testing.ts';
 import type { ExplainerMeta } from '../../../explain/index.ts';
 
 // The scene's metadata with its script's intent adopted, as the command adopts it.
-const scriptMeta = withIntent(BirthdayParadox, readFileSync('scenes/explainers/birthday-paradox/script.md', 'utf8'), 'scenes/explainers/birthday-paradox/script.md').meta as ExplainerMeta;
+const file = 'scenes/explainers/birthday-paradox/script.md';
+const script = readFileSync(file, 'utf8');
+const scriptMeta = withIntent(BirthdayParadox, script, file).meta as ExplainerMeta;
 
 const close=(a:number,b:number)=>assert.ok(Math.abs(a-b)<2e-14,`${a} != ${b}`);
 
 test('the birthday story: thresholds, pairs, the shortcut, dates, and the answer and check questions it asks',()=>{
+  // The reader compares a smaller and a larger room with the default room of 23.
+  assert.equal(BirthdayParadox.settings[0].default, '23');
+  const [small, middle, large] = selected;
+  assert.ok(selected.length === 3 && small && small < 23 && middle === 23 && large && large > 23);
+  const change = script.split('\n').find(line => line.startsWith('- **Changed condition:**'))!;
+  const figures = change.match(/\d+(?:\.\d+)?%?/g)!;
+  for (const n of [small, large]) {
+    assert.ok(figures.includes(String(n * (n - 1) / 2)), `Check the pair count for ${n} people in script.md`);
+    assert.ok(figures.includes((100 * recorded(n, 'any').chance).toFixed(1) + '%'), `Check the odds for ${n} people in script.md`);
+  }
   // 23 people for an even chance of any match; 254 for someone matching one person, who then has 253 others.
   assert.equal(evenOdds('any'),23);assert.equal(evenOdds('one'),254);
   assert.ok(birthdayChance(22,'any')<.5&&birthdayChance(23,'any')>=.5);
@@ -23,7 +36,9 @@ test('the birthday story: thresholds, pairs, the shortcut, dates, and the answer
     // The shortcut is exact for comparisons against one fixed birthday.
     close(pairShortcut(n-1),birthdayChance(n,'one'));
   }
-  assert.equal(scriptMeta.answer,`A room of ${evenOdds('any')} people gives a better than even chance that two share a birthday, because ${evenOdds('any')} people make ${pairCount(evenOdds('any'))} pairs, each a chance to match`);
+  const threshold = evenOdds('any');
+  const odds = (n: number) => (100 * birthdayChance(n, 'any')).toFixed(1) + '%';
+  assert.equal(scriptMeta.answer, `The chance of a shared birthday rises from ${odds(threshold - 1)} with ${threshold - 1} people to ${odds(threshold)} with ${threshold}`);
   // Dates of a 365-day year, checked against the calendar of a non-leap year.
   const months=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
   for(let day=1;day<=365;day++){
@@ -35,8 +50,8 @@ test('the birthday story: thresholds, pairs, the shortcut, dates, and the answer
   assert.deepEqual(room.shared,[{day:116,date:'26 Apr',people:2},{day:31,date:'31 Jan',people:2}]);
   assert.equal((100*room.shortcut).toFixed(2),'50.05');assert.equal((100*room.chance).toFixed(2),'50.73');
   assert.deepEqual(birthdayStory(10).shared,[]);
-  // The pairs step draws the room's matched pairs: one pair per repeated date in the rooms of 23 and 40, none in the room of 10.
-  for(const n of [10,23,40]){
+  // Count every pair on each repeated date, including dates shared by more than two people.
+  for(const n of drawn){
     const story=birthdayStory(n);
     assert.equal(story.matchedPairs.length,story.shared.reduce((sum,d)=>sum+pairCount(d.people),0));
     for(const [i,j] of story.matchedPairs) assert.ok(i<j&&story.sample.first[i]===story.sample.first[j]);
@@ -68,7 +83,7 @@ test('each drawn birthday pair has one square at its coordinate, with the matchi
   const { loadFonts } = await import('../../../explain/testing.ts');
   await loadFonts();
   const drawing = drawContext({ palette: { paper: '#ffffff', ink: '#222222', accent: '#0969da', muted: '#656d76' } });
-  for (const n of [10, 23, 40]) for (const you of [false, true]) {
+  for (const n of drawn) for (const you of [false, true]) {
     const story = birthdayStory(n), cells = pairGrid(drawing, { you, people: n, count: you ? n - 1 : pairCount(n),
       chance: you ? story.one : story.chance, matched: you ? [] : story.matchedPairs, footer: 'One square per comparison' });
     const owner = cells.family().find(part => part.key === (you ? 'birthday-you-lines' : 'birthday-pair-lines'))!;
@@ -108,7 +123,7 @@ test('birthday pair squares contribute native paint, and a hidden duplicate unde
     const image = await renderAsync(svg, { font: { loadSystemFonts: false } });
     return image.pixels;
   };
-  for (const n of [10, 23, 40]) {
+  for (const n of drawn) {
     const story = birthdayStory(n), picture = pairGrid(drawing, { you: false, people: n, count: story.pairs,
       chance: story.chance, matched: story.matchedPairs, footer: 'One square per pair' });
     const scene = new Scene({ async frame() {} });
@@ -138,4 +153,32 @@ test('birthday pair squares contribute native paint, and a hidden duplicate unde
       assert.ok(baseline.equals(await pixels(removedSVG)), 'a wholly hidden backing cannot prove a visible pair');
     }
   }
+});
+
+test('the no-match product agrees with the independent fractions before arrival adds one blocked day per previous card', async () => {
+  const { loadProject } = await import('../../../explain/testing.ts');
+  const { Text } = await import('../../../src/index.ts');
+  const counted: number[] = [], arrivals: number[] = [];
+  const previous = recorded(23, 'any').sample.first;
+  assert.equal(Array.from({ length: 365 }, (_, i) => i + 1).filter(day => !previous.includes(day)).length, 344);
+  await loadProject(BirthdayParadox, import.meta.dirname, { atRest(scene, step, values) {
+    const n = Number(values.people);
+    if (step.name === 'exact') {
+      const intact = ((1 - recorded(n, 'any').chance) * 100).toFixed(2);
+      const product = scene.find('birthday-days')!.children.find(m => m instanceof Text && m.text.startsWith('364/365'));
+      assert.ok(product instanceof Text);
+      assert.equal(product.text, `364/365 × 363/365 × … × ${366 - n}/365 ≈ ${intact}%`);
+      counted.push(n);
+    }
+    if (step.name !== 'arrival') return;
+    arrivals.push(n);
+    assert.deepEqual(arrivals, counted);
+    assert.equal(scene.find('birthday-matched-pairs')!.children.length, 0);
+    const days = scene.find('birthday-blocked')!.children;
+    assert.equal(days.length, Number(values.people));
+    const row = scene.find('birthday-pair-lines')!.children.slice(-days.length - 1, -1);
+    days.forEach((day, i) => assert.ok(Math.abs(day.center()[0] - row[i]!.center()[0]) < 1e-5));
+  } });
+  assert.deepEqual(counted, selected);
+  assert.deepEqual(arrivals, selected);
 });

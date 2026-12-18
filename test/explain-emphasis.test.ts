@@ -8,14 +8,14 @@ import { Scene, Rectangle, Group, Text, DecimalNumber, FadeIn, keyed } from '../
 import { NullSink, renderFrame } from '../src/timeline.ts';
 import { toSvgString } from '../src/svg.ts';
 import { SnapshotSink } from '../src/svg.ts';
-import { traceScene, loadFonts } from '../explain/testing.ts';
-import { stage, view } from '../explain/index.ts';
+import { stage, traceScene, loadFonts } from '../explain/testing.ts';
+import { view } from '../explain/view.ts';
 import { described } from '../explain/drawing.ts';
 import { bindSnapshots } from '../explain/internal.ts';
 import { Diagram } from '../explain/diagrams.ts';
 import { dimOpacity } from '../explain/look.ts';
 import { diagramKey } from '../explain/diagram-snapshot.ts';
-import type { DiagramSnapshot } from '../explain/index.ts';
+import type { DiagramSnapshot } from '../explain/drawing.ts';
 import type { SnapshotPart } from '../explain/diagram-snapshot.ts';
 import type { Mobject } from '../src/index.ts';
 import type { Picture } from '../explain/trace.ts';
@@ -54,6 +54,19 @@ function fixture(): DiagramSnapshot {
   );
 }
 const bound = (S: import('../src/index.ts').SceneClass) => bindSnapshots(S, { [diagramKey(spec)]: fixture() });
+
+test('walk and trail require pairs even when the letters of a flat path spell real links', async () => {
+  const d = new Diagram(new Scene(new NullSink()), spec, fixture(), { box: 'full' });
+  await d.build('all');
+  const path = [['A', 'B'], ['B', 'C']] as const;
+  for (const bad of [['AB', 'BC'], ['KV', 'D1'], [['A', 'B', 'C']], [['A']], [['A', 1]], [path[0], , path[1]], null]) {
+    const hops = bad as unknown as typeof path;
+    await assert.rejects(async () => d.walk(hops), { name: 'TypeError', message: /^d\.walk\(\): .*\[\['A', 'B'\]\]/ });
+    assert.throws(() => d.trail(hops), { name: 'TypeError', message: /^d\.trail\(\): .*\[\['A', 'B'\]\]/ });
+  }
+  await d.walk(path);
+  assert.deepEqual(Object.keys(d.trail(path)), ['edge:A->B#0', 'edge:B->C#0']);
+});
 
 test('the heading follows step titles; a fixed or absent heading is still possible', async () => {
   const seen: string[] = [];
@@ -172,14 +185,14 @@ test('descriptions read chart values as written, name marks by their word, and r
       const d = await s.show(chartSpec);
       s.diagramView(d, () => ({ marks: { 'bar:0:R2': { color: d.emphasis, as: 'rejected' } }, notes: [{ id: 'bar:0:R1', text: 'full' }] }));
       await this.step('drawing');
-      await s.enter(new Rectangle({ width: 1, height: 1 }).moveTo([5, 2]));
+      await s.present({ add: new Rectangle({ width: 1, height: 1 }).moveTo([5, 2]) });
       await this.step('faint');
       await s.clear();
       // Words too faint to read are not words a reader is given.
-      await s.enter(new Text('ghost', { color: INK }).setOpacity(0.3));
+      await s.present({ add: new Text('ghost', { color: INK }).setOpacity(0.3) });
       await this.step('described');
       await s.clear();
-      await s.enter(new Rectangle({ width: 1, height: 1 }), { describe: 'A square' });
+      await s.present({ add: new Rectangle({ width: 1, height: 1 }), describe: 'A square' });
     }
   }
   const steps = (await traceScene(bindSnapshots(Described, { [diagramKey(chartSpec)]: chart }))).steps;
@@ -408,14 +421,14 @@ test('a card drawn lit and code drawn lit carry their bar on the row or lines, a
 test('a view of a card or code is described as that card or code, and a describe speaks for the rest', async () => {
   const { card: cardPicture, code } = await import('../explain/drawing.ts');
   const { Group } = await import('../src/index.ts');
-  const { view } = await import('../explain/index.ts');
+  const { view } = await import('../explain/view.ts');
   class Described extends Scene {
     override async construct() {
       const s = stage(this);
       this.state = { n: 7 };
       await this.step('card');
       const card = view(this, (st) => cardPicture(s.drawing, [['n', (st as { n: number }).n]], { lit: { row: 'n', as: 'now' } }), { place: false });
-      await s.enter(card);
+      await s.present({ add: card });
       await this.step('both');
       await s.clear();
       // A card beside words of its own: the card describes itself, the describe says the rest.
@@ -424,7 +437,7 @@ test('a view of a card or code is described as that card or code, and a describe
         (st) => new Group(code(s.drawing, [`n = ${(st as { n: number }).n}`], { lit: { lines: 0 } }), new Text('beside', { color: INK }).moveTo([0, -2])),
         { place: false },
       );
-      await s.enter(pair, { describe: 'Words beside the code' });
+      await s.present({ add: pair, describe: 'Words beside the code' });
     }
   }
   const [card, both] = (await traceScene(Described)).steps.map((st) => (st.derived!.picture as Picture).entries);
@@ -446,7 +459,7 @@ test('described reads each copy and leaves an unrelated group’s describe metho
       assert.equal(described(station, (self) => ({ what: 'Station', parts: [{ name: self.text }] })), station);
       const outlet = station.copy().setText('outlet');
       await this.step('meters');
-      await s.enter(new Group(new Group(station, outlet), new LibraryGroup(new Text('Flow'))));
+      await s.present({ add: new Group(new Group(station, outlet), new LibraryGroup(new Text('Flow'))) });
     }
   }
   const { steps } = await traceScene(Stations);
@@ -469,7 +482,7 @@ test('a described meter inside a view reports its fresh reading when the rounded
         return new Group(described(digits, (self) => ({ what: 'Temperature', parts: [{ name: `${self.value} °C` }] })));
       });
       await this.step('first');
-      await s.enter(new Group(meter));
+      await s.present({ add: new Group(meter) });
       await this.step('warmer');
       this.state.temperature = 10.4;
       await meter.sync();
@@ -488,16 +501,16 @@ test('a staged step says what its picture shows with describe, and its own card 
   class Staged extends Scene {
     override async construct() {
       const s = stage(this);
-      await s.steps([
+      await s.present([
         {
           id: 'geometry', title: 'A circle', line: '', caption: 'A circle.',
-          state: { r: 2 },
+          example: { r: 2 },
           describe: (st) => `A circle of radius ${st.r}`,
           draw: (st) => new Circle({ radius: st.r }),
         },
         {
           id: 'words', title: 'Words', line: '', caption: 'Words.',
-          state: { k: 'v' },
+          example: { k: 'v' },
           draw: (st, stage) => new Group(card(stage, [['k', st.k]], { at: [0, 2] }), new Text('under it', { color: INK }).moveTo([0, -2])),
         },
       ]);

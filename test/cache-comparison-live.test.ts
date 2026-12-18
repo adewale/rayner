@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { collectProject } from '../tools/lib/explain-project.ts';
-import { shippedScenario } from '../tools/lib/scene-entry.ts';
+import { livePlaces } from '../app/embed-trace.ts';
 import { runLive } from '../explain/live.ts';
 import { explore, outcomes } from '../app/embed-live.ts';
 import type { Exploration } from '../app/embed-live.ts';
@@ -15,9 +15,12 @@ test('live sends update both policies; the player\'s Undo and Reset restore both
   for (const pattern of ['loop', 'reuse'] as const) {
     const scenario = project.scenarios.find((s) => s.values.pattern === pattern)!;
     const Source = scenario.Scene, live = scenario.live!.get('try')!;
-    const shipped = shippedScenario(project, scenario).live;
-    assert.deepEqual(shipped, [['try', { index: live.index, identity: live.identity, offered: true }]]);
-    const place = shipped[0]![1];
+    const places = [...livePlaces(scenario.live!)];
+    assert.deepEqual(places, ['evict', 'try'].map(step => {
+      const { index, identity } = scenario.live!.get(step)!;
+      return [step, { index, identity, offered: true }];
+    }));
+    const place = places[1]![1];
     assert.deepEqual(live.machine.spec.views.map(v => v.key), ['cache:lru', 'cache:mru', 'cache:stream']);
     assert.deepEqual(live.machine.spec.events, ['A', 'B', 'C', 'D']);
     let exploration: Exploration<{ step: string }> = explore({ kind: 'none' }, { kind: 'link', now: { step: 'try' }, log: [] });

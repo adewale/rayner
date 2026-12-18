@@ -28,8 +28,8 @@ export type NumericType = 'Decimal' | 'Digit' | 'Numeric' | 'None';
 export const PREDICATES: readonly Predicate[] = ['isdecimal', 'isdigit', 'isnumeric'];
 
 export interface Char {
-  /** One of the lineup's eight, or `unshown`: a character only a check question names. */
-  id: CharId | 'unshown';
+  /** A lineup character, the ASCII control for ², or an unshown check case. */
+  id: CharId | 'two' | 'unshown';
   char: string;
   /** "U+00B2". */
   code: string;
@@ -43,7 +43,7 @@ export interface Char {
   space?: true;
 }
 
-const row = (id: CharId, char: string, name: string, ucd: string, ucdLine: number, unihan?: Char['unihan']): Char => ({
+const row = (id: Char['id'], char: string, name: string, ucd: string, ucdLine: number, unihan?: Char['unihan']): Char => ({
   id,
   char,
   code: 'U+' + char.codePointAt(0)!.toString(16).toUpperCase().padStart(4, '0'),
@@ -52,6 +52,9 @@ const row = (id: CharId, char: string, name: string, ucd: string, ucdLine: numbe
   ucdLine,
   ...(unihan ? { unihan } : {}),
 });
+
+/** ASCII control for the superscript in the opening comparison. */
+export const TWO = row('two', '2', 'DIGIT TWO', '0032;DIGIT TWO;Nd;0;EN;;2;2;2;N;;;;;', 51);
 
 /** Eight characters with a numeric value: the four decimal threes, then one of each other kind. */
 export const CHARS: Readonly<Record<CharId, Char>> = {
@@ -167,4 +170,5 @@ export function guarded(c: Char, guard: Predicate): { passes: boolean; outcome: 
 export const COUNTS = { isdecimal: 770, isdigit: 898, isnumeric: 2023, int: 770 } as const;
 /** How many characters each predicate accepts that int() rejects, alone. */
 export const accepts = (p: Predicate): number => COUNTS[p] - COUNTS.int;
-/** 2023 → "2,023". */
+// The recorded scan checks containment for each character, independently of the totals.
+export const MISSED_BY_GUARD = { isdecimal: 0, isdigit: 0, isnumeric: 0 } as const;

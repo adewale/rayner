@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import type { TraceOf } from '../../../explain/testing.ts';
-import { having } from '../../../explain/index.ts';
-import { assertStepState } from '../../../explain/testing.ts';
-import { raceLifetimes, racePage, raceReplay } from './model.ts';
+import { having } from '../../../explain/model.ts';
+import { assertStepState, pictureWordsAt } from '../../../explain/testing.ts';
+import { TYPED, REPLIES, repeatSearch, runSearch, raceLifetimes, racePage, raceReplay } from './model.ts';
 import type { RaceState } from './model.ts';
 import type { Decision } from './picture.ts';
 import type LatestSearchExplainer from './scene.ts';
@@ -13,6 +13,15 @@ export async function check(trace: TraceOf<typeof LatestSearchExplainer>, values
   // finishes first the unguarded old A overwrites it; when A finishes
   // first the guarded page stays empty until the latest B arrives.
   const newFirst = values.order === 'new-first', first = newFirst ? 'B' : 'A';
+  const a = `“${TYPED.A}”`, b = `“${TYPED.B}”`;
+  const start = trace.steps[0]!.meta;
+  assert.deepEqual(start.predict?.options, [a, b]);
+  assert.equal(start.predict?.answer, a);
+  assert.ok(start.line?.includes(`${newFirst ? b : a} answers first and ${newFirst ? a : b} last`));
+  assert.ok(start.caption?.includes(`to ${b} while ${a} is still running`));
+  if (newFirst) assert.equal(trace.steps.find(s => s.step === 'overwrite')!.meta.predict?.answer, a);
+  const page = trace.steps.find(s => s.step === 'page-only')!.meta;
+  assert.ok(page.line?.includes(a) && page.caption?.includes(`A (${a})`) && page.caption.includes(`B (${b})`));
   const after = (step: string) => trace.steps.find(s => s.step === step)!.after;
   // A decision's state (its ticket against the latest), and a race machine's.
   const reading = (step: string) => having(trace.steps.find(s => s.step === step)!.state!, 'query', 'ticket') as Decision;
@@ -23,7 +32,34 @@ export async function check(trace: TraceOf<typeof LatestSearchExplainer>, values
     assert.equal(r.ticket, query === 'A' ? 1 : 2);
     assert.equal(r.latest, 2);
     assert.equal(r.accepted, query === 'B');
+    const prediction = trace.steps.find(s => s.step === (id === 'reader-first' ? 'tickets' : 'reader-first'))!.meta.predict;
+    assert.equal(prediction?.answer, query === 'B' ? 'Published' : 'Dropped');
+    assert.ok(trace.steps.find(s => s.step === id)!.meta.caption?.includes(`${query === 'A' ? a : b} carries ticket ${r.ticket}`));
   }
+  const differing = trace.steps.find(s => s.step === (newFirst ? 'reader-ticket' : 'reader-first'))!;
+  const witness = reading(differing.step);
+  assert.equal(witness.off.shown, 'A');
+  assert.equal(witness.on.shown, newFirst ? 'B' : null);
+  assert.match(String(differing.meta.title), newFirst ? /stale overwrite/ : /stale flash/);
+  assert.match(String(differing.meta.caption), /Copy this step’s link/);
+  assert.ok(differing.meta.caption?.includes(`Without the guard you see ${a}. With it you see ${newFirst ? b : 'nothing yet'}.`));
+  // Derive each cell independently from the replies seen so far, without calling the handler.
+  const latest = REPLIES.find(r => r.ticket === REPLIES.length)!;
+  const replies = REPLIES.toSorted((a, b) => newFirst ? b.ticket - a.ticket : a.ticket - b.ticket);
+  const arrivals = replies.map((reply, i) => {
+    const seen = replies.slice(0, i + 1);
+    return { ...reply, byText: seen.findLast(r => r.query === latest.query)?.hits ?? null,
+      byTicket: seen.includes(latest) ? latest.hits : null };
+  });
+  assertStepState(trace, 'repeat', { arrivals });
+  assert.deepEqual(arrivals, await repeatSearch(replies), 'both display histories match real promise replies');
+  const repeated = pictureWordsAt(trace, 'repeat').full;
+  const cells = arrivals.flatMap(r => [r.ticket, r.query, r.hits, r.byText ?? '—', r.byTicket ?? '—']);
+  assert.ok(repeated.includes(`Ticket. Query. Hits. By text. By ticket. ${cells.join('. ')}.`), repeated);
+  const last = arrivals.at(-1)!;
+  assert.ok(repeated.includes(last.byText === last.byTicket
+    ? `Both end on ${latest.hits} hit${latest.hits === 1 ? '' : 's'}. Earlier displays differed.`
+    : `Text shows ${last.byText} hit${last.byText === 1 ? '' : 's'}. Tickets keep ${latest.hits}.`), repeated);
   const before = reading('reader-first');
   assert.equal(before.off.shown, first);
   assert.equal(before.on.shown, newFirst ? 'B' : null);
@@ -31,9 +67,15 @@ export async function check(trace: TraceOf<typeof LatestSearchExplainer>, values
   // after the same events (A starts, B starts, then the landings in the completion order).
   const off = race('overwrite'), on = race('reader-guard');
   assert.equal(off.guarded, false);assert.equal(on.guarded, true);
+  for (const st of [off, on]) {
+    const run = await runSearch(st.guarded, newFirst ? 'new-first' : 'old-first');
+    assert.deepEqual(st.writes, run.snapshots.at(-1)!.writes, 'machine publications match real promise writes');
+    assert.deepEqual([reading('reader-first'), reading('reader-ticket')].map(r => st.guarded ? r.on : r.off), run.snapshots.slice(1));
+  }
   assert.deepEqual(off.log, ['start A', 'start B', `${first} lands`, `${newFirst ? 'A' : 'B'} lands`]);
   assert.deepEqual(on.log, off.log);
-  assert.equal(off.page, newFirst ? 'A' : 'B');assert.equal(on.page, 'B');
+  assert.equal(off.page, newFirst ? 'A' : 'B');
+  assert.equal(start.predict?.answer, newFirst ? a : (before.off.shown !== before.on.shown ? a : b));assert.equal(on.page, 'B');
   assert.deepEqual(off.writes, newFirst ? ['B','A'] : ['A','B']);
   assert.deepEqual(on.writes, ['B']);
   // The timeline: A starts at tick 0 and B at 1; both run until the landings at 2 and 3. The page tracks change

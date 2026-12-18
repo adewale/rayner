@@ -199,3 +199,31 @@ test('framed: a raw iframe and the loader both let the reader choose and see the
     }
   }
 });
+
+test('compare revealed answers at the same stop across settings, without revealing a new question', options, async () => {
+  for (const width of [390, 1280]) {
+    const page = await browser.newPage({ viewport: { width, height: 844 }, reducedMotion: 'reduce' });
+    try {
+      await page.goto(`${server.url}/prediction.html?step=answer&n=12`);
+      await resting(page, 'The answer');
+      const previous = page.locator('.compare-result');
+      assert.equal(await previous.count(), 0);
+      await page.locator('.scenario label', { hasText: '7' }).click();
+      await previous.waitFor();
+      assert.equal(await previous.innerText(), 'Earlier with Number “12” · “Even”');
+      assert.equal(await page.locator('.predict-reveal span').innerText(), 'The answer is “Odd”.');
+      const url = new URL((await previous.getAttribute('href'))!);
+      assert.deepEqual(Object.fromEntries(url.searchParams), { n: '12', step: 'answer' });
+      assert.ok(await previous.evaluate(el => el.getBoundingClientRect().height >= 44 && el.getBoundingClientRect().right <= innerWidth));
+      await page.locator('.stepper .button.primary').click();
+      await resting(page, 'Halving');
+      assert.equal(await previous.count(), 0);
+      await page.goBack();
+      await previous.waitFor();
+      await previous.press('Enter');
+      await page.waitForURL(url.href);
+      await resting(page, 'The answer');
+      assert.equal(await previous.count(), 0, 'fresh links carry the case, never private history');
+    } finally { await page.close(); }
+  }
+});

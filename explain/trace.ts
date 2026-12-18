@@ -58,19 +58,12 @@ export const htmlEscape = (value: unknown) =>
   );
 /**
  * A step's words: its title, the line under it and its caption. Every surface that shows a
- * step in words (the player and the page's transcript) reads them here,
+ * step in words reads them here,
  * so a word the stage draws is never missing from the text.
  */
 export function stepWords(s: { step: string; meta: Record<string, unknown> }): { title: string; line: string; caption: string } {
   const text = (v: unknown) => (typeof v === 'string' ? v.trim() : '');
   return { title: text(s.meta.title) || s.step, line: text(s.meta.line), caption: text(s.meta.caption) };
-}
-/**
- * A step's line and caption as transcript paragraphs; the caller marks up the title. `dir`
- * gives each paragraph's attributes from its text (a right-to-left marker, say).
- */
-export function wordsHtml(words: { line: string; caption: string }, dir: (text: string) => string = () => ''): string {
-  return `${words.line ? `<p${dir(words.line)}><strong>${htmlEscape(words.line)}</strong></p>` : ''}<p${dir(words.caption)}>${htmlEscape(words.caption)}</p>`;
 }
 /** The most readouts (model changes and current values) one step shows. */
 export const CHANGES_MAX = 4;
@@ -116,7 +109,7 @@ export function watchedValue(v: unknown, lang = 'en'): string | null {
   if (items.some((x) => x == null)) return null;
   return items.slice(0, 4).join(', ') + (items.length > 4 ? ` +${items.length - 4}` : '');
 }
-/** One projection shared by checks, descriptions, transcripts and the player. Nonmodel sources are values at rest, never invented inter-step changes. */
+/** One projection shared by checks, descriptions and the player. Nonmodel sources are values at rest, never invented inter-step changes. */
 export function watchedReadings(step: WatchStep, watch: Watches, lang = 'en', unformatted?: string[]): WatchReading[] {
   const readings: WatchReading[] = [];
   for (const { source, key, label } of watchSelections(watch)) {
@@ -266,21 +259,18 @@ export function pictureChange(state: unknown, previous?: unknown): string {
 }
 /**
  * The picture as nested lists, each thing's emphasised parts first, punctuated so it
- * reads as sentences when flattened. Given the previous step's derived picture, a thing whose
- * parts are all as they were lists only its emphasis.
+ * reads as sentences when flattened.
  */
-export function pictureHtml(state: unknown, previous?: unknown): string {
+export function pictureHtml(state: unknown): string {
   const p = pictureOf(state);
   if (!p?.entries.length) return '';
   const w = wordsFor(p.lang);
-  const before = new Map((pictureOf(previous)?.entries ?? []).map((e) => [e.what, entryKey(e)]));
   const li = (text: string, last: boolean, sub = '') =>
     `<li>${htmlEscape(end(text, sub ? w.colon : last ? '.' : w.semicolon))}${sub}</li>`;
   const ul = (texts: string[]) => `<ul>${texts.map((t, i) => li(t, i === texts.length - 1)).join('')}</ul>`;
   return `<ul>${p.entries
     .map((e, i) => {
-      const same = e.items.length && before.get(e.what) === entryKey(e);
-      const items = [...markedParts(e), ...(same ? [w.restAsBefore] : e.items)];
+      const items = [...markedParts(e), ...e.items];
       return li(e.what, i === p.entries.length - 1, items.length ? ul(items) : '');
     })
     .join('')}</ul>`;
@@ -290,14 +280,12 @@ export function pictureHtml(state: unknown, previous?: unknown): string {
  * Empty when everything on the stage is described; `rayner check` fails a step otherwise.
  */
 export const undescribed = (state: unknown): string[] => pictureOf(state)?.undescribed ?? [];
-/** A step's picture in words, as each reading surface says it (`pictureWordsAt`). */
+/** A step's picture in words, as the player describes it (`pictureWordsAt`). */
 export interface PictureWords {
   /** Two or three short sentences: what is shown, what is emphasised and what is new; the stage's accessible description. */
   summary: string;
   /** Everything shown, each thing's emphasised parts first, as the player's picture list reads; plain text. */
   full: string;
-  /** As `full`, except that a thing whose parts are as in the previous step lists only its emphasis, as the page's transcript reads. */
-  transcript: string;
 }
 /**
  * The picture in words at the end of the step named `step`, from a trace (`traceScene`, or a
@@ -306,13 +294,12 @@ export interface PictureWords {
 export function pictureWordsAt(trace: { steps: readonly Pick<StepRecord, 'step' | 'derived'>[] }, step: string): PictureWords {
   const i = trace.steps.findIndex((s) => s.step === step);
   if (i < 0) throw new RangeError(`pictureWordsAt(): the trace has no step ${JSON.stringify(step)}; its steps are ${trace.steps.map((s) => s.step).join(', ')}`);
-  const { derived } = trace.steps[i]!,
-    previous = trace.steps[i - 1]?.derived;
+  const { derived } = trace.steps[i]!;
   const text = (html: string) =>
     html
       .replace(/<li>/g, ' ')
       .replace(/<\/?(?:ul|li)>/g, '')
       .replace(/&(?:amp|lt|gt|quot|#39);/g, (e) => ({ '&amp;': '&', '&lt;': '<', '&gt;': '>', '&quot;': '"', '&#39;': "'" })[e]!)
       .trim();
-  return { summary: pictureSummary(derived), full: text(pictureHtml(derived)), transcript: text(pictureHtml(derived, previous)) };
+  return { summary: pictureSummary(derived), full: text(pictureHtml(derived)) };
 }

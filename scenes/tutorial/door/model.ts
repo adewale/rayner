@@ -1,17 +1,17 @@
-import { refuse } from '../../../explain/index.ts';
-import type { Refusal } from '../../../explain/index.ts';
+import { refuse } from '../../../explain/model.ts';
+import type { Refusal } from '../../../explain/model.ts';
 
 // A door that can be opened, closed, locked and unlocked: the model a machine drives. It is pure
 // and draws nothing, so its test can check every state and every refusal.
 
 export type Door = 'open' | 'closed' | 'locked';
-export type DoorEvent = 'open' | 'close' | 'lock' | 'unlock';
 /** Every event, in the order the player shows its buttons. */
-export const DOOR_EVENTS: readonly DoorEvent[] = ['open', 'close', 'lock', 'unlock'];
+export const DOOR_EVENTS = ['open', 'close', 'lock', 'unlock'] as const;
+export type DoorEvent = typeof DOOR_EVENTS[number];
 export type DoorState = { door: Door };
 
-/** Where the door starts: open. */
-export const doorStart = (): DoorState => ({ door: 'open' });
+/** Where the door starts: locked. */
+export const doorStart = (): DoorState => ({ door: 'locked' });
 
 /**
  * The door after `event`, or the model's refusal with its reason, written to follow the event's

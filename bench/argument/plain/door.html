@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width, initial-scale=1">
+<title>What happens when you unlock a door?</title>
+<style>
+*{box-sizing:border-box}body{background:#f7f6f0;color:#202e38;font:clamp(17px,2.5vw,20px)/1.52 system-ui;margin:0 auto;padding:6vh 5% 10vh;max-width:44em}h1{font:600 clamp(33px,6vw,54px)/1.07 Georgia;letter-spacing:-.035em;margin:.4em 0}head.replaceAllp{margin:.55em 0}b,header{color:#006962}header{font:bold .74em monospace;text-transform:uppercase;letter-spacing:.12em;border-top:3px solid;padding-top:.8em}figure{background:#fff;margin:1.3em 0;border:1px solid #d7dfd9;border-radius:16px;padding:1em;text-align:center;font-size:.88em}svg{display:block;width:100%;max-width:490px;margin:auto;fill:currentColor;font:13px system-ui;text-anchor:middle}figcaption{margin:.7em auto 0}footer{border-left:4px solid #00786e;padding-left:1em;margin-top:1.3em}button{font:600 1em system-ui;color:#006962;border:1px solid;border-radius:9px;background:white;padding:.65em;margin:.2em;cursor:pointer}button[aria-pressed=true],button:hover{color:white;background:#006962}output{display:block;margin:.7em 0}
+</style>
+<main><header>Mechanisms / pin tumbler locks</header><h1>What happens when you unlock a door?</h1>
+<p>In a common key lock, turning the key turns a small cylinder called the <b>plug</b>. The plug can rotate only when no pin crosses the line between it and the fixed housing.</p>
+<figure>
+<svg viewBox="0 0 320 204" role="img" aria-label="Cutaway of a lock with three pairs of pins. A misplaced middle pin can bridge the joint and block rotation.">
+<rect x="8" y="6" width="304" height="96" rx="8" fill="#dfe9ee"/><rect x="8" y="102" width="304" height="96" rx="8" fill="#fcf0d7"/>
+<text x="60" y="32">Fixed</text><text x="60" y="49">housing</text><text x="60" y="144">Plug</text><text x="60" y="178">Key →</text>
+<path id="key" fill="#b78934"/>
+<g id="pins"></g>
+<path d="M0 102H320" stroke="#183947" stroke-width="2" stroke-dasharray="4 3"/><text x="58" y="94">Shear line</text>
+</svg>
+<button>Too low</button><button>Right height</button><button>Too high</button>
+<output id="result" aria-live="polite"></output>
+<figcaption>Change the middle cut of the key. Watch where the two pins meet relative to the dashed line.</figcaption>
+</figure>
+<script>
+const buttons=[...document.querySelectorAll('button')]
+buttons.forEach((b,i)=>b.onclick=()=>{
+buttons.forEach((t,j)=>t.setAttribute('aria-pressed',i===j))
+let offset=(1-i)*17
+document.getElementById('pins').innerHTML=[52,43,57].map((h,j)=>{
+const y=102+(j===1?offset:0)
+return '<g transform="translate('+(144+j*60)+' 0)"><path d="M0 12'+Array.from({length:10},(_,k)=>'L'+(k%2?8:-8)+' '+(12+(k+1)*(y-62)/10)).join('')+'" stroke="#5c717c" stroke-width="2" fill="none"/><rect x="-12" y="'+(y-50)+'" width="24" height="50" rx="3" fill="#1f746d"/><rect x="-12" y="'+y+'" width="24" height="'+h+'" rx="3" fill="#dc7230"/></g>'}).join('')
+document.getElementById('key').setAttribute('d','M94 154H158L190 '+(145+offset)+'H218L250 159H278L294 180H94Z')
+document.getElementById('result').textContent=['Blocked. The spring pushes the green pin down into the plug.','Free to turn. Every pin pair splits at the shear line.','Blocked. The key pushes the orange pin up into the housing.'][i]})
+buttons[0].click()
+</script>
+<p>Each cut on the key lifts an orange pin. Each spring presses a green pin back down. Even if two stacks line up, a single pin caught across the joint acts like a stick through a wheel.</p>
+<h2>What the turn does</h2>
+<p>Once the line is clear, your hand supplies the turning force. In a typical deadbolt, the plug turns a connecting piece that pulls the bolt out of the door frame. You may still have to turn the handle to release a separate latch.</p>
+<footer>The lock checks all the cuts at once. One wrong height stops the turn. All three correct heights give you permission to turn, and turning does the work.</footer></main></html>

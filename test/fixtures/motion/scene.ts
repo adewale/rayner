@@ -17,8 +17,11 @@
 // scene passes.
 import { AnimationGroup, Group, Rectangle, Scene, Succession, keyed } from '../../../src/index.ts';
 import type { Mobject, Vec } from '../../../src/index.ts';
-import { stage, Machine, view } from '../../../explain/index.ts';
-import type { DrawContext, Transition } from '../../../explain/index.ts';
+import { Machine } from '../../../explain/drawing.ts';
+import { stage } from '../../../explain/testing.ts';
+import { view } from '../../../explain/view.ts';
+import type { DrawContext } from '../../../explain/drawing.ts';
+import type { Transition } from '../../../explain/drawing.ts';
 import { TYPE, beats, flight, tile, label } from '../../../explain/drawing.ts';
 
 type Post = { sent: number };
@@ -86,7 +89,7 @@ export function motionFixture(defect: Defect) {
         transition: { send },
       });
       await this.step('idle', { title: 'Before any request', caption: 'The client has sent nothing yet.' });
-      await s.enter(post, { describe: () => `A client and a server; ${this.state.sent} requests sent` });
+      await s.present({ add: post, describe: () => `A client and a server; ${this.state.sent} requests sent` });
       await this.step('sent', { title: 'One request', caption: 'The client sends a request; the server answers it.' });
       await this.play(machine.send('send'));
     }

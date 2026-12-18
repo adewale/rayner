@@ -1,6 +1,6 @@
 import { Text, Rectangle, Line, Group } from '../../../src/index.ts';
 import type { Mobject, Box, Vec } from '../../../src/index.ts';
-import type { DrawContext } from '../../../explain/index.ts';
+import type { DrawContext } from '../../../explain/drawing.ts';
 import { CHARS, PREDICATES, COUNTS, intOf } from './model.ts';
 import { grouped } from '../lib/format.ts';
 import type { NumericType, Outcome, Predicate } from './model.ts';

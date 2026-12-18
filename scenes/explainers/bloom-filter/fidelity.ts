@@ -17,6 +17,11 @@ export function check(trace:Trace,values:Record<string,string>) {
   assertStepState(trace,'insert',{bits:m.first,stored:['cat']});
   for(const name of ['shared','absent','present','predict','false-positive','pipeline']) assertStepState(trace,name,{bits:m.bits,stored:m.words});
   for(const [i,name] of ['absent','present','false-positive'].entries()) assertStepState(trace,name,{query:m.queries[i]});
+  // A prediction costs no read. Only the reveal can add wolf’s database lookup.
+  assertStepState(trace,'absent',{exactLookups:0});
+  for(const name of ['present','predict']) assertStepState(trace,name,{exactLookups:1});
+  assertStepState(trace,'false-positive',{exactLookups:m.size===16?2:1});
+  assertStepState(trace, 'signup', { exactLookups:m.size===16?3:2, stored:['cat','dog','wolf'] });
   // wolf passes 16 bits on cat's and dog's bits and fails 32, so it costs a read only at 16.
   assertStepState(trace,'pipeline',{queries:m.queries,exactLookups:m.size===16?2:1,setBits:m.setBits,passChance:m.passChance,sampleSize:10000,sampleFalsePositives:m.sampleFalsePositives});
   // The fills are the model's owners: none before cat, cat's bits after it, then both names'.
@@ -28,7 +33,7 @@ export function check(trace:Trace,values:Record<string,string>) {
   assert.match(String(trace.steps.find(s=>s.step==='false-positive')!.meta.title),m.size===16?/maybe/i:/definitely not/i);
   // The last step keeps taking names until the row is full: every bit 1, every lookup and sample name maybe.
   const full=saturation(m.size);
-  assertStepState(trace,'full',{bits:Array(m.size).fill(1),stored:full.words,owners:full.owners,trail:full.trail,lookups:[true,true,true],sampleSize:10000,samplePass:10000});
+  assertStepState(trace,'full',{bits:Array(m.size).fill(1),stored:full.words,owners:full.owners,trail:full.trail,lookups:[true,true,true],exactLookups:3,sampleSize:10000,samplePass:10000});
   // The live row starts from cat and dog again, and the step takes eel through the model, so the reader starts there.
   assertStepState(trace,'try',{...take(rowStart(m.size),'eel')});
   // The prediction's answer is the model's lookup of wolf.

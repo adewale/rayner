@@ -6,8 +6,8 @@
  * so does a click or tap, which centres the point under it (no drag needed).
  */
 import { DomSink, mobjectId, userBox, intersect } from '../src/internal.ts';
-import { VIEWBOX, applyRecords } from '../src/internal.ts';
-import { withoutHeading, labelOf, labelCompanions, labelPaintBox } from '../explain/internal.ts';
+import { VIEWBOX, applyRecords, renderElements, viewBoxOf } from '../src/internal.ts';
+import { isHeading, withoutHeading, labelOf, labelCompanions, labelPaintBox } from '../explain/internal.ts';
 import type { Scene } from '../src/index.ts';
 import type { ElementRecord } from '../src/internal.ts';
 import type { Box } from '../src/index.ts';
@@ -142,8 +142,11 @@ export class ReaderView {
   private show(z: Zoom): void {
     this.shown = { k: z.k, x: z.x, y: z.y };
     const svg = this.stage.querySelector('svg');
-    if (!svg) return;
-    const box = this.view(cameraOf(svg));
+    if (svg) this.frame(svg, z);
+  }
+  /** Clip labels against the destination view before a new picture enters the stage. */
+  frame(svg: SVGSVGElement, z: Zoom): void {
+    const box = readerViewBox(cameraOf(svg), z, ...stageSize(this.stage));
     if (svg.getAttribute('viewBox') !== box) svg.setAttribute('viewBox', box);
     clipReaderLabels(svg, box);
   }
@@ -162,6 +165,33 @@ export class ReaderView {
     this.glide = requestAnimationFrame(step);
   };
 }
+function labelsOf(scene: Scene) {
+  const labels = new Map<number, ReaderLabel>();
+  const byKey = new Map(scene.familyMembers().filter(m => m.key).map(m => [m.key!, m]));
+  for (const m of scene.familyMembers()) {
+    const label = labelOf(m);
+    if (!label?.text.trim()) continue;
+    const parts = [m, ...labelCompanions(m, byKey)], family = parts.flatMap(part => part.family());
+    let box = labelPaintBox(parts);
+    if (!box) continue;
+    for (let a: typeof m | null = m; a && box; a = a.parent) if (a.clipBox) box = intersect(box, a.clipBox);
+    if (!box) continue;
+    const info = {box: userBox(box), text: label.text};
+    for (const c of family) labels.set(mobjectId(c), info);
+  }
+  return labels;
+}
+
+/** Freeze just the drawing. The scene can go on changing without changing this stop. */
+export function restingDrawing(scene: Scene) {
+  const all = renderElements(scene, { relative: false });
+  const heading = new Set(scene.mobjects.filter(isHeading).flatMap(m => m.family().map(mobjectId)));
+  return {
+    all, body: heading.size ? all.filter(record => !heading.has(record.id)) : all,
+    camera: viewBoxOf(scene), paper: scene.colors.paper, labels: labelsOf(scene),
+  };
+}
+
 /**
  * A DomSink whose viewBox is the author's camera with the reader's zoom on top. Each
  * frame the camera's box arrives as `viewBox`; it is kept as the SVG's `data-camera`,
@@ -184,20 +214,14 @@ export class ReaderSink extends DomSink {
     this.withoutHeading = withoutHeading;
     this.svg.setAttribute('data-camera', this.svg.getAttribute('viewBox') ?? HOME_VIEW);
   }
+  rest(drawing: ReturnType<typeof restingDrawing>) {
+    const small = this.withoutHeading();
+    if (small) this.labels = drawing.labels;
+    if (!this.svg.style.background) this.svg.style.background = drawing.paper;
+    this[applyRecords](small ? drawing.body : drawing.all, drawing.camera);
+  }
   override async frame(scene: Scene, dt = 0): Promise<void> {
-    this.labels = new Map();
-    const byKey = this.withoutHeading() ? new Map(scene.familyMembers().filter(m => m.key).map(m => [m.key!, m])) : new Map();
-    if (this.withoutHeading()) for (const m of scene.familyMembers()) {
-      const label = labelOf(m);
-      if (!label?.text.trim()) continue;
-      const parts = [m, ...labelCompanions(m, byKey)], family = parts.flatMap(part => part.family());
-      let box = labelPaintBox(parts);
-      if (!box) continue;
-      for (let a: typeof m | null = m; a && box; a = a.parent) if (a.clipBox) box = intersect(box, a.clipBox);
-      if (!box) continue;
-      const info = {box: userBox(box), text: label.text};
-      for (const c of family) this.labels.set(mobjectId(c), info);
-    }
+    this.labels = this.withoutHeading() ? labelsOf(scene) : new Map();
     if (!this.withoutHeading()) return super.frame(scene, dt);
     // The scene waits for its sink, so its objects stay put while this frame is drawn without them.
     await withoutHeading(scene, () => super.frame(scene, dt));

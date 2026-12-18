@@ -1,0 +1,17 @@
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>What does your agent do when the Company says no?</title><style>
+*{box-sizing:border-box}body{max-width:690px;margin:auto;padding:5vh min(5vw,36px) 7vh;font:17px/1.5 system-ui;color:#192e35;background:#f8f7f1}small{font:bold 13px monospace;text-transform:uppercase;letter-spacing:.09em;color:#10665b}h1{font: bold clamp(31px,5vw,43px)/1.1 Georgia;margin:.4em 0}h2{font-size:21px;margin:1.3em 0 .4em}figure{background:white;border:1px solid #d3ded7;border-radius:14px;margin:1.4em 0;padding:4%;font-size:15px}svg{width:100%;display:block}figcaption{margin-top:12px}aside{border-left:4px solid #d88346;padding-left:14px;margin-top:1.5em}button{font:inherit;background:#11695c;color:white;padding:9px 13px;border:0;border-radius:8px;cursor:pointer}button:disabled{opacity:.45}code,pre{font-size:.9em;color:#0c6258}pre{overflow:auto}.box{background:#deefea;border-radius:8px;padding:12px}</style>
+<small>Poppy · Jacket exchange</small><h1>What does your agent do when the Company says no?</h1><p>First, keep the exchange unconfirmed. Save the refusal and identify what would have to change before another attempt could work. The seal answers “Who is asking?” and the key answers “What can this account do?” Neither guarantees that this particular jacket exchange can go through.</p>
+<aside><b>Scope.</b> I don’t have Poppy’s section 7 error table. The example below is a conservative way to handle a refusal. I can’t verify Poppy’s exact codes, required actions or retry rules.</aside>
+<figure><b>Suppose you ask for a medium jacket</b>
+<p class=box>Exchange small → medium</p>
+<div>↓ &nbsp; Company declines</div>
+<p class=box style="background:#ffdfcc">“Medium is unavailable.”</p>
+<div>↓ &nbsp; Agent reports the obstacle</div>
+<p class=box>“I couldn’t confirm the exchange. Medium is unavailable. Would you like to see other options?”</p>
+<figcaption>Another size changes the user’s choice. Even if the key allows exchanges, the agent still needs the user’s agreement to that change.</figcaption></figure>
+<h2>Which fact needs to change?</h2>
+<p><b>The Company can’t verify the seal.</b> Check how the request was authenticated. Sending the same invalid proof again won’t establish identity.</p>
+<p><b>The account lacks permission.</b> Stop and explain what access is missing. A fresh seal from the same account won’t expand the key’s permissions.</p>
+<p><b>The exchange itself can’t be fulfilled.</b> Preserve the requested size and surface the specific problem. Check current options if allowed, then ask before substituting.</p>
+<p><b>The problem is temporary.</b> Follow the service’s documented retry guidance, including any wait. If the outcome is uncertain, check the exchange status before risking a duplicate.</p>
+<aside>If the refusal is unfamiliar, keep the exact error details for diagnosis, omit secrets from logs and tell the user what remains unresolved. Don’t guess which recovery action a code permits.</aside></html>

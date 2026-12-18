@@ -142,7 +142,7 @@ export async function program(server: HeldServer, which: 'connecting' | 'closing
   ws.addEventListener('close', (e) => (clean = e.wasClean));
   if (which === 'connecting') {
     try {
-      ws.send('hi');
+      ws.send('bye');
     } catch (error) {
       threw = (error as DOMException).name;
     }

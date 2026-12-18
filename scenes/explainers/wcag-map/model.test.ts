@@ -254,6 +254,15 @@ test('what 2.1 and 2.2 add and remove is what W3C lists', () => {
   assert.deepEqual(change('2.1', '2.2', 'A').newGuidelines, []);
 });
 
+test('2.4.2 Page Titled is required by every WCAG 2.2 level', () => {
+  assert.ok(INCLUDES.some(([, f, l]) => f === 'sc/20/page-titled.html' && l === 'A'));
+  for (const level of LEVELS) {
+    const page = criteria('2.2', level).find(c => c.num === '2.4.2');
+    assert.equal(page?.name, 'Page Titled');
+    assert.equal(page?.level, 'A');
+  }
+});
+
 test('2.4.7 Focus Visible is level AA in every version', () => {
   // A common belief has 2.2 moving it to level A. Drafts did (WD-WCAG22-20200227 to CRD-WCAG22-20230125);
   // every Recommendation, and guidelines/sc/20/focus-visible.html:5 at the pinned tag, give AA.

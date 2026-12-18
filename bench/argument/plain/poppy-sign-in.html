@@ -1,0 +1,16 @@
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>How do you give your agent a key without giving it your password?</title><style>
+*{box-sizing:border-box}body{margin:auto;max-width:42rem;padding:6vh 5% 3em;box-sizing:content-box;color:#182e32;background:#fffcf7;font:17px/1.52 system-ui}h1{font:600 clamp(32px,6vw,46px)/1.08 Georgia;letter-spacing:-.025em;margin:.35em 0}h2{font-size:1.16em;margin:1.4em 0 -.45em}small{font:bold 12px system-ui;text-transform:uppercase;letter-spacing:.14em}small,b{color:#04665d}figure{margin:1.45em 0;padding:5%;background:#eaf3ef;border-radius:15px}figcaption{margin-top:1em;font-size:.9em}code,pre{font: .93em/1.5 monospace;white-space:pre-wrap;overflow-wrap:anywhere}strong{color:#a63717}button{font:inherit;color:#fff;border:0;border-radius:8px;background:#09635c;padding:7px 12px;cursor:pointer}button[aria-pressed=true]{background:#a63717}figure div{display:flex;gap:.75em;margin-top:1.1em}div>b{flex:none;text-align:center;background:white;border-radius:50%;width:1.65em;height:1.65em}</style><main><small>Agent sign-in  /  Delegated access</small><h1>How do you give your agent a key without giving it your password?</h1><p>You sign in with the account provider yourself and approve a limited grant. The agent gets a <b>key</b> for the approved actions. Only the provider’s sign-in page ever needs your password.
+<p>This is an OAuth example using an authorization code and PKCE. I can’t verify Poppy’s exact exchange from the question.
+<figure>
+<small>Example · check an order</small>
+<div><b>1</b><section><b>Agent → your browser</b><br>Open the provider’s consent page requesting permission to read orders.</section></div>
+<div><b>2</b><section><b>You → provider</b><br>Check the site, agent and scope. Sign in and approve <code>orders.read</code>.</section></div>
+<div><b>3</b><section><b>Provider → callback</b><br>Redirect your browser to the client’s registered callback with a short-lived, single-use code.</section></div>
+<div><b>4</b><section><b>Agent backend ↔ provider</b><br>Redeem the code with the matching PKCE verifier. Receive an access token.</section></div>
+<figcaption>The password stays at step 2. The key arrives on the backend connection in step 4.</figcaption>
+</figure>
+<h2>Why can’t someone else use the code?</h2>
+<p>Before step 1, the client made a random verifier, sent its SHA-256 challenge in the request and kept the verifier private. At redemption the provider checks that the verifier matches. The client also checks that the callback belongs to the sign-in it started, for example with a fresh <code>state</code> value tied to that session.
+<h2>Two checks on the next request</h2>
+<p>The <b>seal</b> (Session header) identifies who is asking. The <b>key</b> (access token) tells the API what the account allowed. An agent with a valid seal and only <code>orders.read</code> could check delivery of order 42. A refund requiring <code>orders.refund</code> should fail.
+<p>Keep tokens in the agent’s credential store, out of prompts and logs. Grant only the access needed and revoke it when the job ends.</main></html>

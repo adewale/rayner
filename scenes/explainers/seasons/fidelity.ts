@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { pictureWordsAt, assertStepState } from '../../../explain/testing.ts';
 import type { TraceOf } from '../../../explain/testing.ts';
-import { having } from '../../../explain/index.ts';
+import { having } from '../../../explain/model.ts';
 import type SeasonsExplainer from './scene.ts';
 import { Text } from '../../../src/index.ts';
 import type { SceneClass, Sink } from '../../../src/index.ts';
@@ -13,6 +13,8 @@ export async function check(trace: TraceOf<typeof SeasonsExplainer>, values: Rec
   const lat = ({ tromso: 69.65, london: 51.5, quito: 0, sydney: -33.87 } as Record<string, number>)[
     values.place!
   ]!;
+  const latitude = Math.abs(lat) || 51.5;
+  assertStepState(trace, 'opposites', { opposites: { latitude, north: daylightYear(latitude)[0], south: daylightYear(-latitude)[0] } });
   assertStepState(trace, 'june', { latitude: lat, june: sunlight(lat, 23.44) });
   assertStepState(trace, 'december', { december: sunlight(lat, -23.44) });
   // The noon sunlight per square metre said under each globe, and the orbit's extremes the distance step argues from.
@@ -115,6 +117,7 @@ async function seasonsArithmetic(
   if (spread) assert.equal(Number(spread[1]).toFixed(1), Math.abs(june - december).toFixed(1), year);
   else assert.ok(/flat at 24 h/.test(year) || june === december, `a year with no gap measured: ${year}`);
   // Where the caption names the shortest and longest days, they are the chart's two solstice values.
+  assert.partialDeepStrictEqual(yearStep.meta.predict, { answer: '12 hours' });
   const caption = String(yearStep.meta.caption);
   const named =
     /from ([\d.]+) h at the December solstice to ([\d.]+) h|shortest day, ([\d.]+) h, .* longest, ([\d.]+) h/.exec(caption);

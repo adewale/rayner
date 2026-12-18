@@ -1,0 +1,23 @@
+<!doctype html><html lang="en"><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Why build the page before readers open it?</title><style>*{box-sizing:border-box}body{max-width:36rem;margin:0 auto;padding:4vw 5% 4rem;box-sizing:content-box;background:#fffcf5;color:#1c302e;font:1.08rem/1.52 system-ui}h1{font: bold clamp(2rem,6vw,2.75rem)/1.08 Georgia;letter-spacing:-.03em}h2{font:bold 1.38rem Georgia;margin:1.5em 0 .3em}p{margin:.8em 0}aside{border-left:4px solid #007069;padding-left:1em;margin:1.4em 0;color:#075851}figure,pre{margin:1.3em 0;background:#f0efe7;border-radius:12px;padding:4%}figcaption,small{display:block;font-size:.92rem;line-height:1.4;margin-top:.7em}svg{display:block;width:100%;fill:currentColor;text-anchor:middle}table{width:100%;border-collapse:collapse;font-size:.93rem;text-align:left}th,td{padding:.45em .15em;border-bottom:1px solid #c7cdc6}b,th{color:#00645d}em{color:#a0391d}code,pre{font-size:.91em;white-space:pre-wrap;overflow-wrap:anywhere}button{font:inherit;color:#00645d;background:transparent;border:1px solid;padding:.35em .7em;border-radius:.5em;cursor:pointer}button[aria-pressed=true]{background:#00645d;color:white}</style><body><h1>Why build the page before readers open it?</h1><p>Imagine writing a lesson about a cache. You want readers to see how adding <b>one slot</b> can turn a miss into a hit. You can prepare both cases while writing, check the results and let the reader switch between them.</p>
+<figure>
+<b>Cache capacity</b> &nbsp; <button aria-pressed="true">2 slots</button> <button aria-pressed="false">3 slots</button>
+<table><tr><th>Request<th>A<th>B<th>C<th>A
+<tr><th>Result<td>miss<td>miss<td>miss<td id=last>miss</table>
+<p id=why aria-live=polite>To fit C, the cache had to evict A. The last A misses.</p>
+<figcaption>Start empty and evict the least recently used item when full. Only capacity changes.</figcaption>
+</figure>
+<h2>What was built ahead of time?</h2>
+<p>In this example, both outcomes and their captions are already in the page. The button just selects a pair. You can try either setting immediately, even offline once the page is saved.</p>
+<p>As the author, you can check every state. Does the caption still match the table? Can the reader see which event changed? A small menu also tells the reader which comparison matters.</p>
+<h2>What do we give up?</h2>
+<p>Try asking whether the same thing happens for A B A C A. There’s no box for that. To cover all five-request sequences with three possible keys you’d need 3⁵ = 243 sequences, each with two capacities.</p>
+<aside>Build the comparisons ahead of time when a few examples make the lesson clear. For readers testing their own data, ship a calculator or run one on demand.</aside>
+<p><small>This illustrates a design choice behind a fixed menu. The controls alone can’t tell us how a particular Rayner page computes its results or why the project forked from Lantern.</small></p>
+<script>
+const buttons=document.querySelectorAll('button');
+buttons.forEach((button,i)=>button.onclick=()=>{
+buttons.forEach(b=>b.setAttribute('aria-pressed',b===button));
+document.getElementById('last').textContent=i?'hit':'miss';
+document.getElementById('why').textContent=i?'C fits alongside A and B. The last A hits.':'To fit C, the cache had to evict A. The last A misses.';
+});
+</script></body></html>

@@ -1,14 +1,11 @@
 // The answers to the script's reader questions, computed from the model: rayner check holds script.md's to these.
-import { isRefusal } from '../../../explain/index.ts';
+import { storyStates } from '../lib/poppy-kit.ts';
+import { isRefusal } from '../../../explain/model.ts';
 import { ACCOUNT, OWNER, authorFor, continueAs, next, openDirectOf, roleOf, start } from './model.ts';
 import type { Caller, Continuation, TableEvent, World } from './model.ts';
 
 const play = (events: readonly TableEvent[], from: World = start()): World =>
-  events.reduce<World>((w, e) => {
-    const after = next(w, e);
-    if (isRefusal(after)) throw new Error(`${e}: ${after.reason}`);
-    return after;
-  }, from);
+  storyStates(from, events, next).at(-1)!;
 /** The reason the model gives for refusing `event` in `w`; throws if it is taken. */
 const refusal = (w: World, event: TableEvent): string => {
   const after = next(w, event);

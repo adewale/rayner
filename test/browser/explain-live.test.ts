@@ -22,7 +22,7 @@ const enabled = !!process.env.EXPLAIN_BROWSER;
 const options = { skip: enabled ? false : 'set EXPLAIN_BROWSER=1 for served live machine checks' };
 const LIVE_STEPS = {
   'ring-buffer': ['result', 'implementation-result'],
-  'cache-policies': ['try'],
+  'cache-policies': ['evict', 'try'],
   'state-machine': ['send'],
   statecharts: ['parent', 'frother'],
   'token-bucket': ['later'],
@@ -30,7 +30,7 @@ const LIVE_STEPS = {
   'latest-search': ['overwrite', 'reader-guard', 'page-only'],
   'oauth-pkce': ['any-order'],
   'just-bash': ['lesson'],
-  'python-dict': ['broken', 'missing'],
+  'python-dict': ['broken', 'marker', 'missing'],
   'bloom-filter': ['try'],
 } as const;
 /** How far the walk goes from each live step's start: events deep, and states in all. */
@@ -195,7 +195,7 @@ test('every live step: buttons agree with outcome, the URL holds the events, and
     await pressing.close();
     await fresh.close();
   }
-  assert.equal(subjects.length, 16, 'sixteen default live steps in eleven explainers');
+  assert.equal(subjects.length, 18, 'eighteen default live steps in eleven explainers');
   assert.ok(states >= 40 && presses >= 30, `${states} states, ${presses} presses`);
 });
 

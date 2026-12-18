@@ -6,10 +6,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Group, Scene, Rectangle, Text } from '../src/index.ts';
 import { NullSink } from '../src/timeline.ts';
-import { traceScene, loadFonts } from '../explain/testing.ts';
-import { stage, regionBox } from '../explain/index.ts';
+import { stage, traceScene, loadFonts } from '../explain/testing.ts';
+import { regionBox, label } from '../explain/drawing.ts';
 import { view, isView } from '../explain/view.ts';
-import { label } from '../explain/drawing.ts';
 import { paletteOf, paperOf } from '../explain/stage.ts';
 import { sceneIdOf } from '../explain/project.ts';
 import { REGIONS } from '../explain/look.ts';
@@ -19,7 +18,8 @@ import { takeMissingGlyphs } from '../src/fonts.ts';
 import FontMetrics from '../scenes/explainers/font-metrics/scene.ts';
 import GreekLettering from './fixtures/lettering/scene.ts';
 import { edgePartOf, diagramKey, snapshotResolver, useDiagrams, resolverOf, RENDERER } from '../explain/diagram-snapshot.ts';
-import type { DiagramSnapshot, StageOptions } from '../explain/index.ts';
+import type { DiagramSnapshot } from '../explain/drawing.ts';
+import type { StageOptions } from '../explain/index.ts';
 import { raised, rule, emphasis, soft, good, bad, dimOpacity, seenSource } from '../explain/look.ts';
 import type { SeenSource } from '../explain/look.ts';
 import { PALETTES, palette } from '../explain/palettes.ts';
@@ -144,8 +144,8 @@ test('persistent views and local specimens replay their captured colours after t
       const s = stage(this), initial = s.drawing;
       const persistent = view(this, (state, _shown, ctx) =>
         new Group(label(ctx, state.count), new Text('native default')), { drawing: initial });
-      await s.steps([{ id: 'sample', title: 'Sample', line: 'One sample.', caption: 'The sample holds seven.',
-        state: { count: 7 }, draw: (state, ctx) => new Group(label(ctx, state.count), new Text('native default')) }]);
+      await s.present([{ id: 'sample', title: 'Sample', line: 'One sample.', caption: 'The sample holds seven.',
+        example: { count: 7 }, draw: (state, ctx) => new Group(label(ctx, state.count), new Text('native default')) }]);
       const local = this.familyMembers().find(isView)!;
       assert.ok(local);
       const first = initial.palette.ink;
@@ -167,6 +167,45 @@ test('persistent views and local specimens replay their captured colours after t
     }
   }
   await new (bindSnapshots(Adopting, { [diagramKey(spec)]: fixture() }))(new NullSink()).run();
+});
+
+test('scoped diagram edits restore the same view with its latest draw, even after refusal, without undoing hide', async () => {
+  class Scoped extends Scene {
+    override shown = { prefix: 'before:' };
+    override async construct() {
+      const s = stage(this);
+      await this.step('one');
+      const d = await s.show(spec, { build: 'frame' });
+      const v = s.diagramView(d);
+      s.diagramView(d, (_st, shown) => ({ prefix: shown.prefix }));
+      await s.liveDiagram(d, async () => {
+        assert.ok(this.mobjects.includes(d.root) && !this.mobjects.includes(v));
+        await assert.rejects(s.liveDiagram(d, () => d.hide()), /an edit needs a view made by this stage/);
+        await d.reveal(['A']);
+        this.shown.prefix = 'after:';
+      });
+      assert.deepEqual(d.presentation, { kind: 'viewed', view: v });
+      assert.ok(this.mobjects.includes(v) && !this.mobjects.includes(d.root));
+      assert.equal(this.familyMembers().filter(m => m.key === 'after:A').length, 1);
+      await assert.rejects(s.liveDiagram(d, () => d.enlarge([])), /needs at least one part/);
+      assert.deepEqual(d.presentation, { kind: 'viewed', view: v });
+      const first = new Error('edit failed'), second = new Error('draw failed');
+      s.diagramView(d, () => {
+        if (this.shown.prefix === 'invalid') throw second;
+        return {};
+      });
+      await assert.rejects(s.liveDiagram(d, async () => {
+        this.shown.prefix = 'invalid';
+        throw first;
+      }), (error) => error instanceof AggregateError && error.cause === first && error.errors[1] === second);
+      assert.deepEqual(d.presentation, { kind: 'live', replaced: v });
+      assert.equal(s.diagramView(d), v);
+      await s.liveDiagram(d, () => d.hide());
+      assert.deepEqual(d.presentation, { kind: 'detached' });
+      assert.ok(!this.mobjects.includes(v) && !this.mobjects.includes(d.root));
+    }
+  }
+  await new (bindSnapshots(Scoped, { [diagramKey(spec)]: fixture() }))(new NullSink()).run();
 });
 
 test('a diagram’s presentation is one value, the view a live diagram replaced included: diagramView, liveDiagram, hide and clear set it, and a viewed diagram refuses a reveal, enlargement or morph', async () => {
@@ -204,6 +243,8 @@ test('a diagram’s presentation is one value, the view a live diagram replaced 
       const own = d.picture();
       this.add(own);
       d.showBy(own);
+      await assert.rejects(s.liveDiagram(d, () => d.reveal(['A'])), /an edit needs a view made by this stage/);
+      assert.deepEqual(d.presentation, { kind: 'viewed', view: own });
       assert.throws(() => s.diagramView(d), /^Error: s\.diagramView\(\): the diagram is shown by a view of the scene's own/);
       s.liveDiagram(d);
       assert.deepEqual(d.presentation, { kind: 'live', replaced: own });
@@ -952,13 +993,16 @@ test('the regions meant to sit side by side never overlap', () => {
 
 test('the explain entry point exports exactly its documented names', async () => {
   assert.deepEqual(Object.keys(await import('../explain/index.ts')).sort(), [
-    'Diagram', 'Machine', 'answerOf', 'having', 'isRefusal', 'mermaid', 'refuse', 'regionBox', 'settingsOf', 'stage', 'tweenState', 'view',
+    'explain', 'setting',
+  ]);
+  assert.deepEqual(Object.keys(await import('../explain/model.ts')).sort(), [
+    'having', 'isRefusal', 'refuse',
   ]);
   // The tooling went to rayner/testing.
   assert.deepEqual(Object.keys(await import('../explain/testing.ts')).sort(), [
     'TraceSink', 'assertStepState', 'assertSteps', 'assertViewFollowsState', 'describeExplainer',
-    'diagramFindings', 'diagramOf', 'loadFonts',
-    'loadProject', 'loadSnapshots', 'pictureWordsAt', 'sampleAnimation', 'traceScene', 'withIntent', 'withSettings',
+    'diagramFindings', 'diagramOf', 'exploreModel', 'loadFonts',
+    'loadProject', 'loadSnapshots', 'measure', 'pictureWordsAt', 'sampleAnimation', 'settingsOf', 'stage', 'studio', 'traceScene', 'withIntent', 'withSettings',
   ]);
 });
 
@@ -983,8 +1027,42 @@ test('assertSteps passes when the named steps appear in order with others betwee
 test('the testing helpers name a missing step, and find no snapshots where none are pinned', async () => {
   const trace = { steps: [{ step: 'first' }, { step: 'second' }] };
   assert.throws(() => pictureWordsAt(trace, 'third'), /pictureWordsAt\(\): the trace has no step "third"/);
-  assert.deepEqual(pictureWordsAt(trace, 'second'), { summary: '', full: '', transcript: '' });
+  assert.deepEqual(pictureWordsAt(trace, 'second'), { summary: '', full: '' });
   assert.deepEqual(await loadSnapshots('test/fixtures/no-such-explainer'), {});
+});
+
+test('loadProject awaits every resting picture in one run per setting and releases lettering after a failed assertion', async () => {
+  const folder = 'test/fixtures/lettering', seen: string[] = [];
+  let runs = 0;
+  class Counted extends GreekLettering {
+    override async construct() { runs++; await super.construct(); }
+  }
+  takeMissingGlyphs();
+  const project = await loadProject(Counted, folder, {
+    async atRest(scene, step, values) {
+      await new Promise<void>(resolve => setImmediate(resolve));
+      assert.ok(scene instanceof Counted);
+      assert.equal(scene.currentStep, step);
+      new Text('Ελληνικά'); // The pinned faces are still active after the await.
+      assert.ok(Object.isFrozen(values));
+      assert.equal(scene.frameCount, step.frame1);
+      assert.equal(scene.familyMembers().some(m => m instanceof Text && m.text === 'Ελληνικά'), step.name === 'code');
+      seen.push(values.word + '/' + step.name);
+    },
+  });
+  assert.equal(runs, 2);
+  assert.deepEqual(seen, ['logos/word', 'logos/code', 'phos/word', 'phos/code']);
+  assert.deepEqual([...takeMissingGlyphs().keys()], []);
+  const plain = await loadProject(GreekLettering, folder);
+  assert.deepEqual(project.scenarios.map(s => s.trace), plain.scenarios.map(s => s.trace));
+
+  const failure = new Error('picture mismatch');
+  await assert.rejects(loadProject(Counted, folder, {
+    async atRest() { throw failure; },
+  }), error => error === failure);
+  assert.equal(runs, 3, 'a failed check stops before the next scenario');
+  await traceScene(withSettings(GreekLettering, {}));
+  assert.ok(takeMissingGlyphs().has('Ελληνικά'), 'the embedded faces are back after failure');
 });
 
 test('loadProject draws a scene\'s lettering from the scene.lettering.json beside it, and refuses one missing or stale', async () => {
@@ -1100,6 +1178,25 @@ test('loadProject holds every scenario to the step rules the command holds', asy
     override async construct() { await this.step('Push', { caption: 'One.' }); await this.step('push', { caption: 'Two.' }); }
   }
   await assert.rejects(loadProject(Twice, 'test/fixtures/no-such-explainer'), /^Error: loadProject\(\): two steps of the scenario \{\} share the name "push", ignoring case/);
+});
+
+test('a measured diagram supplies complete, independent pictures without entering the scene', async () => {
+  const scene = new Scene(new NullSink());
+  useDiagrams(scene, snapshotResolver({ [diagramKey(spec)]: fixture() }));
+  const measured = await Diagram.measure(scene, spec, { box: 'main' });
+  const first = measured.picture();
+  const parts = first.family().filter(m => m.key && m.role !== 'frame');
+  assert.deepEqual(parts.map(m => m.key).sort(), ['A', 'B', 'edge-label:A->B#0', 'edge:A->B#0']);
+  const node = parts.find(m => m.key === 'B');
+  assert.ok(node && node.box(), 'a measured node has geometry');
+  const position = node.center();
+  node.shift([1, 1]);
+  const next = measured.picture().family().find(m => m.key === 'B');
+  assert.deepEqual(next?.center(), position);
+  assert.deepEqual(measured.get('B').center(), position);
+  assert.equal(measured.presentation.kind, 'detached');
+  assert.equal(scene.mobjects.length, 0);
+  assert.equal(scene.time, 0);
 });
 
 test('prepared diagram sources draw synchronously from state and reject a stale source picture', async () => {

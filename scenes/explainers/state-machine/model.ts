@@ -8,8 +8,8 @@
 // (Node 24 then fires error and close at once and reports readyState CLOSING); a server that closes first,
 // errors, binary data, bufferedAmount and timing are left out; the page counts at most two messages.
 // model.test.ts drives Node's own WebSocket through every state this machine reaches and compares.
-import { refuse, isRefusal } from '../../../explain/index.ts';
-import type { Refusal } from '../../../explain/index.ts';
+import { refuse, isRefusal } from '../../../explain/model.ts';
+import type { Refusal } from '../../../explain/model.ts';
 
 /** The four readyStates, in their numeric order (WebSocket.CONNECTING is 0, CLOSED is 3). */
 export const READY = ['CONNECTING', 'OPEN', 'CLOSING', 'CLOSED'] as const;
@@ -22,7 +22,7 @@ export type SocketEvent = (typeof SOCKET_EVENTS)[number];
 /** What an event did, in the reader's words. */
 export const RESULT = {
   threw: 'throws InvalidStateError',
-  sent: 'sends the message',
+  sent: 'queues the message',
   quiet: 'returns, sends nothing',
   opened: 'fires open',
   closing: 'sends a close frame',
@@ -44,8 +44,8 @@ export type SocketState = {
   branch: Branch | null;
   /** Messages the server has received. */
   delivered: number;
-  /** Every link the socket travelled, as 'from:to', in order. */
-  travelled: string[];
+  /** Every link the socket travelled, in order. */
+  travelled: [Ready, Ready][];
 };
 
 /** A socket just made with new WebSocket(url): the handshake is under way. */
@@ -55,7 +55,7 @@ export const socketStart = (): SocketState => ({ ready: 'CONNECTING', event: nul
 export const MOST = 2;
 
 const moved = (st: SocketState, event: SocketEvent, ready: Ready, result: Result): SocketState => ({
-  ...st, ready, event, result, branch: null, travelled: [...st.travelled, `${st.ready}:${ready}`],
+  ...st, ready, event, result, branch: null, travelled: [...st.travelled, [st.ready, ready]],
 });
 
 /**
@@ -63,11 +63,19 @@ const moved = (st: SocketState, event: SocketEvent, ready: Ready, result: Result
  * send() is checked first in CONNECTING, which throws; only OPEN gets past its second check.
  */
 export function socketNext(st: SocketState, event: SocketEvent): SocketState | Refusal {
+  const next = clientNext(st, event);
+  // The controlled peer receives each queued message in these runs. A caller cannot
+  // observe that through send(). Keep the test observation out of the client rule.
+  if (isRefusal(next) || next.branch !== 'queue') return next;
+  return { ...next, delivered: st.delivered + 1 };
+}
+
+export function clientNext(st: SocketState, event: SocketEvent): SocketState | Refusal {
   switch (event) {
     case 'send()':
       if (st.ready === 'CONNECTING') return { ...st, event, result: RESULT.threw, branch: 'throw' };
       if (st.ready !== 'OPEN') return { ...st, event, result: RESULT.quiet, branch: 'return' };
-      return { ...st, event, result: RESULT.sent, branch: 'queue', delivered: st.delivered + 1 };
+      return { ...st, event, result: RESULT.sent, branch: 'queue' };
     case 'close()':
       if (st.ready === 'OPEN') return moved(st, event, 'CLOSING', RESULT.closing);
       // Before the socket opens, close() fails the connection: past this page's story (socketBound).

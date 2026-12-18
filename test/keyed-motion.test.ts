@@ -9,10 +9,10 @@ import { Group, Rectangle, Scene, Text, Line, Succession, keyed } from '../src/i
 import { choreograph } from '../explain/choreograph.ts';
 import type { Vec } from '../src/index.ts';
 import { KeyedMotionSink, keyedMotionLine } from '../src/internal.ts';
-import { loadFonts } from '../explain/testing.ts';
-import { Machine, stage, view } from '../explain/index.ts';
-import type { Transition } from '../explain/index.ts';
-import { beats, flight, label } from '../explain/drawing.ts';
+import { stage, loadFonts } from '../explain/testing.ts';
+import { Machine, beats, flight, label } from '../explain/drawing.ts';
+import { view } from '../explain/view.ts';
+import type { Transition } from '../explain/drawing.ts';
 import { exploreMachines, keyedMotionSink } from '../tools/lib/explain-check.ts';
 import { motionFixture } from './fixtures/motion/scene.ts';
 import type { Defect } from './fixtures/motion/scene.ts';
@@ -122,7 +122,7 @@ async function played(transition: (t: Transition<N, 'go'>, post: ReturnType<type
       ));
       const machine = new Machine<N, 'go'>(this, { start: { n: 0 }, events: ['go'], views: [post], next: (st) => ({ n: st.n + 1 }), runTime, transition: { go: (t) => transition(t, post) } });
       await this.step('one');
-      await s.enter(post, { describe: () => `count ${this.state.n}` });
+      await s.present({ add: post, describe: () => `count ${this.state.n}` });
       await this.step('two');
       await this.play(machine.send('go'));
     }

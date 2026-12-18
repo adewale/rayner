@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>What are the odds of winning if you switch?</title>
+<style>
+body{max-width:620px;margin:4vh auto;padding:0 5% 3em;color:#202337;background:#faf8f1;font:17px/1.5 system-ui}
+header{font:bold 13px monospace;text-transform:uppercase;letter-spacing:.1em;color:#006b63}
+h1{font:600 clamp(32px,6vw,45px)/1.1 Georgia;letter-spacing:-.035em;margin:.4em 0}
+h2{font:600 24px Georgia;margin:1.2em 0 .3em}
+p{margin:.6em 0 1em}
+figure{margin:1.2em 0;padding:4%;background:white;border:1px solid #deded5;border-radius:14px;font-size:16px}
+svg,input{display:block;width:100%;accent-color:#006b63}
+svg{font:15px system-ui;fill:#202337}
+code,pre{font: .92em/1.55 monospace;overflow-wrap:anywhere;white-space:pre-wrap}
+pre{margin:.5em 0}
+button{font:inherit;color:#006b63;border:1px solid;border-radius:7px;background:white;padding:6px 10px;margin:3px 2px;cursor:pointer}
+[aria-pressed=true]{background:#006b63;color:white}
+footer{border-left:4px solid #006b63;padding-left:1em;font-weight:600;margin-top:1.5em}
+</style>
+<header>Probability  /  Monty Hall</header>
+<h1>What are the odds of winning if you switch?</h1>
+<p><b>Two in three</b> under the usual rules. You pick door A. One of three doors hides a car, chosen uniformly. The host knows where it is, always opens an unpicked goat door and always offers a switch to the last closed door. Under those rules, switching wins exactly when your first pick was wrong.</p>
+<figure><b>Run through every possible game</b>
+<p>Each row is equally likely. The host uses a fair coin to choose between B and C when both are allowed.</p>
+<button aria-pressed=true>Knows the prize</button><button aria-pressed=false>Opens blindly</button>
+<label style="display:block;margin:10px 0"><input id=only type=checkbox style="display:inline;width:auto"> I saw a goat behind C specifically</label>
+<table style="width:100%;text-align:left;font-size:clamp(13px,3.4vw,16px);line-height:1.9"><thead><tr><th>Car</th><th>Opens</th><th>Reveals</th><th>Switch</th></tr></thead><tbody></tbody></table>
+<p aria-live=polite id=result style="font-weight:bold"></p><div id=story></div></figure>
+<h2>Follow the car</h2>
+<p>If A hides the car, either switch loses. If B hides it, the informed host has to open C. Your switch goes straight to B. And if C hides it, the host has to open B. Again you win. The host’s lack of choice in those last two cases is what makes switching so useful.</p>
+<h2>What if the host just got lucky?</h2>
+<p>Try “Opens blindly”. Now the host picks B or C at random, even if it holds the car. When you picked the car, you always see a goat. When you picked a goat, only half those games survive. After dropping the car reveals, two surviving rows favor A and two favor a switch. The chances are even.</p>
+<h2>Does the particular door matter?</h2>
+<p>Check the box to keep only games where C reveals a goat. With the informed host, one row has the car at A and two at B. But suppose the host <em>always</em> opens C when free to choose. Then C opens equally often with the car at A or B. Given that specific reveal, switching would win half the time.</p>
+<footer>Always switching still wins two in three across all standard games, even with a biased tie-break. To compute the odds after seeing a particular door, you need the host’s selection rule.</footer>
+<script>const $=s=>document.querySelector(s),bs=document.querySelectorAll('button');
+bs.forEach((b,i)=>b.onclick=()=>{bs.forEach(v=>v.setAttribute('aria-pressed',b===v));$('#only').onchange=()=>{
+let rows='',total=0,wins=0,only=$('#only').checked
+for(let car of 'ABC')for(let coin of 'BC'){
+let door=i||car==='A'?coin:car==='B'?'C':'B'
+let goat=door!==car,keep=goat&&(!only||door==='C'),win=car!=='A'
+if(keep){total++;wins+=+win}
+rows+='<tr style="background:'+(keep?(win?'#dcf5eb':'#fff0d6'):'#eee')+'"><td>'+car+'<td>'+door+'<td>'+(goat?'Goat':'Car')+'<td>'+(keep?((door==='C'?'B':'C')+(win?' · win':' · lose')):'Excluded')+'</tr>'}
+$('tbody').innerHTML=rows
+$('#result').textContent='Switching wins '+wins+' of '+total+' matching games.'
+$('#story').textContent=i?'Exclude car reveals because you saw a goat.':'Identical rows count twice when the host must open the same door for either coin toss.'}
+$('#only').onchange()});bs[0].click()</script></html>

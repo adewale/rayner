@@ -1,5 +1,5 @@
 import type { Trace } from '../../../explain/testing.ts';
-import { assertStepState } from '../../../explain/testing.ts';
+import { assertStepState, pictureWordsAt } from '../../../explain/testing.ts';
 import assert from 'node:assert/strict';
 import { CRITERIA, LEVELS, VERSIONS, change, criteria, opened, tally } from './model.ts';
 import type { Level, Version } from './model.ts';
@@ -8,7 +8,17 @@ import type { Level, Version } from './model.ts';
 export function check(trace: Trace, values: Record<string, string>): void {
   const level = values.level as Level,
     open = values.guideline!;
+  assertStepState(trace, 'reader-focus', { level, focusRequired: level !== 'A', focused: 'Pay' });
+  assert.equal(trace.steps.find(s => s.step === 'reader-focus')!.meta.predict?.answer, 'No');
   if (!LEVELS.includes(level)) throw new Error(`Unknown level ${level}`);
+  assert.equal(trace.steps.find(s => s.step === 'checkout')!.meta.predict?.answer, 'Cannot tell');
+  assertStepState(trace, 'checkout', { buttons: ['Cancel', 'Pay'], focused: 'Pay' });
+  const example = trace.steps.find(s => s.step === 'reader-levels')!;
+  assert.match(String(example.meta.caption), /no conforming alternate version.*2\.4\.2 Page Titled/);
+  assert.equal(pictureWordsAt(trace, 'reader-levels').full.match(/\bFails\b/g)?.length, 3, 'every row must show the missing title failure');
+  assertStepState(trace, 'reader-levels', {
+    levels: LEVELS.map((l, i) => ({ level: l, includes: LEVELS.slice(0, i + 1).join(' + '), total: criteria('2.2', l).length, requiresTitle: true })),
+  });
   // The reading path's version picture: the same level's totals in each version, and what 2.1 and 2.2 changed.
   const versions = trace.steps.find((s) => s.step === 'reader-versions')?.state as
     | ({ columns: string[]; rows: Record<Version, string[]> } & Record<string, unknown>)
@@ -46,8 +56,12 @@ export function check(trace: Trace, values: Record<string, string>): void {
   assertStepState(trace, 'v22', { v22: { tally: tally('2.2', level), change: change('2.1', '2.2', level) } });
   assertStepState(trace, 'parsing', { removed: ['4.1.1'] });
   assertStepState(trace, 'open', {
-    opened: opened(open, level).map((c) => ({ num: c.num, level: c.level, added: c.added, ...(c.removed ? { removed: c.removed } : {}) })),
+    opened: opened(open, level),
   });
+  const detail = pictureWordsAt(trace, 'open').full;
+  assert.equal(detail.includes('4.1.1 Parsing'), open === '4.1', 'a previous annotation must not survive a change of root');
+  assert.ok(!detail.includes('4.1.1 Parsing removed'), detail);
+  if (open === '4.1') assert.ok(detail.includes('4.1.1 Parsing · A, 2.0 to 2.1 (removed in 2.2)'), detail);
   // The opener states the totals; no detail step repeats them, and 2.4.7's draft history is in script.md.
-  assert.deepEqual(trace.steps.map((s) => s.step), ['reader-focus', 'reader-levels', 'reader-versions', 'v20', 'v21', 'v22', 'parsing', 'open']);
+  assert.deepEqual(trace.steps.map((s) => s.step), ['checkout', 'reader-focus', 'reader-levels', 'reader-versions', 'v20', 'v21', 'v22', 'parsing', 'open']);
 }

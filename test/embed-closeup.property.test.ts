@@ -7,9 +7,10 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { fc, params } from './lib/pbt.ts';
 import { Group, Rectangle, Scene, Text } from '../src/index.ts';
-import { stage, view } from '../explain/index.ts';
+import { stage } from '../explain/testing.ts';
+import { view } from '../explain/view.ts';
 import { card as cardPicture, code as codePicture } from '../explain/drawing.ts';
-import type { View } from '../explain/index.ts';
+import type { View } from '../explain/testing.ts';
 import { explainer, labelsSaying, restingBox, wordsOutsideCards } from './lib/scenes.ts';
 import type { Box } from '../src/index.ts';
 import { clampZoom, ZOOM_MAX } from '../app/embed-zoom.ts';
@@ -58,6 +59,36 @@ test('a large title gets a wider readable stop while small labels keep their det
     return v[0]<=box[0]&&v[1]<=box[1]&&v[2]>=box[2]&&v[3]>=box[3]&&size*s*z.k>=READ_PX-1e-6;
   }),'each label must be complete at a readable scale');
   assert.ok(tour.some(z=>z.k<tour[0]!.k),'the title has a wider stop');
+});
+
+test('a phone skips a pan over blank margins but keeps a stop that reveals even a thin edge', () => {
+  const w = 320, h = 400;
+  const layout: StepLayout = {
+    parts: [[-6.66, -2, 6.66, 2]], lead: 0,
+    labels: [{ box: [-1, 0, 1, 1], size: 0.5 }],
+    opening: { box: [-1, 0, 1, 1], labels: [{ box: [-1, 0, 1, 1], size: 0.5 }] },
+  };
+  const stops = closeUps(layout, w, h);
+  assert.equal(stops.length, 1);
+  assert.equal(stops[0]!.k, 1.2);
+  const first = viewBox(stops[0]!, w, h);
+  assert.ok(Math.abs((first[1] + first[3]) / 2 - 0.5) < 1e-9, 'the authored opening wins');
+  assert.ok(first[1] < -4.5 && first[3] > 4.5, 'both margins are visible');
+
+  // The same scale and almost the same view, but now the opening cuts off the left edge.
+  const shifted = closeUps({ ...layout, opening: { ...layout.opening!, box: [-1, 0, 1.02, 1] } }, w, h);
+  assert.equal(shifted.length, 2);
+  assert.ok(viewBox(shifted[0]!, w, h)[0] > -6.66);
+  assert.ok(viewBox(shifted[1]!, w, h)[0] <= -6.66);
+});
+
+test('a wider opening cannot replace the detail stop that makes smaller text readable', () => {
+  const stops = closeUps({
+    parts: [[-4, -2, 4, 2]], lead: 0,
+    labels: [{ box: [3, 0, 4, 1], size: 0.5 }],
+    opening: { box: [-1, 0, 1, 1], labels: [{ box: [-1, 0, 1, 1], size: 0.7 }] },
+  }, 320, 400);
+  assert.deepEqual(stops.map(z => z.k), [1, 1.2]);
 });
 
 test('an opening includes readable sibling labels inside its named box', async () => {
@@ -454,12 +485,12 @@ test('a step records what it emphasised with the helpers, and only that step', a
       this.shown.lit = 'third';
       const card = view(this, (st, sh) =>
         cardPicture(s.drawing, [['first', st.first], ['second', 2], ['third', 3]], { at: [4, -2], lit: sh.lit == null ? null : { row: sh.lit as string }, key: 'card' }), { place: false });
-      await s.enter(card);
+      await s.present({ add: card });
       await this.step('code');
       this.shown.focus = 1;
       const code = view(this, (_st, sh) =>
         codePicture(s.drawing, ['let a = 1;', 'let b = 2;'], { at: [-4, 2], lit: sh.focus == null ? null : { lines: sh.focus as number }, key: 'code' }), { place: false });
-      await s.enter(code);
+      await s.present({ add: code });
       await this.step('quiet');
       this.state.first = 10;
       await sync(card);
@@ -586,7 +617,7 @@ test('stepLayouts leaves the undrawn stage heading out of narrow framing metadat
     override async construct() {
       const s = stage(this);
       await this.step('one', { title: 'A title over the picture', line: 'A line under the title.' });
-      await s.enter(new Text('a small label near the top', { fontSize: 0.2 }).moveTo([-4, 2.9]), { describe: 'a label' });
+      await s.present({ add: new Text('a small label near the top', { fontSize: 0.2 }).moveTo([-4, 2.9]), describe: 'a label' });
     }
   }
   const layout = (await stepLayouts(Headed)).get('one')!;
@@ -601,13 +632,13 @@ test('stepLayouts leaves the undrawn stage heading out of narrow framing metadat
 });
 
 test('a taller phone stage shows the full picture height when it fits, with no extra zoom and fewer views than a 16:9 stage needs', async () => {
-  const { stage } = await import('../explain/index.ts');
+  const { stage } = await import('../explain/testing.ts');
   class Wide extends Scene {
     override async construct() {
       const s = stage(this);
       await this.step('one', { title: 'A row of small labels', line: 'Each label sits low in the picture.' });
       const row = [-6, -3, 0, 3, 6].map((x) => new Text('a small label', { fontSize: 0.26 }).moveTo([x, -1]));
-      await s.enter(...row, { describe: 'five labels' });
+      await s.present({ add: row, describe: 'five labels' });
     }
   }
   const layout = (await stepLayouts(Wide)).get('one')!;

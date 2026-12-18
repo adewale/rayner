@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { sky, declination, sunset, sunrise, crossings, henge, sunFrom, moment, aligned, along, clock, DATES, PLACES, TILT, REFRACTION, type Place } from './model.ts';
+import { sky, sunsetStops, eveningPair, declination, sunset, sunrise, crossings, henge, sunFrom, moment, aligned, along, clock, DATES, PLACES, TILT, REFRACTION, type Place } from './model.ts';
 import { fc, params } from '../lib/pbt.ts';
 import { azAlt, dayPath, streetCircle, sunsetOf, poleOf } from './sky.ts';
 
@@ -94,8 +94,11 @@ test('Henge Hayden Planetarium cross-check: at its four published 2026 minutes t
     for (const d of toward) assert.ok(d >= 2 && d <= 4, `${kind}: ${toward}`);
   }
   // A horizon raised half a degree, as buildings or terrain beyond the street can raise it, moves the May dates onto AMNH's.
-  for (const kind of ['half', 'full'] as const)
-    assert.equal(aligned('manhattan', kind, DATES.map((date) => moment('manhattan', date, kind, 0.5)))[0]!.date, amnh[kind][0]);
+  for (const kind of ['half', 'full'] as const) {
+    const raised = aligned('manhattan', kind, DATES.map(date => moment('manhattan', date, kind, 0.5)));
+    assert.deepEqual(raised.map(e => e.date), [amnh[kind][0], kind === 'half' ? '2026-07-14' : '2026-07-13']);
+  }
+  assert.equal(aligned('chicago', 'half', DATES.map(date => moment('chicago', date, 'half', 0.5)))[0]!.date, '2026-03-19');
 });
 
 test('Henge globe: the Sun sets toward the place it stands overhead, and the street carried on meets that place on the alignment evening', () => {
@@ -216,4 +219,56 @@ test('Henge dome: each day’s path is the model’s sky() on a circle about the
     const foot = streetCircle(model.bearing, 'outside')[0]!;
     for (const longitude of model.ideal) close(angle(sunsetOf(sunset(latitude, declination(longitude)), 'outside'), foot), 0, 1e-5);
   }
+});
+
+test('Henge paired views bracket the street crossing against independent half and full Sun observations', () => {
+  for (const place of PLACE_KEYS) {
+    const fixture = sunFixture.places[place];
+    for (const date of fixture.alignments.half as string[]) {
+      const index = DATES.indexOf(date);
+      for (const day of DATES.slice(index - 2, index + 3)) {
+        const { half, centre } = eveningPair(place, day);
+        close(centre.azimuth, fixture.bearing, 0.00001);
+        assert.ok(sunFrom(place, centre.utc - 1000).azimuth < fixture.bearing);
+        assert.ok(sunFrom(place, centre.utc + 1000).azimuth > fixture.bearing);
+        assert.equal(half.date, day);
+        for (const kind of ['half', 'full']) {
+          const [, seconds, azimuth] = (fixture[kind] as Row[]).find(([d]) => d === day)!;
+          // If already right of the street at that height, the Sun crossed it earlier and higher.
+          const earlier = azimuth > fixture.bearing;
+          assert.equal(centre.utc < seconds * 1000, earlier, day);
+          assert.equal(centre.altitude + sunFixture.refraction > (kind === 'half' ? 0 : centre.semidiameter), earlier, day);
+        }
+      }
+    }
+  }
+  assert.throws(() => eveningPair('manhattan', '2026-12-21'), RangeError);
+});
+
+test('Henge stopping rules differ on the same date even with one observer and constant refraction', () => {
+  for (const place of PLACE_KEYS) {
+    const fixture = sunFixture.places[place];
+    const date = fixture.alignments.full[0];
+    const { centre, start, half, last } = sunsetStops(place, date);
+    assert.ok(centre.utc < start.utc && start.utc < half.utc && half.utc < last.utc);
+    assert.ok(centre.horizontal < start.horizontal && start.horizontal < half.horizontal && half.horizontal < last.horizontal);
+    close(start.height - sunFixture.refraction, -0.3, 0.00001);
+    close(half.height, 0, 0.00001);
+    close(last.height, -last.radius, 0.00001);
+    const full = (fixture.full as Row[]).find(([d]) => d === date)!;
+    const middle = (fixture.half as Row[]).find(([d]) => d === date)!;
+    close(start.utc / 1000, full[1], 10);
+    close(half.utc / 1000, middle[1], 5);
+    // Over the last few minutes, going down the second radius takes nearly as long as the first.
+    close(last.utc / 1000 - middle[1], middle[1] - full[1], 6);
+  }
+});
+
+test('a raised edge shifts the half disc left and earlier on one May evening', () => {
+  const { centre, half } = eveningPair('manhattan', '2026-05-27');
+  const raised = moment('manhattan', '2026-05-27', 'half', 0.5);
+  assert.ok(raised.utc < centre.utc && centre.utc < half.utc);
+  assert.ok(raised.azimuth < centre.azimuth && centre.azimuth < half.azimuth);
+  close(raised.altitude - half.altitude, 0.5, 1e-6);
+  close(centre.azimuth, PLACES.manhattan.bearing, 1e-6);
 });

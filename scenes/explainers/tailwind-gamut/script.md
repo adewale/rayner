@@ -3,7 +3,7 @@
 - **Reader:** a front-end developer who uses Tailwind's colour names and has seen that Tailwind 4 writes them in oklch(), without knowing what chroma is or what a display's gamut does to it.
 - **Answer:** Most of these colours lie outside sRGB, so an sRGB screen shows them less vivid than written
 - **Changed condition:** the shade (300, 500 or 700) and the screen (sRGB or Display P3). The shade changes the requested colours and their limits, since the edge moves with lightness, so which colours overshoot and which goes furthest change; the screen decides the ending: on sRGB the overshooting colours are mapped down to the edge, on Display P3 every colour shows as written.
-- **Reader's own work:** predict whether the other shades fit after seeing the opening colour, and which colour goes furthest as a share of its own edge before the share view answers; choose the shade and the screen; answer the check questions.
+- **Reader's own work:** Compare lime with cyan before looking at the palette. Predict whether the largest raw overshoot still wins after dividing by each spoke’s limit. Compare shades 300 and 500, then change screen gamut.
 - **Checked against:** Color.js 0.7.1. `model.test.ts` compares the model's in-gamut answers, sRGB and Display P3 edges and CSS gamut-mapped colours for every vendored colour with Color.js 0.7.1's, captured for the colours parsed from npm tailwindcss@4.3.3's theme.css, which the vendored lines match; `answers.ts` computes the check answers from the model. The conversion matrices are copied from CSS Color 4's sample code.
 - **Grounding:** recorded: Color.js 0.7.1 on tailwindcss 4.3.3’s colours
 - **Leaves out:** the grey families and the other shades; what a particular browser, calibration, colour management or physical screen produces, since the numbers are the colour a correct implementation of the pinned CSS mapping (binary search with local MINDE) would choose; the other mapping methods CSS Color 4 allows.
@@ -19,8 +19,4 @@
 
 ## Why this explainer
 
-Tailwind 4 moved its palette to oklch "to make the colors more vivid", and most readers will never notice that many of those colours cannot be shown on the sRGB screens most people use. The opening makes that concrete with one colour: the swatch as written is empty, because this page has no paint for it, beside the duller colour an sRGB screen actually paints.
-
-The radar gives each family its own spoke because a display's limit depends on lightness and hue together; there is no single chroma cutoff. The raw and relative views answer different questions, and the palette step asks which colour goes furthest as a share of its own edge before the share step answers. At shade 500 the raw leader (lime) and the share leader (cyan) differ, which is what makes the question worth asking and the share view worth having. Display P3 then shows that the colours were written for a wider gamut, and the screen setting picks which ending the reader sees. The opening always compares against sRGB, even when the chosen ending is Display P3.
-
-The check answers quote model values for shade 500; a guard in `scene.ts` fails the scene if the model stops giving them.
+A screen’s chroma limit depends on hue and lightness. Hold the palette still while changing the unit on each spoke. The leading colour can change without any new CSS. Compare the P3 result with the pinned mapping into sRGB. The browser and physical monitor can introduce other effects.

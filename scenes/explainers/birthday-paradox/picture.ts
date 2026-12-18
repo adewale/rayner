@@ -1,5 +1,5 @@
 import { Group, Rectangle, keyed } from '../../../src/index.ts';
-import type { DrawContext } from '../../../explain/index.ts';
+import type { DrawContext } from '../../../explain/drawing.ts';
 import { TYPE, label, tile, stat } from '../../../explain/drawing.ts';
 import { percent } from '../lib/format.ts';
 
@@ -36,11 +36,12 @@ export function room(s: DrawContext, days: readonly number[], dates: readonly st
  */
 export function pairGrid(
   s: DrawContext,
-  { you, people: n, count, chance, matched: matchedPairs, footer }:
-    { you: boolean; people: number; count: number; chance: number; matched: readonly (readonly number[])[]; footer: string },
+  { you, people: n, count, chance, matched: matchedPairs, footer, reserve = false, newcomer = false }:
+    { you: boolean; people: number; count: number; chance: number; matched: readonly (readonly number[])[]; footer: string; reserve?: boolean; newcomer?: boolean },
 ): Group {
-  const cell = Math.min(0.32, 5.3 / (n - 1)),
-    x0 = -((n - 1) * cell) / 2,
+  const columns = reserve ? n : n - 1,
+    cell = Math.min(0.32, 5.3 / columns),
+    x0 = -(columns * cell) / 2,
     y0 = 2.25;
   const at = (row: number, col: number): [number, number] => [x0 + (col + 0.5) * cell, y0 - (row - 0.5) * cell];
   const square = (row: number, col: number, fill: string, opacity: number, size = 0.82) =>
@@ -51,7 +52,7 @@ export function pairGrid(
   // squares last, and inside the complete pair subject, rather than hiding its ink.
   for (let row = 1; row < n; row++) for (let col = 0; col < (you ? 1 : row); col++) {
     if (matches.has(`${row}/${col}`)) matched.add(square(row, col, s.look.bad, 1, 1.3));
-    else squares.add(square(row, col, s.look.emphasis, 0.55));
+    else squares.add(square(row, col, s.look.emphasis, newcomer && row === n - 1 ? 1 : 0.55));
   }
   squares.add(matched);
   keyed(squares, you ? 'birthday-you-lines' : 'birthday-pair-lines');
@@ -60,19 +61,26 @@ export function pairGrid(
   if (you) for (let row = 2; row < n; row++) for (let col = 1; col < row; col++) rest.add(square(row, col, s.look.soft, 0.18));
   keyed(rest, 'birthday-other-pairs');
   const g = new Group(rest, squares);
+  if (newcomer) {
+    // In a surviving room every comparison excludes a different day.
+    const blocked = keyed(new Group(), 'birthday-blocked');
+    for (let i = 0; i < n - 1; i++)
+      blocked.add(square(n, i, s.look.ink, 1).shift([0, -0.06]));
+    g.add(blocked);
+  }
   g.add(
     keyed(label(s, you ? 'You: card 1' : 'card 1', { at: [x0, y0 + 0.36], color: you ? s.look.bad : s.look.soft, size: TYPE.small }), 'birthday-you').moveTo([x0, y0 + 0.36], [-1, 0]),
     label(s, 'card 2', { at: [x0 - 0.15, at(1, 0)[1]], color: s.look.soft, size: TYPE.small }).moveTo([x0 - 0.15, at(1, 0)[1]], [1, 0]),
     label(s, `card ${n}`, { at: [x0 - 0.15, at(n - 1, 0)[1]], color: s.look.soft, size: TYPE.small }).moveTo([x0 - 0.15, at(n - 1, 0)[1]], [1, 0]),
     you ? stat(s, 'Comparisons', count, { at: [-4.9, 0.2], key: 'birthday-comparisons' }) : stat(s, 'Pairs', count, { at: [-4.9, 0.2], key: 'birthday-pairs' }),
-    stat(s, 'Chance', percent(chance), { at: [4.9, 0.2], key: 'birthday-chance' }),
+    stat(s, newcomer ? 'All rooms' : 'Chance', percent(chance), { at: [4.9, 0.2], key: 'birthday-chance' }),
     keyed(label(s, footer, { at: [0, -3.75], size: 0.58 }), 'birthday-footer'),
   );
   return g;
 }
 
 /** The 365 days of the year as a grid of 20 a row: the dates already taken in red, the free ones pale. */
-export function drawDays(s: DrawContext, people: number, occupied: number, allowed: number): Group {
+export function drawDays(s: DrawContext, people: number, occupied: number, allowed: number, noMatch: number): Group {
   const grid = new Group(
     ...Array.from({ length: 365 }, (_, i) =>
       new Rectangle({
@@ -81,8 +89,9 @@ export function drawDays(s: DrawContext, people: number, occupied: number, allow
         fill: i < occupied ? s.look.bad : s.look.emphasis,
         fillOpacity: i < occupied ? 1 : 0.35,
         stroke: 'none',
-      }).moveTo([((i % 20) - 9.5) * 0.68, 2.6 - Math.floor(i / 20) * 0.31]),
+      }).moveTo([((i % 20) - 9.5) * 0.68, 1.8 - Math.floor(i / 20) * 0.265]),
     ),
+    label(s, `364/365 × 363/365 × … × ${allowed}/365 ≈ ${pct2(noMatch)}`, { at: [0, 2.55], size: 0.6 }),
     label(s, `Person ${people}: ${occupied} dates taken, ${allowed} free`, { at: [0, -3.75], size: 0.66 }),
   );
   keyed(grid, 'birthday-days');
@@ -97,6 +106,6 @@ export function drawEstimate(s: DrawContext, pairs: number, shortcut: number, ch
     label(s, `= ${pct2(1 - shortcut)} chance of no match`, { at: [0, 0.35], size: 0.66 }),
     stat(s, 'Pair shortcut', pct2(shortcut), { at: [-3.6, -1.7], key: 'birthday-shortcut' }),
     stat(s, 'Exact', pct2(chance), { at: [3.6, -1.7], key: 'birthday-exact' }),
-    keyed(label(s, 'The gap: pairs that share a person', { at: [0, -3.6], color: s.look.soft, size: 0.62 }), 'birthday-footer'),
+    keyed(label(s, 'Two matches can force a third.', { at: [0, -3.6], color: s.look.soft, size: 0.62 }), 'birthday-footer'),
   );
 }

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import type { Trace } from '../../../explain/testing.ts';
-import { assertStepState } from '../../../explain/testing.ts';
+import { assertStepState, pictureWordsAt } from '../../../explain/testing.ts';
 import { SAMPLE_FEED } from './feed.ts';
 import { readFeed, servicesOn, tripsOn, stopDay, ganttEdits, addDays, stopTimesOf, bandsOf, weekGrid } from './model.ts';
 
@@ -22,9 +22,8 @@ export function check(trace: Trace, values: Record<string, string>): void {
   });
   assertStepState(trace, 'trip-stops', {
     stopTimes: {
-      AB1: stopTimesOf(feed, 'AB1').map((r) => [r.stop_id, r.arrival_time, r.departure_time]),
+      AB1: stopTimesOf(feed, 'AB1'),
       CITY1: stopTimesOf(feed, 'CITY1').length,
-      frequencyRows: { STBA: bandsOf(feed, 'STBA').length, CITY1: bandsOf(feed, 'CITY1').length },
       // The frequencies.txt rows the column gives as headways.
       bands: { STBA: bandsOf(feed, 'STBA'), CITY1: bandsOf(feed, 'CITY1') },
     },
@@ -38,12 +37,24 @@ export function check(trace: Trace, values: Record<string, string>): void {
     })),
   });
   assertStepState(trace, 'evaluate', { today: servicesOn(feed, date) });
+  const evaluated = pictureWordsAt(trace, 'evaluate').full;
+  assert.ok(evaluated.includes('08:00 → AB1 → FULLW'), evaluated);
+  assert.ok(evaluated.includes('AB1 · AB2 · STBA · CITY1 · CITY2 · BFC1 · BFC2'), evaluated);
+  const exception = date === '20070604';
+  assert.equal(evaluated.includes('FULLW,20070604,2 (applies on this date)'), exception, evaluated);
+  assert.equal(evaluated.split('(decides this date)').length - 1, exception ? 0 : 2, evaluated);
   // The week grid: each service's cell per date and each date's trips.
   // A staged step drawn from its state alone: the grid, and the date it frames.
   assertStepState(trace, 'week', { week: weekGrid(feed, date), date });
-  assertStepState(trace, 'day-before', { dayBefore: { date: before, running: tripsOn(feed, before).map((t) => t.trip_id) } });
+  assertStepState(trace, 'day-before', { day: { date: before, running: tripsOn(feed, before).map((t) => t.trip_id) } });
   const running = tripsOn(feed, date);
+  const active = [...new Set(running.map((trip) => trip.service_id))];
+  const prediction = trace.steps.find((s) => s.step === 'day-before')!.meta.predict!;
+  assert.deepEqual(prediction.options, ['FULLW', 'WE', 'Both', 'Neither']);
+  assert.equal(prediction.answer, active.length === 2 ? 'Both' : active[0] ?? 'Neither');
   assertStepState(trace, 'day', { day: { date, running: running.map((t) => t.trip_id), edits: ganttEdits(feed, before, date).length } });
+  assertStepState(trace, 'day-chart-before', { day: { date: before, running: tripsOn(feed, before).map(t => t.trip_id) } });
+  assertStepState(trace, 'day-chart', { day: { date, running: running.map(t => t.trip_id), edits: ganttEdits(feed, before, date).length } });
   const day = stopDay(feed, stop, date);
   const leaves = day.departures.length + day.headways.length > 0;
   // A staged step drawn from its state alone, so it also holds the date the card is titled with.

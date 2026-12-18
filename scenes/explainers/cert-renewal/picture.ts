@@ -1,5 +1,5 @@
 import { Group, Line, Rectangle, Text, keyed } from '../../../src/index.ts';
-import { DAY, FIXED_INTERVAL, LIFETIMES } from './model.ts';
+import { BACKDATE, RUN_EVERY, DAY, FIXED_INTERVAL, LIFETIMES } from './model.ts';
 import type { LifetimeKey, Rule } from './model.ts';
 import { percent } from '../lib/format.ts';
 
@@ -19,7 +19,7 @@ export const pct = (x: number) => percent(x, { digits: 0, rounding: 'Math.round'
 export interface MarginRow { lifetime: LifetimeKey; hours: number; due: number; share: number }
 export const named = (k: LifetimeKey) => `${LIFETIMES[k].label.replace(/ (day|hour)s$/, '-$1')} certificate`;
 /** Where the due point falls, in the words each row prints and the caption says. */
-export const marginWords = (r: MarginRow) => (r.due < 0 ? `due ${days(-r.due)} days before issue` : `due at day ${days(r.due)}`);
+export const marginWords = (r: MarginRow) => (r.due < 0 ? `due from issue` : `due at day ${days(r.due)}`);
 export const ofLife = (share: number, k: LifetimeKey) => {
   const life = `a ${LIFETIMES[k].label.replace(/ (day|hour)s$/, '-$1')} life`;
   return share >= 1 ? `${+share.toFixed(1)} times ${life}` : `${pct(share)} of ${life}`;
@@ -64,13 +64,15 @@ export function drawMargin(marginRows: MarginRow[], { ink, emphasis, bad, soft }
   };
   const ys = marginRows.length === 1 ? [1.6] : [2.45, 0.78];
   const subjects = marginRows.map((r, i) => keyed(row(r, ys[i]!), `margin:${r.lifetime}`));
-  const shares = marginRows.map((r, i) =>
-    new Text(`30 days is ${ofLife(r.share, r.lifetime)}`, {
-      fontSize: 0.24,
+  const shares = marginRows.map((r, i) => {
+    // A lifetime shorter than the margin leaves room for the ratio on the bar's row.
+    const short = r.hours < FIXED_INTERVAL;
+    return new Text(short ? `30 days = ${r.share} × ${r.hours} hours` : `30 days is ${ofLife(r.share, r.lifetime)}`, {
+      fontSize: short ? size : 0.24,
       color: soft,
       anchor: 'end',
-    }).moveTo([xOfExpiry(-LIFETIMES['90d'].hours) - 0.35, ys[i]!], [1, 0]),
-  );
+    }).moveTo([xOfExpiry(short ? -FIXED_INTERVAL : -LIFETIMES['90d'].hours) - 0.35, ys[i]!], [1, 0]);
+  });
   return keyed(new Group(...subjects, ...shares), 'margin');
 }
 
@@ -124,5 +126,25 @@ export function drawStrip(run: YearRun, y: number, name: string, { ink, emphasis
       ? [new Text(`${run.refused.length} refused`, { fontSize: 0.2, color: bad }).moveTo([X1 + 0.75, y - 0.55])]
       : []),
   );
-  return new Group(base, ...ticks, ...refusals, title, total, unit);
+  return keyed(new Group(base, ...ticks, ...refusals, title, total, unit), 'strip:' + run.rule);
+}
+
+/** A close view of the two polls bracketing the threshold, in hours since issuance. */
+export function pollStrip(fraction: { due: number; renewsAt: number }, fixed: number, c: Ink): Group {
+  const threshold = fraction.due - BACKDATE;
+  const first = fraction.renewsAt, previous = first - RUN_EVERY;
+  const x = (hour: number) => -5 + (hour - previous) * 10 / RUN_EVERY;
+  const mark = (hour: number, name: string, color: string, id: string) => keyed(new Group(
+    new Line([x(hour), 1.12], [x(hour), 1.75], { stroke: color, strokeWidth: 0.07 }),
+    new Text(name, { fontSize: 0.38, color, weight: 'bold' }).moveTo([x(hour), 2.08]),
+    new Text(`${+hour.toFixed(3)} h`, { fontSize: 0.42, color }).moveTo([x(hour), 0.73]),
+  ), `poll:${id}`);
+  return new Group(
+    new Text('Default checks · hours since issuance', { fontSize: 0.46, color: c.ink, weight: 'bold' }).moveTo([0, 2.84]),
+    new Line([-7, 1.43], [7, 1.43], { stroke: c.soft, strokeWidth: 0.03 }),
+    mark(previous, 'Too early', c.soft, 'early'),
+    mark(threshold, 'Threshold', c.ink, 'threshold'),
+    mark(first, 'Renew', c.emphasis, 'renew'),
+    new Text(`30-day rule · first renewal at ${fixed} h`, { fontSize: 0.34, color: c.ink }).moveTo([0, 0.08]),
+  );
 }

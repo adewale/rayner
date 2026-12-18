@@ -103,7 +103,12 @@ test('the classes withSettings and bindSnapshots bind, and loadProject, keep the
   same<ReturnType<typeof bindSnapshots<typeof Typed>>, typeof Typed>(true);
   const bound = await traceScene(withSettings(bindSnapshots(Typed, {}), {}));
   assert.equal(bound.steps[0]!.after.items[0], 'a');
-  const project = await loadProject(LatestSearch, 'scenes/explainers/latest-search');
+  const project = await loadProject(LatestSearch, 'scenes/explainers/latest-search', {
+    atRest(scene, step) {
+      same<typeof scene, InstanceType<typeof LatestSearch>>(true);
+      same<typeof step, EndedStep>(true);
+    },
+  });
   same<typeof project.scenarios[number]['trace'], TraceOf<typeof LatestSearch>>(true);
   same<ReturnType<typeof project.scenario>['trace'], TraceOf<typeof LatestSearch>>(true);
   const last = project.scenario().trace.steps.at(-1)!.after;
@@ -148,7 +153,7 @@ test('a trace holds ended steps only, so each one\'s end, last frame and state a
 });
 
 test('frame zero receives the bound model and shown before construct runs', async () => {
-  const { settingsOf } = await import('../explain/index.ts');
+  const { settingsOf } = await import('../explain/testing.ts');
   const { StopScene } = await import('../src/scene.ts');
   class Counter extends Scene {
     static settings = [{ id: 'start', label: 'Start', default: 'one', options: [

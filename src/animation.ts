@@ -991,10 +991,6 @@ export class AnimationGroup extends AnimationTiming {
   }
 }
 
-export class LaggedStart extends AnimationGroup {
-  constructor(animations: ScheduledAnimation[], opts: AnimationOptions = {}) { super(animations, { lagRatio: 0.2, ...opts }); }
-}
-
 /** What play() accepts: an animation, or a `mobject.animate` builder. */
 export type Playable = ScheduledAnimation | AnimateBuilderBase;
 
@@ -1015,27 +1011,23 @@ export function prepareAnimation(x: Playable): ScheduledAnimation {
   return isAnimateBuilder(x) ? fromAnimateBuilder(x) : x;
 }
 
-export interface MoveAlongPathOptions extends AnimationOptions { fromCurrent?: boolean }
-
 /**
  * Move a mobject's center along a path. If the mobject isn't at the path's
  * start (a token at a box's center riding an edge that starts at the box's
  * border), the offset is blended out over the move instead of snapping on the
  * first frame: position(α) = path(α) + (1 − α)·(start − path(0)).
- * Pass { fromCurrent: false } for manim's snap-to-path behavior.
  */
 export class MoveAlongPath extends Animation {
   path: VMobject;
-  readonly #fromCurrent: boolean;
   /** Where the mobject's center is off the path's start; set as it begins. */
   #offset!: Vec;
 
-  constructor(mobject: Mobject, path: VMobject, { fromCurrent = true, ...opts }: MoveAlongPathOptions = {}) {
-    super(mobject, opts); this.path = path; this.#fromCurrent = fromCurrent;
+  constructor(mobject: Mobject, path: VMobject, opts: AnimationOptions = {}) {
+    super(mobject, opts); this.path = path;
   }
   protected override doBegin(): void {
     const c = this.mobject.center(), p0 = this.path.pointFromProportion(0);
-    this.#offset = this.#fromCurrent ? [c[0] - p0[0], c[1] - p0[1]] : [0, 0];
+    this.#offset = [c[0] - p0[0], c[1] - p0[1]];
     super.doBegin();
   }
   protected override doInterpolate(alpha: number): void {
@@ -1259,7 +1251,7 @@ export class Succession extends AnimationGroup {
   override [refuseTiming](api: string, { rateFunc, lagRatio }: Timing, play = false): void {
     if (play && this[passesEasing]) return;
     const what = this[madeBy] ? 'it plays its parts' : 'a Succession runs its members';
-    if (lagRatio != null) throw new RangeError(`${api}: ${what} one after another, so it takes no lagRatio, and it was given ${lagRatio}; stagger them in a LaggedStart or an AnimationGroup instead`);
+    if (lagRatio != null) throw new RangeError(`${api}: ${what} one after another, so it takes no lagRatio, and it was given ${lagRatio}; stagger them in an AnimationGroup instead`);
     if (rateFunc) assertForward(api, rateFunc, timingsOf(this), maxEndOf(this));
   }
 
@@ -1869,6 +1861,10 @@ export function bindSuccessions(anims: readonly ScheduledAnimation[], scene: Sce
     // A scene-bound animation (one that changes its scene's state, such as an action) names its scene under playsOn.
     const host = (a as { [playsOn]?: Scene })[playsOn];
     if (host && host !== scene) throw new Error(`this.play(): ${animationName(a)} belongs to another scene; play it on the scene it was made for`);
+    if (a instanceof TransformDiff && replacesCode(a)) {
+      const stage = codeReplacements.get(scene);
+      if (stage) diffFrames.set(a, stage.frames);
+    }
     if (!(a instanceof AnimationGroup)) continue;
     a[playScene] = scene;
     bindSuccessions(membersOf(a), scene);
@@ -2432,6 +2428,20 @@ import type { Code, CodeSpan } from './text.ts';
 import { diffLines, diffTokens, hunkHeader } from './diff.ts';
 import type { Hunk } from './diff.ts';
 
+type CodeReplacement = (before: Code, after: Code) => void;
+type DiffFrame = WeakMap<Mobject, Code>;
+const codeReplacements = new WeakMap<Scene, { follow: CodeReplacement; frames: DiffFrame }>();
+const diffFrames = new WeakMap<TransformDiff, DiffFrame>();
+const replacesCode = (a: TransformDiff) =>
+  a.replace && !isRemover(a) && a.mobject === a.before && a.target === a.after;
+
+/** @internal Follow top-level code replacements. A seek can stop on the target frame before cleanup. */
+export function onCodeReplacement(scene: Scene, follow: CodeReplacement): DiffFrame {
+  const frames: DiffFrame = new WeakMap();
+  codeReplacements.set(scene, { follow, frames });
+  return frames;
+}
+
 export interface TransformDiffOptions extends AnimationOptions, Pick<TransformOptions, 'replace' | 'staged' | 'fadeMismatches'> {
   /**
    * The diff to animate, as unified-diff hunks (diffLines, or parseUnifiedDiff
@@ -2512,6 +2522,24 @@ export class TransformDiff extends Transform {
     // the line instead, at its nearest edge, so the line grows and shrinks smoothly.
     fadeInsideLines(this, false);
     this.doInterpolate(0);
+  }
+
+  // At the target the old root still contains both sets of labels.
+  // Read the new lines without moving cleanup ahead of the frame sink.
+  protected override doInterpolate(alpha: number): void {
+    super.doInterpolate(alpha);
+    const frames = diffFrames.get(this);
+    if (alpha === 1) frames?.set(this.before, this.after);
+    else frames?.delete(this.before);
+  }
+
+  /** @internal */
+  override [cleanUp](scene: Scene): void {
+    const replaced = replacesCode(this) && scene.mobjects.includes(this.before);
+    super[cleanUp](scene);
+    diffFrames.get(this)?.delete(this.before);
+    diffFrames.delete(this);
+    if (replaced && scene.mobjects.includes(this.after)) codeReplacements.get(scene)?.follow(this.before, this.after);
   }
 
   /** What it did with each glyph, once begun: how many were matched, morphed, faded out and faded in. */

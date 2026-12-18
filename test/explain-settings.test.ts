@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { Scene } from '../src/index.ts';
 import { NullSink } from '../src/timeline.ts';
 import { traceScene } from '../explain/testing.ts';
-import { resolveSettings, settingsOf } from '../explain/settings.ts';
+import { resolveSettings, setting as choice, settingsOf } from '../explain/settings.ts';
 import { withSettings } from '../explain/testing.ts';
 import { scenariosOf, scenarioName } from '../explain/internal.ts';
 import type { Setting, ExplainerMeta, ExplainerClass } from '../explain/index.ts';
@@ -315,4 +315,43 @@ test('every explainer and tutorial scene declares a static meta that collection 
       const Explainer = (await import(file)).default as ExplainerClass;
       checkExplainerMeta(Explainer.meta);
     }
+});
+
+test('setting preserves link values and order and only defaults to a declared choice', () => {
+  const options = [['20', 'Twenty'], ['2', 'Two']] as const;
+  const first = choice('count', 'How many?', options);
+  assert.deepEqual(first, {
+    id: 'count', label: 'How many?', default: '20',
+    options: [{ value: '20', label: 'Twenty' }, { value: '2', label: 'Two' }],
+  });
+  assert.equal(choice('count', 'How many?', options, '2').default, '2');
+  if (false) {
+    // @ts-expect-error A link value outside the choices is not a valid default.
+    choice('count', 'How many?', options, '1');
+    // @ts-expect-error An empty list has no default.
+    choice('count', 'How many?', []);
+  }
+});
+
+test('a choice can use its whole link value as its label alongside named choices', () => {
+  const counts = choice('count', 'Count', ['10', '23', '40'], '23');
+  const mixed = choice('mode', 'Mode', ['none', ['numeric', 'Compare numbers']]);
+  const scene = { settings: [counts, mixed] };
+  const selected: { count: '10' | '23' | '40'; mode: 'none' | 'numeric' } = resolveSettings(scene);
+  assert.deepEqual({ ...selected }, { count: '23', mode: 'none' });
+  assert.deepEqual(counts.options, ['10', '23', '40'].map(value => ({ value, label: value })));
+  assert.deepEqual(mixed.options, [{ value: 'none', label: 'none' }, { value: 'numeric', label: 'Compare numbers' }]);
+  assert.throws(() => resolveSettings(scene, { mode: 'Compare numbers' }), /not an option/);
+  assert.throws(() => resolveSettings({ settings: [choice('mode', 'Mode', ['none', ['none', 'Default']])] }), /distinct option values/);
+  if (false) {
+    // @ts-expect-error Labels cannot become link defaults.
+    choice('mode', 'Mode', ['none', ['numeric', 'Compare numbers']], 'Compare numbers');
+  }
+});
+
+test('setting refuses boxed strings, coercion and malformed label pairs', () => {
+  for (const bad of ['AB', new String('AB'), []])
+    assert.throws(() => choice('id', 'Label', bad as unknown as [string]), /nonempty array of choices/);
+  for (const bad of [new String('AB'), { 0: 'A', 1: 'B' }, { toString: () => 'AB' }, ['x'], [3, '3'], ['x', null], ['x', 'y', 'z']])
+    assert.throws(() => choice('id', 'Label', [bad as string]), /each choice must be a string or a \[value, label\] pair/);
 });

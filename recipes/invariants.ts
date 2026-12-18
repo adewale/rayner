@@ -2,44 +2,55 @@
 // true while things move, and a sink of your own that checks it, as `rayner check` does. The same dot
 // goes half way round a circle twice: sampled from its angle it stays on the circle; morphed between
 // its two ends it cuts across, and the invariant names the frames where it does.
-import { Scene, Circle, Dot, Transform, linear, keyed } from 'rayner';
-import { view } from 'rayner/explain';
-import type { SceneClass, Sink } from 'rayner';
+import { Circle, Dot, Scene, Transform, linear, keyed } from 'rayner';
+import { explain } from 'rayner/explain';
+import { stage } from 'rayner/testing';
+import type { Invariant, SceneClass, Sink } from 'rayner';
 
 const RADIUS = 2;
 
-/** The dot half way round the circle, one way or the other, holding on every frame that it stays on it. */
-function orbit(turn: 'sampled' | 'morphed'): SceneClass {
-  return class Orbit extends Scene {
-    override state = { angle: 0 };
+const dotAt = (angle: number) => keyed(new Dot({ radius: 0.12 }).moveTo([RADIUS * Math.cos(angle), RADIUS * Math.sin(angle)]), 'orbit:dot');
+const caption = 'The dot starts on the right and ends on the left. Both positions lie on the circle. Halfway through, the distance from the centre tells us which route it took.';
 
-    override async construct() {
-      const dotAt = (angle: number) => keyed(new Dot({ radius: 0.12 }).moveTo([RADIUS * Math.cos(angle), RADIUS * Math.sin(angle)]), 'orbit:dot');
-      // Sampled, the dot is a view of the angle in the state; morphed, a dot moved from end to end.
-      this.state = { angle: 0 };
-      const sampled = turn === 'sampled' ? view(this, (st) => dotAt(st.angle), { place: false }) : null;
-      const dot = sampled ?? dotAt(0);
-      this.add(new Circle({ radius: RADIUS }), dot);
-      // Read by key, changing nothing: a message when it fails, true when it held, nothing
-      // when the part is not there to check. An invariant that never holds is reported as vacuous.
-      this.addInvariant('the dot stays on its circle', (scene) => {
-        const dot = scene.find('orbit:dot');
-        if (!dot) return;
-        const [x, y] = dot.center();
-        const off = Math.abs(Math.hypot(x, y) - RADIUS);
-        return off <= 1e-3 || `the dot is ${off.toFixed(3)} off its circle`;
-      });
-      await this.step('turn');
-      const turning = { runTime: 1, rateFunc: linear };
-      await this.play(sampled ? sampled.tween((t) => ({ angle: Math.PI * t }), turning) : new Transform(dot, dot.copy().moveTo([-RADIUS, 0]), turning));
-      await this.step('result', { caption: turn === 'sampled' ? 'Evaluated from its angle, the dot stayed on the circle.' : 'Morphed between its ends, the dot cut across the circle.' });
-      await this.wait(0.2);
-    }
-  };
-}
-export const SampledOrbit = orbit('sampled');
-export const MorphedOrbit = orbit('morphed');
+// Read by key, changing nothing. A check that never holds is reported as vacuous.
+const onCircle: Invariant = scene => {
+  const dot = scene.find('orbit:dot');
+  if (!dot) return;
+  const [x, y] = dot.center();
+  const off = Math.abs(Math.hypot(x, y) - RADIUS);
+  return off <= 1e-3 || `the dot is ${off.toFixed(3)} off its circle`;
+};
+
+export const SampledOrbit = explain({
+  heading: false,
+  model: () => ({ angle: 0 }),
+  narrative(say) {
+    this.addInvariant('the dot stays on its circle', onCircle);
+    say('turn', {
+      title: 'Half a turn', caption, change: { angle: Math.PI }, runTime: 1,
+      draw: [() => new Circle({ radius: RADIUS }), st => dotAt(st.angle)],
+    });
+    say('result', {
+      title: 'A constant radius',
+      caption: 'Halfway round, the dot was at the top. Turning through an angle kept its distance from the centre fixed.',
+    });
+  },
+});
 export default SampledOrbit;
+
+// Deliberately break the invariant by moving the dot in a straight line between the endpoints.
+export class MorphedOrbit extends Scene {
+  override async construct() {
+    stage(this, { heading: false });
+    this.addInvariant('the dot stays on its circle', onCircle);
+    const dot = dotAt(0);
+    this.add(new Circle({ radius: RADIUS }), dot);
+    await this.step('turn', { caption });
+    await this.play(new Transform(dot, dot.copy().moveTo([-RADIUS, 0]), { runTime: 1, rateFunc: linear }));
+    await this.step('result', { caption: 'Halfway across, the dot passed through the centre. Moving straight between two points on the rim leaves the circle immediately.' });
+    await this.wait(0.2);
+  }
+}
 
 /** One frame on which an invariant did not hold: what it said, and where in the run. */
 export interface InvariantFailure {

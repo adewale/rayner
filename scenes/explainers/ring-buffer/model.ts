@@ -1,5 +1,5 @@
-import { refuse } from '../../../explain/index.ts';
-import type { Refusal } from '../../../explain/index.ts';
+import { refuse } from '../../../explain/model.ts';
+import type { Refusal } from '../../../explain/model.ts';
 // The ring-buffer explainer's model: a ring buffer of fixed capacity: pushes, pops, and the refusals of a full or empty ring.
 // It is one design among several: it tracks length to tell full from empty (both have head === tail), and a
 // push into a full ring throws Full and changes nothing, where other ring buffers overwrite the oldest value.
@@ -64,7 +64,7 @@ export function ringStory(which: string) {
  * RingBuffer above. Beside the buffer it records what the picture needs: the operation and its
  * result, the slots it outlined, the values in the tray under the ring (a run of pops, or of
  * refused pushes, adds to the tray; anything else starts it afresh) and which slots are being
- * reused. A pop of an empty ring, or a push past 9, is refused (undefined).
+ * reused. A pop of an empty ring is refused. The story limits pushes to 1 through 9.
  */
 export interface RingState {
   head: number; tail: number; length: number; data: (number | null)[];
@@ -76,7 +76,16 @@ export interface RingState {
   marks: { slot: number; kind: 'push' | 'pop' | 'refused' }[];
   tray: { label: string; values: number[]; refused: boolean } | null;
 }
+/** From head, wrapping past the last slot. */
+export const queueOrder = ({ head, length, data }: Pick<RingState, 'head' | 'length' | 'data'>) =>
+  Array.from({ length }, (_, i) => data[(head + i) % data.length]!);
+
 export type RingEvent = 'push' | 'pop';
+export const LAST_PUSH = 9;
+export function ringBound(st: RingState, event: RingEvent): string | undefined {
+  return event === 'push' && st.next > LAST_PUSH ? `This story pushes the values 1 to ${LAST_PUSH}` : undefined;
+}
+
 export function ringStart(capacity: number): RingState {
   const empty = () => Array<boolean>(capacity).fill(false);
   return { head: 0, tail: 0, length: 0, data: Array(capacity).fill(null), used: empty(), reused: empty(), next: 1, operation: null, error: null, returned: null, marks: [], tray: null };

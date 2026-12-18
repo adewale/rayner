@@ -4,8 +4,8 @@
 // must say what the model computed for the world a step rests on.
 import assert from 'node:assert/strict';
 import { isDeepStrictEqual } from 'node:util';
-import { isRefusal } from '../../explain/index.ts';
-import type { Refusal } from '../../explain/index.ts';
+import { isRefusal } from '../../explain/model.ts';
+import type { Refusal } from '../../explain/model.ts';
 import { pictureWordsAt } from '../../explain/testing.ts';
 import type { Trace } from '../../explain/testing.ts';
 

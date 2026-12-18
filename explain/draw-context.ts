@@ -1,3 +1,4 @@
+import { palette as theme } from './palettes.ts';
 import type { Palette } from '../src/color.ts';
 import type { TextShaping } from '../src/text-context.ts';
 import type { LayoutDirection } from './layout-direction.ts';
@@ -17,7 +18,7 @@ export interface DrawContext {
 /** Build the same detached drawing input a stage supplies, for a picture drawn on its own. */
 export function drawContext({ palette, direction = 'ltr', lang = 'en', shaping }: {
   palette: Palette; direction?: LayoutDirection; lang?: string; shaping?: TextShaping | null;
-}): DrawContext {
+} = { palette: theme('nord') }): DrawContext {
   checkPalette('drawContext()', palette);
   if (direction !== 'ltr' && direction !== 'rtl') throw new RangeError('drawContext(): direction must be ltr or rtl');
   if (typeof lang !== 'string' || !lang.trim()) throw new TypeError('drawContext(): lang must be a nonempty language tag');

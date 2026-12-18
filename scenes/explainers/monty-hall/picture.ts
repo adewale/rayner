@@ -1,5 +1,5 @@
 import { Group, Rectangle, Text, Line, keyed } from '../../../src/index.ts';
-import type { DrawContext } from '../../../explain/index.ts';
+import type { DrawContext } from '../../../explain/drawing.ts';
 import { label } from '../../../explain/drawing.ts';
 import type { Host, threeDoorCells } from './model.ts';
 

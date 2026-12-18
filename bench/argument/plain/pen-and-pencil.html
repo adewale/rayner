@@ -1,0 +1,16 @@
+<!doctype html><html lang="en"><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Can hand-drawn strokes keep a diagram’s layout?</title><style>*{box-sizing:border-box}body{max-width:36rem;margin:0 auto;padding:4vw 5% 4rem;box-sizing:content-box;background:#fffcf5;color:#1c302e;font:1.08rem/1.52 system-ui}h1{font: bold clamp(2rem,6vw,2.75rem)/1.08 Georgia;letter-spacing:-.03em}h2{font:bold 1.38rem Georgia;margin:1.5em 0 .3em}p{margin:.8em 0}aside{border-left:4px solid #007069;padding-left:1em;margin:1.4em 0;color:#075851}figure,pre{margin:1.3em 0;background:#f0efe7;border-radius:12px;padding:4%}figcaption,small{display:block;font-size:.92rem;line-height:1.4;margin-top:.7em}svg{display:block;width:100%;fill:currentColor;text-anchor:middle}table{width:100%;border-collapse:collapse;font-size:.93rem;text-align:left}th,td{padding:.45em .15em;border-bottom:1px solid #c7cdc6}b,th{color:#00645d}em{color:#a0391d}code,pre{font-size:.91em;white-space:pre-wrap;overflow-wrap:anywhere}button{font:inherit;color:#00645d;background:transparent;border:1px solid;padding:.35em .7em;border-radius:.5em;cursor:pointer}button[aria-pressed=true]{background:#00645d;color:white}</style><body><h1>Can hand-drawn strokes keep a diagram’s layout?</h1><p>Yes. Give each box a precise footprint, then draw a slightly wobbly outline around it. The label and arrow can still use the original coordinates.</p>
+<figure><svg viewBox="0 0 336 174" role="img" aria-label="Two copies of a draft-to-send diagram with identical text positions. A loose outline follows the same rectangular guides.">
+<defs><g id="layout">
+<path fill="none" stroke="#718b87" stroke-dasharray="3 3" d="M10 6h120v54H10zM206 6h120v54H206z"/>
+<text x="70" y="39">Draft</text><text x="266" y="39">Send</text>
+<path fill="none" stroke="#ae4d2c" stroke-width="2" d="M130 33h76l-10-6m10 6-10 6"/></g>
+<path id="ink" fill="none" stroke="#00645d" stroke-width="2.2" stroke-linecap="round" d="M10 6Q60 3 130 6Q127 26 130 33Q132 43 130 60Q95 57 10 60Q13 36 10 6M12 7Q53 5 128 6"/></defs>
+<use href="#layout" y="8"/>
+<use href="#layout" y="99"/>
+<use href="#ink" y="99"/><use href="#ink" transform="translate(336 165) rotate(180)"/>
+</svg><figcaption>Top, the layout guides. Bottom, ink over those same guides. The arrow still meets each outline at its midpoint.</figcaption></figure>
+<h2>Where can the pen wander?</h2>
+<p>Try a box 120 pixels wide. Center a 78-pixel label in it. That leaves (120 − 78) ÷ 2 = <b>21 pixels</b> on either side.</p>
+<p>Let the visible ink drift inward by at most 3 pixels, including stroke thickness. Even at the closest point you still have <b>18 pixels</b> of clear space. Check the top and bottom the same way.</p>
+<p>Pin each corner and the point where the arrow meets the box. Between pins draw shallow curves, varying the bend a little. Draw a second pass for a pencil feel. Keep the text itself steady.</p>
+<aside>Measure the words first. Reserve room for the ink as well as the words. If a longer label eats up that room, widen the box or wrap the text before drawing.</aside></body></html>

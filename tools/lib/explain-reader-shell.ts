@@ -7,7 +7,7 @@ export function readerChrome({ wholePicture, nextLabel, previous, madeWith, view
   return { wholePicture, nextLabel, previous, madeWith, viewHelp, hintKeys };
 }
 export interface ReaderShell {
-  chrome: ReaderChrome; home: string; scenarios: number; steps: string[]; crop?: CropExpectation;
+  chrome: ReaderChrome; home: string; scenarios: number; steps: string[]; timed?: boolean; crop?: CropExpectation;
 }
 /** Serializable: this function runs in the served page, under its real stylesheet. */
 export function readerShellProblems(e: ReaderShell): string[] {
@@ -58,7 +58,9 @@ export function readerShellProblems(e: ReaderShell): string[] {
     if (innerWidth <= 640 && tools && !(caption.compareDocumentPosition(tools) & Node.DOCUMENT_POSITION_FOLLOWING))
       problems.push('phone tools must follow the explanation');
   }
-  say('teaching steps', [...document.querySelectorAll('.step-bar button')].map(b => b.getAttribute('data-step')), e.steps);
+  const strip = e.timed ? '.steps:not(.supporting-steps)' : '.step-bar';
+  say('story scrubber', document.querySelectorAll('.stepper input[type=range]:not([hidden])').length, e.timed ? 1 : 0);
+  say('teaching steps', [...document.querySelectorAll(strip + ' button')].map(b => b.getAttribute('data-step')), e.steps);
   return problems;
 }
 
@@ -68,6 +70,7 @@ export interface CropExpectation {
   title: string;
   kicker: string;
   segments: number;
+  timed?: boolean;
   scenarios: number;
   madeWith: string;
   home: string;
@@ -84,7 +87,7 @@ export function cropTest(e: CropExpectation) {
   };
   // 1. What it is.
   say('section.player and its name', all('section.player').map((p) => p.getAttribute('aria-label')), [e.player]);
-  say('.stepper holding Next and the step bar', all('.stepper').map((s) => [s.querySelectorAll(`button[aria-label="${e.next}"]`).length, s.querySelectorAll('ol.step-bar > li > button').length]), [[1, e.segments]]);
+  say('.stepper holding Next and the step bar', all('.stepper').map((s) => [s.querySelectorAll(`button[aria-label="${e.next}"]`).length, s.querySelectorAll('ol.step-bar > li > button').length, s.querySelectorAll('input[type=range]:not([hidden])').length]), [[1, e.timed ? 0 : e.segments, e.timed ? 1 : 0]]);
   // 2. What it is about.
   say('h1', all('h1').map((h) => h.textContent), [e.title]);
   say('.lede .kicker', all('.lede .kicker').map((k) => k.textContent), [e.kicker]);
@@ -92,7 +95,7 @@ export function cropTest(e: CropExpectation) {
   // 3. Who made it.
   say('.foot a.mark', all('.foot a.mark').map((a) => [a.textContent, (a as HTMLAnchorElement).href, a.getAttribute('aria-label')]), [['Rayner', e.home, e.madeWith]]);
   // 4. Where to go.
-  say('transcript and steps disclosures in the tile', [document.querySelectorAll('details.transcript').length, all('details.transcript').length, document.querySelectorAll('.rail').length, all('.rail').length], [1, 1, 1, 1]);
+  say('steps disclosure in the tile', [document.querySelectorAll('.rail').length, all('.rail').length], [1, 1]);
   const open = all('.foot a.open') as HTMLAnchorElement[];
   if (!e.open) say('.foot a.open (standalone)', open.length, 0);
   else {

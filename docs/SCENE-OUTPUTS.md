@@ -2,16 +2,9 @@
 
 ## Use case
 
-Use this when a documentation builder, test, CLI, agent or application needs the
-outputs Lantern's JSON document produced, without a JSON scene language or a whole
-reader page. Write a native TypeScript scene once, then ask for an SVG frame,
-structured state or its step index. Ordinary input data can choose the scene's
-inputs.
+Write a native TypeScript scene once and ask for an SVG frame, structured state or a step index. Input data can select the path through the scene.
 
-Lantern's `sceneFromDoc(doc)` compiled nodes, edges, code, state and operation lists
-into a native Scene. Rayner removed that compiler and its HTTP service and kept the
-outputs. It does not read old documents, and does not reproduce deleted layout
-defaults or renderers pixel for pixel.
+Rayner keeps these outputs from Lantern’s `sceneFromDoc(doc)`. The old JSON scene compiler, HTTP service and layout defaults are gone.
 
 ## Run the complete example
 
@@ -25,18 +18,11 @@ npm run build:lib
 npm run recipes -- --scene document --step result --out out/document
 ```
 
-In a separate ESM author project after installing `rayner`:
-
-```sh
-node node_modules/rayner/dist/recipes/render.js --scene document --step result --out out/document
-```
-
-These recipes ship in the package built from this source. A previously published
-version may not contain them. The runner writes `document.svg`, `document.state.json`
+This engine probe lives in the checkout. The runner writes `document.svg`, `document.state.json`
 and `document.trace.json`. Add `--frames` to write the full SVG frame sequence as
 `document.frames.json`.
 
-[The scene](../recipes/document.ts) explains a request's cache/database decision.
+[The scene](https://github.com/adewale/rayner/blob/main/recipes/document.ts) explains a request's cache/database decision.
 `requestScene({ cached: true })` binds data to a Scene class; `false` gives the
 database path. Its `route()` function supplies the result,
 and the state-derived readout follows it. The input is read when binding the class
@@ -50,20 +36,17 @@ so a caller cannot change a later replay by changing the original input object.
 | `edges` and labels | `Arrow`/`CurvedArrow` with `Labeled`, or captured Agentic Mermaid diagrams |
 | `at`, relative placement | `moveTo`, `nextTo`, `alignTo`, `arrange` |
 | `code`, `focus` | `Code`, spans and emphasis animations |
-| `state`, `readout`, `set` | Typed `Scene` state, a model function and `view(this, draw).sync()` |
+| `state`, `readout`, `set` | Give `explain` one drawing and a narrative. Each step supplies the state it shows. For precise timing across multiple readouts, use [views](VIEWS.md). |
 | Named `steps` and metadata | `await this.step(name, metadata)` |
-| Sequential ops / arrays of simultaneous ops | Sequential `await this.play(...)` / one `this.play(a, b)` |
+| Sequential ops / arrays of simultaneous ops | Await one action at a time or use `await this.play(a, b)` for both |
 | Add/remove/move/style/indicate | `FadeIn`, `FadeOut`, `.animate`, `Circumscribe` and the [emphasis shapes](EMPHASIS.md) |
 | `note`, duration and hold | `Text`, step captions, `runTime`, `wait()` |
 
-This maps capabilities; it is not a source-to-source compatibility layer. TypeScript
-also allows arbitrary model code, reusable functions, custom paths and animations. JSON
-is still the format for input parameters, snapshots, traces and output records, but
-not for the animation program itself.
+Use TypeScript for the model and animation. Use JSON for parameters, snapshots, traces and output records.
 
 ## Public output APIs
 
-Drawing a scene's frames is `rayner`'s own: `renderFrame`, `toSvgString` and `StringSink`. A trace is author tooling, in `rayner/testing`. Each step's resting picture in words and drawn as text is in `describeExplainer` (`rayner/testing`), and `rayner see` prints one step's for a terminal.
+Use `renderFrame`, `toSvgString` and `StringSink` from `rayner` for frames. Use `traceScene` and `describeExplainer` from `rayner/testing` for a run’s state and resting pictures. To inspect one step in a terminal, use `rayner see`.
 
 ```ts
 import { renderFrame, toSvgString } from 'rayner';
@@ -81,8 +64,8 @@ const state = scene.stateJson();            // the model at this frame; shownJso
 ```
 
 Copy `recipes/document.ts` beside this code, or import your own Scene class instead.
-[The runnable runner](../recipes/render.ts) uses these same public APIs. A published
-page's transcript combines captions and explanatory descriptions for a reader who
+[The runnable runner](https://github.com/adewale/rayner/blob/main/recipes/render.ts) uses these same public APIs. A published
+player combines captions and explanatory descriptions for a reader who
 cannot see the picture.
 
 | Requested result | API | Former Lantern service equivalent |
@@ -137,7 +120,7 @@ negative time when a play or wait next reads it. A sink without it draws every f
 ## Live browser output and publication
 
 To show a scene on a host page, embed the page `rayner build` writes: it plays the scene with the
-reader's Next and Previous controls, scenario selection, transcript and deep links. `build` does not
+reader's Next and Previous controls, scenario selection and deep links. `build` does not
 run checks; use `rayner review scene.ts --out public/scene.html` to save the page after `check` and the served
 browser review pass ([publishing](PUBLISHING.md)). For a still, put `toSvgString(await renderFrame(Scene, frame))`
 in the page. A raw run of the scene in a page of your own has neither.

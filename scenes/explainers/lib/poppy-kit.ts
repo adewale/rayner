@@ -1,9 +1,23 @@
-import { Circle, Group, Rectangle, VMobject, keyed } from '../../../src/index.ts';
+import { AnimationGroup, Circle, Group, Rectangle, VMobject, keyed } from '../../../src/index.ts';
 import type { Mobject, Style, Vec } from '../../../src/index.ts';
 // The series' measures, words, parts and choreography are rayner/drawing's; this file adds the Poppy palette and objects.
-import { TYPE, STROKE, SPACE, MARGIN, PLATE_HEIGHT, RADIUS as KIT_RADIUS, label, addAll, connector, plate, route, flight, pass, carry, beats as kitBeats, emphasised } from '../../../explain/drawing.ts';
+import { TYPE, STROKE, SPACE, MARGIN, PLATE_HEIGHT, RADIUS as KIT_RADIUS, label, connector, plate, route, flight, pass, carry, beats as kitBeats, emphasised } from '../../../explain/drawing.ts';
 import type { LabelOptions, Parts, Beat, BeatsOptions, FlightTiming } from '../../../explain/drawing.ts';
-import type { Choreography, DrawContext } from '../../../explain/index.ts';
+import { isRefusal, type Refusal } from '../../../explain/model.ts';
+import { type Choreography, type DrawContext } from '../../../explain/drawing.ts';
+
+/** State zero and each subsequent state, using the same model events as the animation. */
+export function storyStates<S extends object, E extends string>(
+  initial: S, events: readonly E[], next: (state: S, event: E) => S | Refusal | undefined,
+): S[] {
+  const states = [initial];
+  for (const event of events) {
+    const state = next(states.at(-1)!, event);
+    if (state === undefined || isRefusal(state)) throw new Error(`the story's ${event} is refused${state ? `: ${state.reason}` : ''}`);
+    states.push(state);
+  }
+  return states;
+}
 
 /*
  * THE POPPY KIT: the visual system of the Poppy series (Personal Agent Protocol, draft 1.0), as code.
@@ -15,7 +29,7 @@ import type { Choreography, DrawContext } from '../../../explain/index.ts';
  * a ticket, a phone). No icon tiles, no cards in cards, no glow, no gradients, no shadows.
  *
  * GROUND AND PALETTE. Each colour has one meaning, and no colour means "good" or "bad".
- *   GROUND  #13203b  the night desk everything sits on. Pass PALETTE to stage().
+ *   GROUND  #13203b  the night desk everything sits on. Pass POPPY_STAGE to stage().
  *   INK     #f3efe6  words, and whatever is in use: the active lane, the counter's face, paper.
  *   SOFT    #aeb8cc  secondary words (about 8:1 on the ground).
  *   STEEL   #5f7299  idle: lanes not in use, empty slots, a key not yet cut. Never words.
@@ -70,7 +84,7 @@ import type { Choreography, DrawContext } from '../../../explain/index.ts';
  * object's centre unless its JSDoc says otherwise, and returns plain mobjects. A single object
  * (seal, key, ticket, sheet...) returns one unkeyed Group: key it with keyedParts().add(m, key).
  * A composite whose words change between states (station, lane, counter, ledger, answer) takes a
- * `key` and returns a list of parts already keyed `<key>:<part>`; add them with addAll(parts, list).
+ * `key` and returns a list of parts already keyed `<key>:<part>`; add them with parts.add(list).
  */
 
 // ---------------------------------------------------------------------------------------------
@@ -98,11 +112,18 @@ export const TONE = {
   pewterLight: '#d3d9e5',
 } as const;
 
-/** The stage's palette for `stage(this, { palette: { ...PALETTE }, heading: false })`. */
 export const PALETTE = { paper: TONE.ground, ink: TONE.ink, accent: TONE.wax, muted: TONE.steel } as const;
+/** Each chapter fills the stage with its own artwork, without a separate step heading. */
+export const POPPY_STAGE = { palette: PALETTE, heading: false } as const;
 
-export { TYPE, STROKE, SPACE, MARGIN, PLATE_HEIGHT, label, addAll, route, flight, pass, carry };
+export { TYPE, STROKE, SPACE, MARGIN, PLATE_HEIGHT, label, route, flight, pass, carry };
 export type { LabelOptions, Parts, Beat, FlightTiming };
+
+/** Start the flights together. Each phase waits for the slowest flight before the next begins. */
+export function together(lists: readonly (readonly Beat[])[]): AnimationGroup[] {
+  const length = Math.max(0, ...lists.map(list => list.length));
+  return Array.from({ length }, (_, i) => new AnimationGroup(lists.flatMap(list => list[i] ?? [])));
+}
 /** Corner radii, in units, named for the series' objects: rayner/drawing's RADIUS. */
 export const RADIUS = { paper: KIT_RADIUS.sharp, ticket: KIT_RADIUS.small, panel: KIT_RADIUS.panel, device: KIT_RADIUS.round } as const;
 

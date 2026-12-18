@@ -1,53 +1,45 @@
-import { Scene, Transform, AnimationGroup, Succession, Cross } from '../../../src/index.ts';
-import { rushInto } from '../../../extras/index.ts';
-import type { Choreography, View, Transition, ExplainerMeta } from '../../../explain/index.ts';
-import type { ScheduledAnimation } from '../../../src/index.ts';
-import { stage, settingsOf, answerOf, Machine, view, having } from '../../../explain/index.ts';
-import { story, raceTimeline, raceTracks, raceWords, tickX, trackY } from './picture.ts';
-import type { RaceStep, LatestSearchState } from './picture.ts';
-import { raceStart, raceNext, raceShowsStale, RACE_EVENTS } from './model.ts';
+import { explain, setting } from '../../../explain/index.ts';
+import type { DrawContext } from '../../../explain/drawing.ts';
+import { story, raceOf, raceTimeline, raceTransition, raceWords } from './picture.ts';
+import type { LatestSearchState } from './picture.ts';
+import { TYPED, raceStart, raceNext, raceShowsStale, repeatedPages, RACE_EVENTS } from './model.ts';
 import type { RaceState, RaceEvent } from './model.ts';
-import { card } from '../../../explain/drawing.ts';
+import { table, label } from '../../../explain/drawing.ts';
+import { counted } from '../lib/format.ts';
+import { checkedBy } from '../lib/claims.ts';
 
-// The story (script.md): the race without a guard first, then the ticket as its fix. Search A is
-// the keystroke "ca", search B the latest keystroke "cat". The two timelines that show the page are
-// machines: each event is a search starting or its response landing, through the same handler
-// createSearch runs, so `rayner check` explores every interleaving under each rule.
-export default class LatestSearchExplainer extends Scene {
-  override state: LatestSearchState = raceStart(false);
-
-  static meta = {
+// The story (script.md): the race without a guard first, then the ticket as its fix. A starts first,
+// B is the latest search. The two timelines that show the page are
+// machines: each event is a search starting or its response landing, checked against createSearch
+// in the tests. Then `rayner check` explores every interleaving under each rule.
+export default explain({
+  meta: {
     sources: [
       'https://github.com/adewale/rayner/blob/main/scenes/explainers/latest-search/model.ts',
       'https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Promise/then',
     ],
-    // Three requests, finishing newest first: only the newest ticket publishes, and the two older ones stay stale.
+    // A ticket identifies a request even when its query text repeats.
     claims: [
       { says: 'shows only the published result', shown: true },
-      { says: 'publish only the latest', test: 'model.test.ts: tickets distinguish repeated query text' },
-      { says: 'publish it only if its ticket is still the latest', test: 'model.test.ts: tickets distinguish repeated query text' },
-      { says: 'makes every older ticket stale', test: 'model.test.ts: tickets distinguish repeated query text' },
+      ...checkedBy(
+        'model.test.ts: tickets distinguish repeated query text',
+        'publish only the latest',
+        'publish it only if its ticket is still the latest',
+        'makes every older ticket stale',
+      ),
     ],
-  } satisfies ExplainerMeta;
-  static settings = [
-    {
-      id: 'order',
-      label: 'Which search answers first',
-      default: 'new-first',
-      options: [
-        { value: 'new-first', label: '“cat” answers first' },
-        { value: 'old-first', label: '“ca” answers first' },
-      ],
-    },
-  ] as const;
-  override async construct() {
-    const order = settingsOf(this, LatestSearchExplainer).order;
-    const s = stage(this, { style: 'github-dark', headingSize: 0.6 });
-    const { race, overwrite, middle, guard, events } = await story(order, answerOf(this));
+  },
+  settings: [
+    setting('order', 'First reply', [
+      ['new-first', 'Newest search'],
+      ['old-first', 'Oldest search'],
+    ], 'old-first'),
+  ],
+  style: 'github-dark', headingSize: 0.6,
+  model: (): LatestSearchState => raceStart(false),
+  narrative(say, { order }) {
+    const { race, overwrite, numbering, decisions, guard, events } = story(order, this.answer);
     const isRace = (st: object): st is RaceState => 'log' in st && 'guarded' in st;
-    /** The race a machine plays, from the scene's state: a TypeError for a staged step's state. */
-    const raceOf = (st: LatestSearchState): RaceState => having(st, 'log', 'guarded');
-
     // Checked on every frame by rayner check, and on every explored state and transition: under the
     // guard the page never shows a result that landed after a newer search started.
     this.addInvariant('the guarded page never shows a stale result', (scene) => {
@@ -56,100 +48,69 @@ export default class LatestSearchExplainer extends Scene {
       return raceShowsStale(st) ? `after ${st.log.join(', ')}, the guarded page shows ${st.page}, which landed after a newer search started` : true;
     });
 
-    const together = (anims: ScheduledAnimation[]) => new AnimationGroup(anims);
-    /** A response leaves its search's dot, runs down the dashed line to each page, and is published or dropped there. */
-    const land = (t: Transition<LatestSearchState, RaceEvent>, c: Choreography) => {
-      const before = raceOf(t.before), after = raceOf(t.after);
-      const query = after.log.at(-1)!.split(' ')[0] as 'A' | 'B';
-      const x = tickX(after.log.length - 1);
-      const was = raceTracks(before), now = raceTracks(after);
-      // The search's bar reaches the landing and its dot appears; the line drops to the pages.
-      const reach = together([c.morph(`timeline-search:${query}:bar`, { runTime: 0.4 }), c.enter(`timeline-search:${query}:dot`, {}, { runTime: 0.4 })]);
-      const drop = c.enter(`timeline-drop:${query}`, { create: true }, { runTime: 0.35 });
-      // One copy of the response per page, each arriving at its page's top edge.
-      const dot = c.to(`timeline-search:${query}:dot`);
-      const arrive: ScheduledAnimation[] = [], settle: ScheduledAnimation[] = [];
-      now.forEach((track, i) => {
-        const key = `response:${track.key}`;
-        const response = c.insert(key, dot);
-        const top = dot.copy().moveTo([x, trackY(i) + 0.45]);
-        // rushInto: the response gathers speed down the line and hits the page's edge at full speed, where it is published or dropped.
-        arrive.push(new Succession([new Transform(response, dot.copy(), { runTime: 0.01 }), new Transform(response, top, { runTime: 0.5, rateFunc: rushInto })]));
-        const published = track.page.length > was[i]!.page.length;
-        if (published) {
-          // Published: the page's last span ends here, and the new span takes the response's place.
-          const j = track.page.length - 1;
-          settle.push(c.morph(`${track.key}:span:${j - 1}`, { runTime: 0.6 }), c.enter(`${track.key}:span:${j}`, {}, { runTime: 0.6 }), c.leave(key, { runTime: 0.6 }));
-        } else {
-          // Dropped: the guard crosses the response out at the page's edge, and the page stays as it was.
-          const cross = c.insert(`dropped:${track.key}`, new Cross(top, { stroke: s.look.bad, strokeWidth: 0.05, scale: 1.4 }));
-          settle.push(new Succession([new Transform(cross, new Cross(top, { stroke: s.look.bad, strokeWidth: 0.05, scale: 1.4 }), { runTime: 0.3 }), together([c.leave(key, { runTime: 0.3 }), c.leave(`dropped:${track.key}`, { runTime: 0.3 })])]));
-        }
-      });
-      return new Succession([reach, drop, together(arrive), together([...settle, c.rest({ runTime: 0.6 })])]);
+    const rules = {
+      events: RACE_EVENTS,
+      next: (st: LatestSearchState, event: RaceEvent) => raceNext(raceOf(st), event),
     };
-    /** A search starts: its row appears and its bar grows from the keystroke; a running bar reaches on. */
-    const start = (t: Transition<LatestSearchState, RaceEvent>, c: Choreography) => {
-      const after = raceOf(t.after);
-      const query = after.log.at(-1)!.split(' ')[1] as 'A' | 'B';
-      const bar = c.to(`timeline-search:${query}:bar`);
-      const grown = c.insert(`timeline-search:${query}:bar`, bar.copy().stretch(0.02, 0, { aboutPoint: [bar.box()![0], bar.center()[1]] }));
-      return new Succession([
-        c.enter(`timeline-search:${query}:label`, {}, { runTime: 0.3 }),
-        together([new Transform(grown, bar, { runTime: 0.5 }), c.rest({ runTime: 0.5 })]),
-      ]);
-    };
-    /** Each event's transition, on the timeline view it plays on. */
-    const transitionOn = (timeline: View) =>
-      Object.fromEntries(RACE_EVENTS.map((e) => [e, (t: Transition<LatestSearchState, RaceEvent>) => (e.startsWith('start') ? start : land)(t, t.choreograph(timeline))]));
-
-    /** One machine per rule, each with its own timeline view: the race's events, under that rule's handler. */
-    const raceMachine = (guarded: boolean) => {
-      const timeline = view(this, (st, _shown, drawing) => raceTimeline(drawing, isRace(st) ? st : raceStart(guarded)), { drawing: s.drawing, place: false });
-      const machine = new Machine<LatestSearchState, RaceEvent>(this, {
-        start: raceStart(guarded),
-        events: RACE_EVENTS,
-        next: (st, event) => raceNext(raceOf(st), event),
-        views: [timeline],
-        transition: transitionOn(timeline),
-        runTime: ({ event }) => (event.startsWith('start') ? 0.8 : 1.86),
-      });
-      return { timeline, machine };
-    };
-    const off = raceMachine(false), on = raceMachine(true);
-    /** A step whose timeline a machine plays: the race starts empty and the scenario's events play through it. */
-    const played = async (words: RaceStep, { timeline, machine }: { timeline: View; machine: Machine<LatestSearchState, RaceEvent> }, guarded: boolean) => {
-      await this.step(words.id, { title: words.title, line: words.line, caption: words.caption, kind: 'short' });
-      await s.clear({ runTime: 0.18 });
-      this.state = { ...raceStart(guarded) };
-      timeline.rebuild();
-      s.opening(timeline);
-      await s.enter(timeline, { runTime: 0.24, describe: () => raceWords(raceOf(this.state)) });
-      await this.play(machine.sendSequence(events));
+    // Play the same events twice. Only the publication rule changes.
+    const timeline = {
+      ...rules, send: events, opening: ['reader-picture'],
+      draw: (st: LatestSearchState, drawing: DrawContext) => raceTimeline(drawing, raceOf(st)),
+      describe: (st: LatestSearchState) => raceWords(raceOf(st)),
+      transition: raceTransition,
+      runTime: ({ event }: { event: RaceEvent }) => event.startsWith('start') ? 0.8 : 1.86,
     };
 
-    await s.steps([race], { kind: 'short' });
-    await played(overwrite, off, false);
-    await s.steps(middle, { kind: 'short' });
-    await played(guard, on, true);
+    say('race', { ...race, kind: 'short' });
+    say('overwrite', { ...overwrite, ...timeline, start: raceStart(false), kind: 'short' });
+    say('tickets', { ...numbering, kind: 'short' });
+    say('reader-first', { ...decisions[0]!, kind: 'short' });
+    say('reader-ticket', { ...decisions[1]!, kind: 'short' });
 
-    await this.step('page-only', {
-      title: 'A blank page can hide a running search',
-      line: 'This view shows only the published result; the buttons still follow the full model.',
-      caption: 'Start A: the page stays blank, but A can now land. Start B before A lands: the page is still blank, and A’s older response will be ignored. The same page can have different work in flight. The timeline above shows that hidden work; here, use the buttons to see what can happen next.',
-      kind: 'detail',
+
+    const arrivals = repeatedPages(order);
+    const current = arrivals.find(r => r.ticket === arrivals.length)!;
+    const stale = arrivals.find(r => r.byText !== r.byTicket);
+    if (!stale) throw new Error('Repeat the latest query with different hit counts so the two checks visibly disagree');
+    say('reader-guard', {
+      ...guard, ...timeline, start: raceStart(true), kind: 'short',
+      predict: {
+        prompt: `Start 1 “${TYPED.A}”, 2 “${TYPED.B}”, 3 “${TYPED.A}”. Replies land ${arrivals.map(r => r.ticket).join(', ')}. When do text and ticket checks first disagree?`,
+        options: ['First reply', 'Second reply', 'Third reply', 'Never'],
+        answer: arrivals.indexOf(stale),
+      },
     });
-    await s.clear();
-    this.state = raceStart(true);
-    const drawing = s.drawing;
-    const page = view(this, st => card(drawing, [['Result', raceOf(st).page === null ? 'Nothing published yet' : raceOf(st).page === 'A' ? 'ca' : 'cat']],
-      { title: 'Published page', at: 'full', width: 9, size: 0.65 }), { place: false });
-    const pageMachine = new Machine<LatestSearchState, RaceEvent>(this, {
-      start: raceStart(true), events: RACE_EVENTS, next: (st, event) => raceNext(raceOf(st), event),
-      observe: st => raceOf(st).page, views: [page], runTime: 0.6,
+    const arrivalOrder = { arrivals };
+    say('repeat', {
+      title: `Two checks for the same query, “${current.query}”`,
+      line: `Tickets arrive in order ${arrivals.map(r => r.ticket).join(', ')}. Can checking the query alone keep the freshest count?`,
+      caption: `Type “${current.query}”, then “${TYPED.B}”, then backspace to “${current.query}”. You’ve made three requests. Imagine the results changed in between. The first search found ${stale.hits} hits. The third found ${current.hits}.\n\nThe replies arrive in order ${arrivals.map(r => r.ticket).join(', ')}. Ticket ${stale.ticket} matches the text in the box, so a text check displays ${stale.hits}. A ticket check ${stale.byTicket === null ? 'waits for the third search' : `keeps the newer count of ${stale.byTicket}`}. The same words can belong to different requests.`,
+      example: arrivalOrder,
+      draw: (st: typeof arrivalOrder, s: DrawContext) => {
+        const last = st.arrivals.at(-1)!;
+        return {
+          replies: table(s, ['Ticket', 'Query', 'Hits', 'By text', 'By ticket'],
+            st.arrivals.map(r => ({ key: String(r.ticket), cells: [r.ticket, r.query, r.hits, r.byText ?? '—', r.byTicket ?? '—'] })),
+            { key: 'replies', columns: { left: -7, right: 7 }, at: [0, 2], gap: Math.min(1.25, 4.1 / st.arrivals.length), size: 0.68 }),
+          'repeat-outcome': label(s, last.byText === last.byTicket
+            ? `Both end on ${counted(last.byTicket!, 'hit')}. Earlier displays differed.`
+            : `Text shows ${counted(last.byText!, 'hit')}. Tickets keep ${last.byTicket}.`,
+            { at: [0, -3.1], size: 0.64 }),
+        };
+      }, kind: 'short',
     });
-    await s.enter(page);
-    s.opening(page);
-    pageMachine.offer();
-  }
-}
+
+    say('page-only', {
+      title: 'The same reply can be current or stale',
+      line: `This view shows only the published result. Can you make A land without ever showing “${TYPED.A}”?`,
+      caption: `If A (“${TYPED.A}”) finishes before B (“${TYPED.B}”) starts, A can publish. Start B a moment earlier and the very same reply must be dropped.\n\nThe ticket check belongs just before the write. It can prevent a late update. It can’t cancel work already under way or erase a result published before you changed your mind. To test it, check the page after each reply.`,
+      kind: 'detail', ...rules, start: raceStart(true), live: true,
+      // Keep the expected page independent of its displayed wording.
+      observe: (st: LatestSearchState) => raceOf(st).page,
+      draw: st => {
+        const result = raceOf(st).page;
+        return { Result: result ? TYPED[result] : 'Nothing published yet' };
+      },
+    });
+  },
+});

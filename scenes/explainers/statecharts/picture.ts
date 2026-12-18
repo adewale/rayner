@@ -1,9 +1,9 @@
 import { route, TYPE } from '../../../explain/drawing.ts';
 import { Group, Text, Rectangle, Arrow, CurvedArrow, Line, Circle, keyed } from '../../../src/index.ts';
 import type { Mobject, Vec, Box } from '../../../src/index.ts';
-import type { DrawContext } from '../../../explain/index.ts';
-import { CONTROLS, FROTHER, RUNS, player, coffee, coffeeWithFrother, boxed, byHand, flatten, flatName, run, activeStates, chartCounts, flatCounts } from './model.ts';
-import type { StateNode, FlatMachine } from './model.ts';
+import type { DrawContext } from '../../../explain/drawing.ts';
+import { CONTROLS, FROTHER, coffee, coffeeWithFrother, boxed, byHand, flatten, activeStates, chartCounts, flatCounts } from './model.ts';
+import type { StateNode, FlatMachine, playerRun } from './model.ts';
 
 // Every box and arrow below is drawn from a model state or transition; only positions are chosen
 // here. Parts are keyed by where they sit in the grid of playback × volume, so a state keeps its
@@ -436,7 +436,14 @@ export function coffeePicture(s: DrawContext, f: Fit, mode: CoffeeMode, look: Lo
   }
   const n = mode === 'plain' ? { states: places.size, transitions: arrows.length } : mode === 'flat' ? flatCounts(flatten(byHand(chart, FORGOT, 'POWER_OFF'))) : chartCounts(chart);
   const kind = mode === 'plain' ? 'State machine' : mode === 'flat' ? 'Flat' : 'Statechart';
-  if (mode !== 'question') parts.push(note(s, f, lay.bounds, `${kind}: ${counted(n)}`));
+  if (mode === 'frother') {
+    const total = flatten(chart).states.length;
+    const regions = chart.children!.find(c => c.id === 'on')!.children!;
+    const factors = regions.map(region => region.children!.length).join(' × ');
+    const counts = `${n.states} boxes · ${factors} active pairs + off = ${total} configurations`;
+    parts.push(note(s, f, lay.bounds, counts));
+    words.push(counts);
+  } else if (mode !== 'question') parts.push(note(s, f, lay.bounds, `${kind}: ${counted(n)}`));
   if (mode === 'chart' || mode === 'frother') {
     // Live states must read without a tour after a press. Geometry keeps its keys for choreography.
     for (const part of parts) if (part instanceof Text) part.scale(TYPE.small / part.fontSize);
@@ -500,17 +507,7 @@ export function coffeePicture(s: DrawContext, f: Fit, mode: CoffeeMode, look: Lo
 }
 
 /** The same events through the statechart and its flat machine, row by row. */
-export function tracePicture(s: DrawContext, f: Fit): Drawn {
-  const chart = player(2),
-    flat = flatten(chart),
-    steps = run(chart, RUNS.player);
-  let state = flat.initial;
-  const rows = [{ event: 'start', chart: ['off'], flat: flat.initial }];
-  for (const st of steps) {
-    state = flat.transitions.find((t) => t.from === state && t.event === st.event)?.to ?? state;
-    rows.push({ event: st.event, chart: st.config, flat: state });
-  }
-  const label = (name: string) => (name === flat.initial ? 'off' : wordsOf(chart, flat.configurations[name]!).join(' · '));
+export function tracePicture(s: DrawContext, f: Fit, { chart, flat, rows }: ReturnType<typeof playerRun>): Drawn {
   const xs = [-5.2, -2.0, 2.4, 5.0],
     top = 2.3,
     gap = 0.78;
@@ -519,23 +516,23 @@ export function tracePicture(s: DrawContext, f: Fit): Drawn {
   );
   const words: string[] = [];
   rows.forEach((r, i) => {
-    const y = top - (i + 1) * gap,
-      same = flatName(r.chart) === r.flat;
+    const y = top - (i + 1) * gap, label = wordsOf(chart, r.flat).join(' · ');
+    const verdict = r.same ? 'same' : 'differs';
     parts.push(
       keyed(new Text(r.event, { fontSize: F * f.k, color: s.look.ink, font: 'mono' }).moveTo(f.at([xs[0]!, y])), `t:${i}:0`),
       keyed(new Text(r.chart.join(' + '), { fontSize: F * f.k, color: s.look.ink }).moveTo(f.at([xs[1]!, y])), `t:${i}:1`),
-      keyed(new Text(label(r.flat), { fontSize: F * f.k, color: s.look.ink }).moveTo(f.at([xs[2]!, y])), `t:${i}:2`),
-      keyed(new Text(same ? 'same' : 'differs', { fontSize: F * f.k, color: same ? s.look.good : s.look.bad }).moveTo(f.at([xs[3]!, y])), `t:${i}:3`),
+      keyed(new Text(label, { fontSize: F * f.k, color: s.look.ink }).moveTo(f.at([xs[2]!, y])), `t:${i}:2`),
+      keyed(new Text(verdict, { fontSize: F * f.k, color: r.same ? s.look.good : s.look.bad }).moveTo(f.at([xs[3]!, y])), `t:${i}:3`),
     );
-    words.push(`${r.event}: statechart ${r.chart.join(' + ')}, flat ${label(r.flat)}, ${same ? 'same' : 'differs'}`);
+    words.push(`${r.event}: statechart ${r.chart.join(' + ')}, flat ${label}, ${verdict}`);
   });
   const fc = flatCounts(flat),
     cc = chartCounts(chart);
   const tail = [
     {text: `Flat: ${counted(fc)}`, x: -3, row: 0},
     {text: `Statechart: ${counted(cc)}`, x: 3, row: 0},
-    {text: 'At run time both are in one combination;', x: 0, row: 1},
-    {text: 'regions shrink only the drawing', x: 0, row: 2},
+    {text: 'Both players reach the same combination.', x: 0, row: 1},
+    {text: 'Regions make the drawing smaller.', x: 0, row: 2},
   ];
   tail.forEach(({text, x, row}, i) => parts.push(keyed(new Text(text, { fontSize: L * f.k, color: s.look.soft }).moveTo(f.at([x, top - rows.length * gap - 0.85 - row * 0.48])), `t:tail:${i}`)));
   return { group: new Group(...parts), words: [...words, ...tail.map(t => t.text)] };

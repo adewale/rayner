@@ -52,6 +52,8 @@ export async function assertCommandHelp(run: Run): Promise<void> {
     [['describe', 'no-such-scene', '--scenario', 'x=y'], /--scenario is not an option of rayner describe/],
     [['init', 'no-such-scene', '--out', 'ignored'], /--out is not an option of rayner init/],
     [['snapshots', 'no-such-scene', '--out', 'ignored'], /--out is not an option of rayner snapshots/],
+    [['see', 'no-such-scene', 'one', '--link', '?step=two'], /use --link/],
+    [['see', 'no-such-scene', '--link', '?step=x', '--scenario', 'order=y'], /use --link/],
     [['see', 'no-such-scene', '--subjects', 'ignored'], /--subjects is not an option of rayner see/],
     [['contact-sheet', 'no-such-scene', '--refresh'], /--refresh is not an option of rayner contact-sheet/],
     [['contact-sheet', 'no-such-scene', '--out', 'sheet.svg'], /--out names a PNG file/],
@@ -87,8 +89,8 @@ export async function assertPinnedCommandInputs(run: Run, folder: string): Promi
   await mkdir(join(source, 'scene.snapshots'), { recursive: true });
   await writeFile(join(source, 'scene.snapshots/unused.json'), '{"retain":"unused pinned asset"}\n');
   await writeFile(join(source, 'scene.lettering.json'), '{"retain":"unused lettering"}\n');
-  const module = (body: string, meta = '') => `import{Scene,Text}from'rayner';import{stage}from'rayner/explain';export default class Pinned extends Scene{static meta={id:'cli-pinned',title:'Pinned inputs'${meta}};async construct(){const s=stage(this);await this.step('one',{caption:'One view.'});${body}}}`;
-  await writeFile(scene, module(`await s.enter(new Text('hello',{color:s.look.ink}),{describe:'hello'});`));
+  const module = (body: string, meta = '') => `import{Scene,Text}from'rayner';import{stage}from'rayner/testing';export default class Pinned extends Scene{static meta={id:'cli-pinned',title:'Pinned inputs'${meta}};async construct(){const s=stage(this);await this.step('one',{caption:'One view.'});${body}}}`;
+  await writeFile(scene, module(`await s.present({ add: new Text('hello',{color:s.look.ink}), describe:'hello' });`));
   let before = await tree(source);
   for (const args of [['see', scene], ['describe', scene], ['contact-sheet', scene, '--out', join(folder, 'sheet.png')], ['build', scene, '--out', join(folder, 'page.html')]]) {
     const result = await run(args);
@@ -109,7 +111,7 @@ export async function assertPinnedCommandInputs(run: Run, folder: string): Promi
   }
   // Both subset and outline lettering have capture paths. Neither can prepare during inspection.
   for (const script of ['Grek', 'Arab']) {
-    await writeFile(scene, module(`await s.enter(new Text('hello',{color:s.look.ink}),{describe:'hello'});`, `,lettering:{scripts:['${script}']}`));
+    await writeFile(scene, module(`await s.present({ add: new Text('hello',{color:s.look.ink}), describe:'hello' });`, `,lettering:{scripts:['${script}']}`));
     before = await tree(source);
     for (const command of ['see', 'describe']) {
       const result = await run([command, scene]);

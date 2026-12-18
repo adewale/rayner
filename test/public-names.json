@@ -1,153 +1,518 @@
 {
   "names": {
     "rayner": {
+      "Animation": {
+        "reason": "Define a custom motion that can be played or sampled at any instant.",
+        "guide": "docs/EXTENDING.md#write-an-animation-of-your-own",
+        "test": "test/view.test.ts"
+      },
+      "AnimationGroup": {
+        "reason": "Coordinate overlapping changes to multiple parts on one clock.",
+        "guide": "docs/ENGINE-FUNDAMENTALS.md#animations-and-the-clock",
+        "test": "test/lineage.test.ts"
+      },
+      "Arc": {
+        "reason": "Mark an angle or a portion of a circular path.",
+        "guide": "docs/ENGINE-FUNDAMENTALS.md#the-model",
+        "test": "test/property.test.ts"
+      },
+      "Arrow": {
+        "reason": "Show the direction of a connection between objects.",
+        "guide": "docs/ENGINE-FUNDAMENTALS.md#the-model",
+        "test": "test/core.test.ts"
+      },
+      "Axes": {
+        "reason": "Plot measurements and functions against the same pair of scales.",
+        "guide": "docs/GRAPHING.md#axes",
+        "test": "test/graphing.test.ts"
+      },
+      "Brace": {
+        "reason": "Mark the span of several items without covering them.",
+        "guide": "docs/EMPHASIS.md#the-shapes",
+        "test": "test/emphasis.test.ts"
+      },
+      "BraceLabel": {
+        "reason": "Keep a caption aligned to its brace as the span moves.",
+        "guide": "docs/EMPHASIS.md#the-shapes",
+        "test": "test/emphasis.test.ts"
+      },
+      "Circle": {
+        "reason": "Draw a boundary whose radius represents a distance.",
+        "guide": "docs/ENGINE-FUNDAMENTALS.md#the-model",
+        "test": "test/scene-lifecycle.test.ts"
+      },
+      "Circumscribe": {
+        "reason": "Trace an outline around the reader’s next point of attention and optionally leave it visible.",
+        "guide": "docs/EMPHASIS.md#circumscribe",
+        "test": "test/emphasis.test.ts"
+      },
+      "Code": {
+        "reason": "Address individual source lines and spans for highlighting and edits.",
+        "guide": "docs/CODE.md#spans",
+        "test": "test/code-spans.test.ts"
+      },
+      "Create": {
+        "reason": "Reveal a path in drawing order so the reader can follow its construction.",
+        "guide": "docs/ENGINE-FUNDAMENTALS.md#geometry-and-paint",
+        "test": "test/lineage.test.ts"
+      },
+      "Cross": {
+        "reason": "Mark a rejected choice while leaving it visible for comparison.",
+        "guide": "docs/EMPHASIS.md#the-shapes",
+        "test": "test/emphasis.test.ts"
+      },
+      "CurvedArrow": {
+        "reason": "Route a directed connection around intervening content.",
+        "guide": "docs/ENGINE-FUNDAMENTALS.md#the-model",
+        "test": "test/explain-layout.test.ts"
+      },
+      "DecimalNumber": {
+        "reason": "Update a readout during motion with consistent decimal precision.",
+        "guide": "docs/ENGINE-FUNDAMENTALS.md#the-model",
+        "test": "test/lineage.test.ts"
+      },
+      "Dot": {
+        "reason": "Mark an exact position with a visible point.",
+        "guide": "docs/ENGINE-FUNDAMENTALS.md#the-model",
+        "test": "test/choreography.test.ts"
+      },
+      "FadeIn": {
+        "reason": "Introduce an object in place without implying it travelled there.",
+        "guide": "docs/ENGINE-FUNDAMENTALS.md#animations-and-the-clock",
+        "test": "test/scene-lifecycle.test.ts"
+      },
+      "FadeOut": {
+        "reason": "Retire an object in place without implying a destination.",
+        "guide": "docs/ENGINE-FUNDAMENTALS.md#animations-and-the-clock",
+        "test": "test/scene-lifecycle.test.ts"
+      },
+      "Group": {
+        "reason": "Position, copy and animate several parts as one unit.",
+        "guide": "docs/ENGINE-FUNDAMENTALS.md#the-model",
+        "test": "test/matching.test.ts"
+      },
+      "Labeled": {
+        "reason": "Keep a shape and its label together while retaining the shape as the attachment target.",
+        "guide": "docs/ENGINE-FUNDAMENTALS.md#the-model",
+        "test": "test/matching.test.ts"
+      },
+      "Line": {
+        "reason": "Connect two exact positions or define a straight path of travel.",
+        "guide": "docs/ENGINE-FUNDAMENTALS.md#the-model",
+        "test": "test/choreography.test.ts"
+      },
       "MathTex": {
+        "reason": "Set mathematical notation with the spacing and layout of a typeset formula.",
+        "guide": "docs/REFERENCE.md#maths",
+        "test": "test/lettering-styles.test.ts",
         "check": "Glyphs: a formula the lettering snapshot does not hold fails every command"
       },
       "Mobject": {
+        "reason": "Define a custom drawable that participates in positioning, copying and motion.",
+        "guide": "docs/ENGINE-FUNDAMENTALS.md#the-model",
+        "test": "test/scene-lifecycle.test.ts",
         "check": "Keys: two parts on the stage with one key at the end of a step fail"
       },
+      "MoveAlongPath": {
+        "reason": "Show a marker following the geometry of a route.",
+        "guide": "docs/ENGINE-FUNDAMENTALS.md#geometry-and-paint",
+        "test": "test/lineage.test.ts"
+      },
+      "NumberLine": {
+        "reason": "Place values on a labelled scale and convert between values and positions.",
+        "guide": "docs/GRAPHING.md#numberline",
+        "test": "test/graphing.test.ts"
+      },
+      "Polygon": {
+        "reason": "Fill or outline a region defined by its vertices.",
+        "guide": "docs/ENGINE-FUNDAMENTALS.md#the-model",
+        "test": "test/matching.test.ts"
+      },
+      "Rectangle": {
+        "reason": "Draw a box with specified dimensions for a region or enclosure.",
+        "guide": "docs/ENGINE-FUNDAMENTALS.md#the-model",
+        "test": "test/core.test.ts"
+      },
       "Scene": {
+        "reason": "Control playback, state and rendering directly for a custom presentation.",
+        "guide": "docs/ENGINE-FUNDAMENTALS.md#the-model",
+        "test": "test/scene-lifecycle.test.ts",
         "check": "Seek, Trace, Hold, Last frame: every scenario is played and seeked; a seeked frame or trace that differs from the played one, a picture that changes after its caption's hold begins, or a step that ends on a different picture from its last frame, fails"
       },
+      "StringSink": {
+        "reason": "Collect rendered frames as SVG strings for a host application.",
+        "guide": "docs/SCENE-OUTPUTS.md#public-output-apis",
+        "test": "test/view.test.ts"
+      },
+      "Succession": {
+        "reason": "Play actions in a fixed order as one schedulable motion.",
+        "guide": "docs/ENGINE-FUNDAMENTALS.md#animations-and-the-clock",
+        "test": "test/scene-lifecycle.test.ts"
+      },
+      "SurroundingRectangle": {
+        "reason": "Frame a changing subject using its measured bounds.",
+        "guide": "docs/EMPHASIS.md#the-shapes",
+        "test": "test/emphasis.test.ts"
+      },
       "Text": {
+        "reason": "Measure and position shaped text as a drawable object.",
+        "guide": "docs/ENGINE-FUNDAMENTALS.md#the-model",
+        "test": "test/staged-steps.test.ts",
         "check": "Text, Legibility, Glyphs: native text that overlaps other text, reads under 14 px at 1280 px, or has characters the fonts cannot draw fails"
       },
       "Transform": {
+        "reason": "Carry an object into a new arrangement while preserving the identity of matching parts.",
+        "guide": "docs/ANIMATIONS.md#transform-and-its-options",
+        "test": "test/matching.test.ts",
         "check": "Motion: a part that pops, cuts in or out, or teleports fails"
       },
+      "TransformDiff": {
+        "reason": "Animate an edit while keeping unchanged lines together.",
+        "guide": "docs/MATCHING.md#diff-driven",
+        "test": "test/diff.test.ts"
+      },
+      "VMobject": {
+        "reason": "Construct a custom vector path with control over curves, fill and stroke.",
+        "guide": "docs/ENGINE-FUNDAMENTALS.md#geometry-and-paint",
+        "test": "test/path-cache.test.ts"
+      },
+      "diffLines": {
+        "reason": "Compute edits from two source versions when no patch is available.",
+        "guide": "docs/MATCHING.md#diff-driven",
+        "test": "test/diff.test.ts"
+      },
       "keyed": {
+        "reason": "Identify the same part across redraws even when its position or text changes.",
+        "guide": "docs/ENGINE-FUNDAMENTALS.md#ownership-identity-and-copying",
+        "test": "test/staged-steps.test.ts",
         "check": "Keys: two parts on the stage with one key at the end of a step fail"
+      },
+      "lerpColor": {
+        "reason": "Encode an intermediate value on a continuous colour scale.",
+        "guide": "docs/ENGINE-FUNDAMENTALS.md#geometry-and-paint",
+        "test": "test/core.test.ts"
+      },
+      "linear": {
+        "reason": "Keep progress proportional to elapsed time when motion represents a measured rate.",
+        "guide": "docs/ENGINE-FUNDAMENTALS.md#animations-and-the-clock",
+        "test": "test/lineage.test.ts"
+      },
+      "parseUnifiedDiff": {
+        "reason": "Use the exact hunks of a supplied patch to explain how an edit applies.",
+        "guide": "docs/MATCHING.md#diff-driven",
+        "test": "test/diff.test.ts"
+      },
+      "renderFrame": {
+        "reason": "Seek directly to a chosen frame for a still image or a custom player.",
+        "guide": "docs/SCENE-OUTPUTS.md#public-output-apis",
+        "test": "test/timeline.test.ts"
+      },
+      "shaperFor": {
+        "reason": "Measure glyph advances and clusters for custom text layout using the renderer’s own fonts.",
+        "guide": "docs/REFERENCE.md#testing-and-tooling-api",
+        "test": "test/fonts.test.ts"
+      },
+      "smooth": {
+        "reason": "Ease into and out of a move between resting positions.",
+        "guide": "docs/ENGINE-FUNDAMENTALS.md#animations-and-the-clock",
+        "test": "test/lineage.test.ts"
+      },
+      "toSvgString": {
+        "reason": "Serialize a scene as SVG for use outside the player.",
+        "guide": "docs/SCENE-OUTPUTS.md#public-output-apis",
+        "test": "test/svg-boundary.test.ts"
       }
     },
     "rayner/explain": {
-      "Diagram": {
-        "check": "Routes over labels, Legibility: an imported connector over label ink, or an imported label under 14 px in its viewport, fails"
+      "explain": {
+        "reason": "Turn a model and a narrative into an explanation with replayable steps.",
+        "guide": "docs/REFERENCE.md#a-first-explanation",
+        "test": "test/staged-steps.test.ts"
       },
-      "stage": {
-        "check": "Words, Step change: a kept drawing with no text and no describe, or a step whose resting picture equals the previous step's, fails"
-      },
-      "having": {
-        "check": "Views: a draw that reads a state of another shape throws, which counts as reading its state, so a draw that narrows with having is held to the state it draws"
-      },
-      "Machine": {
-        "check": "Machines: each explored state, within the machine's limit, is drawn and fails if it collides, has a label under 14 px, has no description, does not show its state or is described like another"
-      },
-      "refuse": {
-        "check": "Machines: a bound that stops an event the model refuses anyway fails"
-      },
-      "view": {
-        "check": "Views: at the end of every step, a view whose words, parts, boxes or opacity differ from a fresh draw of the state, placed where a sync would put it, fails"
+      "setting": {
+        "reason": "Declare a reader choice whose stable values select scenarios independently of display labels.",
+        "guide": "docs/REFERENCE.md#settings",
+        "test": "test/explain-settings.test.ts"
       }
     },
     "rayner/drawing": {
+      "Diagram": {
+        "reason": "Address the nodes, labels and routes of an imported diagram by their identities.",
+        "guide": "docs/REFERENCE.md#diagrams",
+        "test": "test/explain-helpers.test.ts",
+        "check": "Routes over labels, Legibility: an imported connector over label ink, or an imported label under 14 px in its viewport, fails"
+      },
+      "MARGIN": {
+        "reason": "Keep custom content inside the usable edges of a heading-free stage.",
+        "guide": "docs/REFERENCE.md#drawing-kit",
+        "test": "test/drawing.test.ts"
+      },
+      "Machine": {
+        "reason": "Drive an interactive explanation from model events and check reachable states.",
+        "guide": "docs/MACHINES.md#when-the-model-needs-its-own-machine",
+        "test": "test/machine.test.ts",
+        "check": "Machines: each explored state, within the machine's limit, is drawn and fails if it collides, has a label under 14 px, has no description, does not show its state or is described like another"
+      },
+      "PLATE_HEIGHT": {
+        "reason": "Align a custom component with a single row of labels and tiles.",
+        "guide": "docs/REFERENCE.md#drawing-kit",
+        "test": "test/drawing.test.ts"
+      },
+      "RADIUS": {
+        "reason": "Match the corners of custom shapes to the surrounding panels.",
+        "guide": "docs/REFERENCE.md#drawing-kit",
+        "test": "test/drawing.test.ts"
+      },
+      "SPACE": {
+        "reason": "Distinguish related items from separate groups using the kit’s spacing scale.",
+        "guide": "docs/REFERENCE.md#drawing-kit",
+        "test": "test/drawing.test.ts"
+      },
+      "STROKE": {
+        "reason": "Match the weight of custom marks to rules, outlines and active lines.",
+        "guide": "docs/REFERENCE.md#drawing-kit",
+        "test": "test/drawing.test.ts"
+      },
+      "TYPE": {
+        "reason": "Choose a readable size for a label, title or answer consistent with other drawings.",
+        "guide": "docs/REFERENCE.md#drawing-kit",
+        "test": "test/drawing.test.ts"
+      },
+      "bars": {
+        "reason": "Compare quantities against a common baseline and maximum.",
+        "guide": "docs/GRAPHING.md#bars",
+        "test": "test/lesson-reader-values.test.ts"
+      },
+      "beats": {
+        "reason": "Coordinate changes around a transfer so the result appears when the token arrives.",
+        "guide": "docs/REFERENCE.md#drawing-kit",
+        "test": "test/drawing.test.ts"
+      },
+      "callout": {
+        "reason": "Attach a short explanation to a feature without covering it.",
+        "guide": "docs/REFERENCE.md#drawing-kit",
+        "test": "test/drawing.test.ts"
+      },
+      "card": {
+        "reason": "Compare named values on a panel and identify the current row.",
+        "guide": "docs/REFERENCE.md#drawing-kit",
+        "test": "test/explain-panels.property.test.ts",
+        "check": "Views: a card drawn from state is compared part by part, its lit row included, with a fresh draw"
+      },
+      "carry": {
+        "reason": "Show a unique item changing hands without leaving a duplicate at the source.",
+        "guide": "docs/REFERENCE.md#drawing-kit",
+        "test": "test/machine-motion.test.ts"
+      },
+      "code": {
+        "reason": "Show source lines on a panel with the current line and edits marked.",
+        "guide": "docs/REFERENCE.md#drawing-kit",
+        "test": "test/explain-panels.property.test.ts",
+        "check": "Views: a code panel drawn from state is compared part by part, its lit bar included, with a fresh draw"
+      },
+      "connector": {
+        "reason": "Trace a rounded connection through chosen corners and make label crossings detectable.",
+        "guide": "docs/REFERENCE.md#drawing-kit",
+        "test": "test/drawing.test.ts"
+      },
+      "described": {
+        "reason": "Give a component a reading order and words that follow what each copy shows.",
+        "guide": "docs/EXTENDING.md#make-a-reusable-shape-and-composite",
+        "test": "test/explain-emphasis.test.ts"
+      },
+      "dimension": {
+        "reason": "Mark a measured distance with labelled endpoints clear of the object.",
+        "guide": "docs/REFERENCE.md#drawing-kit",
+        "test": "test/drawing.test.ts"
+      },
       "drawContext": {
         "reason": "A reusable picture can be drawn and measured with its own palette, lettering, language and direction before any scene or stage exists.",
         "guide": "docs/REFERENCE.md#drawing-kit",
         "test": "test/drawing.test.ts"
       },
-      "described": {
-        "guide": "docs/EXTENDING.md#make-a-reusable-shape-and-composite",
-        "test": "test/explain-emphasis.test.ts"
-      },
-      "MARGIN": {
+      "emphasised": {
+        "reason": "Identify the intended focus of a drawing for descriptions and phone close-ups.",
         "guide": "docs/REFERENCE.md#drawing-kit",
-        "test": "test/drawing.test.ts"
-      },
-      "PLATE_HEIGHT": {
-        "guide": "docs/REFERENCE.md#drawing-kit",
-        "test": "test/drawing.test.ts"
-      },
-      "RADIUS": {
-        "guide": "docs/REFERENCE.md#drawing-kit",
-        "test": "test/drawing.test.ts"
-      },
-      "SPACE": {
-        "guide": "docs/REFERENCE.md#drawing-kit",
-        "test": "test/drawing.test.ts"
-      },
-      "STROKE": {
-        "guide": "docs/REFERENCE.md#drawing-kit",
-        "test": "test/drawing.test.ts"
-      },
-      "TYPE": {
-        "guide": "docs/REFERENCE.md#drawing-kit",
-        "test": "test/drawing.test.ts"
-      },
-      "addAll": {
-        "guide": "docs/REFERENCE.md#drawing-kit",
-        "test": "test/drawing.test.ts"
-      },
-      "beats": {
-        "guide": "docs/REFERENCE.md#drawing-kit",
-        "test": "test/drawing.test.ts"
-      },
-      "card": {
-        "check": "Views: a card drawn from state is compared part by part, its lit row included, with a fresh draw"
-      },
-      "code": {
-        "check": "Views: a code panel drawn from state is compared part by part, its lit bar included, with a fresh draw"
-      },
-      "connector": {
-        "guide": "docs/REFERENCE.md#drawing-kit",
-        "test": "test/drawing.test.ts"
+        "test": "test/view.test.ts"
       },
       "flight": {
+        "reason": "Show a new part arriving by a route and remaining at the destination.",
+        "guide": "docs/REFERENCE.md#drawing-kit",
+        "test": "test/drawing.test.ts"
+      },
+      "flow": {
+        "reason": "Lay out a short sequence of named steps with arrows between them.",
         "guide": "docs/REFERENCE.md#drawing-kit",
         "test": "test/drawing.test.ts"
       },
       "keyedParts": {
+        "reason": "Assemble a drawing in paint order and catch duplicate identities at construction.",
+        "guide": "docs/REFERENCE.md#drawing-kit",
+        "test": "test/drawing.test.ts",
         "check": "Keys: two parts on the stage with one key at the end of a step fail"
       },
+      "label": {
+        "reason": "Align one line of measured words to a point using the current theme and type scale.",
+        "guide": "docs/REFERENCE.md#drawing-kit",
+        "test": "test/drawing.test.ts"
+      },
       "legend": {
-        "check": "Looks: a caption or line naming a colour or pattern that no word on the stage says fails; a legend that keys the look answers it"
+        "reason": "Pair visual encodings with their meanings both on screen and in the spoken description.",
+        "guide": "docs/REFERENCE.md#drawing-kit",
+        "test": "test/drawing.test.ts",
+        "check": "Text: legend labels must fit without collisions. Naming a colour in a caption without a matching label invites editorial review."
+      },
+      "mermaid": {
+        "reason": "Generate diagram source from data without hand-escaping configuration and slice labels.",
+        "guide": "docs/REFERENCE.md#diagrams",
+        "test": "test/explain-mermaid.test.ts"
       },
       "pass": {
+        "reason": "Show a transient signal that neither endpoint picture retains.",
+        "guide": "docs/REFERENCE.md#drawing-kit",
+        "test": "test/drawing.test.ts"
+      },
+      "pin": {
+        "reason": "Mark a location precisely while keeping its name beside it.",
         "guide": "docs/REFERENCE.md#drawing-kit",
         "test": "test/drawing.test.ts"
       },
       "plate": {
+        "reason": "Place a readable label across a line by masking the stroke behind the words.",
         "guide": "docs/REFERENCE.md#drawing-kit",
         "test": "test/drawing.test.ts"
       },
+      "regionBox": {
+        "reason": "Fit a custom drawing into the same named regions as built-in panels.",
+        "guide": "docs/REFERENCE.md#regions",
+        "test": "test/explain-helpers.test.ts"
+      },
       "route": {
+        "reason": "Turn waypoints into a travel path without zero-length segments.",
+        "guide": "docs/REFERENCE.md#drawing-kit",
+        "test": "test/drawing.test.ts"
+      },
+      "stat": {
+        "reason": "Make a single result prominent with its meaning directly above it.",
         "guide": "docs/REFERENCE.md#drawing-kit",
         "test": "test/drawing.test.ts"
       },
       "table": {
+        "reason": "Align comparable values in columns and preserve row identity through reordering.",
+        "guide": "docs/REFERENCE.md#drawing-kit",
+        "test": "test/drawing.test.ts",
         "check": "Keys: two parts on the stage with one key at the end of a step fail"
       },
-      "tones": {
+      "tile": {
+        "reason": "Size a labelled box to its contents and distinguish active or rejected items.",
         "guide": "docs/REFERENCE.md#drawing-kit",
         "test": "test/drawing.test.ts"
       }
     },
     "rayner/geo": {
+      "between": {
+        "reason": "Turn a globe the short way between viewpoints across the longitude seam.",
+        "guide": "docs/REFERENCE.md#3d-seenfrommodel-viewpoint",
+        "test": "test/seen-from.test.ts"
+      },
+      "circleOn": {
+        "reason": "Draw a ring at a chosen angular distance from a point on a sphere.",
+        "guide": "docs/REFERENCE.md#3d-seenfrommodel-viewpoint",
+        "test": "test/seen-from.test.ts"
+      },
       "depthOrder": {
+        "reason": "Check that a moving globe hides and reveals its parts at the correct depth.",
+        "guide": "docs/REFERENCE.md#3d-seenfrommodel-viewpoint",
+        "test": "test/seen-from.test.ts",
         "check": "Invariants: registered with addInvariant, it fails on the first frame that draws a piece out of depth order"
+      },
+      "greatArc": {
+        "reason": "Draw the shortest route between two locations on a sphere.",
+        "guide": "docs/REFERENCE.md#3d-seenfrommodel-viewpoint",
+        "test": "test/seen-from.test.ts"
+      },
+      "latLon": {
+        "reason": "Place a geographic location on a spherical model using degrees.",
+        "guide": "docs/REFERENCE.md#3d-seenfrommodel-viewpoint",
+        "test": "test/seen-from.test.ts"
+      },
+      "project": {
+        "reason": "Anchor a label to a projected point and hide it when that point leaves view.",
+        "guide": "docs/REFERENCE.md#3d-seenfrommodel-viewpoint",
+        "test": "test/seen-from.test.ts"
+      },
+      "seenFrom": {
+        "reason": "Draw the same spatial model as a globe or a flat map from a chosen viewpoint.",
+        "guide": "docs/REFERENCE.md#3d-seenfrommodel-viewpoint",
+        "test": "test/seen-from.test.ts"
+      },
+      "seenPictures": {
+        "reason": "Inspect projected pieces within a composite to check which parts a viewpoint reveals.",
+        "guide": "docs/REFERENCE.md#3d-seenfrommodel-viewpoint",
+        "test": "test/seen-from.test.ts"
+      },
+      "toLatLon": {
+        "reason": "Aim a view at a computed point on a sphere by recovering its latitude and longitude.",
+        "guide": "docs/REFERENCE.md#3d-seenfrommodel-viewpoint",
+        "test": "test/seen-from.test.ts"
+      }
+    },
+    "rayner/extras": {
+      "ArcBetweenPoints": {
+        "reason": "Connect fixed endpoints by a circular route without calculating its centre.",
+        "guide": "docs/EXTENDING.md#the-extras",
+        "test": "test/core.test.ts"
+      },
+      "GrowFromEdge": {
+        "reason": "Grow a bar from a fixed baseline so its length shows the change.",
+        "guide": "docs/EXTENDING.md#the-extras",
+        "test": "test/choreography.test.ts"
+      },
+      "PulseAlongPath": {
+        "reason": "Send a visible pulse along a route while leaving the route in place.",
+        "guide": "docs/EXTENDING.md#the-extras",
+        "test": "test/choreography.test.ts"
+      },
+      "rushFrom": {
+        "reason": "Leave at full speed and settle gently at a destination.",
+        "guide": "docs/EXTENDING.md#the-extras",
+        "test": "test/lineage.test.ts"
+      },
+      "rushInto": {
+        "reason": "Accelerate from rest and reach a boundary at full speed.",
+        "guide": "docs/EXTENDING.md#the-extras",
+        "test": "test/lineage.test.ts"
+      },
+      "thereAndBack": {
+        "reason": "Show a temporary excursion that returns to the original position in one motion.",
+        "guide": "docs/EXTENDING.md#the-extras",
+        "test": "test/lineage.test.ts"
       }
     },
     "rayner/testing": {
       "TraceSink": {
         "tooling": "an author's test or tool that records each step's timing, state and evidence while it runs a scene its own way"
       },
-      "describeExplainer": {
-        "tooling": "an author's tool or agent that reads the explainer as one JSON object: scenarios, steps, state and pictures in words"
-      },
       "assertStepState": {
-        "tooling": "an author's test that compares each step's state with the program the explainer explains (every explainer's fidelity check)"
+        "tooling": "an author's test that compares each step's state with the program the explainer explains"
       },
       "assertSteps": {
         "tooling": "an author's test that names the steps it reads, in order, so it survives an edit to the rest of the story"
       },
       "assertViewFollowsState": {
-        "tooling": "an author's test that checks a view shows the traced state at the end of every step (ring-buffer, henge and five more)"
+        "tooling": "an author's test that checks a view shows the traced state at the end of every step"
+      },
+      "describeExplainer": {
+        "tooling": "an author's tool or agent that reads the explainer as one JSON object: scenarios, steps, state and pictures in words"
       },
       "diagramFindings": {
         "tooling": "an author's test that reads the verifier's warnings on a pinned diagram snapshot without building its diagram"
       },
       "diagramOf": {
-        "tooling": "an author's test that reads a pinned diagram's words or parts (pg-page, traffic-policy, gnome-files, tailwind-gamut and gtfs)"
+        "tooling": "an author's test that reads a pinned diagram's words or parts"
+      },
+      "exploreModel": {
+        "tooling": "a model test that checks each reachable state and gets a shortest event sequence for replay"
       },
       "loadFonts": {
         "tooling": "an author's test or tool that draws text outside a scene's run, and so loads the embedded fonts first"
@@ -162,16 +527,47 @@
         "tooling": "an author's test that reads what a reader who cannot see the stage is told about a step's picture"
       },
       "sampleAnimation": {
-        "tooling": "an author's test of a custom animation that draws its frames at chosen alphas, in any order (the continuous recipe's test)"
+        "tooling": "an author's test of a custom animation that draws its frames at chosen alphas, in any order"
+      },
+      "settingsOf": {
+        "tooling": "Inspect which settings a test has bound to a scene."
+      },
+      "measure": {
+        "tooling": "Resolve an asynchronous diagram measurement before a specialist narrative uses it."
+      },
+      "studio": {
+        "tooling": "Access the scene and drawing tools for specialist artwork inside an authored narrative."
+      },
+      "stage": {
+        "tooling": "An author’s fixture builds a stage directly to test drawing and layout behavior outside a narrative."
       },
       "traceScene": {
-        "tooling": "an author's test that compares a run's steps and state with the model (the render and document recipes)"
+        "tooling": "an author's test that compares a run's steps and state with the model"
       },
       "withIntent": {
         "tooling": "an author's test that runs a scene directly with its script's intent adopted, as the command runs it"
       },
       "withSettings": {
         "tooling": "an author's test or tool that runs a scene in one scenario of its settings"
+      }
+    },
+    "rayner/model": {
+      "having": {
+        "reason": "Narrow a chapter’s state before reading fields that other chapters lack.",
+        "guide": "docs/REFERENCE.md#typed-state-and-shown",
+        "test": "test/view.test.ts",
+        "check": "Views: a draw that reads a state of another shape throws, which counts as reading its state, so a draw that narrows with having is held to the state it draws"
+      },
+      "isRefusal": {
+        "reason": "Distinguish a rejected event from the model’s next state.",
+        "guide": "docs/MACHINES.md#refused-events-bounds-and-authored-transitions",
+        "test": "test/machine.test.ts"
+      },
+      "refuse": {
+        "reason": "Explain why a model rejects an event while preserving the current state.",
+        "guide": "docs/MACHINES.md#refused-events-bounds-and-authored-transitions",
+        "test": "test/machine.test.ts",
+        "check": "Machines: a bound that stops an event the model refuses anyway fails"
       }
     }
   },
@@ -216,17 +612,6 @@
         },
         {
           "name": "parseUnifiedDiff"
-        }
-      ]
-    },
-    {
-      "feature": "Camera",
-      "uses": "`s.focus(target)`, `s.focus('all')`",
-      "guide": "[Camera](CAMERA.md)",
-      "items": [
-        {
-          "label": "s.focus",
-          "pattern": "\\bs\\.focus\\("
         }
       ]
     },
@@ -291,15 +676,20 @@
     },
     {
       "feature": "Pictures rebuilt from state",
-      "uses": "`view(scene, draw)`, `view.sync()`; `assertViewFollowsState` in `rayner/testing`",
+      "uses": "Select drawings with `draw: [left, right]`. Use `change` for the model, `shown` for emphasis and `opening` to frame details. Check with `assertViewFollowsState` in `rayner/testing`.",
       "guide": "[Views](VIEWS.md)",
       "items": [
         {
-          "name": "view"
+          "label": "model or presentation inputs",
+          "pattern": "\\b(?:state|change|shown):"
         },
         {
-          "label": "view.sync()",
-          "pattern": "\\.sync\\("
+          "label": "drawings together",
+          "pattern": "\\bdraw:\\s*\\["
+        },
+        {
+          "label": "stateAt",
+          "pattern": "\\bstateAt:"
         }
       ]
     },
@@ -355,8 +745,35 @@
   ],
   "examples": [
     {
+      "explaining": "A function on example inputs",
+      "start": "`scenes/tutorial/sort` (what `rayner init` writes)",
+      "shows": "A prediction and a result drawn from the values the function returns",
+      "scenes": [
+        "tutorial/sort"
+      ],
+      "names": [
+        "explain",
+        "setting"
+      ]
+    },
+    {
+      "explaining": "A new input after seeing the result",
+      "start": "`scenes/tutorial/sort-as-text`",
+      "shows": "One drawing shows the original values and their order after sorting. Send an event to add another value.",
+      "scenes": [
+        "tutorial/sort-as-text"
+      ],
+      "names": [
+        "explain"
+      ],
+      "patterns": {
+        "send": "\\bsend:",
+        "shown": "\\bshown:"
+      }
+    },
+    {
       "explaining": "Two algorithms or policies on the same input",
-      "start": "`scenes/tutorial/lru-mru` (what `rayner init` writes)",
+      "start": "`scenes/tutorial/lru-mru`",
       "shows": "One card with a column per policy, read from the model's trace; one scenario that favours each policy; captions tested against the model",
       "scenes": [
         "tutorial/lru-mru"
@@ -364,272 +781,163 @@
       "names": []
     },
     {
-      "explaining": "A code change and what it does to a system",
-      "start": "`mr-cache`",
-      "shows": "`TransformDiff` on the code, the same edit replayed on the diagram with `ops`, a setting for hit or miss",
+      "explaining": "A model the reader could drive with events",
+      "start": "`scenes/tutorial/door` (what `rayner init --machine` writes)",
+      "shows": "Give the reader control with `live: true`. Use `send` to replay a move through the same model.",
       "scenes": [
-        "mr-cache"
+        "tutorial/door"
       ],
       "names": [
-        "TransformDiff"
-      ]
+        "explain"
+      ],
+      "patterns": {
+        "live": "\\blive: true",
+        "send": "\\bsend:"
+      }
     },
     {
-      "explaining": "A protocol or request flow",
-      "start": "`oauth-pkce`",
-      "shows": "A sequence diagram revealed message by message (`build: 'frame'`, `reveal`); a setting that adds the attacker's step",
+      "explaining": "A sequence of legal moves",
+      "start": "`scenes/tutorial/hanoi`",
+      "shows": "Use `send` to play the moves from a plan. Give the reader a turn between sequences.",
       "scenes": [
-        "oauth-pkce"
+        "tutorial/hanoi"
       ],
-      "names": []
+      "names": [
+        "explain"
+      ],
+      "patterns": {
+        "send": "\\bsend:",
+        "live": "\\blive: true"
+      }
     },
     {
       "explaining": "A sequence of separate pictures, one per step",
       "start": "`bloom-filter`, `git-branches`",
-      "shows": "`s.steps([...])`: each step carries its `state` and a `draw(state, s)` for its picture; `rayner check` redraws every step after the run and fails one that comes out different",
+      "shows": "Give each step its own input and drawing with `say(id, { title, caption, example, draw })`.",
       "scenes": [
         "bloom-filter",
         "git-branches"
       ],
-      "names": []
-    },
-    {
-      "explaining": "A data structure changing step by step",
-      "start": "`ring-buffer`",
-      "shows": "No diagram: native shapes drawn as views of `scene.state`, a `Machine` of push and pop, each event's motion authored with the transition's `t.choreograph`, `c.follow` for the pointers",
-      "scenes": [
-        "ring-buffer"
-      ],
       "names": [
-        "Machine"
+        "explain"
       ],
       "patterns": {
-        "c.follow": "\\.follow\\("
+        "step with its own drawing": "\\bexample:[\\s\\S]*?\\bdraw:"
       }
-    },
-    {
-      "explaining": "A state machine",
-      "start": "`state-machine`",
-      "shows": "A state diagram driven as a `Machine` by a model run against the real client (Node’s WebSocket), and code spans of its real `send()` boxed from the branch it ran",
-      "scenes": [
-        "state-machine"
-      ],
-      "names": [
-        "Machine"
-      ]
-    },
-    {
-      "explaining": "A model the reader could drive with events",
-      "start": "`scenes/tutorial/door` (what `rayner init --machine` writes), `statecharts` (the frother)",
-      "shows": "A `Machine` over the model's step, refusals with reasons, a live last step; `rayner check` draws states up to the exploration limit",
-      "scenes": [
-        "tutorial/door",
-        "statecharts"
-      ],
-      "names": [
-        "Machine"
-      ]
-    },
-    {
-      "explaining": "Nested or parallel states",
-      "start": "A Mermaid `stateDiagram-v2` with composites and regions ([recipe](../../docs/REFERENCE.md#state-machines-and-graphs)); `statecharts` when position carries meaning",
-      "shows": "`statecharts`: native boxes and arrows drawn from a model's states and transitions; a keyed `view` whose parts keep their identity as a grid becomes regions; a flat and a structured drawing side by side",
-      "scenes": [
-        "statecharts"
-      ],
-      "names": [
-        "view"
-      ]
-    },
-    {
-      "explaining": "A race or ordering bug",
-      "start": "`latest-search`",
-      "shows": "A real controlled-promise run that opens on the unguarded race (the page ends on the older query) before naming the ticket that fixes it; guard and completion order change the displayed result",
-      "scenes": [
-        "latest-search"
-      ],
-      "names": []
-    },
-    {
-      "explaining": "A rate or a model's numbers over time",
-      "start": "`token-bucket`, `seasons`",
-      "shows": "`token-bucket`: `Axes`, `lineGraph`, `g.follow` for the gauge and the line from one elapsed time; `seasons`: `Axes.plot`; a setting that reruns the model",
-      "scenes": [
-        "token-bucket",
-        "seasons"
-      ],
-      "names": [
-        "Axes"
-      ],
-      "patterns": {
-        "g.follow": "\\.follow\\("
-      }
-    },
-    {
-      "explaining": "Identity, hashing or text that changes",
-      "start": "`exgit`, `glyph`",
-      "shows": "`exgit`: Git's objects drawn as `view`s of the repository's state and synced as each command runs, a `BraceLabel` on the abbreviated id; `glyph`: a `Transform` with `match: 'shapes'` pairs letters by their outlines",
-      "scenes": [
-        "exgit",
-        "glyph"
-      ],
-      "names": [
-        "view",
-        "BraceLabel",
-        "Transform"
-      ],
-      "patterns": {
-        "match: 'shapes'": "match: 'shapes'"
-      }
-    },
-    {
-      "explaining": "Keyed cells or nodes rearranged between pictures of the same state",
-      "start": "`periodic-groups`",
-      "shows": "`view(...).sync()`, which matches by key; `match: { by: 'key', fallback }` for unkeyed parts that should stay put, `text: 'whole'` when a relabelled part is a new thing (`statecharts`); `find(key)` to address a part",
-      "scenes": [
-        "periodic-groups"
-      ],
-      "names": [
-        "view"
-      ],
-      "patterns": {
-        "by: 'key'": "by: 'key'"
-      }
-    },
-    {
-      "explaining": "A real tool's behaviour, checked against it",
-      "start": "`isdigit`, `gtfs`, `traffic-policy`",
-      "shows": "A model checked against the tool's own output, with a fidelity test",
-      "scenes": [
-        "isdigit",
-        "gtfs",
-        "traffic-policy"
-      ],
-      "names": []
-    },
-    {
-      "explaining": "Records, schedules or shares",
-      "start": "`gtfs` (ER, gantt), `pg-page` (pie), `cert-renewal` (timeline)",
-      "shows": "Diagram families beyond flowcharts",
-      "scenes": [
-        "gtfs",
-        "pg-page",
-        "cert-renewal"
-      ],
-      "names": []
-    },
-    {
-      "explaining": "A subject in another language",
-      "start": "`quotient-familial`",
-      "shows": "`meta.lang: 'fr'`; descriptions in French",
-      "scenes": [
-        "quotient-familial"
-      ],
-      "names": []
-    },
-    {
-      "explaining": "A drawing made by hand, values said on it",
-      "start": "`pen-and-pencil`",
-      "shows": "`s.sketch` with a pen and pencil, `s.focus` on the camera, `s.carry`, the kit's `dimension` and `callout` instead of cards",
-      "scenes": [
-        "pen-and-pencil"
-      ],
-      "names": [
-        "dimension",
-        "callout"
-      ]
     },
     {
       "explaining": "A claim about viewpoint or projection",
-      "start": "`great-circle`",
-      "shows": "`seenFrom` and a turned model from `rayner/geo`: 3D earns its place when the claim is about how a thing looks from somewhere (a straight line on a globe is curved on the map). Otherwise a 2D section in the right plane reads better, as `seasons` draws the Sun's rays",
+      "start": "`henge`",
+      "shows": "Follow one sunset from several viewpoints. The same clock drives each drawing through `stateAt`, with `seenFrom` for the view from Earth.",
       "scenes": [
-        "great-circle"
+        "henge"
       ],
       "names": [
+        "explain",
         "seenFrom"
-      ]
+      ],
+      "patterns": {
+        "stateAt": "\\bstateAt:"
+      }
     },
     {
-      "explaining": "A requested face in text and diagrams",
-      "start": "`font-metrics`",
-      "shows": "EB Garamond, real cuts and `lettering: 'natural'` diagram measurements",
+      "explaining": "A probability that changes with group size",
+      "start": "`birthday-paradox`",
+      "shows": "Use `setting` to vary the number of people. Calculate the answer to each prediction from that group.",
       "scenes": [
-        "font-metrics"
+        "birthday-paradox"
       ],
-      "names": []
+      "names": [
+        "explain",
+        "setting"
+      ],
+      "patterns": {
+        "prediction": "\\bpredict:"
+      }
+    },
+    {
+      "explaining": "A running total",
+      "start": "`galton-board`",
+      "shows": "Update the count and the heights of the bins from the same sequence of landings.",
+      "scenes": [
+        "galton-board"
+      ],
+      "names": [
+        "explain"
+      ],
+      "patterns": {
+        "arrival clock": "\\bstateAt: arrivals"
+      }
+    },
+    {
+      "explaining": "A pattern emerging over time",
+      "start": "`analemma`",
+      "shows": "Compare the Sun at the same clock time throughout a year. Use `opening` to frame a detail.",
+      "scenes": [
+        "analemma"
+      ],
+      "names": [
+        "explain"
+      ],
+      "patterns": {
+        "opening": "\\bopening:"
+      }
     },
     {
       "explaining": "Sound compared with a visible score",
       "start": "`melody-rhythm`",
-      "shows": "Optional `step.audio`, two piano rolls from the played notes, an unchanged-timing control; see [score audio](../../docs/REFERENCE.md#optional-score-audio)",
+      "shows": "Draw note lengths from the clips the reader can play with [score audio](../../docs/REFERENCE.md#optional-score-audio).",
       "scenes": [
         "melody-rhythm"
       ],
-      "names": []
-    },
-    {
-      "explaining": "Explicit panel placement and field order",
-      "start": "`layout-direction`",
-      "shows": "RTL `start`/`end` placement, a card's LTR override and updates that keep their columns",
-      "scenes": [
-        "layout-direction"
+      "names": [
+        "explain"
       ],
-      "names": []
+      "patterns": {
+        "audio": "\\baudio: \\{ clips"
+      }
     }
   ],
   "lookup": [
     {
       "feature": "A step with its own link and resting picture",
-      "uses": "`this.step(id, { title, caption })`, then `s.enter(...)` for its picture",
+      "uses": "`say('question', { title, caption, example, draw })`",
       "guide": "[Scene](REFERENCE.md#scene)",
       "scenes": [
-        "token-bucket"
+        "bloom-filter"
       ],
-      "names": [],
+      "names": [
+        "explain"
+      ],
       "patterns": {
-        "this.step": "\\bthis\\.step\\(",
-        "s.enter": "\\bs\\.enter\\("
+        "named step": "\\bsay\\('question',",
+        "draw": "example: empty, draw: drawInsertion"
       }
     },
     {
       "feature": "Scenarios a reader chooses between",
-      "uses": "`static settings = [...] as const`, `settingsOf(this, MyScene)`",
+      "uses": "`setting` selects a value for `narrative(say, options)`",
       "guide": "[Settings](REFERENCE.md#settings)",
       "scenes": [
-        "float-sum"
+        "git-branches"
       ],
       "names": [
-        "settingsOf"
+        "setting",
+        "explain"
       ],
       "patterns": {
-        "static settings": "\\bstatic settings\\b"
-      }
-    },
-    {
-      "feature": "A captured diagram, an edge walked and left marked",
-      "uses": "`s.show({ source })`, `d.walk(...)`, `s.diagramView(d, ...)` with `d.trail(...)`",
-      "guide": "[Diagrams](REFERENCE.md#diagrams)",
-      "scenes": [
-        "oauth-pkce"
-      ],
-      "names": [],
-      "patterns": {
-        "s.show": "\\bs\\.show\\(\\{",
-        "d.walk": "\\.walk\\(",
-        "s.diagramView": "\\bs\\.diagramView\\(",
-        "d.trail": "\\.trail\\("
+        "settings": "\\bsettings:",
+        "narrative": "\\bnarrative\\(say, options\\)"
       }
     },
     {
       "feature": "One line of code lit",
-      "uses": "a `view` of `code(s.drawing, lines, { lit })`, synced when `lit` changes",
+      "uses": "Draw `code(drawing, lines, { lit })` with the highlighted line selected from state.",
       "guide": "[Code spans](CODE.md)",
       "scenes": [
         "trust-proxy"
       ],
       "names": [
-        "view",
         "code"
       ],
       "patterns": {
@@ -638,17 +946,16 @@
     },
     {
       "feature": "Edited code, the new lines marked",
-      "uses": "a `view` of `code(s.drawing, lines, { added })`, synced after the edit",
-      "guide": "[Code spans](CODE.md), [native diff](MATCHING.md#diff-driven)",
+      "uses": "Compute added lines with `diffLines`.",
+      "guide": "[Diffs](MATCHING.md#diff-driven)",
       "scenes": [
         "ical-recurrence"
       ],
       "names": [
-        "view",
-        "code"
+        "diffLines"
       ],
       "patterns": {
-        "added": "\\badded:"
+        "added": "\\badded,"
       }
     },
     {
@@ -673,11 +980,14 @@
       "uses": "`new Transform(m, target)`",
       "guide": "[Animations and the clock](ENGINE-FUNDAMENTALS.md#animations-and-the-clock)",
       "scenes": [
-        "galton-board"
+        "monty-hall"
       ],
       "names": [
         "Transform"
-      ]
+      ],
+      "patterns": {
+        "door folding": "new Transform\\(shut, edgeOn\\("
+      }
     },
     {
       "feature": "A label changed, its shared letters kept",
@@ -693,7 +1003,7 @@
     },
     {
       "feature": "Items reordered, each travelling whole",
-      "uses": "`new Transform(before, after, { match: 'key' })`",
+      "uses": "`draw: [pointRow, characterGroups], match: 'key'`",
       "guide": "[Keyed components](MATCHING.md#keyed-components)",
       "scenes": [
         "string-length"
@@ -744,7 +1054,7 @@
     },
     {
       "feature": "A token sent along a curved route",
-      "uses": "`ArcBetweenPoints` (`rayner/extras`), `new MoveAlongPath(token, route)`",
+      "uses": "Sample a path with `pointFromProportion(t)` in a timed drawing, or use `new MoveAlongPath(token, route)` for a standalone animation.",
       "guide": "[Animations and the clock](ENGINE-FUNDAMENTALS.md#animations-and-the-clock)",
       "scenes": [
         "galton-board",
@@ -778,9 +1088,7 @@
       "feature": "Emphasis left in the resting picture",
       "uses": "`new Circumscribe(m, { keep: true })`",
       "guide": "[Circumscribe](EMPHASIS.md#circumscribe)",
-      "scenes": [
-        "mr-cache"
-      ],
+      "scenes": [],
       "names": [
         "Circumscribe"
       ],
@@ -806,7 +1114,7 @@
     },
     {
       "feature": "A point named in the picture",
-      "uses": "`s.enter(pin(s.drawing, point, { label }))`",
+      "uses": "`pin(drawing, point, { label })`",
       "guide": "[Drawing kit](REFERENCE.md#drawing-kit)",
       "scenes": [
         "great-circle"
@@ -814,31 +1122,6 @@
       "names": [
         "pin"
       ]
-    },
-    {
-      "feature": "A line drawn as if by hand",
-      "uses": "`s.sketch(path, { tool: 'pen' })`",
-      "guide": "[Stage](REFERENCE.md#stage)",
-      "scenes": [
-        "seasons",
-        "pen-and-pencil"
-      ],
-      "names": [],
-      "patterns": {
-        "s.sketch": "\\bs\\.sketch\\("
-      }
-    },
-    {
-      "feature": "A closer view, the subject unmoved",
-      "uses": "`s.focus(subject)`, `s.focus('all')`",
-      "guide": "[Camera](CAMERA.md)",
-      "scenes": [
-        "lantern"
-      ],
-      "names": [],
-      "patterns": {
-        "s.focus": "\\bs\\.focus\\("
-      }
     },
     {
       "feature": "The model's numbers plotted",
@@ -870,7 +1153,7 @@
     },
     {
       "feature": "Values compared on one scale",
-      "uses": "`bars(s.drawing, rows, max)`",
+      "uses": "`bars(drawing, rows, max)`",
       "guide": "[Drawing kit](REFERENCE.md#drawing-kit)",
       "scenes": [
         "galton-board",
@@ -882,44 +1165,39 @@
     },
     {
       "feature": "A number counting up to its new value",
-      "uses": "`DecimalNumber`, morphed with `Transform`",
-      "guide": "[Graphing](GRAPHING.md#animating)",
-      "scenes": [
-        "galton-board"
-      ],
+      "uses": "For a continuous readout, draw a `DecimalNumber` and give `change` a duration.",
+      "guide": "[Readouts](VIEWS.md#other-readouts), [orbit recipe](https://github.com/adewale/rayner/blob/main/recipes/continuous.ts)",
+      "scenes": [],
       "names": [
-        "DecimalNumber",
-        "Transform"
+        "DecimalNumber"
       ]
     },
     {
-      "feature": "A picture that follows the model's state",
-      "uses": "`this.state`, `view(this, draw)`, then `.sync()` after the state changes",
-      "guide": "[Views](VIEWS.md)",
+      "feature": "A count that changes at each landing",
+      "uses": "Give the pile step `stateAt: arrivals` and `draw: stream`. Each landing updates the number and the bins together.",
+      "guide": "[Pictures along one journey](VIEWS.md#what-should-a-reader-be-able-to-stop-on)",
       "scenes": [
-        "ring-buffer"
+        "galton-board"
       ],
-      "names": [
-        "view"
-      ],
+      "names": [],
       "patterns": {
-        "this.state": "\\bthis\\.state\\b",
-        ".sync()": "\\.sync\\("
+        "arrivals": "stateAt: arrivals",
+        "counter and bins": "draw: stream"
       }
     },
     {
-      "feature": "Panels placed for a right-to-left page",
-      "uses": "`stage(this, { direction })`, a card `at: 'start'`",
-      "guide": "[Spatial direction](REFERENCE.md#spatial-direction)",
+      "feature": "Several drawings following one clock",
+      "uses": "Use `stateAt` and pass the drawings together in `draw`.",
+      "guide": "[Views](VIEWS.md)",
       "scenes": [
-        "layout-direction"
+        "henge"
       ],
       "names": [
-        "stage"
+        "explain"
       ],
       "patterns": {
-        "direction": "stage\\(this, \\{[^}]*\\bdirection\\b",
-        "at: 'start'": "at: 'start'"
+        "timed step": "\\bstateAt:",
+        "shared drawings": "\\bdraw: views"
       }
     },
     {
@@ -938,18 +1216,18 @@
     },
     {
       "feature": "A globe turned to face another place",
-      "uses": "`seenFrom(model, between(a, b, t))` in a view, `view.tween(...)`",
+      "uses": "Return a viewpoint from `between(a, b, t)` as part of `stateAt(t)`. Draw the globe with `seenFrom` in the shared drawing.",
       "guide": "[3D](REFERENCE.md#3d-seenfrommodel-viewpoint)",
       "scenes": [
         "great-circle"
       ],
       "names": [
         "seenFrom",
-        "between",
-        "view"
+        "between"
       ],
       "patterns": {
-        "view.tween": "\\.tween\\("
+        "timed step": "\\bstateAt:",
+        "shared drawing": "opening: \\['globe:seen'\\], draw: \\(st, drawing\\) => globe\\(st, drawing\\)"
       }
     }
   ]

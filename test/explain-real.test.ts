@@ -12,14 +12,14 @@ import { diagramFindings, loadFonts, loadProject, loadSnapshots, pictureWordsAt 
 import type { Mobject } from '../src/index.ts';
 import { Diagram } from '../explain/diagrams.ts';
 import { dimOpacity } from '../explain/look.ts';
-import type { DiagramSnapshot } from '../explain/index.ts';
-import { EXPLAINERS } from '../scenes/explainers/catalog.ts';
+import type { DiagramSnapshot } from '../explain/drawing.ts';
+import { TEST_SCENES } from './lib/scene-inventory.ts';
 
 await loadFonts();
 
 const corpus: { id: string; s: DiagramSnapshot }[] = [];
 
-for (const { id } of EXPLAINERS)
+for (const { id } of TEST_SCENES)
   for (const s of Object.values(await loadSnapshots(`scenes/explainers/${id}`))) corpus.push({ id, s });
 
 const where = ({ id, s }: (typeof corpus)[number]) => `${id}: ${s.spec.source.split('\n')[0]}`;
@@ -127,9 +127,8 @@ test('shipped explainers describe their steps: chart values, marks, focus, walks
   assert.match(summary('trace'), /4 \/ s: R6 gets 429/);
   assert.match(summary('balance'), /Refill: 2: tokens = min\(5/);
   assert.match(summary('burst'), /R6 at 0\.0 is under the one-token line and got 429/);
-  // A step that changes only emphasis lists the rest as it was.
+  // Each step describes its picture even on a direct link.
   const refill = bucket.get('refill')!;
-  assert.match(refill.transcript, /the rest as in the previous step/);
   assert.doesNotMatch(refill.full, /the rest as in the previous step/);
 
   const machine = await steps('state-machine');

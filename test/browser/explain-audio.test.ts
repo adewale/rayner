@@ -86,7 +86,7 @@ test('audio is opt-in, offline, gesture-triggered and follows the score at its t
       const placement=await page.evaluate(()=>{const b=(s:string)=>document.querySelector(s)!.getBoundingClientRect();return {picture:b('.stage').bottom,caption:b('.caption').top,audio:b('.score-audio')};});
       assert.ok(placement.audio.top>=placement.picture&&placement.caption>=placement.audio.bottom,'playback controls stay beside the score, before its caption');
       await page.getByRole('checkbox',{name:'Pulse'}).uncheck();
-      await page.getByRole('button',{name:timing==='syncopated'?'Play B: shifted timing':'Play B: even beats',exact:true}).click();
+      await page.getByRole('button',{name:timing==='syncopated'?'Play B: hold over 1':'Play B: even beats',exact:true}).click();
       await page.waitForFunction(()=>document.querySelector('.score-audio')?.getAttribute('data-playing')==='true');
       const scheduled=await page.evaluate(()=>(window as any).scoreProbe.tones);
       assert.equal(scheduled.length,8);
@@ -122,7 +122,7 @@ test('flattened pitches really play C',options,async()=>{
   try {
     await observed(page);await page.goto(server.url+'/melody-rhythm.html?step=rhythm');await ready(page,'rhythm');
     await page.getByRole('checkbox',{name:'Pulse'}).uncheck();
-    await page.getByRole('button',{name:'Play B: shifted timing',exact:true}).click();
+    await page.getByRole('button',{name:'Play B: hold over 1',exact:true}).click();
     await page.waitForFunction(()=>(window as any).scoreProbe.tones.length===8);
     const frequencies=await page.evaluate(()=>(window as any).scoreProbe.tones.map((t:any)=>t.frequency));
     assert.ok(frequencies.every((hz:number)=>Math.abs(hz-261.625565)<.001),'flat-pitch stage plays C for every event');
@@ -278,7 +278,7 @@ test('starting audio keeps both score lanes, playback controls and the painted p
           await page.waitForFunction(()=>!document.querySelector('#content.loading'));
           let previousLaneBottom=0;
           for(const clip of ['A','B']) {
-            const play=page.getByRole('button',{name:`Play ${clip}: ${clip==='A'?'even beats':'shifted timing'}`,exact:true});
+            const play=page.getByRole('button',{name:`Play ${clip}: ${clip==='A'?'even beats':'hold over 1'}`,exact:true});
             if(activation==='click') await play.click();
             else {await play.focus();await page.keyboard.press('Enter');}
             await page.waitForFunction(()=>document.querySelector('.score-audio')?.getAttribute('data-playing')==='true');
@@ -331,7 +331,7 @@ test('Play keeps the complete score and controls in the host viewport of a cross
         const frame=page.frames().find(frame=>frame.url().startsWith(server.url+'/'));
         assert.ok(frame);assert.notEqual(new URL(frame.url()).origin,new URL(page.url()).origin);
         for(const clip of ['A','B']) {
-          await reader.getByRole('button',{name:`Play ${clip}: ${clip==='A'?'even beats':'shifted timing'}`,exact:true}).click();
+          await reader.getByRole('button',{name:`Play ${clip}: ${clip==='A'?'even beats':'hold over 1'}`,exact:true}).click();
           await frame.waitForFunction(()=>document.querySelector('.score-audio')?.getAttribute('data-playing')==='true');
           await frame.waitForFunction(()=>Number(document.querySelector('.score-playhead')?.getAttribute('x1'))>-5900);
           // Playwright's element bounds include every ancestor frame offset.

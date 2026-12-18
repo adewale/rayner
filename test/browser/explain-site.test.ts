@@ -21,8 +21,12 @@ test(
     const folder = await mkdtemp(join(tmpdir(), 'rayner-site-export-'));
     try {
       const built = join(folder, 'built');
-      await promisify(execFile)(process.execPath, [join(ROOT, 'tools/repo/explain-demos.ts'), '--check', '--only', 'mr-cache,python-dict', '--out', built], {cwd: ROOT, maxBuffer: 4 * 1024 * 1024});
+      await promisify(execFile)(process.execPath, [join(ROOT, 'tools/repo/explain-demos.ts'), '--check', '--only', 'exgit,python-dict', '--out', built], {cwd: ROOT, maxBuffer: 4 * 1024 * 1024});
       assert.ok(!(await readdir(built)).includes('periodic-groups.html'), 'subset build needs no other scene pages');
+      // A previous export had this page. Replacing the collection must retire it too.
+      const site = join(folder, 'export/projects/rayner');
+      await mkdir(site, { recursive: true });
+      await writeFile(join(site, 'mr-cache.html'), 'old page');
       await promisify(execFile)(
         process.execPath,
         [
@@ -30,51 +34,54 @@ test(
           join(folder, 'export'),
           '--from', built,
           '--only',
-          'mr-cache,python-dict',
+          'exgit,python-dict',
           '--entry',
-          'mr-cache',
+          'exgit',
           '--origin',
           'https://example.org',
         ],
         { cwd: ROOT, maxBuffer: 4 * 1024 * 1024 },
       );
-      const site = join(folder, 'export/projects/rayner');
       const catalog = JSON.parse(await readFile(join(site, 'catalog.json'), 'utf8'));
       assert.deepEqual(
         catalog.scenes.map((s: { id: string }) => s.id),
-        ['python-dict', 'mr-cache'],
+        ['python-dict', 'exgit'],
       );
       assert.equal(catalog.totals.explainers, 2);
       assert.equal(catalog.totals.scenarios, 4);
       assert.deepEqual(catalog.product.entry, {
-        id: 'mr-cache',
-        step: 'reader-request',
-        settings: { request: 'hit' },
-        label: 'What does a cache hit save?',
+        id: 'exgit',
+        step: 'blob',
+        settings: { change: 'add' },
+        label: 'What does Git store when a file changes?',
       });
       const files = await readdir(site, { recursive: true });
       assert.ok(files.includes('python-dict/marker.png'));
-      assert.ok(files.includes('mr-cache/reader-outcome.png'));
+      for (const step of ['blob', 'tree', 'commit', 'change', 'head', 'rename', 'mode']) {
+        assert.ok(files.includes(`exgit/${step}.png`));
+        assert.ok(files.includes(`exgit/${step}.html`));
+      }
       for (const missing of [
         'periodic-groups.html',
-        'mr-cache/diff.png',
-        'mr-cache/diff.html',
+        'mr-cache.html',
+        'exgit/hashes.png',
+        'exgit/hashes.html',
         'embed-lab.html',
       ])
         assert.ok(!files.includes(missing), missing);
       const index = await readFile(join(site, 'index.html'), 'utf8');
-      assert.ok(index.includes('mr-cache.html?request=hit&amp;step=reader-request'));
+      assert.ok(index.includes('exgit.html?change=add&amp;step=blob'));
       assert.ok(!index.includes('periodic-groups.png'));
-      const page = await readFile(join(site, 'mr-cache.html'), 'utf8');
-      assert.match(page, /<meta name="rayner:share-steps" content="reader-request reader-outcome">/);
+      const page = await readFile(join(site, 'exgit.html'), 'utf8');
+      assert.match(page, /<meta name="rayner:share-steps" content="blob tree commit change head rename mode">/);
       const headers = await readFile(join(folder, 'export/_headers'), 'utf8');
       assert.ok(
-        headers.includes('/projects/rayner/mr-cache') &&
+        headers.includes('/projects/rayner/exgit') &&
           !headers.includes('/projects/rayner/periodic-groups'),
       );
-      await writeFile(join(built, 'mr-cache.html'), 'damaged selected page');
-      await assert.rejects(promisify(execFile)(process.execPath, [join(ROOT, 'tools/repo/explain-site.ts'), join(folder, 'export'), '--from', built, '--only', 'mr-cache,python-dict'], {cwd: ROOT}), /Built output changed/);
-      assert.equal(await readFile(join(site, 'mr-cache.html'), 'utf8'), page, 'failed export preserves the previous site');
+      await writeFile(join(built, 'exgit.html'), 'damaged selected page');
+      await assert.rejects(promisify(execFile)(process.execPath, [join(ROOT, 'tools/repo/explain-site.ts'), join(folder, 'export'), '--from', built, '--only', 'exgit,python-dict'], {cwd: ROOT}), /Built output changed/);
+      assert.equal(await readFile(join(site, 'exgit.html'), 'utf8'), page, 'failed export preserves the previous site');
     } finally {
       await rm(folder, { recursive: true, force: true });
     }

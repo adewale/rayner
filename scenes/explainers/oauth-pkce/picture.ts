@@ -1,6 +1,6 @@
 import { Group, Rectangle, Text, Arrow, Line, keyed } from '../../../src/index.ts';
 import type { Mobject } from '../../../src/index.ts';
-import type { DrawContext } from '../../../explain/index.ts';
+import type { DrawContext } from '../../../explain/drawing.ts';
 import { keyedParts, emphasised } from '../../../explain/drawing.ts';
 import { listed } from '../lib/format.ts';
 import type { Message, LaneMessage, SignIn, SignInEvent } from './model.ts';
@@ -61,14 +61,16 @@ function messageWords(id: MessageId, st: SignIn): { pieces: Piece[]; why?: strin
     case 'app-request':
       return st.app.answer === null ? null : { pieces: bound ? [['code', 'code'], ['+', 'ink'], ['a guess', 'ink']] : [['code', 'code']] };
     case 'client-answer':
-      return answer('client', 'code already used');
+      return answer('client', 'spent at arrival');
     case 'app-answer':
-      return answer('app', bound ? 'S256(guess) ≠ challenge' : 'code already used');
+      return answer('app', st.app.spentAtArrival ? 'spent at arrival' : 'unused at arrival · hash mismatch');
   }
 }
 /** The notes under the client and the server: the verifier the client keeps, what the server stored and whether the code is used. */
 function notes(st: SignIn): Partial<Record<keyof typeof X, string>> {
-  const server = [st.requested ? (st.challenge !== null ? 'stores the challenge' : 'no challenge stored') : null, st.spent ? 'code used' : null].filter(Boolean);
+  const binding = st.challenge !== null ? 'stores the challenge' : 'no challenge stored';
+  const use = st.spent ? 'code used now' : st.client.code || st.app.code ? 'code unused' : null;
+  const server = [st.requested ? binding : null, use].filter(Boolean);
   return { ...(st.challenge !== null ? { C: 'keeps code_verifier' } : {}), ...(server.length ? { S: server.join(' · ') } : {}) };
 }
 /** A dot in the colour of what a message carries: the challenge, the code, or the answer's outcome. */

@@ -6,9 +6,11 @@ import { fc } from './lib/pbt.ts';
 import { Scene, Text, Group, Rectangle, keyed } from '../src/index.ts';
 import { NullSink } from '../src/timeline.ts';
 import { StringSink } from '../src/svg.ts';
-import { loadFonts } from '../explain/testing.ts';
+import { stage, loadFonts } from '../explain/testing.ts';
 import type { Sink } from '../src/index.ts';
-import { stage, Machine, refuse, view } from '../explain/index.ts';
+import { Machine } from '../explain/drawing.ts';
+import { refuse } from '../explain/model.ts';
+import { view } from '../explain/view.ts';
 import { acceptedLog, acceptedLogEnd, decodeLog, encodeLog, explore, exploreAndClose, outcomes } from '../app/embed-live.ts';
 import type { Exploration } from '../app/embed-live.ts';
 import { liveSteps, logStart, runLive } from '../explain/live.ts';
@@ -458,4 +460,19 @@ test('liveStart explicitly offers event orderings from the model start before a 
   assert.notEqual(ordinary.identity, beginning.identity);
   assert.ok(Object.isFrozen(beginning.spec));
   assert.throws(() => new Machine(ran, { ...spec, liveStart: 'invalid' } as never), /liveStart/);
+});
+
+test('a shared log is fixed before the first frame, even if the caller edits its list during playback', async () => {
+  const Lamp = lampScene(), at = liveSteps(await new Lamp(new NullSink()).run()).get('press')!;
+  const log = ['UP'];
+  const run = await runLive(Lamp, 'press', at, log, {
+    keep: true, animate: new StringSink(), onStart: () => { if (log.length === 1) log.push('DOWN'); },
+  });
+  try {
+    assert.deepEqual(log, ['UP', 'DOWN']);
+    assert.deepEqual(run.session!.log, ['UP']);
+    assert.deepEqual(run.scene.state, { level: 2 });
+    await run.session!.send('DOWN');
+    assert.deepEqual(run.scene.state, { level: 1 });
+  } finally { run.session!.close(); }
 });

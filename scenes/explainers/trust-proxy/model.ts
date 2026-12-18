@@ -224,3 +224,7 @@ export function answer(trustKey: TrustKey, requestKey: RequestKey): Answer {
 export const TABLE: Record<TrustKey, Record<RequestKey, Answer>> = Object.fromEntries(
   TRUST_KEYS.map((t) => [t, Object.fromEntries(REQUEST_KEYS.map((q) => [q, answer(t, q)]))]),
 ) as Record<TrustKey, Record<RequestKey, Answer>>;
+
+/** A model prediction, separate from the twelve Express observations. Change only the sender. */
+export const SHARED_RANGE_SENDER = '10.0.0.9';
+export const SHARED_RANGE_ANSWER = reqIp(ADDR.balancer, `${ADDR.forged}, ${SHARED_RANGE_SENDER}`, TRUSTED_RANGES);

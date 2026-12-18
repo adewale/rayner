@@ -1,0 +1,202 @@
+[
+  {
+    "id": "bloom-filter",
+    "pick": "B",
+    "reason": "Cat and wolf both trigger a database read for different reasons, and owl shows exactly what a zero saves. A also accounts for all three wolf bits, but B takes the reasoning to its limit by filling the last zero and asking what happens even to owl.",
+    "A": [
+      "S",
+      "Wolf’s 7, 6 and 1 all occur in the 16-bit union. At 32 bits cat sets 17, 22, 15 and dog sets 7, 16, 1. Neither sets 23, so wolf fails."
+    ],
+    "B": [
+      "S",
+      "The saturation test reaches all ones at the 12th insert at 16 bits and the 45th at 32. Even an absent owl then passes because it cannot find a zero."
+    ],
+    "C": [
+      "S",
+      "In the eight-bit example, {1,5} combined with {3,6} covers fox’s {1,6}. The bitwise union can only grow, so no inserted pair can later fail."
+    ],
+    "source": "scenes/explainers/bloom-filter/fixtures/fnv.json, bloom.16 and bloom.32 locations, and model.test.ts, insert-only and full-row tests. C follows directly by set union.",
+    "transfer": "Would inserting wolf into the 16-bit filter change the next lookup for wolf? No bit changes. The database answer changes from free to taken while the filter still says maybe.",
+    "implication": "Display the same row before and after inserting wolf, with the database result beside it. The identical rows show exactly what the filter forgets."
+  },
+  {
+    "id": "font-metrics",
+    "pick": "C",
+    "reason": "The error grows from 0.42 after “Ink” to 2.07 for the phrase, so the reader can see why shifting the marker by a fixed amount fails. A gives two stretch factors but leaves the reader to reconstruct where the rulers first drift apart.",
+    "A": [
+      "S",
+      "A marker set from Regular lands at 4.4109 + 0.5. Subtract the Bold advance of 4.8474 and the remaining gap is 0.0635."
+    ],
+    "B": [
+      "S",
+      "Local 32 px advances for “illinois” total 87.140625 in Liberation Sans and 154.125 in DejaVu Sans Mono. That reproduces 67.0 px of overflow after rounding for this pair of faces."
+    ],
+    "C": [
+      "S",
+      "The first three Garamond advances total 1.2033 against Mono’s 1.62. The difference grows from 0.4167 to 6.48 − 4.4109 = 2.0691 over the whole phrase."
+    ],
+    "source": "scenes/explainers/font-metrics/scene.lettering.json, sum glyph ax × 0.9 for the sans and sans/bold runs, and scene.test.ts for the 0.54 Mono cell. For B, sum the two local fonts’ hmtx advances × 32 / unitsPerEm.",
+    "transfer": "Keep a Regular-based marker fixed and draw the words in Italic. Does the gap shrink? It grows to about 0.67 because the Italic run ends at 4.239 and the marker stays at 4.9109.",
+    "implication": "Label the first three stops and the final stop on aligned rulers. Give each space a hollow cell so the reader sees why the marker moves even there."
+  },
+  {
+    "id": "great-circle",
+    "pick": "C",
+    "reason": "Holding the pins fixed while moving the eye into the plane separates route length from appearance. B explains the shrinking longitude gap well, but C uses the same plane test to predict why even a nearly due-west trip from Madrid leaves its parallel.",
+    "A": [
+      "S",
+      "The spherical arc measures 8,760.20 km. Walking the constant-heading route gives about 9,730 km, a saving of about 970 km."
+    ],
+    "B": [
+      "S",
+      "A straight line in evenly spaced latitude and longitude measures 9,797.75 km on the sphere. The stated 9,800 km is consistent with that map."
+    ],
+    "C": [
+      "S",
+      "The spherical LHR–LAX route peaks at 62.265° N, 49.132° W, inside southern Greenland in the land test. The MAD–JFK peak is 46.304° N even though both endpoints are near 40.5° N."
+    ],
+    "source": "scenes/explainers/great-circle/fixtures/great-circle-geodesic.json, sphere rows, and model.test.ts, rhumb walk and Greenland tests. For B, divide the straight map segment into 50,000 equal steps and sum 6371 × hypot(Δlatitude, cos(midlatitude) × Δlongitude) in radians.",
+    "transfer": "Two cities are at 45° S, 60° apart in longitude. Which way does the shortest route bow? South. Reflect the northern case across the equator. The parallel still misses the center and the meridians converge toward the nearer pole.",
+    "implication": "Name the projection beside the ruler distance. The same endpoints give different ruler paths on Mercator and on an evenly spaced latitude grid."
+  },
+  {
+    "id": "lantern",
+    "pick": "C",
+    "reason": "Counting 15 moves versus one from −6 explains both coordinates and sets up the question of the first disagreement. A traces that disagreement more fully, but C gives an author a different problem to solve with the same rule by replacing appended letters with a prefix.",
+    "A": [
+      "S",
+      "Only the fade and the first move match for the nudge. Frame 17 runs the second move in playback and only the first on a fresh seek. All 45 blends agree."
+    ],
+    "B": [
+      "U",
+      "The formula gives 215, but the example leaves Rayner’s skipping rule open. FrameSeek starts a fresh run, and an attached updater makes Rayner compute earlier frames even for a direct still."
+    ],
+    "C": [
+      "S",
+      "At frame 30 the custom move has run 15 times in playback and once in the still. Starting at −6 and adding 0.4 gives 0 versus −5.6. Both blends use the same halfway fraction."
+    ],
+    "source": "src/timeline.ts, FrameSeek.skipUntil, and src/scene.ts, #playFrames, lines 911–943. See scenes/explainers/lantern/fidelity.ts, frames 16–45, and model.test.ts, updater seek test.",
+    "transfer": "Attach the +0.4 shift as an updater for the move only. Where does a still at frame 25 land? Rayner computes all ten move frames while the updater is attached, so the dot reaches −2 in both runs.",
+    "implication": "Place frames 16 and 17 side by side with a count of executed moves. Frame 16 shows why checking only the first move can hide the error."
+  },
+  {
+    "id": "oauth-pkce",
+    "pick": "B",
+    "reason": "The two possible outcomes separate blocking a thief from getting the legitimate app signed in again. C shows the digest mismatch well, but having the client spend the same intercepted code afterward leaves how it got that code unexplained.",
+    "A": [
+      "S",
+      "Given otherwise valid public-client requests, the unbound first exchange succeeds. A mismatched verifier on the S256-bound exchange returns invalid_grant even on the first attempt."
+    ],
+    "B": [
+      "S",
+      "S256 hashes the ASCII verifier and encodes the digest as unpadded base64url. The RFC verifier beginning dBjftJ gives E9Melh… and submitting that challenge itself as proof fails."
+    ],
+    "C": [
+      "S",
+      "The model marks the code spent only after an Access token response. Its six S256 event orders all reject the guess and allow the client to redeem once it has received the code."
+    ],
+    "source": "RFC 7636 §§4.2–4.6 and Appendix B. scenes/explainers/oauth-pkce/model.ts, redeem and signInNext, and model.test.ts, Node crypto vector and 12 event orders.",
+    "transfer": "A client starts two logins and returns the second verifier with the first code. Should the server accept it from the correct app? No. It checks the hash against the challenge bound to that code, and the two fresh verifiers almost certainly differ.",
+    "implication": "Separate delivery and redemption in the diagram. A denied token request leaves open whether the legitimate app ever received the redirect."
+  },
+  {
+    "id": "poppy-conversations",
+    "pick": "C",
+    "reason": "The four writers fit into two independent columns, then a pending handoff and a user invitation show exactly which fields change. A also follows both sides, but its account of waiting for Alex leaves the pending field implicit.",
+    "A": [
+      "S",
+      "In §8.10, user_requested leaves the main state unchanged. Once the agent opens the linked conversation, a new parent message gets 409 direct_conversation_open until the linked conversation closes."
+    ],
+    "B": [
+      "U",
+      "Alice’s private decision illustrates consent but leaves Poppy’s takeover mechanism unresolved. Section 8.10 allows the Personal Agent to open a Direct Conversation after the invitation."
+    ],
+    "C": [
+      "S",
+      "The §8.9 handoff test keeps responder at agent while handoff is pending. Alex joining changes the pair to human and none. Under §8.8 both shop writers retain role company."
+    ],
+    "source": "scenes/explainers/poppy-conversations/model.ts, askForPerson and personJoins, and model.test.ts, §§8.8–8.10 tests for all four writers, invitations, declines and paused parent messages.",
+    "transfer": "Alex asks for the User, who privately declines. The Personal Agent summarizes the refusal. What labels and thread apply? The summary is user/agent on the original thread. The invitation alone never opened another conversation.",
+    "implication": "Keep the two role columns fixed as each writer changes. Draw the second conversation only after acceptance so an invitation cannot look like a transfer."
+  },
+  {
+    "id": "python-dict",
+    "pick": "B",
+    "reason": "Changing just slot 0 hides two keys at different depths, and the miss for 24 explains why a skipped empty slot proves nothing. C supplies the probe formula but gives less room to predict the effect of a second deletion on a surviving key.",
+    "A": [
+      "S",
+      "A tombstone must preserve the route and need not keep the key. The CPython capture has −2 at the old index and null key and value in its entry, with both surviving keys still reachable."
+    ],
+    "B": [
+      "S",
+      "In the capture, 8 and 16 still point through slots 1 and 6 after deletion. The counterfactual clear test ends both lookups at 0 because a never-used slot ends the route."
+    ],
+    "C": [
+      "S",
+      "For 24 the first right shift by five gives zero. Applying (5 × slot + 1) mod 8 gives 0 → 1 → 6 → 7. Slot 7 is unused and slot 2 is never read."
+    ],
+    "source": "scenes/explainers/python-dict/fixtures/cpython-dict.json, CPython 3.12.14 deleted indices and entries. See model.ts, probeSlots and lookup, and model.test.ts, route and middle deletion tests.",
+    "transfer": "Delete only key 8 from the original table. Could a search for 16 stop at slot 1? No. It must pass the marker between the live key at 0 and the surviving entry at 6.",
+    "implication": "Leave the entry column motionless while switching slot 1 between empty and deleted. This makes loss of reachability visible without making the value disappear."
+  },
+  {
+    "id": "statecharts",
+    "pick": "B",
+    "reason": "The omitted brewing exit makes duplicated rules a concrete failure, then STOP and POWER_OFF separate local changes from leaving both regions. C makes the same distinction but gives the arrow counts without tracing equivalent flat and nested machines through the same events.",
+    "A": [
+      "S",
+      "The player fixture has four active pairs plus off. POWER from playing and muted reaches off, and the next POWER enters paused and unmuted."
+    ],
+    "B": [
+      "S",
+      "The hand-copied machine stays brewing when POWER_OFF is omitted there. The chart handles it at on and reaches off. The complete flat coffee fixture has four distinct power-down edges."
+    ],
+    "C": [
+      "S",
+      "There are eight on pairs, each with a cycle, frother and power-off transition, plus one power-on edge. That gives 25 flat edges. The chart needs 4 cycle + 2 frother + 2 power edges."
+    ],
+    "source": "scenes/explainers/statecharts/fixtures/statecharts-xstate.json, player, coffee and coffeeWithFrother transitions. See model.test.ts, missing brewing exit and parent handling tests.",
+    "transfer": "Add a fifth coffee stage that can overlap either frother state. How many more power-off arrows are needed? Two in the flat diagram, one per new pair. The parent rule already covers both in the chart.",
+    "implication": "Show STOP and POWER_OFF from the same grinding and frothing pair. Highlight just the frother for STOP and the entire on boundary for POWER_OFF."
+  },
+  {
+    "id": "unified-diff",
+    "pick": "A",
+    "reason": "Covering plus lines reconstructs the search target, and the identical block in admin shows why even a clean match can be wrong. B explains a failed port match well but leaves the competing sections as an unanswered question.",
+    "A": [
+      "S",
+      "Git accepts the three-line block in admin at line 2, changing workers there to 4. The wider patch including the heading fails on that same copy."
+    ],
+    "B": [
+      "S",
+      "The moved file gives an offset of +2 at line 4. Changing the port to 8081 breaks the old block and Git refuses despite workers still matching."
+    ],
+    "C": [
+      "S",
+      "At line 2 the first expected line, milk, faces salt. Lines 3–5 match milk, eggs and rice consecutively, so adding tea before rice starts the hunk at offset +1."
+    ],
+    "source": "scenes/explainers/unified-diff/model.test.ts, lines 77–104, compares the resulting files and reports against git apply -v. For C, drop +tea and compare the three remaining lines at starts 2 and 3.",
+    "transfer": "What if the port and timeout match but workers is already 3 throughout the file? Git refuses this exact hunk because the removed line workers = 2 is also part of the required old text.",
+    "implication": "Show the nearest section heading just outside the match outline. Readers can then see the evidence available to a reviewer that the narrow patch omits."
+  },
+  {
+    "id": "sort-as-text",
+    "pick": "C",
+    "reason": "Putting both results beside the calls ties the first differing digit and the prefix rule to a specific reversal under subtraction. B gives both rules, but C asks whether length still predicts the winner when 2 and 100 compete.",
+    "A": [
+      "S",
+      "Adding 100 gives [1, 10, 100, 9] in Node. The text 10 is a prefix of 100 and the leading 1 sorts before 9."
+    ],
+    "B": [
+      "S",
+      "A live Node call returns the original array with [1, 10, 9] and number values. The first code units for 1 and 9 are 49 and 57, which decide 10 versus 9."
+    ],
+    "C": [
+      "S",
+      "Node gives [1, 10, 9] by default and [1, 9, 10] with subtraction. For 10 against 9 the comparator returns +1, placing 10 later."
+    ],
+    "source": "ECMAScript Array.prototype.sort and CompareArrayElements. Direct Node checks on [10, 9, 1] with and without 100, plus scenes/tutorial/sort-as-text/model.test.ts, all 16 reachable input orders.",
+    "transfer": "Where does 120 fall in [12, 120, 13, 2]? Default order is [12, 120, 13, 2]. Its prefix 12 comes first and the second digit breaks the tie against 13. Numeric order puts 120 last.",
+    "implication": "Align comparison strings by their left edges and mark the first differing digit or the end of a prefix. Keep the numeric values visible underneath."
+  }
+]

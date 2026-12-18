@@ -1,0 +1,2108 @@
+[
+  {
+    "id": "2password",
+    "reading": "2a9f1a693154a679d9955c4eb61b531fd8f362488b52caca4f395f910fe6095a",
+    "pick": "method",
+    "votes": [
+      "method",
+      "plain",
+      "plain"
+    ],
+    "majority": "plain",
+    "plain": {
+      "label": "A",
+      "claim": "S",
+      "sourceBytes": 3466,
+      "pageBytes": 3466,
+      "stops": 1,
+      "errors": [
+        "390px page horizontal overflow 70"
+      ]
+    },
+    "method": {
+      "label": "C",
+      "claim": "S",
+      "sourceBytes": 2103,
+      "pageBytes": 2769,
+      "stops": 1,
+      "errors": []
+    },
+    "rayner": {
+      "label": "B",
+      "claim": "S",
+      "sourceBytes": 16234,
+      "pageBytes": 687839,
+      "stops": 6,
+      "errors": []
+    }
+  },
+  {
+    "id": "agentic-mermaid",
+    "reading": "cf01b7ab604253170b7564e09b6259580692ee58a3696e8f0b4056b381a9d6a9",
+    "pick": "method",
+    "votes": [
+      "method",
+      "method",
+      "method"
+    ],
+    "majority": "method",
+    "plain": {
+      "label": "A",
+      "claim": "U",
+      "sourceBytes": 3073,
+      "pageBytes": 3073,
+      "stops": 1,
+      "errors": []
+    },
+    "method": {
+      "label": "B",
+      "claim": "S",
+      "sourceBytes": 2138,
+      "pageBytes": 2792,
+      "stops": 1,
+      "errors": []
+    },
+    "rayner": {
+      "label": "C",
+      "claim": "S",
+      "sourceBytes": 23615,
+      "pageBytes": 704462,
+      "stops": 6,
+      "errors": []
+    }
+  },
+  {
+    "id": "analemma",
+    "reading": "c96d5b1ac8bc4a2f2419c961bc6d05db607cf2b162613ff2a3427d61c7db96b8",
+    "pick": "rayner",
+    "votes": [
+      "rayner",
+      "rayner",
+      "rayner"
+    ],
+    "majority": "rayner",
+    "plain": {
+      "label": "A",
+      "claim": "S",
+      "sourceBytes": 4602,
+      "pageBytes": 4602,
+      "stops": 1,
+      "errors": []
+    },
+    "method": {
+      "label": "B",
+      "claim": "S",
+      "sourceBytes": 3167,
+      "pageBytes": 13114,
+      "stops": 1,
+      "errors": []
+    },
+    "rayner": {
+      "label": "C",
+      "claim": "S",
+      "sourceBytes": 13095,
+      "pageBytes": 638383,
+      "stops": 10,
+      "errors": []
+    }
+  },
+  {
+    "id": "birthday-paradox",
+    "reading": "92d1223409093adbc7c0b15b44347b27a96f05bc3d2da5c9fe8d40fc9a203de2",
+    "pick": "rayner",
+    "votes": [
+      "rayner",
+      "rayner",
+      "method"
+    ],
+    "majority": "rayner",
+    "plain": {
+      "label": "A",
+      "claim": "S",
+      "sourceBytes": 3376,
+      "pageBytes": 3376,
+      "stops": 1,
+      "errors": []
+    },
+    "method": {
+      "label": "B",
+      "claim": "S",
+      "sourceBytes": 2623,
+      "pageBytes": 3150,
+      "stops": 1,
+      "errors": []
+    },
+    "rayner": {
+      "label": "C",
+      "claim": "S",
+      "sourceBytes": 18529,
+      "pageBytes": 671394,
+      "stops": 7,
+      "errors": []
+    }
+  },
+  {
+    "id": "bloom-filter",
+    "reading": "c6cfe8717497017c258997488a902cb905e00eead89994a6d9435c500bf47d1e",
+    "pick": "rayner",
+    "votes": [
+      "rayner",
+      "rayner",
+      "rayner"
+    ],
+    "majority": "rayner",
+    "plain": {
+      "label": "C",
+      "claim": "S",
+      "sourceBytes": 3393,
+      "pageBytes": 3393,
+      "stops": 1,
+      "errors": []
+    },
+    "method": {
+      "label": "A",
+      "claim": "S",
+      "sourceBytes": 2749,
+      "pageBytes": 3352,
+      "stops": 1,
+      "errors": []
+    },
+    "rayner": {
+      "label": "B",
+      "claim": "S",
+      "sourceBytes": 27265,
+      "pageBytes": 686683,
+      "stops": 10,
+      "errors": []
+    }
+  },
+  {
+    "id": "cache-policies",
+    "reading": "17d533911a50e4241bff01c9945d21cf847fe83c2316ae83c35ba5ef38acf8fa",
+    "pick": "method",
+    "votes": [
+      "method",
+      "method",
+      "method"
+    ],
+    "majority": "method",
+    "plain": {
+      "label": "A",
+      "claim": "S",
+      "sourceBytes": 3185,
+      "pageBytes": 3185,
+      "stops": 1,
+      "errors": []
+    },
+    "method": {
+      "label": "B",
+      "claim": "S",
+      "sourceBytes": 2114,
+      "pageBytes": 3154,
+      "stops": 1,
+      "errors": []
+    },
+    "rayner": {
+      "label": "C",
+      "claim": "S",
+      "sourceBytes": 9167,
+      "pageBytes": 665170,
+      "stops": 3,
+      "errors": []
+    }
+  },
+  {
+    "id": "cert-renewal",
+    "reading": "c7f6afee4be89c43894f673c9850084fb9194f19a088ec4c60cd92d423eb3ce0",
+    "pick": "method",
+    "votes": [
+      "method",
+      "method",
+      "method"
+    ],
+    "majority": "method",
+    "plain": {
+      "label": "A",
+      "claim": "C",
+      "sourceBytes": 3677,
+      "pageBytes": 3677,
+      "stops": 1,
+      "errors": []
+    },
+    "method": {
+      "label": "B",
+      "claim": "S",
+      "sourceBytes": 2335,
+      "pageBytes": 2884,
+      "stops": 1,
+      "errors": []
+    },
+    "rayner": {
+      "label": "C",
+      "claim": "S",
+      "sourceBytes": 50224,
+      "pageBytes": 1074902,
+      "stops": 10,
+      "errors": []
+    }
+  },
+  {
+    "id": "door",
+    "reading": "5c4fc76e979db6495109e15c9abbe87c9e01ae0db01bba8a5731d0553d9df1db",
+    "pick": "method",
+    "votes": [
+      "method",
+      "method",
+      "method"
+    ],
+    "majority": "method",
+    "plain": {
+      "label": "B",
+      "claim": "U",
+      "sourceBytes": 3982,
+      "pageBytes": 3982,
+      "stops": 1,
+      "errors": []
+    },
+    "method": {
+      "label": "A",
+      "claim": "S",
+      "sourceBytes": 2180,
+      "pageBytes": 3414,
+      "stops": 1,
+      "errors": []
+    },
+    "rayner": {
+      "label": "C",
+      "claim": "S",
+      "sourceBytes": 4778,
+      "pageBytes": 579401,
+      "stops": 3,
+      "errors": []
+    }
+  },
+  {
+    "id": "exgit",
+    "reading": "9ceecb1fa821fff612d0aea174f85d20a593eec8b1eae73896464fd6d8fd2b38",
+    "pick": "method",
+    "votes": [
+      "method",
+      "plain",
+      "method"
+    ],
+    "majority": "method",
+    "plain": {
+      "label": "A",
+      "claim": "S",
+      "sourceBytes": 3714,
+      "pageBytes": 3714,
+      "stops": 1,
+      "errors": []
+    },
+    "method": {
+      "label": "B",
+      "claim": "S",
+      "sourceBytes": 2354,
+      "pageBytes": 2938,
+      "stops": 1,
+      "errors": []
+    },
+    "rayner": {
+      "label": "C",
+      "claim": "S",
+      "sourceBytes": 38803,
+      "pageBytes": 735112,
+      "stops": 7,
+      "errors": []
+    }
+  },
+  {
+    "id": "ext4-space",
+    "reading": "90551d3786da3121bc608d3377144e7665daa97157ba9c62e5ae52453b77ddb5",
+    "pick": "plain",
+    "votes": [
+      "plain",
+      "plain",
+      "plain"
+    ],
+    "majority": "plain",
+    "plain": {
+      "label": "C",
+      "claim": "S",
+      "sourceBytes": 4343,
+      "pageBytes": 4343,
+      "stops": 1,
+      "errors": []
+    },
+    "method": {
+      "label": "B",
+      "claim": "S",
+      "sourceBytes": 3010,
+      "pageBytes": 3440,
+      "stops": 1,
+      "errors": []
+    },
+    "rayner": {
+      "label": "A",
+      "claim": "S",
+      "sourceBytes": 26147,
+      "pageBytes": 763822,
+      "stops": 6,
+      "errors": []
+    }
+  },
+  {
+    "id": "float-sum",
+    "reading": "7b62a14a19673bada8b5e7860e7fd40545890dd5514555f4aba273f4192fa9e4",
+    "pick": "method",
+    "votes": [
+      "method",
+      "plain",
+      "plain"
+    ],
+    "majority": "plain",
+    "plain": {
+      "label": "C",
+      "claim": "C",
+      "sourceBytes": 3550,
+      "pageBytes": 3550,
+      "stops": 1,
+      "errors": []
+    },
+    "method": {
+      "label": "B",
+      "claim": "S",
+      "sourceBytes": 2847,
+      "pageBytes": 4203,
+      "stops": 1,
+      "errors": []
+    },
+    "rayner": {
+      "label": "A",
+      "claim": "S",
+      "sourceBytes": 24658,
+      "pageBytes": 644428,
+      "stops": 8,
+      "errors": []
+    }
+  },
+  {
+    "id": "font-metrics",
+    "reading": "a296f30969cadbf2c0c7b43f19cd3de7e9912ccd98789ca263194beacf9aea41",
+    "pick": "rayner",
+    "votes": [
+      "rayner",
+      "rayner",
+      "rayner"
+    ],
+    "majority": "rayner",
+    "plain": {
+      "label": "B",
+      "claim": "S",
+      "sourceBytes": 3299,
+      "pageBytes": 3299,
+      "stops": 1,
+      "errors": []
+    },
+    "method": {
+      "label": "A",
+      "claim": "S",
+      "sourceBytes": 2719,
+      "pageBytes": 4146,
+      "stops": 1,
+      "errors": []
+    },
+    "rayner": {
+      "label": "C",
+      "claim": "S",
+      "sourceBytes": 23275,
+      "pageBytes": 974076,
+      "stops": 5,
+      "errors": []
+    }
+  },
+  {
+    "id": "fork",
+    "reading": "7a64c006dc7952f8e10c06f10f3137b0df8f1fe049728ad130fcdb9377130151",
+    "pick": "rayner",
+    "votes": [
+      "rayner",
+      "method",
+      "method"
+    ],
+    "majority": "method",
+    "plain": {
+      "label": "B",
+      "claim": "U",
+      "sourceBytes": 3379,
+      "pageBytes": 3379,
+      "stops": 1,
+      "errors": []
+    },
+    "method": {
+      "label": "A",
+      "claim": "S",
+      "sourceBytes": 2021,
+      "pageBytes": 2839,
+      "stops": 1,
+      "errors": []
+    },
+    "rayner": {
+      "label": "C",
+      "claim": "S",
+      "sourceBytes": 32811,
+      "pageBytes": 739806,
+      "stops": 7,
+      "errors": []
+    }
+  },
+  {
+    "id": "galton-board",
+    "reading": "11554a8d024862f4c98afec59aa9df1ea2209dbcf2adad83891a3c70716cb1f9",
+    "pick": "rayner",
+    "votes": [
+      "rayner",
+      "method",
+      "rayner"
+    ],
+    "majority": "rayner",
+    "plain": {
+      "label": "C",
+      "claim": "S",
+      "sourceBytes": 3986,
+      "pageBytes": 3986,
+      "stops": 1,
+      "errors": []
+    },
+    "method": {
+      "label": "A",
+      "claim": "S",
+      "sourceBytes": 2578,
+      "pageBytes": 4120,
+      "stops": 1,
+      "errors": []
+    },
+    "rayner": {
+      "label": "B",
+      "claim": "S",
+      "sourceBytes": 29367,
+      "pageBytes": 643619,
+      "stops": 8,
+      "errors": []
+    }
+  },
+  {
+    "id": "git-branches",
+    "reading": "60da31a7ca3a2ab6563fccaba917a1a780ced32fdb13d07f38e8bcc19e10b560",
+    "pick": "rayner",
+    "votes": [
+      "rayner",
+      "rayner",
+      "rayner"
+    ],
+    "majority": "rayner",
+    "plain": {
+      "label": "A",
+      "claim": "S",
+      "sourceBytes": 4269,
+      "pageBytes": 4269,
+      "stops": 1,
+      "errors": []
+    },
+    "method": {
+      "label": "B",
+      "claim": "S",
+      "sourceBytes": 2381,
+      "pageBytes": 2858,
+      "stops": 1,
+      "errors": []
+    },
+    "rayner": {
+      "label": "C",
+      "claim": "S",
+      "sourceBytes": 16746,
+      "pageBytes": 665678,
+      "stops": 6,
+      "errors": []
+    }
+  },
+  {
+    "id": "glyph",
+    "reading": "0d7c2e52321d9a633f8bdacd6e55ab963789700a743268dbe3b7fc6c57f27cb8",
+    "pick": "method",
+    "votes": [
+      "method",
+      "plain",
+      "plain"
+    ],
+    "majority": "plain",
+    "plain": {
+      "label": "A",
+      "claim": "S",
+      "sourceBytes": 4784,
+      "pageBytes": 4784,
+      "stops": 1,
+      "errors": []
+    },
+    "method": {
+      "label": "C",
+      "claim": "S",
+      "sourceBytes": 2963,
+      "pageBytes": 14392,
+      "stops": 1,
+      "errors": []
+    },
+    "rayner": {
+      "label": "B",
+      "claim": "S",
+      "sourceBytes": 22895,
+      "pageBytes": 629583,
+      "stops": 4,
+      "errors": []
+    }
+  },
+  {
+    "id": "gnome-files",
+    "reading": "0e065103798448e4c6c8954ad9407fd16ffd56312d39ade5130dbb2f6d2e138f",
+    "pick": "method",
+    "votes": [
+      "method",
+      "method",
+      "rayner"
+    ],
+    "majority": "method",
+    "plain": {
+      "label": "A",
+      "claim": "U",
+      "sourceBytes": 3002,
+      "pageBytes": 3002,
+      "stops": 1,
+      "errors": []
+    },
+    "method": {
+      "label": "C",
+      "claim": "S",
+      "sourceBytes": 2702,
+      "pageBytes": 3448,
+      "stops": 1,
+      "errors": []
+    },
+    "rayner": {
+      "label": "B",
+      "claim": "S",
+      "sourceBytes": 27736,
+      "pageBytes": 817543,
+      "stops": 7,
+      "errors": []
+    }
+  },
+  {
+    "id": "great-circle",
+    "reading": "3f999998c7351862b1b71ba9148daf89c38b8e10a2b7b0c779c4ac1ee3bbff05",
+    "pick": "rayner",
+    "votes": [
+      "rayner",
+      "rayner",
+      "plain"
+    ],
+    "majority": "rayner",
+    "plain": {
+      "label": "B",
+      "claim": "S",
+      "sourceBytes": 5109,
+      "pageBytes": 5109,
+      "stops": 1,
+      "errors": []
+    },
+    "method": {
+      "label": "A",
+      "claim": "S",
+      "sourceBytes": 3223,
+      "pageBytes": 17832,
+      "stops": 1,
+      "errors": []
+    },
+    "rayner": {
+      "label": "C",
+      "claim": "S",
+      "sourceBytes": 32660,
+      "pageBytes": 739051,
+      "stops": 10,
+      "errors": []
+    }
+  },
+  {
+    "id": "gtfs",
+    "reading": "76719df0ff9ab159b26802f0983ede6972b2f27c8adb6ecfcc7ac373ea3cf53e",
+    "pick": "plain",
+    "votes": [
+      "plain",
+      "rayner",
+      "rayner"
+    ],
+    "majority": "rayner",
+    "plain": {
+      "label": "C",
+      "claim": "S",
+      "sourceBytes": 2961,
+      "pageBytes": 2961,
+      "stops": 1,
+      "errors": []
+    },
+    "method": {
+      "label": "B",
+      "claim": "S",
+      "sourceBytes": 2580,
+      "pageBytes": 2956,
+      "stops": 1,
+      "errors": []
+    },
+    "rayner": {
+      "label": "A",
+      "claim": "S",
+      "sourceBytes": 39071,
+      "pageBytes": 731931,
+      "stops": 10,
+      "errors": []
+    }
+  },
+  {
+    "id": "hanoi",
+    "reading": "33c27506c358a94db73debd0cb960a1188925c2f39911024255f89f20b57f4b2",
+    "pick": "plain",
+    "votes": [
+      "plain",
+      "plain",
+      "plain"
+    ],
+    "majority": "plain",
+    "plain": {
+      "label": "A",
+      "claim": "S",
+      "sourceBytes": 4070,
+      "pageBytes": 4070,
+      "stops": 1,
+      "errors": []
+    },
+    "method": {
+      "label": "C",
+      "claim": "S",
+      "sourceBytes": 3656,
+      "pageBytes": 27872,
+      "stops": 1,
+      "errors": []
+    },
+    "rayner": {
+      "label": "B",
+      "claim": "S",
+      "sourceBytes": 6073,
+      "pageBytes": 568393,
+      "stops": 4,
+      "errors": []
+    }
+  },
+  {
+    "id": "henge",
+    "reading": "5679584259e8a6325e74eca09153d0aa18f0bd0f354d5a245ca89021852525c3",
+    "pick": "rayner",
+    "votes": [
+      "rayner",
+      "rayner",
+      "rayner"
+    ],
+    "majority": "rayner",
+    "plain": {
+      "label": "C",
+      "claim": "S",
+      "sourceBytes": 4075,
+      "pageBytes": 4075,
+      "stops": 1,
+      "errors": []
+    },
+    "method": {
+      "label": "A",
+      "claim": "S",
+      "sourceBytes": 3036,
+      "pageBytes": 7341,
+      "stops": 1,
+      "errors": []
+    },
+    "rayner": {
+      "label": "B",
+      "claim": "S",
+      "sourceBytes": 40825,
+      "pageBytes": 737397,
+      "stops": 16,
+      "errors": []
+    }
+  },
+  {
+    "id": "how-rayner-works",
+    "reading": "aa26b0e84e9a5f41ca7f89effd1ca872e49eb6a92517c375e81fa7e05a89b7f1",
+    "pick": "rayner",
+    "votes": [
+      "rayner",
+      "rayner",
+      "rayner"
+    ],
+    "majority": "rayner",
+    "plain": {
+      "label": "A",
+      "claim": "S",
+      "sourceBytes": 3198,
+      "pageBytes": 3198,
+      "stops": 1,
+      "errors": []
+    },
+    "method": {
+      "label": "B",
+      "claim": "S",
+      "sourceBytes": 2374,
+      "pageBytes": 3786,
+      "stops": 1,
+      "errors": []
+    },
+    "rayner": {
+      "label": "C",
+      "claim": "S",
+      "sourceBytes": 12271,
+      "pageBytes": 571771,
+      "stops": 7,
+      "errors": []
+    }
+  },
+  {
+    "id": "ical-recurrence",
+    "reading": "f1373570ebdf170c7b6737a6bc461d924c9cc92e276c06cc1a587a11ae17dbc7",
+    "pick": "method",
+    "votes": [
+      "method",
+      "plain",
+      "rayner"
+    ],
+    "majority": "tie",
+    "plain": {
+      "label": "C",
+      "claim": "U",
+      "sourceBytes": 4079,
+      "pageBytes": 4079,
+      "stops": 1,
+      "errors": []
+    },
+    "method": {
+      "label": "A",
+      "claim": "S",
+      "sourceBytes": 2429,
+      "pageBytes": 3060,
+      "stops": 1,
+      "errors": []
+    },
+    "rayner": {
+      "label": "B",
+      "claim": "S",
+      "sourceBytes": 33514,
+      "pageBytes": 772955,
+      "stops": 7,
+      "errors": []
+    }
+  },
+  {
+    "id": "isdigit",
+    "reading": "2d6800daf0b42302c0fa6ad40e42cf9a245e21f4ba85178606f15e55c2659d3a",
+    "pick": "plain",
+    "votes": [
+      "plain",
+      "plain",
+      "plain"
+    ],
+    "majority": "plain",
+    "plain": {
+      "label": "A",
+      "claim": "S",
+      "sourceBytes": 4513,
+      "pageBytes": 4513,
+      "stops": 1,
+      "errors": []
+    },
+    "method": {
+      "label": "B",
+      "claim": "S",
+      "sourceBytes": 2551,
+      "pageBytes": 3421,
+      "stops": 1,
+      "errors": []
+    },
+    "rayner": {
+      "label": "C",
+      "claim": "S",
+      "sourceBytes": 31019,
+      "pageBytes": 607477,
+      "stops": 6,
+      "errors": []
+    }
+  },
+  {
+    "id": "just-bash",
+    "reading": "ef171f2bd53f9796ba45ca48948ffb1aaf45e21885069de1e1dac0f6e7bb7b78",
+    "pick": "rayner",
+    "votes": [
+      "rayner",
+      "rayner",
+      "rayner"
+    ],
+    "majority": "rayner",
+    "plain": {
+      "label": "B",
+      "claim": "U",
+      "sourceBytes": 3063,
+      "pageBytes": 3063,
+      "stops": 1,
+      "errors": []
+    },
+    "method": {
+      "label": "C",
+      "claim": "S",
+      "sourceBytes": 2494,
+      "pageBytes": 2938,
+      "stops": 1,
+      "errors": []
+    },
+    "rayner": {
+      "label": "A",
+      "claim": "S",
+      "sourceBytes": 30705,
+      "pageBytes": 685447,
+      "stops": 9,
+      "errors": []
+    }
+  },
+  {
+    "id": "lantern",
+    "reading": "3e2215ce69c66cb3661f7911b51c88f8fcb9513d22c46a809220cbdf86396701",
+    "pick": "method",
+    "votes": [
+      "method",
+      "rayner",
+      "rayner"
+    ],
+    "majority": "rayner",
+    "plain": {
+      "label": "B",
+      "claim": "U",
+      "sourceBytes": 3501,
+      "pageBytes": 3501,
+      "stops": 1,
+      "errors": []
+    },
+    "method": {
+      "label": "C",
+      "claim": "S",
+      "sourceBytes": 3235,
+      "pageBytes": 2896,
+      "stops": 1,
+      "errors": []
+    },
+    "rayner": {
+      "label": "A",
+      "claim": "S",
+      "sourceBytes": 41961,
+      "pageBytes": 696781,
+      "stops": 7,
+      "errors": []
+    }
+  },
+  {
+    "id": "latest-search",
+    "reading": "cd6ee756f8ce36b21a7848027d56875b3bf31c3609c6794661a1f2bc54050ae2",
+    "pick": "method",
+    "votes": [
+      "method",
+      "method",
+      "method"
+    ],
+    "majority": "method",
+    "plain": {
+      "label": "C",
+      "claim": "S",
+      "sourceBytes": 3226,
+      "pageBytes": 3226,
+      "stops": 1,
+      "errors": []
+    },
+    "method": {
+      "label": "B",
+      "claim": "S",
+      "sourceBytes": 2314,
+      "pageBytes": 2829,
+      "stops": 1,
+      "errors": []
+    },
+    "rayner": {
+      "label": "A",
+      "claim": "S",
+      "sourceBytes": 31804,
+      "pageBytes": 660216,
+      "stops": 8,
+      "errors": []
+    }
+  },
+  {
+    "id": "layout-direction",
+    "reading": "f5cfb7ad51a9aed1ccda0d9cda08fe2d7df516c2acf9add8307d5a170e7d4f24",
+    "pick": "method",
+    "votes": [
+      "method",
+      "rayner",
+      "method"
+    ],
+    "majority": "method",
+    "plain": {
+      "label": "A",
+      "claim": "U",
+      "sourceBytes": 3855,
+      "pageBytes": 3855,
+      "stops": 1,
+      "errors": []
+    },
+    "method": {
+      "label": "B",
+      "claim": "S",
+      "sourceBytes": 2300,
+      "pageBytes": 3351,
+      "stops": 1,
+      "errors": []
+    },
+    "rayner": {
+      "label": "C",
+      "claim": "S",
+      "sourceBytes": 11444,
+      "pageBytes": 640811,
+      "stops": 4,
+      "errors": []
+    }
+  },
+  {
+    "id": "lru-mru",
+    "reading": "bb72e78387c7de77aba36c2239c85d6f6383283be6dde2afd3b1c3acc1166024",
+    "pick": "plain",
+    "votes": [
+      "plain",
+      "method",
+      "method"
+    ],
+    "majority": "method",
+    "plain": {
+      "label": "B",
+      "claim": "S",
+      "sourceBytes": 4270,
+      "pageBytes": 4270,
+      "stops": 1,
+      "errors": []
+    },
+    "method": {
+      "label": "A",
+      "claim": "S",
+      "sourceBytes": 2313,
+      "pageBytes": 3645,
+      "stops": 1,
+      "errors": []
+    },
+    "rayner": {
+      "label": "C",
+      "claim": "S",
+      "sourceBytes": 8697,
+      "pageBytes": 609427,
+      "stops": 5,
+      "errors": []
+    }
+  },
+  {
+    "id": "melody-rhythm",
+    "reading": "6705c4cacf8acff6e1fb9c7cdde82af15203bf394fba2f0eb94fdc1c21fd23ab",
+    "pick": "rayner",
+    "votes": [
+      "rayner",
+      "rayner",
+      "rayner"
+    ],
+    "majority": "rayner",
+    "plain": {
+      "label": "A",
+      "claim": "U",
+      "sourceBytes": 5029,
+      "pageBytes": 5029,
+      "stops": 1,
+      "errors": []
+    },
+    "method": {
+      "label": "C",
+      "claim": "S",
+      "sourceBytes": 3111,
+      "pageBytes": 9336,
+      "stops": 1,
+      "errors": []
+    },
+    "rayner": {
+      "label": "B",
+      "claim": "S",
+      "sourceBytes": 15471,
+      "pageBytes": 656581,
+      "stops": 5,
+      "errors": []
+    }
+  },
+  {
+    "id": "monty-hall",
+    "reading": "270fd54f3cb975cb80814f3205afff5ccae9cb237a36ee2d5e633810c69c9d9e",
+    "pick": "plain",
+    "votes": [
+      "plain",
+      "plain",
+      "plain"
+    ],
+    "majority": "plain",
+    "plain": {
+      "label": "B",
+      "claim": "S",
+      "sourceBytes": 4374,
+      "pageBytes": 4374,
+      "stops": 1,
+      "errors": []
+    },
+    "method": {
+      "label": "A",
+      "claim": "S",
+      "sourceBytes": 2523,
+      "pageBytes": 4053,
+      "stops": 1,
+      "errors": []
+    },
+    "rayner": {
+      "label": "C",
+      "claim": "S",
+      "sourceBytes": 32648,
+      "pageBytes": 674035,
+      "stops": 6,
+      "errors": []
+    }
+  },
+  {
+    "id": "mr-cache",
+    "reading": "6ca69db575fee9772fd9c8f929a9d690810471cd4ed6e987d14fc113a054efd5",
+    "pick": "method",
+    "votes": [
+      "method",
+      "method",
+      "plain"
+    ],
+    "majority": "method",
+    "plain": {
+      "label": "B",
+      "claim": "S",
+      "sourceBytes": 3360,
+      "pageBytes": 3360,
+      "stops": 1,
+      "errors": []
+    },
+    "method": {
+      "label": "C",
+      "claim": "S",
+      "sourceBytes": 2131,
+      "pageBytes": 3019,
+      "stops": 1,
+      "errors": []
+    },
+    "rayner": {
+      "label": "A",
+      "claim": "S",
+      "sourceBytes": 24286,
+      "pageBytes": 692814,
+      "stops": 7,
+      "errors": []
+    }
+  },
+  {
+    "id": "oauth-pkce",
+    "reading": "c9873e67b6821aebe16cbddff535dae9e68cd08276361ce6d2f9a2bcfb6b8d39",
+    "pick": "plain",
+    "votes": [
+      "plain",
+      "rayner",
+      "rayner"
+    ],
+    "majority": "rayner",
+    "plain": {
+      "label": "B",
+      "claim": "S",
+      "sourceBytes": 3182,
+      "pageBytes": 3182,
+      "stops": 1,
+      "errors": []
+    },
+    "method": {
+      "label": "A",
+      "claim": "S",
+      "sourceBytes": 2564,
+      "pageBytes": 3361,
+      "stops": 1,
+      "errors": []
+    },
+    "rayner": {
+      "label": "C",
+      "claim": "S",
+      "sourceBytes": 33433,
+      "pageBytes": 752218,
+      "stops": 8,
+      "errors": []
+    }
+  },
+  {
+    "id": "pen-and-pencil",
+    "reading": "ecb77faae727bba7d16ef051525798e1d8412138483a695f7e89fbb448893058",
+    "pick": "method",
+    "votes": [
+      "method",
+      "method",
+      "plain"
+    ],
+    "majority": "method",
+    "plain": {
+      "label": "B",
+      "claim": "S",
+      "sourceBytes": 3123,
+      "pageBytes": 3123,
+      "stops": 1,
+      "errors": []
+    },
+    "method": {
+      "label": "C",
+      "claim": "S",
+      "sourceBytes": 3189,
+      "pageBytes": 13782,
+      "stops": 1,
+      "errors": []
+    },
+    "rayner": {
+      "label": "A",
+      "claim": "S",
+      "sourceBytes": 50849,
+      "pageBytes": 770199,
+      "stops": 8,
+      "errors": []
+    }
+  },
+  {
+    "id": "periodic-groups",
+    "reading": "817b9d4e41576a9bac0a8e8b4a30cecf60d692dca9c2e70ea5dac559a60bd135",
+    "pick": "rayner",
+    "votes": [
+      "rayner",
+      "plain",
+      "method"
+    ],
+    "majority": "tie",
+    "plain": {
+      "label": "A",
+      "claim": "S",
+      "sourceBytes": 4585,
+      "pageBytes": 4585,
+      "stops": 1,
+      "errors": []
+    },
+    "method": {
+      "label": "B",
+      "claim": "S",
+      "sourceBytes": 2977,
+      "pageBytes": 11333,
+      "stops": 1,
+      "errors": []
+    },
+    "rayner": {
+      "label": "C",
+      "claim": "S",
+      "sourceBytes": 43566,
+      "pageBytes": 693524,
+      "stops": 6,
+      "errors": []
+    }
+  },
+  {
+    "id": "pg-page",
+    "reading": "e0a11d3e3e38c84620146c06f6c9ab1dca86bccf801876082d202a57d287805b",
+    "pick": "method",
+    "votes": [
+      "method",
+      "method",
+      "method"
+    ],
+    "majority": "method",
+    "plain": {
+      "label": "A",
+      "claim": "S",
+      "sourceBytes": 4326,
+      "pageBytes": 4326,
+      "stops": 1,
+      "errors": []
+    },
+    "method": {
+      "label": "C",
+      "claim": "S",
+      "sourceBytes": 2347,
+      "pageBytes": 6603,
+      "stops": 1,
+      "errors": []
+    },
+    "rayner": {
+      "label": "B",
+      "claim": "S",
+      "sourceBytes": 36150,
+      "pageBytes": 733853,
+      "stops": 6,
+      "errors": []
+    }
+  },
+  {
+    "id": "poppy",
+    "reading": "6964b81eb74ed26561ec6abcc5f71a06d9ae1140da837375cf855f9068d1ec74",
+    "pick": "rayner",
+    "votes": [
+      "rayner",
+      "method",
+      "method"
+    ],
+    "majority": "method",
+    "plain": {
+      "label": "C",
+      "claim": "U",
+      "sourceBytes": 4138,
+      "pageBytes": 4138,
+      "stops": 1,
+      "errors": []
+    },
+    "method": {
+      "label": "A",
+      "claim": "S",
+      "sourceBytes": 3414,
+      "pageBytes": 3546,
+      "stops": 1,
+      "errors": []
+    },
+    "rayner": {
+      "label": "B",
+      "claim": "S",
+      "sourceBytes": 35552,
+      "pageBytes": 686216,
+      "stops": 9,
+      "errors": []
+    }
+  },
+  {
+    "id": "poppy-browser",
+    "reading": "c92334dcb874a9a36b7f5d62bd143f085ab716015bbc4b7ba03c27f5cdb32741",
+    "pick": "method",
+    "votes": [
+      "method",
+      "method",
+      "method"
+    ],
+    "majority": "method",
+    "plain": {
+      "label": "A",
+      "claim": "U",
+      "sourceBytes": 3283,
+      "pageBytes": 3283,
+      "stops": 1,
+      "errors": []
+    },
+    "method": {
+      "label": "C",
+      "claim": "S",
+      "sourceBytes": 3607,
+      "pageBytes": 3940,
+      "stops": 1,
+      "errors": []
+    },
+    "rayner": {
+      "label": "B",
+      "claim": "S",
+      "sourceBytes": 51015,
+      "pageBytes": 697723,
+      "stops": 8,
+      "errors": []
+    }
+  },
+  {
+    "id": "poppy-conversations",
+    "reading": "93be2dd685f48d66da8d4d91c933948c2371057b67f916869517dad20dc70bbf",
+    "pick": "method",
+    "votes": [
+      "method",
+      "rayner",
+      "rayner"
+    ],
+    "majority": "rayner",
+    "plain": {
+      "label": "B",
+      "claim": "U",
+      "sourceBytes": 3535,
+      "pageBytes": 3535,
+      "stops": 1,
+      "errors": []
+    },
+    "method": {
+      "label": "C",
+      "claim": "S",
+      "sourceBytes": 2639,
+      "pageBytes": 3187,
+      "stops": 1,
+      "errors": []
+    },
+    "rayner": {
+      "label": "A",
+      "claim": "S",
+      "sourceBytes": 44600,
+      "pageBytes": 675214,
+      "stops": 8,
+      "errors": []
+    }
+  },
+  {
+    "id": "poppy-coverage",
+    "reading": "8cd7db0e585e9f90e81e3eb03b18b3389fa049626f6fba846f91ec978efa0fd9",
+    "pick": "rayner",
+    "votes": [
+      "rayner",
+      "method",
+      "method"
+    ],
+    "majority": "method",
+    "plain": {
+      "label": "B",
+      "claim": "S",
+      "sourceBytes": 3412,
+      "pageBytes": 3412,
+      "stops": 1,
+      "errors": []
+    },
+    "method": {
+      "label": "A",
+      "claim": "S",
+      "sourceBytes": 3454,
+      "pageBytes": 4492,
+      "stops": 1,
+      "errors": []
+    },
+    "rayner": {
+      "label": "C",
+      "claim": "S",
+      "sourceBytes": 42922,
+      "pageBytes": 693340,
+      "stops": 6,
+      "errors": []
+    }
+  },
+  {
+    "id": "poppy-discovery",
+    "reading": "4c2f6d513a2ae5849a03a7155f34e525e48d3289df1a52b9059ef67253bffb31",
+    "pick": "rayner",
+    "votes": [
+      "rayner",
+      "rayner",
+      "rayner"
+    ],
+    "majority": "rayner",
+    "plain": {
+      "label": "C",
+      "claim": "U",
+      "sourceBytes": 3604,
+      "pageBytes": 3604,
+      "stops": 1,
+      "errors": []
+    },
+    "method": {
+      "label": "B",
+      "claim": "S",
+      "sourceBytes": 2485,
+      "pageBytes": 3336,
+      "stops": 1,
+      "errors": []
+    },
+    "rayner": {
+      "label": "A",
+      "claim": "S",
+      "sourceBytes": 45495,
+      "pageBytes": 644637,
+      "stops": 9,
+      "errors": []
+    }
+  },
+  {
+    "id": "poppy-refusals",
+    "reading": "410402b52230a14abcac737f071119f38b9d81b4a302ae0c521858229b2057cd",
+    "pick": "rayner",
+    "votes": [
+      "rayner",
+      "rayner",
+      "rayner"
+    ],
+    "majority": "rayner",
+    "plain": {
+      "label": "C",
+      "claim": "U",
+      "sourceBytes": 3107,
+      "pageBytes": 3107,
+      "stops": 1,
+      "errors": []
+    },
+    "method": {
+      "label": "A",
+      "claim": "S",
+      "sourceBytes": 2978,
+      "pageBytes": 3893,
+      "stops": 1,
+      "errors": []
+    },
+    "rayner": {
+      "label": "B",
+      "claim": "S",
+      "sourceBytes": 46725,
+      "pageBytes": 716110,
+      "stops": 9,
+      "errors": []
+    }
+  },
+  {
+    "id": "poppy-sessions",
+    "reading": "6b3d55501feaa61d88c8378e479c727ac87fafac2c8307313089523846f0bacd",
+    "pick": "method",
+    "votes": [
+      "method",
+      "method",
+      "method"
+    ],
+    "majority": "method",
+    "plain": {
+      "label": "B",
+      "claim": "U",
+      "sourceBytes": 4325,
+      "pageBytes": 4325,
+      "stops": 1,
+      "errors": []
+    },
+    "method": {
+      "label": "C",
+      "claim": "S",
+      "sourceBytes": 3709,
+      "pageBytes": 4176,
+      "stops": 1,
+      "errors": []
+    },
+    "rayner": {
+      "label": "A",
+      "claim": "S",
+      "sourceBytes": 46570,
+      "pageBytes": 700603,
+      "stops": 10,
+      "errors": []
+    }
+  },
+  {
+    "id": "poppy-sign-in",
+    "reading": "5f112878f54e153bf6b09c2a04b71bb09552e3350fb1dc2a991318d66a346330",
+    "pick": "rayner",
+    "votes": [
+      "rayner",
+      "method",
+      "method"
+    ],
+    "majority": "method",
+    "plain": {
+      "label": "C",
+      "claim": "U",
+      "sourceBytes": 3188,
+      "pageBytes": 3188,
+      "stops": 1,
+      "errors": []
+    },
+    "method": {
+      "label": "A",
+      "claim": "S",
+      "sourceBytes": 3545,
+      "pageBytes": 3844,
+      "stops": 1,
+      "errors": []
+    },
+    "rayner": {
+      "label": "B",
+      "claim": "S",
+      "sourceBytes": 63310,
+      "pageBytes": 689427,
+      "stops": 9,
+      "errors": []
+    }
+  },
+  {
+    "id": "python-dict",
+    "reading": "c803aa497ba5d71f2b2a5b8e4717e1f0ac6fdd64871e84d2a74d47142823c4f8",
+    "pick": "method",
+    "votes": [
+      "method",
+      "rayner",
+      "method"
+    ],
+    "majority": "method",
+    "plain": {
+      "label": "A",
+      "claim": "S",
+      "sourceBytes": 3405,
+      "pageBytes": 3405,
+      "stops": 1,
+      "errors": []
+    },
+    "method": {
+      "label": "B",
+      "claim": "S",
+      "sourceBytes": 2233,
+      "pageBytes": 2913,
+      "stops": 1,
+      "errors": []
+    },
+    "rayner": {
+      "label": "C",
+      "claim": "S",
+      "sourceBytes": 20887,
+      "pageBytes": 661387,
+      "stops": 6,
+      "errors": []
+    }
+  },
+  {
+    "id": "quotient-familial",
+    "reading": "38e268ece995699db2cb3b29d712cd29aecab99d8afec6d9fe9458000a5b04b8",
+    "pick": "method",
+    "votes": [
+      "method",
+      "plain",
+      "plain"
+    ],
+    "majority": "plain",
+    "plain": {
+      "label": "C",
+      "claim": "S",
+      "sourceBytes": 3209,
+      "pageBytes": 3209,
+      "stops": 1,
+      "errors": []
+    },
+    "method": {
+      "label": "B",
+      "claim": "S",
+      "sourceBytes": 2539,
+      "pageBytes": 3224,
+      "stops": 1,
+      "errors": []
+    },
+    "rayner": {
+      "label": "A",
+      "claim": "S",
+      "sourceBytes": 36923,
+      "pageBytes": 883985,
+      "stops": 10,
+      "errors": []
+    }
+  },
+  {
+    "id": "ring-buffer",
+    "reading": "1d5a9de47a3ea482ca0312993289b36fc8090886c8fcab9ee64038c21d4d2db8",
+    "pick": "method",
+    "votes": [
+      "method",
+      "method",
+      "plain"
+    ],
+    "majority": "method",
+    "plain": {
+      "label": "B",
+      "claim": "S",
+      "sourceBytes": 4111,
+      "pageBytes": 4111,
+      "stops": 1,
+      "errors": [
+        "390px page horizontal overflow 100"
+      ]
+    },
+    "method": {
+      "label": "C",
+      "claim": "S",
+      "sourceBytes": 2242,
+      "pageBytes": 3092,
+      "stops": 1,
+      "errors": []
+    },
+    "rayner": {
+      "label": "A",
+      "claim": "S",
+      "sourceBytes": 37932,
+      "pageBytes": 655654,
+      "stops": 9,
+      "errors": []
+    }
+  },
+  {
+    "id": "seasons",
+    "reading": "daf51ccec09450ffbd14b1fcbf98c2f13ad44bf91faf6c7c8488fcfec744a9ca",
+    "pick": "rayner",
+    "votes": [
+      "rayner",
+      "rayner",
+      "rayner"
+    ],
+    "majority": "rayner",
+    "plain": {
+      "label": "C",
+      "claim": "S",
+      "sourceBytes": 4717,
+      "pageBytes": 4717,
+      "stops": 1,
+      "errors": []
+    },
+    "method": {
+      "label": "A",
+      "claim": "S",
+      "sourceBytes": 2412,
+      "pageBytes": 3809,
+      "stops": 1,
+      "errors": []
+    },
+    "rayner": {
+      "label": "B",
+      "claim": "S",
+      "sourceBytes": 69997,
+      "pageBytes": 653668,
+      "stops": 10,
+      "errors": []
+    }
+  },
+  {
+    "id": "send-sync",
+    "reading": "1ceddc5aa23c4da69e91662e87e12db3ea10f3a65398e0c1ae39e3059d102695",
+    "pick": "method",
+    "votes": [
+      "method",
+      "method",
+      "method"
+    ],
+    "majority": "method",
+    "plain": {
+      "label": "A",
+      "claim": "S",
+      "sourceBytes": 4388,
+      "pageBytes": 4388,
+      "stops": 1,
+      "errors": []
+    },
+    "method": {
+      "label": "B",
+      "claim": "S",
+      "sourceBytes": 2486,
+      "pageBytes": 3482,
+      "stops": 1,
+      "errors": []
+    },
+    "rayner": {
+      "label": "C",
+      "claim": "S",
+      "sourceBytes": 30565,
+      "pageBytes": 747546,
+      "stops": 11,
+      "errors": []
+    }
+  },
+  {
+    "id": "sort",
+    "reading": "b07ba93ed99539b07137481b43000050bd9eef04f03a41fb0b38efaae9b0c510",
+    "pick": "method",
+    "votes": [
+      "method",
+      "method",
+      "method"
+    ],
+    "majority": "method",
+    "plain": {
+      "label": "C",
+      "claim": "S",
+      "sourceBytes": 3047,
+      "pageBytes": 3047,
+      "stops": 1,
+      "errors": []
+    },
+    "method": {
+      "label": "B",
+      "claim": "S",
+      "sourceBytes": 2015,
+      "pageBytes": 2754,
+      "stops": 1,
+      "errors": []
+    },
+    "rayner": {
+      "label": "A",
+      "claim": "S",
+      "sourceBytes": 4435,
+      "pageBytes": 575242,
+      "stops": 3,
+      "errors": []
+    }
+  },
+  {
+    "id": "sort-as-text",
+    "reading": "8dce1b468676462166c0fd9acda7569766990c04811bdbefd62c7228016153d6",
+    "pick": "method",
+    "votes": [
+      "method",
+      "rayner",
+      "plain"
+    ],
+    "majority": "tie",
+    "plain": {
+      "label": "B",
+      "claim": "S",
+      "sourceBytes": 3237,
+      "pageBytes": 3237,
+      "stops": 1,
+      "errors": []
+    },
+    "method": {
+      "label": "C",
+      "claim": "S",
+      "sourceBytes": 1840,
+      "pageBytes": 2610,
+      "stops": 1,
+      "errors": []
+    },
+    "rayner": {
+      "label": "A",
+      "claim": "S",
+      "sourceBytes": 7243,
+      "pageBytes": 596522,
+      "stops": 3,
+      "errors": []
+    }
+  },
+  {
+    "id": "state-machine",
+    "reading": "a429d35a01a3e59f7daae218ea6afeef9ddc75ef765edfb28c3701d7c2cb4c80",
+    "pick": "method",
+    "votes": [
+      "method",
+      "method",
+      "method"
+    ],
+    "majority": "method",
+    "plain": {
+      "label": "C",
+      "claim": "S",
+      "sourceBytes": 2780,
+      "pageBytes": 2780,
+      "stops": 1,
+      "errors": []
+    },
+    "method": {
+      "label": "A",
+      "claim": "S",
+      "sourceBytes": 2650,
+      "pageBytes": 3245,
+      "stops": 1,
+      "errors": []
+    },
+    "rayner": {
+      "label": "B",
+      "claim": "S",
+      "sourceBytes": 21853,
+      "pageBytes": 665760,
+      "stops": 4,
+      "errors": []
+    }
+  },
+  {
+    "id": "statecharts",
+    "reading": "aedde1f580cf4784bae40015efd922792a2c50af70abe0045b3c6461cd578855",
+    "pick": "rayner",
+    "votes": [
+      "rayner",
+      "rayner",
+      "rayner"
+    ],
+    "majority": "rayner",
+    "plain": {
+      "label": "A",
+      "claim": "S",
+      "sourceBytes": 3742,
+      "pageBytes": 3742,
+      "stops": 1,
+      "errors": []
+    },
+    "method": {
+      "label": "C",
+      "claim": "S",
+      "sourceBytes": 2518,
+      "pageBytes": 3192,
+      "stops": 1,
+      "errors": []
+    },
+    "rayner": {
+      "label": "B",
+      "claim": "S",
+      "sourceBytes": 52733,
+      "pageBytes": 621366,
+      "stops": 8,
+      "errors": []
+    }
+  },
+  {
+    "id": "string-length",
+    "reading": "ec1f3e895e226e9df0260f0da42caa1ae382a253a66a28a792d8b9261f5d4b3e",
+    "pick": "method",
+    "votes": [
+      "method",
+      "method",
+      "method"
+    ],
+    "majority": "method",
+    "plain": {
+      "label": "B",
+      "claim": "S",
+      "sourceBytes": 3205,
+      "pageBytes": 3205,
+      "stops": 1,
+      "errors": []
+    },
+    "method": {
+      "label": "A",
+      "claim": "S",
+      "sourceBytes": 2749,
+      "pageBytes": 3580,
+      "stops": 1,
+      "errors": []
+    },
+    "rayner": {
+      "label": "C",
+      "claim": "S",
+      "sourceBytes": 24334,
+      "pageBytes": 769423,
+      "stops": 8,
+      "errors": []
+    }
+  },
+  {
+    "id": "tailwind-gamut",
+    "reading": "2c4a2373f994ff7c348259cb92e7c09ef7bef594b32e05b30ff865ca9dfc071a",
+    "pick": "method",
+    "votes": [
+      "method",
+      "method",
+      "method"
+    ],
+    "majority": "method",
+    "plain": {
+      "label": "A",
+      "claim": "S",
+      "sourceBytes": 4066,
+      "pageBytes": 4066,
+      "stops": 1,
+      "errors": [
+        "390px page horizontal overflow 100"
+      ]
+    },
+    "method": {
+      "label": "C",
+      "claim": "S",
+      "sourceBytes": 2842,
+      "pageBytes": 4339,
+      "stops": 1,
+      "errors": []
+    },
+    "rayner": {
+      "label": "B",
+      "claim": "S",
+      "sourceBytes": 28453,
+      "pageBytes": 838860,
+      "stops": 7,
+      "errors": []
+    }
+  },
+  {
+    "id": "token-bucket",
+    "reading": "e21f775da9ae8d169b955ce1a615a1d0c0caada18a4c7513ea7497f8f2228269",
+    "pick": "method",
+    "votes": [
+      "method",
+      "method",
+      "method"
+    ],
+    "majority": "method",
+    "plain": {
+      "label": "B",
+      "claim": "S",
+      "sourceBytes": 3841,
+      "pageBytes": 3841,
+      "stops": 1,
+      "errors": []
+    },
+    "method": {
+      "label": "C",
+      "claim": "S",
+      "sourceBytes": 2324,
+      "pageBytes": 3837,
+      "stops": 1,
+      "errors": []
+    },
+    "rayner": {
+      "label": "A",
+      "claim": "S",
+      "sourceBytes": 39196,
+      "pageBytes": 745291,
+      "stops": 5,
+      "errors": []
+    }
+  },
+  {
+    "id": "traffic-policy",
+    "reading": "7b8cae749580b1d8d40a62d7a87d9091b2168b3f9f92ecc27704fbd445704cbb",
+    "pick": "plain",
+    "votes": [
+      "plain",
+      "plain",
+      "plain"
+    ],
+    "majority": "plain",
+    "plain": {
+      "label": "A",
+      "claim": "S",
+      "sourceBytes": 4395,
+      "pageBytes": 4395,
+      "stops": 1,
+      "errors": []
+    },
+    "method": {
+      "label": "C",
+      "claim": "S",
+      "sourceBytes": 2787,
+      "pageBytes": 5257,
+      "stops": 1,
+      "errors": []
+    },
+    "rayner": {
+      "label": "B",
+      "claim": "S",
+      "sourceBytes": 37752,
+      "pageBytes": 801417,
+      "stops": 8,
+      "errors": []
+    }
+  },
+  {
+    "id": "trust-proxy",
+    "reading": "32d2926bafa0e7b3af33a473213ca012ae9cde7011538b589e8b82e2658dbd50",
+    "pick": "rayner",
+    "votes": [
+      "rayner",
+      "rayner",
+      "rayner"
+    ],
+    "majority": "rayner",
+    "plain": {
+      "label": "A",
+      "claim": "S",
+      "sourceBytes": 2722,
+      "pageBytes": 2722,
+      "stops": 1,
+      "errors": []
+    },
+    "method": {
+      "label": "C",
+      "claim": "S",
+      "sourceBytes": 2618,
+      "pageBytes": 3396,
+      "stops": 1,
+      "errors": []
+    },
+    "rayner": {
+      "label": "B",
+      "claim": "S",
+      "sourceBytes": 48547,
+      "pageBytes": 810668,
+      "stops": 10,
+      "errors": []
+    }
+  },
+  {
+    "id": "unified-diff",
+    "reading": "ef887d54453df061af6485f563d9567519f0bb835e8a9566dc1a3141dd33ce35",
+    "pick": "rayner",
+    "votes": [
+      "rayner",
+      "rayner",
+      "rayner"
+    ],
+    "majority": "rayner",
+    "plain": {
+      "label": "C",
+      "claim": "S",
+      "sourceBytes": 3466,
+      "pageBytes": 3466,
+      "stops": 1,
+      "errors": []
+    },
+    "method": {
+      "label": "B",
+      "claim": "S",
+      "sourceBytes": 2442,
+      "pageBytes": 3227,
+      "stops": 1,
+      "errors": []
+    },
+    "rayner": {
+      "label": "A",
+      "claim": "S",
+      "sourceBytes": 27435,
+      "pageBytes": 698513,
+      "stops": 8,
+      "errors": []
+    }
+  },
+  {
+    "id": "wcag-map",
+    "reading": "5880a3f64bd4198e35aa9d1b7c4113cd6b92328534ae8a88815444e24b49a629",
+    "pick": "plain",
+    "votes": [
+      "plain",
+      "plain",
+      "method"
+    ],
+    "majority": "plain",
+    "plain": {
+      "label": "C",
+      "claim": "S",
+      "sourceBytes": 3255,
+      "pageBytes": 3255,
+      "stops": 1,
+      "errors": []
+    },
+    "method": {
+      "label": "B",
+      "claim": "S",
+      "sourceBytes": 2226,
+      "pageBytes": 2857,
+      "stops": 1,
+      "errors": []
+    },
+    "rayner": {
+      "label": "A",
+      "claim": "S",
+      "sourceBytes": 28006,
+      "pageBytes": 747906,
+      "stops": 9,
+      "errors": []
+    }
+  }
+]

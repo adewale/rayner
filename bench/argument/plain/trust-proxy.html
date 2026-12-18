@@ -1,0 +1,17 @@
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Which address should Express call the client?</title><style>
+*{box-sizing:border-box}body{margin:auto;max-width:42rem;padding:6vh 5% 3em;box-sizing:content-box;color:#182e32;background:#fffcf7;font:17px/1.52 system-ui}h1{font:600 clamp(32px,6vw,46px)/1.08 Georgia;letter-spacing:-.025em;margin:.35em 0}h2{font-size:1.16em;margin:1.4em 0 -.45em}small{font:bold 12px system-ui;text-transform:uppercase;letter-spacing:.14em}small,b{color:#04665d}figure{margin:1.45em 0;padding:5%;background:#eaf3ef;border-radius:15px}figcaption{margin-top:1em;font-size:.9em}code,pre{font: .93em/1.5 monospace;white-space:pre-wrap;overflow-wrap:anywhere}strong{color:#a63717}button{font:inherit;color:#fff;border:0;border-radius:8px;background:#09635c;padding:7px 12px;cursor:pointer}button[aria-pressed=true]{background:#a63717}pre,figure div{background:white;padding:.7em;border-radius:8px}figure div{text-align:center;font-size:.9em}</style><main><small>Express  /  Request identity</small><h1>Which address should Express call the client?</h1><p><code>req.ip</code> should identify the <b>first address you cannot vouch for</b> as a forwarding proxy. Express starts with the socket peer and walks backward through <code>X-Forwarded-For</code>, from right to left, while each hop is trusted.
+<figure>
+<small>Request as received by Express</small>
+<pre>X-Forwarded-For:
+  <strong>198.51.100.9</strong>, <b>203.0.113.7</b>
+Socket peer: 10.0.0.5</pre>
+<div><strong>Forged</strong> ← <b>Client</b> ← Proxy ← App</div>
+<figcaption>The client supplied the first address. The proxy appended the address it actually saw, then connected to the app.</figcaption>
+</figure>
+<h2>Three settings, one request</h2>
+<p><code>false</code> (default) stops at <code>10.0.0.5</code>. Every visitor behind this proxy appears to share an IP.
+<p><code>true</code> trusts the entire chain. Express picks <strong>198.51.100.9</strong>, the value our visitor invented.
+<p>Trusting only <code>10.0.0.5</code> gets past the proxy and stops at <b>203.0.113.7</b>. The visitor cannot move the boundary by prepending another address.
+<pre>app.set('trust proxy', '10.0.0.5')</pre>
+<p>Use your real proxy addresses or subnets. Confirm only trusted machines can connect from those addresses and the edge overwrites incoming forwarding headers or reliably records the real peer on the right. Also check how it handles forwarded host and protocol.
+<p><b>Test every route into the app</b> with a forged leftmost value. A fixed hop count can reach user input on a shorter route. Even a correct client IP may identify a shared gateway.</main></html>

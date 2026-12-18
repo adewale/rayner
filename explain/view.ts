@@ -21,6 +21,7 @@ import { Follow, stateTarget } from './state.ts';
 import type { Match, MatchSummary, PlayOptions, ScheduledAnimation } from '../src/animation.ts';
 import { cloneJson } from '../src/json.ts';
 import { Text } from '../src/text.ts';
+import { VMobject } from '../src/vmobject.ts';
 import type { Scene, SceneInputs, SceneState, Evidence } from '../src/scene.ts';
 import type { Vec } from '../src/vec.ts';
 import { action } from './action.ts';
@@ -50,7 +51,7 @@ export interface SyncOptions extends PlayOptions {
    * How the old picture's parts pair with the new one's, as a Transform's `match` pairs them
    * (see Match): by glyph, by shape, by position in the family, by the keys the picture's parts
    * carry, or by your own key. Default 'key': parts pair by the keys the picture gives them,
-   * with changed keyed words replaced whole. A 'key' sync whose pictures carry no keys below their roots is refused; key the parts, or say
+   * with changed keyed words replaced whole. One keyed shape can move by its own key. A 'key' sync of groups needs keys below their roots. Key the parts, or say
    * 'text', 'shapes' or 'index'.
    */
   match?: Match;
@@ -136,7 +137,7 @@ export class View<M extends Mobject = Mobject, S extends object = any, Sh extend
   [viewInput](state: S): S { return this.localState ?? state; }
 
   /**
-   * An action (see Action) that rebuilds the picture when its turn comes (so after any state
+   * @internal An action (see Action) that rebuilds the picture when its turn comes (so after any state
    * change before it, or the Succession members before it) and morphs the current one into it:
    * await it, or hand it to play(), a Succession or a group. It always takes its run time; a
    * picture that comes out the same moves nothing and keeps the current child.
@@ -146,7 +147,7 @@ export class View<M extends Mobject = Mobject, S extends object = any, Sh extend
   }
 
   /**
-   * An action that sets the scene's state to `stateAt(t)` at each frame and redraws the view.
+   * @internal An action that sets the scene's state to `stateAt(t)` at each frame and redraws the view.
    * The eased progress t is clamped to [0, 1], and the play keeps its last sample
    * (`stateAt(0)` with thereAndBack). For a seek to draw the same frame as a full play,
    * `stateAt` must depend only on t, return JSON, and preserve the family shape the view draws.
@@ -164,7 +165,7 @@ export class View<M extends Mobject = Mobject, S extends object = any, Sh extend
     return this.measure(fresh(paintedFor(this.host, this.draw(state, shown)), this.current)).picture;
   }
 
-  /** Rebuild now, without animating: for a View not on screen yet (on screen it would jump). */
+  /** @internal Rebuild now, without animating: for a View not on screen yet (on screen it would jump). */
   rebuild(): this {
     const { picture, fit } = this.measure(fresh(this.build(), this.current));
     this.swap(picture);
@@ -258,7 +259,12 @@ export class ViewSync<M extends Mobject = Mobject> extends Enclosing {
     this.inner = null; this.next = next; this.beforeStill = null; this.stillAtEnd = false;
     if (samePicture(old, next)) return null;
     if (this.how === 'fade') return this.inner = new PictureFade(v, old, next);
-    const match = this.match;
+    // A lone shape has no children to pair. Its own key carries the identity
+    // that would otherwise require the author to wrap it in a one-child Group.
+    const sameMark = old instanceof VMobject && old.constructor === next.constructor &&
+      !old.children.length && !next.children.length && old.key !== undefined && old.key === next.key;
+    const match = sameMark && (this.match === 'key' || typeof this.match === 'object' && this.match.by === 'key')
+      ? 'index' : this.match;
     if (match === 'key' && !keyed(old) && !keyed(next)) throw new Error(`view.sync(): ${v.key !== undefined ? `the view ${JSON.stringify(v.key)}'s` : 'the'} pictures carry no keys below their roots, so key matching pairs nothing; give the draw's parts keys (a card's or panel's \`key\` option, or \`keyed(part, '…')\`), or pass { match: 'text' }, 'shapes' or 'index'`);
     // replace: false everywhere: the View, not the scene, takes the new picture (see finish). The
     // morph's own time is linear: this sync's rate function eases it.
@@ -336,11 +342,11 @@ class PictureFade extends BaseAnimation {
 }
 
 /**
- * A sampled model and its dependent views: one Follow draws every view over t from 0 to 1,
+ * @internal A sampled model and its dependent views: one Follow draws every view over t from 0 to 1,
  * writing the pictures on screen when it begins. A preceding sync can swap in a new picture;
  * the tween takes that one. The shared model target also reserves the nonvisual write.
  */
-class StateTween<S extends object, Sh extends object> extends Enclosing {
+export class StateTween<S extends object, Sh extends object> extends Enclosing {
   private readonly views: readonly View<Mobject, S, Sh>[];
   private readonly host: SceneInputs<S, Sh>;
   private readonly draw: (t: number) => readonly Mobject[];
@@ -384,25 +390,34 @@ class StateTween<S extends object, Sh extends object> extends Enclosing {
 }
 
 /**
- * Sample the scene's model once at each eased time, then redraw every listed view from that state.
+ * Sample the scene's model once at each eased time. Redraw its attached model pictures
+ * at playback, or just the views selected explicitly.
  * `stateAt(t)` must depend only on t, return JSON, and preserve each view's family shape. The
  * action reserves the scene's state: a simultaneous model writer is refused before it begins.
  * Like view.tween(), this is seekable and single-use; a preceding sync's new picture is used.
  */
 export function tweenState<S extends object, Sh extends object>(
-  scene: SceneInputs<S, Sh>, stateAt: (t: number) => NoInfer<S>, options: TweenStateOptions<NoInfer<S>, NoInfer<Sh>>,
+  scene: SceneInputs<S, Sh>, stateAt: (t: number) => NoInfer<S>, options: Partial<TweenStateOptions<NoInfer<S>, NoInfer<Sh>>> = {},
 ): Action {
   return sampledState(scene, stateAt, options, 'tweenState()');
 }
 
 function sampledState<S extends object, Sh extends object>(
-  scene: SceneInputs<S, Sh>, stateAt: (t: number) => S, { views, runTime = 1, rateFunc }: TweenStateOptions<S, Sh>, call: string,
+  scene: SceneInputs<S, Sh>, stateAt: (t: number) => S, { views, runTime = 1, rateFunc }: Partial<TweenStateOptions<S, Sh>>, call: string,
 ): Action {
+  const opts = rateFunc ? { runTime, rateFunc } : { runTime };
+  if (views === undefined) {
+    return turnAction(scene, call, runTime, () => {
+      const attached = modelViews(scene);
+      if (!attached.length) throw new RangeError(`${call}: enter a model picture before sampling it`);
+      return new StateTween(scene, attached, stateAt, opts, call);
+    }, [stateTarget(scene)]);
+  }
   if (!views.length) throw new RangeError(`${call}: it needs the views to redraw, views: [a, b, ...]`);
   if (new Set(views).size !== views.length) throw new Error(`${call}: a view is listed twice; list each view once`);
   for (const v of views) if (!(v instanceof View) || !v.belongsTo(scene))
     throw new Error(`${call}: every view must read this scene's model; make it with view(scene, draw)`);
-  const selected = [...views], opts = rateFunc ? { runTime, rateFunc } : { runTime };
+  const selected = [...views];
   return turnAction(scene, call, runTime, () => new StateTween(scene, selected, stateAt, opts, call), [stateTarget(scene)]);
 }
 
@@ -415,6 +430,12 @@ function paintedFor<M extends Mobject>(scene: Scene, m: M): M {
 
 /** Whether `m` is a View, for a tool that finds the views on a stage (View is exported as a type only). */
 export const isView = (m: Mobject): m is View => m instanceof View;
+
+/** @internal Attached model drawings in paint order. Don't adopt a detached picture,
+ * another scene's view, or a card drawn from a step's local example. */
+export function modelViews<S extends object, Sh extends object>(scene: SceneInputs<S, Sh>): View<Mobject, S, Sh>[] {
+  return scene.familyMembers().filter((m): m is View<Mobject, S, Sh> => isView(m) && m.belongsTo(scene));
+}
 
 /**
  * A View of the scene's model: `draw(scene.state, scene.shown)` at each sync, its arguments typed
@@ -436,30 +457,8 @@ export function view<S extends object, Sh extends object, M extends Mobject>(
   return new View(scene, (st: S, sh: Sh) => draw(st, sh, context), { ...opts, drawing: context });
 }
 
-/**
- * The members of a state type that hold every one of `K`, with those parts required: a union's
- * members without them are dropped, and optional parts become present. What `having` narrows to.
- */
-export type Having<S, K extends PropertyKey> =
-  S extends unknown ? ([K] extends [keyof S] ? S & { [P in K]-?: Exclude<S[P & keyof S], undefined> } : never) : never;
-
-/**
- * `state` narrowed to the shape that holds `keys`, or a TypeError when it lacks one: for a draw of one
- * chapter of a scene whose state changes shape by chapter (a union of shapes), or of an optional part
- * of the state or of what is shown. `rayner check` draws every view from other steps' states too,
- * and counts a draw that throws on a state of another shape as one that reads its state.
- *
- *   const sweep = view(this, (st) => year(having(st, 'longitude')));
- */
-export function having<S extends object, K extends string>(state: S, ...keys: readonly [K, ...K[]]): Having<S, K> {
-  const missing = keys.filter((k) => (state as Record<string, unknown>)[k] === undefined);
-  if (missing.length)
-    throw new TypeError(`having(): this draw reads a state with ${missing.join(', ')}; this one has ${Object.keys(state).join(', ') || 'nothing'}`);
-  return state as Having<S, K>;
-}
-
 /** The strings of every Text in a picture, in family order (a Code's lines, a readout's keys and values). */
-export function pictureText(m: Mobject): string[] {
+function pictureText(m: Mobject): string[] {
   const out: string[] = [];
   const walk = (x: Mobject): void => {
     if (x instanceof Text) { out.push(x.text); return; } // its children are glyphs

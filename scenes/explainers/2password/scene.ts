@@ -1,18 +1,18 @@
 import { frames as readerFrames } from './picture.ts';
-import { Scene, Arrow, FadeIn, Create } from '../../../src/index.ts';
-import { stage, regionBox, answerOf, view, having } from '../../../explain/index.ts';
-import { code } from '../../../explain/drawing.ts';
-import type { Side, ExplainerMeta } from '../../../explain/index.ts';
+import { Arrow, Create } from '../../../src/index.ts';
+import { explain, setting } from '../../../explain/index.ts';
+import { studio } from '../../../explain/testing.ts';
+import { regionBox, code } from '../../../explain/drawing.ts';
+import { having } from '../../../explain/model.ts';
+import type { DiagramPicture } from '../../../explain/drawing.ts';
 import {
   ITEMS,
+  ROTATED,
   SOURCE,
-  SUGGESTION_THRESHOLD,
   PROMPTS_PER_COMMAND,
   find,
   run,
-  closeness,
   distance,
-  matches,
   terms,
 } from './model.ts';
 import { counted } from '../lib/format.ts';
@@ -22,33 +22,22 @@ const QUERIES = ['cloud api', 'databse'] as const;
 const BOUNDARY = 'graph LR\nAgent[Agent] --> Find[2password find]\nFind --> Op[op CLI]\nOp --> Vault[1Password vault]';
 const pad = (v: unknown, n: number) => String(v).padEnd(n);
 
-// How the boundary diagram is shown, apart from its source: the hops walked and what stays undimmed.
-// That is `shown`, not the model; its view draws it, and each change is a sync.
-type BoundaryShown = { walked: [string, string][]; dim: string[] | null };
-// The listing is a view; which columns it shows (each item's category and vault, or what each query
-// found) and the lines in focus are how the step shows the items, in `shown`.
-type ListingShown = { columns: 'item' | 'queries'; focus: [number, number] };
-// The reply marked and the notes are how the sequence is shown, drawn by its view from `shown`.
-type SequenceShown = { marked: string[]; notes: { id: string; text: string; side: Side }[] };
 /** What each step finds out: the matches, what find printed, the values it leaked, and what op started. */
 type PasswordState = {
-  matches?: Record<string, string[]>;
   found?: ReturnType<typeof find>;
   leaked?: number;
   argv?: string[];
+  opEnv?: Record<string, string>;
   childEnv?: Record<string, string>;
 };
-/** Each picture's part of what is shown, from the step that first shows it; the command's focused line. */
-type PasswordShown = { boundary?: BoundaryShown; listing?: ListingShown; sequence?: SequenceShown; commandFocus?: number | null };
 
-export default class PasswordExplainer extends Scene {
-  override state: PasswordState = {};
-  override shown: PasswordShown = {};
-
-  static meta = {
+export default explain({
+  meta: {
     sources: [
       `${SOURCE}/src/discover.ts`,
       `${SOURCE}/src/op.ts`,
+      `${SOURCE}/src/env.ts`,
+      'https://www.1password.dev/cli/reference/commands/run',
       `${SOURCE}/README.md`,
       'https://developer.1password.com/docs/cli/secret-references/',
       'https://developer.1password.com/docs/service-accounts/use-with-1password-cli/',
@@ -57,191 +46,184 @@ export default class PasswordExplainer extends Scene {
     claims: [
       { says: 'The agent handles only an op:// reference', test: 'model.test.ts: 2password find returns references and no field value' },
       { says: 'the agent searches titles, never values', test: 'model.test.ts: compares queries with titles alone' },
+      { says: 'only the app gets a different value', test: 'model.test.ts: rotating the key changes only the value' },
       { says: 'contains every word of', shown: true as const },
       { says: 'every sample value is searched for in the output', shown: true as const },
     ],
-  } satisfies ExplainerMeta;
-  override async construct() {
-    const s = stage(this, { headingSize: 0.6, style: STYLE }),
-      hot = s.look.emphasis;
-    const found = find(QUERIES),
+  },
+  settings: [setting('credential', 'Fictional key', [['original', 'Original'], ['rotated', 'Rotated']])],
+  headingSize: 0.6, style: STYLE,
+  model: (): PasswordState => ({}),
+  shown: {} as DiagramPicture,
+  narrative(say, options) {
+    const items = options.credential === 'rotated' ? ROTATED : ITEMS;
+    const found = find(QUERIES, items),
       [hitQuery, missQuery] = QUERIES,
       match = found.matches[0]!,
-      suggestion = found.suggestions![0]!;
-
-    await readerFrames(s, answerOf(this), { kind: 'short' });
-    await this.step('boundary', {
+      suggested = (found.suggestions ?? []).filter(s => s.query === missQuery).map(s => s.title);
+    const ref = match.ref;
+    const launched = run('desktop', { API_KEY: ref }, ['app'], items);
+    const [firstPicture, secondPicture] = readerFrames(this.answer, launched);
+    const { id: firstId, ...firstDetail } = firstPicture;
+    const { id: secondId, ...secondDetail } = secondPicture;
+    say(firstId, firstDetail);
+    say(secondId, secondDetail);
+    say('boundary', {
+      render: paintBoundary,
       title: 'To pick a key, the agent searches titles, never values',
+      kind: 'detail',
       line: `Predict: it asks for “${hitQuery}” and the typo “${missQuery}”. What comes back?`,
       // What the model's find returns for the two queries.
       predict: {
         options: ['A match and a suggestion', 'A match, and nothing for the typo', 'Two matches', 'Nothing at all'],
-        answer: found.matches.length > 1 ? 'Two matches' : found.matches.length ? (found.suggestions?.length ? 'A match and a suggestion' : 'A match, and nothing for the typo') : 'Nothing at all',
+        answer: found.matches.length > 1 ? 'Two matches' : found.matches.length ? (suggested.length ? 'A match and a suggestion' : 'A match, and nothing for the typo') : 'Nothing at all',
       },
-      caption: `find chooses items by comparing the query with their titles, so it needs no field values to choose. Here “${hitQuery}” and “${missQuery}” search ${ITEMS.length} sample titles.`,
-    });
-    await s.clear();
-    const boundary = await s.show({ source: BOUNDARY }, { box: 'top' });
-    this.shown.boundary = { walked: [], dim: null } satisfies BoundaryShown;
-    const boundaryView = s.diagramView(boundary, (_st, sh) => {
-      const b = having(sh, 'boundary').boundary;
-      return { marks: boundary.trail(b.walked), dim: b.dim };
-    });
-    const showBoundary = async (change: Partial<BoundaryShown>) => {
-      this.shown.boundary = { ...having(this.shown, 'boundary').boundary, ...change };
-      await this.play(boundaryView.sync());
-    };
-    const handled: [string, string][] = [
-      ['Agent', 'Find'],
-      ['Find', 'Op'],
-    ];
-    await boundary.walk(handled);
-    await showBoundary({ walked: handled });
-    const W = 14;
-    const cell = (query: string, title: string) => {
-      if (matches(query, title)) return 'match';
-      const missing = terms(query).filter((t) => !title.toLowerCase().includes(t));
-      return `no ${missing.join(', ')}`;
-    };
-    const spelled = (title: string) =>
-      closeness(terms(missQuery), title) >= SUGGESTION_THRESHOLD ? 'close: suggested' : 'not close';
-    const listingLines = (columns: ListingShown['columns']) =>
-      columns === 'item'
-        ? [pad('title', W) + pad('category', 16) + 'vault', ...ITEMS.map((i) => pad(i.title, W) + pad(i.category, 16) + i.vault)]
-        : [
-            pad('title', W) + pad(hitQuery, 16) + missQuery,
-            ...ITEMS.map((i) => pad(i.title, W) + pad(cell(hitQuery, i.title), 16) + spelled(i.title)),
-          ];
-    this.shown.listing = { columns: 'item', focus: [1, ITEMS.length] } satisfies ListingShown;
-    const listing = view(
-      this,
-      (_st, sh, drawing) => {
-        const l = having(sh, 'listing').listing;
-        return code(drawing, listingLines(l.columns), {
-          at: [-5.5, -4.25, 5.5, -0.5],
-          size: 0.3,
-          lit: { lines: l.focus },
-          key: 'listing',
-        });
-      },
-      { drawing: s.drawing, place: false },
-    );
-    await s.enter(listing, { runTime: 0.4 });
-
-    const near = ITEMS.find((i) => i.title === suggestion.title)!;
-    const word = near.title.toLowerCase(),
-      edits = distance(missQuery, word),
-      editWords = counted(edits, 'edit');
-    await this.step('match', {
-      title: `Answer: a match for “${hitQuery}”, a suggestion for “${missQuery}”`,
-      line: `${match.title} contains every word of “${hitQuery}”; ${near.title} is ${editWords} from “${missQuery}”.`,
-      caption: `${match.title} contains every word of “${hitQuery}”, so it matches. No title contains “${missQuery}”, so find compares spellings instead: “${missQuery}” is ${editWords} from “${word}”, close enough that ${near.title} comes back as a suggestion. Both answers compare the query with titles; neither looks at a secret.`,
-    });
-    await showBoundary({ dim: ['Agent', 'Find'] });
-    this.shown.listing = {
-      columns: 'queries',
-      focus: [1 + ITEMS.indexOf(ITEMS.find((i) => i.title === match.title)!), 1 + ITEMS.indexOf(near)],
-    } satisfies ListingShown;
-    await this.play(listing.sync());
-    this.state.matches = Object.fromEntries(
-      QUERIES.map((q) => [q, ITEMS.filter((i) => matches(q, i.title)).map((i) => i.title)]),
-    );
-    this.state.found = found;
-
-    // What reached the agent: every sample value, searched for in find's printed result.
-    const values = ITEMS.flatMap((i) => i.fields.map((f) => f.value));
-    const printed = JSON.stringify(found),
-      leaked = values.filter((v) => printed.includes(v)).length;
-    const approvals = PROMPTS_PER_COMMAND.desktop;
-    await this.step('references', {
-      title: 'The item details stop at the wrapper; the agent gets references',
+      caption: `Say the agent knows it needs the cloud API key but doesn’t know the field address. It asks 2password, a wrapper around op, to find “${hitQuery}”. In the same request it misspells another item as “${missQuery}”.\n\nWith just ${items.length} item titles, the wrapper can decide which items are worth looking up.` });
+    const near = suggested[0]!, word = near.toLowerCase();
+    const editWords = counted(distance(missQuery, word), 'edit');
+    say('match', {
+      render: paintMatch,
+      kind: 'detail',
+      title: `A match for “${hitQuery}”, a suggestion for “${missQuery}”`,
+      line: `${match.title} contains every word of “${hitQuery}”; ${near} is ${editWords} from “${missQuery}”.`,
+      caption: `${match.title} contains every word of “${hitQuery}”, so it matches. Cloud Login has the first word but lacks the second. No title contains “${missQuery}”. The wrapper checks spellings and finds that “${word}” is just ${editWords} away. It offers ${near} as a suggestion.\n\nChoosing by title takes no secret values. Fetching the field addresses is a different matter.` });
+    const rotated = run('desktop', { API_KEY: ref }, ['app'], items === ITEMS ? ROTATED : ITEMS);
+    say('references', {
+      render: paintReferences,
+      title: 'The wrapper sees more than it tells the agent',
       line: `${found.opCalls.length} op calls; every sample value is searched for in the output.`,
-      caption: `find lists titles, then fetches ${found.fetched.join(' and ')} in one item get, whose reply holds the field values. The wrapper drops those values while decoding the reply and prints only op:// references. Upstream documents one desktop approval for the command.`,
-    });
-    await s.clear();
-    const sequence = await s.show(
-      {
-        source: [
-          'sequenceDiagram',
-          ' participant A as Agent',
-          ' participant T as 2password',
-          ' participant O as op CLI',
-          ' A->>T: find with two queries',
-          ` T->>O: ${found.opCalls[0]!.split(' --')[0]}`,
-          ' O-->>T: ids and titles',
-          ` T->>O: item get for ${found.fetched.length} items`,
-          ' O-->>T: item details',
-          ' T-->>A: op:// references',
-        ].join('\n'),
+      predict: {
+        prompt: 'Rotate the key and relaunch. Which API_KEY entry changes?',
+        options: ['Both', 'App only', 'Neither'],
+        answer: launched.opEnv.API_KEY !== rotated.opEnv.API_KEY ? 'Both'
+          : launched.childEnv.API_KEY !== rotated.childEnv.API_KEY ? 'App only' : 'Neither',
       },
-      { box: 'full' },
-    );
-    this.shown.sequence = { marked: [], notes: [] } satisfies SequenceShown;
-    const sequenceView = s.diagramView(sequence, (_st, sh) => {
-      const q = having(sh, 'sequence').sequence;
-      return {
-        marks: Object.fromEntries(q.marked.map((id) => [id, sequence.emphasis])),
-        notes: q.notes,
-      };
-    });
-    this.shown.sequence = {
-      marked: ['message:T->A#0'],
-      // What the two calls cost, said on op itself, and what the agent's reply holds, said on the reply.
-      notes: [
-        { id: 'O', text: `${found.opCalls.length} calls, ${counted(approvals, 'approval')}`, side: 'right' },
-        { id: 'message:T->A#0', text: `secret values: ${leaked || 'none'}`, side: 'below' },
-      ],
-    } satisfies SequenceShown;
-    await this.play(sequenceView.sync());
-    this.state.leaked = leaked;
-
-    const ref = match.ref;
-    const launched = run('desktop', { API_KEY: ref }, ['app']);
-    await this.step('run', {
+      caption: `The wrapper asks op for the details of ${found.fetched.join(' and ')}. Those details include the values. The wrapper removes them before it replies to the agent.\n\nThat distinction matters when you review the system. The agent gets references. The wrapper is trusted with secrets. Even a reference can tell someone the names of your vault and its items.` });
+    say('run', {
+      render: paintRun,
       title: 'op swaps the reference for the key as it starts the app',
-      line: 'op resolves the API_KEY reference; the app gets its value and PATH.',
-      caption: 'The agent passes the reference to run, and op resolves it as it starts the app: op’s environment holds the reference, the app’s holds the value. The agent’s request never contained the key, but the app can still print what it receives.',
-    });
-    await s.clear();
-    // The command is a view; the line in focus is in `shown`.
-    this.shown.commandFocus = null;
-    const command = view(
-      this,
-      (_st, sh, drawing) =>
-        code(drawing, [`2password run --env "API_KEY=${ref}" -- app`, `→ ${launched.argv.join(' ')}`], {
-          at: regionBox('top', { bottom: 1.2 }),
-          size: 0.3,
-          lit: sh.commandFocus == null ? null : { lines: sh.commandFocus },
-          key: 'command',
-        }),
-      { drawing: s.drawing, place: false },
-    );
-    await s.enter(command, { runTime: 0.4 });
-    const before = s.keep(code(s.drawing, Object.entries(launched.opEnv).map(([k, v]) => `${k}=${v}`), {
-      at: regionBox('full', { right: -0.75, top: 0.7 }),
-      title: "op's environment",
-      size: 0.26,
-    }));
-    const child = s.keep(code(s.drawing, Object.entries(launched.childEnv).map(([k, v]) => `${k}=${v}`), {
-      at: regionBox('full', { left: 0.75, top: 0.7 }),
-      title: "app's environment",
-      size: 0.26,
-    }));
-    const yArrow = (before.panel.box()![1] + before.panel.box()![3]) / 2;
-    const pass = new Arrow([before.panel.box()![2] + 0.1, yArrow], [child.panel.box()![0] - 0.1, yArrow], {
-      stroke: hot,
-      strokeWidth: 0.035,
-      tipLength: 0.22,
-      tipWidth: 0.18,
-    });
-    await s.enter(before);
-    await this.play(
-      new Create(s.keep(pass, { describe: 'An arrow from op’s environment to the app’s' })),
-      new FadeIn(child),
-    );
-    this.shown.commandFocus = 1;
-    await this.play(command.sync());
-    this.state.argv = launched.argv;
-    this.state.childEnv = launched.childEnv;
-  }
-}
+      line: 'The model ends at launch. Later app output is outside the model.',
+      caption: `In this example, op starts with API_KEY set to ${ref}. The app starts with API_KEY set to ${launched.childEnv.API_KEY}. Change the fictional key in the vault and the same command gives the app ${rotated.childEnv.API_KEY}.\n\nTwo identical command logs can’t tell you which value the app got. And the check ends at launch. The app can read the key and could print or send it. Choose the program you launch accordingly.` });
+
+    const { scene: canvas, stage: s } = studio(this);
+    const hot = s.look.emphasis;
+    let leaked: number;
+    let approvals: number;
+
+    async function paintBoundary() {
+      const boundary = await s.action({ draw: s.show({ source: BOUNDARY }, { box: 'top' }) });
+      const handled: [string, string][] = [
+        ['Agent', 'Find'],
+        ['Find', 'Op'],
+      ];
+      await boundary.walk(handled);
+      s.diagramView(boundary, (_state, shown) => shown);
+      await s.action({ shown: { ...canvas.shown, marks: boundary.trail(handled) } });
+      // The listing changes when find returns. Match membership and suggestion rows come from its reply.
+      await s.code(({ found }) => {
+        const W = 14;
+        const cell = (title: string) => {
+          if (found?.matches.some(m => m.title === title && 'queries' in m && m.queries.includes(hitQuery))) return 'match';
+          return 'no ' + terms(hitQuery).filter(t => !title.toLowerCase().includes(t)).join(', ');
+        };
+        const close = (title: string) => found?.suggestions?.some(s => s.query === missQuery && s.title === title);
+        // Group returned titles only after the prediction. Preserve input order within each group.
+        const returned = new Set(found?.fetched);
+        const results = items.toSorted((a, b) => Number(returned.has(b.title)) - Number(returned.has(a.title)));
+        const lines = found
+          ? [pad('title', W) + pad(hitQuery, 16) + missQuery,
+              ...results.map(i => pad(i.title, W) + pad(cell(i.title), 16) + (close(i.title) ? 'close: suggested' : 'not close'))]
+          : [pad('title', W) + pad('category', 16) + 'vault',
+              ...items.map(i => pad(i.title, W) + pad(i.category, 16) + i.vault)];
+        const count = found ? returned.size : items.length;
+        return {
+          lines,
+          at: [-5.5, -4.25, 5.5, -0.5], size: 0.3, key: 'listing',
+          lit: count ? { lines: [1, count] } : null,
+        };
+      });
+    }
+
+    async function paintMatch() {
+      await s.action({ shown: { ...canvas.shown, dim: ['Agent', 'Find'] } });
+      await s.action({ state: { ...canvas.state, found } });
+
+      // What reached the agent: every sample value, searched for in find's printed result.
+      const values = items.flatMap((i) => i.fields.map((f) => f.value));
+      const printed = JSON.stringify(found);
+      leaked = values.filter((v) => printed.includes(v)).length;
+      approvals = PROMPTS_PER_COMMAND.desktop;
+    }
+
+    async function paintReferences() {
+      canvas.shown = {};
+      const sequence = await s.action({ draw: s.show(
+        {
+          source: [
+            'sequenceDiagram',
+            ' participant A as Agent',
+            ' participant T as 2password',
+            ' participant O as op CLI',
+            ' A->>T: find with two queries',
+            ` T->>O: ${found.opCalls[0]!.split(' --')[0]}`,
+            ' O-->>T: ids and titles',
+            ` T->>O: item get for ${found.fetched.length} items`,
+            ' O-->>T: item details',
+            ' T-->>A: op:// references',
+          ].join('\n'),
+        },
+        { box: 'full' },
+      ) });
+      const reply = 'message:T->A#0';
+      s.diagramView(sequence, state => state.leaked === undefined ? {} : {
+        marks: { [reply]: sequence.emphasis },
+        notes: [
+          { id: 'O', text: `${having(state, 'found').found.opCalls.length} calls, ${counted(approvals, 'approval')}`, side: 'right' },
+          { id: reply, text: `values in reply: ${state.leaked || 'none'}`, side: 'below' },
+        ],
+      });
+      await s.action({ state: { ...canvas.state, leaked } });
+    }
+
+    async function paintRun() {
+      canvas.state = { ...canvas.state, argv: launched.argv, opEnv: launched.opEnv };
+      const invocation = ['2password run --env API_KEY=\\', `"${ref}" \\`, '  -- app'];
+      await s.action({ draw: s.code(state => ({
+        lines: [...invocation, `→ ${having(state, 'argv').argv.join(' ')}`],
+        title: 'Launch only · later app output unmodeled',
+        at: 'top',
+        size: 0.3,
+        lit: state.childEnv ? { lines: invocation.length } : null,
+        key: 'command',
+      })) });
+      // A complete reference fits a phone line when it follows its name.
+      const entries = (env: Record<string, string>) => Object.entries(env).flatMap(([name, value]) => [`${name}:`, `  ${value}`]);
+      const before = code(s.drawing, entries(having(canvas.state, 'opEnv').opEnv), {
+        at: regionBox('full', { right: -0.75, top: 0.7 }),
+        title: "op's environment", key: 'op-env',
+        lit: { lines: [2, 3], as: 'reference' },
+        size: 0.26,
+      });
+      await s.action({ add: before });
+      const resolved = { ...canvas.state, childEnv: launched.childEnv };
+      const child = code(s.drawing, entries(resolved.childEnv), {
+        at: regionBox('full', { left: 0.75, top: 0.7 }),
+        title: "app's environment", key: 'app-env',
+        lit: { lines: [2, 3], as: 'resolved value' },
+        size: 0.26,
+      });
+      const yArrow = (before.panel.box()![1] + before.panel.box()![3]) / 2;
+      const pass = new Arrow([before.panel.box()![2] + 0.1, yArrow], [child.panel.box()![0] - 0.1, yArrow], {
+        stroke: hot,
+        strokeWidth: 0.035,
+        tipLength: 0.22,
+        tipWidth: 0.18,
+      });
+      await canvas.play(
+        new Create(s.keep(pass, { describe: 'An arrow from op’s environment to the app’s' })),
+        s.action({ add: child }),
+        s.action({ state: resolved }),
+      );
+    }
+  },
+});

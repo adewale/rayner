@@ -20,7 +20,7 @@ const rayner = (args: string[], env: Record<string, string>, cwd = ROOT) =>
 /** The CLI's own error line, whatever else (Node's warnings) stderr holds. */
 const errorLine = (stderr: string) => stderr.split('\n').find((line) => line.startsWith('rayner: ')) ?? stderr;
 const DIAGRAM_SCENE = `import { Scene } from 'rayner';
-import { stage } from 'rayner/explain';
+import { stage } from 'rayner/testing';
 export default class Drawn extends Scene {
   static meta = { id: 'diagram-addon', title: 'One diagram' };
   async construct() {

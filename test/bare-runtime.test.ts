@@ -28,10 +28,10 @@ test('one bundle runs every scenario, each in a context of its own, and reproduc
   const dir = join(folder, 'counter');
   await mkdir(dir);
   // A module-level counter: a scenario run in the context another ran in would count on from it.
-  await writeFile(join(dir, 'scene.ts'), `import{Scene,Text}from'rayner';import{stage,settingsOf}from'rayner/explain';let runs=0;
+  await writeFile(join(dir, 'scene.ts'), `import{Scene,Text}from'rayner';import { stage, settingsOf } from 'rayner/testing';let runs=0;
 export default class Counter extends Scene{static settings=[{id:'size',label:'Size',default:'small',options:[{value:'small',label:'Small'},{value:'large',label:'Large'}]}];
 async construct(){const s=stage(this);const size=settingsOf(this).size;await this.step('one',{caption:'A label.'});this.state.runs=++runs;this.state.size=size;
-await s.enter(new Text(size,{fontSize:.4}),{describe:'the size'});await this.wait(size==='large'?2:1);}}`);
+await s.present({ add: new Text(size,{fontSize:.4}), describe:'the size' });await this.wait(size==='large'?2:1);}}`);
   const project = await collectProject(dir, { write: false });
   assert.equal(project.scenarios.length, 2);
   const builds: string[] = [];

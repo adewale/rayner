@@ -1,8 +1,7 @@
 import { Axes, Circle, Cross, Group, Rectangle, Text, keyed } from '../../../src/index.ts';
 import type { Mobject, Vec } from '../../../src/index.ts';
-import type { DrawContext, Look } from '../../../explain/index.ts';
+import type { DrawContext, Look, CodeBlock } from '../../../explain/drawing.ts';
 import { keyedParts, card } from '../../../explain/drawing.ts';
-import type { CodeBlock } from '../../../explain/drawing.ts';
 import type { BucketCall as Call, BucketState } from './model.ts';
 
 /** The stage's colours the pictures are drawn in. */
@@ -21,8 +20,8 @@ export const startOf = (capacity: number) => ({ at: 0, after: capacity });
  */
 export function climb(prev: { at: number; after: number }, call: Call, rate: number, capacity: number): [number, number][] {
   const points: [number, number][] = [[prev.at, prev.after]];
-  if (prev.after + (call.at - prev.at) * rate > capacity + 1e-9)
-    points.push([prev.at + (capacity - prev.after) / rate, capacity]);
+  const full = cappedAt(prev, call, rate, capacity);
+  if (full !== null) points.push([full, capacity]);
   points.push([call.at, call.found]);
   return points;
 }
@@ -80,7 +79,8 @@ export function drawArrivals(times: readonly number[], { soft }: Pick<Ink, 'soft
  * Each call's climb, its drop when it spent a token, its dot, and the tags on the calls the captions name,
  * on the chart's axes; `last` is the index of the schedule's last request, whose cap note the captions name.
  */
-export function drawChart(st: BucketState, axes: Axes, { rate, capacity, last }: { rate: number; capacity: number; last: number }, { emphasis, good, bad }: Ink): Group {
+export function drawChart(st: BucketState, axes: Axes, last: number, { emphasis, good, bad }: Ink): Group {
+  const { rate, capacity } = st;
   const pic = keyedParts(), add = (m: Mobject | null, key: string) => { if (m) pic.add(m, key); };
   const notes: Mobject[] = [];
   st.calls.forEach((call, i) => {
@@ -90,10 +90,15 @@ export function drawChart(st: BucketState, axes: Axes, { rate, capacity, last }:
     const dot = axes.dot(call.at, call.found, { radius: 0.085, color: call.ok ? good : bad });
     add(dot, `balance:found:${name(i)}`);
     // Refused calls are named by their dot; R7, the predicted call, also shows what it found.
-    if (i === 6)
-      // R7: centred above its dot, between the climb into it and the climb out.
-      add(new Text(`${name(i)}: ${fmt(call.found)}`, { fontSize: 0.22, color: call.ok ? good : bad }).moveTo([dot.center()[0], dot.center()[1] + 0.32], [0, 0]), 'balance:found:R7:value');
-    else if (!call.ok)
+    if (i === 6) {
+      const label = new Text(`${name(i)}: ${fmt(call.found)}`, { fontSize: 0.22, color: call.ok ? good : bad });
+      const [x, y] = dot.center(), left = axes.c2p(prev.at, 0)[0];
+      // A refusal leaves the rising line unbroken. When the axis compresses,
+      // tuck the value by the left axis so the line clears the last digit.
+      if (!call.ok && label.width() > x - left) label.moveTo([left + 0.1, y + 0.32], [-1, 0]);
+      else label.moveTo([x, y + 0.32], [0, 0]);
+      add(label, 'balance:found:R7:value');
+    } else if (!call.ok)
       // Refused: above and to the left, since the line climbs away to the right.
       add(new Text(name(i), { fontSize: 0.2, color: bad }).moveTo([dot.center()[0] - 0.12, dot.center()[1] + 0.28], [1, 0]), `balance:tag:${name(i)}`);
     // The flat run along five is the refill min(5, …) threw away; say so where it is.
@@ -112,16 +117,17 @@ export function drawChart(st: BucketState, axes: Axes, { rate, capacity, last }:
  * The closing comparison: a row per refill rate, a circle for each 200 and a cross for each 429, request
  * numbers along the top, and this scenario's row outlined. Large, so a phone reader sees all three rates together.
  */
-export function drawComparison(rows: readonly (readonly [number, readonly number[]])[], chosen: number, count: number, { ink, emphasis, good, bad }: Ink): Group {
+export function drawComparison(rows: readonly BucketState[], chosen: BucketState, { ink, emphasis, good, bad }: Ink): Group {
   const picture = new Group();
   const first = -3.7,
     pitch = 1.12;
-  for (let i = 0; i < count; i++)
+  for (let i = 0; i < chosen.calls.length; i++)
     picture.add(new Text(String(i + 1), { fontSize: 0.7, color: ink }).moveTo([first + i * pitch, 2.5]));
-  for (const [row, [r, responses]] of rows.entries()) {
+  for (const [row, run] of rows.entries()) {
+    const { rate: r, responses } = run.rate === chosen.rate ? chosen : run;
     const y = 1.05 - row * 1.65;
     picture.add(new Text(`${r} / s`, { fontSize: 0.7, color: ink }).moveTo([-6.25, y]));
-    if (r === chosen)
+    if (r === chosen.rate)
       picture.add(
         new Rectangle({
           width: 14.4,
@@ -207,7 +213,7 @@ export function drawLevel(n: number, capacity: number, { emphasis }: Pick<Ink, '
   return level;
 }
 /** The balance in the bucket. */
-export const drawGauge = (st: BucketState, capacity: number, colours: Pick<Ink, 'emphasis'>) => new Group(drawLevel(st.tokens, capacity, colours));
+export const drawGauge = (st: BucketState, colours: Pick<Ink, 'emphasis'>) => new Group(drawLevel(st.tokens, st.capacity, colours));
 /** The height of `n` tokens in the bucket. */
 export const levelY = (n: number, capacity: number) => Y0 + ((Y5 - Y0) * n) / capacity;
 /** The word under the bucket. */
@@ -237,24 +243,34 @@ export const drawChips = (st: BucketState, count: number, colours: Ink) =>
   new Group(...Array.from({ length: count }, (_, i) => drawRequest(i, st.calls[i]?.ok ?? null, colours)));
 
 /**
- * The bucket's balance, each value written by `format`: a card without a panel under the code,
+ * The bucket's balance on a card without a panel under the code,
  * its balance row keyed so a phone can find it.
  */
-export function drawReadout(s: DrawContext, state: BucketState, format: (v: unknown) => string) {
+export function drawReadout(s: DrawContext, state: BucketState) {
   const balance = card(
     s,
     [
-      ['Tokens left', format(state.tokens)],
-      ['Last refill (s)', format(state.lastRefill)],
-      ['Accepted', format(state.allowed)],
-      ['Rejected', format(state.rejected)],
+      ['Tokens left', String(state.tokens)],
+      ['Last refill (s)', String(state.lastRefill)],
+      ['Accepted', String(state.allowed)],
+      ['Rejected', state.rejected.join(', ') || 'none'],
     ],
-    { title: 'Bucket balance', size: 0.22, at: [3.3, -4.45, 6.6, -2.3], align: 'top', panel: false },
+    { title: 'Bucket balance', size: 0.22, at: [4.98, -4.45, 7.78, -2.3], align: 'top', panel: false },
   );
   // scene.review.json and the embed tests target the balance row by these keys.
   keyed(balance.labels.get('Tokens left')!, 'balance:label');
   keyed(balance.values.get('Tokens left')!, 'balance:value');
-  return balance;
+  const ledger = new Group();
+  if (state.calls.length >= 7) {
+    const rows = [['', 'Found', 'Spent', 'Left'], ...state.calls.slice(6, 9).map((call, i) =>
+      [name(i + 6), String(call.found), String(Number(call.ok)), String(call.after)])];
+    rows.forEach((row, i) => row.forEach((word, j) => {
+      if (!word) return;
+      const text = new Text(word, { fontSize: 0.23, color: i ? s.look.ink : s.look.soft });
+      ledger.add(keyed(text.moveTo([[2.25, 2.95, 3.74, 4.47][j]!, -2.68 - i * 0.43]), `ledger:${i}:${j}`));
+    }));
+  }
+  return new Group(balance, ledger);
 }
 
 /** The lit bar's place on lines a..b, as a code panel's `lit` draws it, for use inside a Succession. */

@@ -1,6 +1,7 @@
+import { exploreModel } from '../../../explain/testing.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { isRefusal } from '../../../explain/index.ts';
+import { isRefusal } from '../../../explain/model.ts';
 import {
   AGENT, COMPANY, ISSUER_METADATA, OPERATIONS, POPPY_EVENTS, POPPY_JSON, SCOPES, SID, STORY, THIEF, USER_IDS,
   agentRequest, answer, discover, hashOf, next, ruleOf, sign, signsIn, start, thiefRequest, tokenOf,
@@ -121,13 +122,26 @@ test('5.4: sign-in changes what the agent holds and nothing about the Session; t
 
 test('4.7: the token carries exactly the scopes approved, so read-only approval reads the order and cannot exchange it', () => {
   assert.deepEqual(tokenOf(start(RO)).scopes, RO);
-  assert.deepEqual(answer(agentRequest(play(RO, ['sign-in']), 'order')), { status: 200 });
+  const signedIn = play(RO, ['sign-in']);
+  const read = agentRequest(signedIn, 'order'), write = agentRequest(signedIn, 'exchange');
+  assert.deepEqual(read.token, write.token);
+  assert.notEqual(read.session!.htm, write.session!.htm);
+  assert.notEqual(read.session!.htu, write.session!.htu);
+  assert.deepEqual(answer(read), { status: 200 });
   assert.deepEqual(lastAnswer(play(RO, ['sign-in', 'exchange'])), { status: 403, error: 'insufficient_scope', needs: 'orders:write' });
   assert.deepEqual(lastAnswer(play(RW, ['sign-in', 'exchange'])), { status: 200 });
 });
 
 test('5.5: sign-out ends account access and leaves the Session, its cart and the User ID as they were', () => {
   const w = play(RW, [...STORY]);
+  for (const approval of [RO, RW]) {
+    const final = play(approval, [...STORY]);
+    const challenge = { status: 401, needs: 'orders:write' };
+    assert.deepEqual(answer(agentRequest(final, 'exchange')), challenge);
+    assert.deepEqual(next(final, 'exchange'), {
+      ...final, last: { kind: 'request', by: 'agent', op: 'exchange', token: false, answer: challenge },
+    });
+  }
   assert.deepEqual(w, { approves: RW, found: true, started: true, cart: true, grant: false, linked: 'signed out', last: { kind: 'revoke' } });
   assert.deepEqual(answer(agentRequest(w, 'order')), { status: 401, needs: 'orders:read' });
   assert.equal(agentRequest(w, 'order').session!.sub, 'usr_Q7c1vK');
@@ -187,16 +201,11 @@ test('sections 6 and 8: the website and the chat join the Session without an acc
 
 test('from the start, every state the events reach leaves an event to press, for both approvals', () => {
   for (const approves of [RW, RO]) {
-    const seen = new Map<string, World>([[JSON.stringify(start(approves)), start(approves)]]);
-    for (const queue = [start(approves)]; queue.length; ) {
-      const w = queue.shift()!;
-      const taken = POPPY_EVENTS.map((e) => next(w, e)).filter((n): n is World => !isRefusal(n));
-      assert.ok(taken.length > 0);
-      for (const n of taken) if (!seen.has(JSON.stringify(n))) { seen.set(JSON.stringify(n), n); queue.push(n); }
-    }
-    assert.ok(seen.size < 200, `${seen.size} states`);
+    const seen = exploreModel({ start: start(approves), events: POPPY_EVENTS, next });
+    for (const { state: w } of seen) assert.ok(POPPY_EVENTS.some(e => !isRefusal(next(w, e))));
+    assert.ok(seen.length < 200, `${seen.length} states`);
     // No reachable state links the Session to the account without the Company having seen a token.
-    for (const w of seen.values()) assert.ok(w.linked !== 'yes' || w.grant, JSON.stringify(w));
+    for (const { state: w } of seen) assert.ok(w.linked !== 'yes' || w.grant, JSON.stringify(w));
   }
   assert.deepEqual([...SCOPES], RW);
 });

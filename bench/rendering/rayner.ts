@@ -1,6 +1,6 @@
 // The Rayner arm: only rendering and stepping live here; subjects and words are shared.
 import { Scene, Group, Rectangle, Text, keyed } from '../../src/index.ts';
-import { stage, settingsOf } from '../../explain/index.ts';
+import { stage, settingsOf } from '../../explain/testing.ts';
 import { PACKETS, cells, summary } from './shared.ts';
 import type { Model } from './shared.ts';
 const copy = (state: Model): Model => JSON.parse(JSON.stringify(state)) as Model;
@@ -13,7 +13,7 @@ export function sceneFor(topic: number) {
     override async construct() {
       const selected = packet.cases.find((c) => c.id === settingsOf(this).case)!;
       const s = stage(this, { heading: false, palette: { paper: '#ffffff', ink: '#172033', accent: '#2563eb', muted: '#64748b' } });
-      await s.steps(selected.steps.map((step) => ({ ...step, state: { model: step.state }, draw: ({ model: state }: { model: Model }) => {
+      await s.present(selected.steps.map(({ state, ...step }) => ({ ...step, example: { model: state }, draw: ({ model: state }: { model: Model }) => {
         const tiles = cells(state), start = -(tiles.length - 1) * 1.1;
         return new Group(
           keyed(new Text(step.title, { fontSize: 0.65, color: s.look.ink }).shift([0, 3.4]), 'title'),

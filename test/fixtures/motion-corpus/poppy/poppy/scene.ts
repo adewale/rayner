@@ -1,5 +1,7 @@
 import { AnimationGroup, Scene } from '../../../src/index.ts';
-import { answerOf, isRefusal, settingsOf, stage, Machine, view } from '../../../explain/index.ts';
+import { isRefusal, stage, Machine } from '../../../explain/index.ts';
+import { view } from '../../../explain/view.ts';
+import { settingsOf } from '../../../explain/testing.ts';
 import type { ExplainerMeta, Setting, Transition } from '../../../explain/index.ts';
 import { beats, carry, flight, pass } from '../lib/poppy-kit.ts';
 import { POPPY_EVENTS, STORY, next, start } from './model.ts';
@@ -148,7 +150,7 @@ export default class Poppy extends Scene {
       caption:
         'You ask your personal AI agent to exchange a jacket at example.com. The shop has never met this agent, and the agent has no way in yet. It could borrow your password and pass as you, or arrive as an anonymous bot and be turned away. Poppy, the Personal Agent Protocol, is a third way. What would you want the shop to ask first?',
     });
-    await s.enter(world, { describe: () => sayWorld(this.state) });
+    await s.present({ add: world, describe: () => sayWorld(this.state) });
 
     await this.step('discover', {
       title: 'First, the shop says how to reach it',
@@ -161,7 +163,7 @@ export default class Poppy extends Scene {
     await this.step('seal', {
       title: 'The agent seals what it sends',
       line: 'The seal says which agent is asking, and for which User.',
-      caption: `The agent adds a medium to the cart. The request carries a Session header, drawn as the wax seal, signed with the agent’s published keys. The Company now knows the agent, a User ID and a Session for the cart. The User ID is a pseudonym made for this Company, so the shop still does not know you. ${answerOf(this)}.`,
+      caption: `The agent adds a medium to the cart. The request carries a Session header, drawn as the wax seal, signed with the agent’s published keys. The Company now knows the agent, a User ID and a Session for the cart. The User ID is a pseudonym made for this Company, so the shop still does not know you. ${s.answer}.`,
     });
     await this.play(machine.sendSequence(STORY.slice(1, 2)));
 

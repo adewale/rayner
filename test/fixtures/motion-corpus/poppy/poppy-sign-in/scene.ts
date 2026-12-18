@@ -1,6 +1,8 @@
 import { AnimationGroup, Scene, Succession, Text, linear } from '../../../src/index.ts';
 import type { Animation, Mobject } from '../../../src/index.ts';
-import { answerOf, isRefusal, settingsOf, stage, Machine, view } from '../../../explain/index.ts';
+import { isRefusal, stage, Machine } from '../../../explain/index.ts';
+import { view } from '../../../explain/view.ts';
+import { settingsOf } from '../../../explain/testing.ts';
 import type { Choreography, ExplainerMeta, Setting, Transition } from '../../../explain/index.ts';
 import { MARGIN, beats, flight, pass, route } from '../lib/poppy-kit.ts';
 import type { Beat } from '../lib/poppy-kit.ts';
@@ -311,7 +313,7 @@ export default class SignIn extends Scene {
       caption:
         'You want your agent to exchange a jacket at example.com, and that needs your account. The quick way is to give the agent your password and let it sign in on the website as you. Then the Company sees you, not an agent. It cannot limit what the agent does, and if the agent misbehaves, it can only block it entirely. Poppy’s sign-in is there so the agent does not need your password.',
     });
-    await s.enter(world, { describe: () => sayWorld(this.state, this.shown) });
+    await s.present({ add: world, describe: () => sayWorld(this.state, this.shown) });
 
     const asked = device ? idx('approve-read') : 1;
     await this.step('ask', device
@@ -333,7 +335,7 @@ export default class SignIn extends Scene {
     await this.step('approve', {
       title: 'You sign in there, and approve less',
       line: 'Your password goes to the Company, and no further.',
-      caption: `You sign in on the Company’s page, with your password or however example.com allows${device ? ', on your phone; opening the link approves nothing by itself' : ''}. You tick orders:read, to look first, and leave orders:write. You may approve fewer scopes than the agent asked for. That is the whole idea: ${answerOf(this)}.`,
+      caption: `You sign in on the Company’s page, with your password or however example.com allows${device ? ', on your phone; opening the link approves nothing by itself' : ''}. You tick orders:read, to look first, and leave orders:write. You may approve fewer scopes than the agent asked for. That is the whole idea: ${s.answer}.`,
     });
     await this.play(replay(asked, asked + 1));
 

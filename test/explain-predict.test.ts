@@ -1,5 +1,5 @@
 // A step's prediction (meta.predict, explain/script.ts): the answer is one of its options, a later
-// step on the reading path reveals it, and the transcript asks before it answers.
+// step on the reading path reveals it.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { predictionsOf, PREDICTION_OPTIONS_MAX } from '../explain/script.ts';
@@ -64,28 +64,19 @@ test('every prediction of a scenario is checked, and the ones that work are stil
   assert.match(problems[0]!, /^step "two"/);
 });
 
-test('the transcript, which a reader without JavaScript reads, asks with the options on the asking step and answers only on the revealing one', async () => {
+test('the player resolves each scenario’s predictions at the right stops', async () => {
   const { collectProject } = await import('../tools/lib/explain-project.ts');
-  const { buildExplainer } = await import('../tools/lib/explain-build.ts');
-  const { mkdtemp, rm } = await import('node:fs/promises');
-  const { tmpdir } = await import('node:os');
-  const { join } = await import('node:path');
-  const folder = await mkdtemp(join(tmpdir(), 'rayner-predict-'));
-  try {
-    const { html } = await buildExplainer(await collectProject('test/fixtures/prediction', { write: false }), join(folder, 'prediction.html'));
-    // Each scenario's section, each step's item, in order.
-    const section = (n: string) => html.match(new RegExp(`<section data-scenario="n=${n}">(.*?)</section>`))![1]!;
-    for (const [n, parity, halvings] of [['12', 'Even', '2'], ['7', 'Odd', '0']] as const) {
-      const items = [...section(n).matchAll(/<li><(?:a|span)[^>]*>(.*?)<\/(?:a|span)>(.*?)(?=<li><(?:a|span)|<\/ol>)/g)].map((m) => ({ title: m[1], body: m[2]! }));
-      assert.deepEqual(items.map((i) => i.title), ['Even or odd?', 'The answer', 'Halving', 'A pause', 'The count']);
-      assert.match(items[0]!.body, /<div class="predict-question"><p><strong>Your prediction<\/strong><\/p><ul><li>Even<\/li><li>Odd<\/li><\/ul><\/div>/);
-      assert.doesNotMatch(items[0]!.body, /The answer is/);
-      assert.match(items[1]!.body, new RegExp(`<p class="predict-answer">The answer is “${parity}”\\.</p>`));
-      assert.match(items[2]!.body, new RegExp(`<strong>How many times does ${n} halve before it is odd\\?</strong></p><ul><li>0</li><li>1</li><li>2</li><li>3</li></ul>`));
-      assert.doesNotMatch(items[2]!.body + items[3]!.body, /predict-answer/);
-      assert.match(items[4]!.body, new RegExp(`<p class="predict-answer"><strong>How many times does ${n} halve before it is odd\\?</strong> The answer is “${halvings}”\\.</p>`));
-    }
-  } finally {
-    await rm(folder, { recursive: true, force: true });
+  const { playerTrace } = await import('../app/embed-trace.ts');
+  const project = await collectProject('test/fixtures/prediction', { write: false });
+  for (const {trace,values: {n}} of project.scenarios) {
+    const { steps } = playerTrace(trace, undefined);
+    assert.deepEqual(steps.map(s => s.meta.title), ['Even or odd?', 'The answer', 'Halving', 'A pause', 'The count']);
+    const { predictions, problems } = predictionsOf(steps);
+    assert.deepEqual(problems, []);
+    assert.deepEqual(predictions.map(p => [p.at, p.revealAt, p.options, p.options[p.answer]]), [
+      [0, 1, ['Even','Odd'], n === '12' ? 'Even' : 'Odd'],
+      [2, 4, ['0','1','2','3'], n === '12' ? '2' : '0'],
+    ]);
+    assert.equal(predictions[1]!.prompt, `How many times does ${n} halve before it is odd?`);
   }
 });

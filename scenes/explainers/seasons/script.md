@@ -1,12 +1,12 @@
 # Why does the north have summer when Earth is farthest from the Sun?
 
 - **Reader:** knows Earth orbits the Sun and spins once a day, and half-believes that summer comes when Earth is nearest the Sun.
-- **Answer:** The tilt of Earth’s axis, not its distance from the Sun, makes the seasons
+- **Answer:** Earth’s tilt changes both the hours of daylight and the angle of the noon Sun
 - **Changed condition:** the place observed from (Tromsø, London, Quito or Sydney). The swing between June and December grows with latitude: Tromsø goes from all-day to all-night, Quito stays at 12 hours, and Sydney swaps the other way from London, while the distance effect is the same for all of them.
-- **Reader's own work:** predict the month Earth is nearest the Sun, whether the chosen place gets more or less than 12 hours of daylight in June, and whose daylight changes most; choose the place to observe from; then the two check questions.
+- **Reader's own work:** Compare daylight at opposite latitudes on the same day. Predict June daylight, compare two noon beams and find the opening day lengths again on the annual chart.
 - **Checked against:** Nothing external: the model computes the cited formulas (the sunrise equation, a cosine approximation of the declination, and Wikipedia's Position of the Sun distance formula), and its own tests in `model.test.ts` check them by property (hemisphere symmetry, opposite seasons summing to 24 h, polar day and night, the equator at 12 h) and by hand-worked values (London 16.4 h and 7.6 h, perihelion 0.98329 AU); `fidelity.ts` holds each step's state and printed arithmetic to the model.
 - **Grounding:** none
-- **Leaves out:** refraction, the Sun's disc, hills and buildings (so almanac days are longer and polar nights shorter); absorption by the atmosphere; weather and temperature; any tilt but 23.44°; places beyond the four cities and their mirrored latitudes; and an almanac check of every date on the yearly curve, which comes from the approximation.
+- **Leaves out:** refraction, the Sun's disc, hills and buildings (so almanac days are longer and polar nights shorter); absorption by the atmosphere; weather and temperature; variable tilt on the yearly chart (the question about zero tilt uses the daylight formula alone); places beyond the four cities and their mirrored latitudes; and an almanac check of every date on the yearly curve, which comes from the approximation.
 
 ## Check yourself
 
@@ -17,10 +17,4 @@
 
 ## Why this explainer
 
-The distance theory is the misconception most readers carry, and it is refuted by one fact they can check: Earth is nearest the Sun in early January, in the northern winter. So the explainer opens on the oval orbit and asks for the month before giving it, and only then shows the tilted axis keeping one direction.
-
-The tilt works in two ways at once, and the explainer shows both on the same place: the lit share of its latitude circle (day length) and the height of its noon Sun (how thinly a beam spreads). The spread step sets both solstices' 1 m noon beams on one stretch of level ground, to one scale, so the factor of about 3.4 between them is seen rather than stated.
-
-The place setting is the reader's lever because latitude changes the conclusion, not just the numbers: Tromsø shows polar day and night, Quito shows a circle the terminator always halves, and Sydney shows the opposite season on the same date. The ending puts distance back in its place: it does change sunlight, by about 7% between January and July, but equally in both hemispheres, which is small beside London's swing from about a quarter to nearly nine tenths of overhead sunlight.
-
-The explainer is about daylight and incoming sunlight. Temperature also depends on the air, land and oceans, and the pictures do not calculate it.
+Opposite seasons on the same date challenge the distance theory. Track day length and the concentration of one beam separately. Tromsø exposes the polar limit, Quito the equator, and London and Sydney opposite seasonal changes. Zero tilt sets declination to zero all year. Distance still changes incoming light. The model does not forecast temperature.

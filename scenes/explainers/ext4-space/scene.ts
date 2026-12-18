@@ -1,9 +1,10 @@
-import { Scene, FadeOut } from '../../../src/index.ts';
+import type { Diagram, Card, DiagramPicture, DrawContext } from '../../../explain/drawing.ts';
+import { FadeOut, Group, Line, Polygon, Rectangle, keyed } from '../../../src/index.ts';
 import type { Box } from '../../../src/index.ts';
-import { stage, settingsOf, regionBox, mermaid, answerOf, view, having } from '../../../explain/index.ts';
-import { card } from '../../../explain/drawing.ts';
-import type { CardRow, CardOptions, Card } from '../../../explain/drawing.ts';
-import type { Diagram, View, Having, ExplainerMeta } from '../../../explain/index.ts';
+import { explain } from '../../../explain/index.ts';
+import { studio, type View } from '../../../explain/testing.ts';
+import { emphasised, label, regionBox, mermaid } from '../../../explain/drawing.ts';
+import { having } from '../../../explain/model.ts';
 import {
   BLOCK,
   DEFAULT_RESERVE,
@@ -20,7 +21,9 @@ import {
   wholePie,
 } from './model.ts';
 import { grouped } from '../lib/format.ts';
-import type { Size, Slice, Space, WholeStage } from './model.ts';
+import type { Size, Slice, Space } from './model.ts';
+import { checkedBy } from '../lib/claims.ts';
+import { field } from '../lib/field.ts';
 
 // Sources: e2fsprogs at tag v1.47.3 and Linux at tag v6.8; lines are quoted in model.ts and
 // model.test.ts, which also freezes mkfs.ext4 1.47.3 runs and a mounted kernel's statfs.
@@ -31,13 +34,12 @@ const STYLE = 'github-light';
 // Slice colours by name. A pie's colours go by slice position and a morph keeps its config, so each
 // pie's config lists the colours of the slices it will ever have, in order. The whole-disk pies keep the
 // root reserve, the kernel's reserve and the metadata in their own colours, so free-but-reserved blocks
-// never read as occupied ones; the metadata-only pie has a different whole and its own component colours.
+// never read as occupied ones. The magnified strip gives the parts of metadata their own colours.
 const COLORS: Record<string, string> = {
   'Inode tables': '#8250df',
   Journal: '#bf8700',
   'Other metadata': '#1b7c83',
   Metadata: '#6e7781',
-  Free: '#4ac26b',
   'Users can write': '#4ac26b',
   'Kernel reserve': '#fb8f44',
   'Root reserve': '#cf222e',
@@ -71,22 +73,65 @@ interface Ext4State {
   descBlocks?: number;
   chosen?: { percent: number; root: number; users: number; gained: number; pie: Slice[] };
   chosenKernel?: number;
-  sizes?: Record<string, { metadata: number; root: number; users: number }>;
+  sizes?: Record<string, { metadata: number; root: number; kernel: number; users: number }>;
   sizeBlocks?: Record<string, number>;
 }
 const CARD: Box = [1.35, -4.25, 7.55, 3.25];
-// How a pie is shown apart from its slices, the slice it marks, is in `shown` under the pie's name.
-type Marks = Record<string, { color: string; as: string }>;
-type PieName = 'answer' | 'metadata' | 'chosen';
-/** Each pie's marks, and the journal table's lit row. */
-type Ext4Shown = { [name in PieName]?: Marks } & { journalRow?: string };
+type Ext4Shown = DiagramPicture & { journalRow?: string; component?: string };
 
-export default class Ext4SpaceExplainer extends Scene {
-  private readonly format = settingsOf(this, Ext4SpaceExplainer);
-  override state: Ext4State = { disk: { size: this.format.size, label: SIZES[this.format.size].label, reserve: Number(this.format.reserve) } };
-  override shown: Ext4Shown = {};
+// Both strips have the same length. Expand exactly the occupied part of the first
+// into the second, even on the 20 TiB disk where it is less than half a percent.
+function metadataScale(state: Ext4State, drawing: DrawContext, shown: Ext4Shown) {
+  const { disk, df, reserve, inodes } = having(state, 'df', 'reserve', 'inodes');
+  const left = PIE[0], right = PIE[2], width = right - left;
+  const occupied = width * reserve.metadata / df.blocks;
+  const block = (x: number, y: number, w: number, h: number, fill: string) =>
+    new Rectangle({ width: w, height: h, fill, stroke: 'none' }).moveTo([x, y], [-1, 0]);
+  const { soft, emphasis } = drawing.look;
+  const metadataColumn = -1.76;
+  const scale = keyed(new Group(
+    label(drawing, `${percent(reserve.metadata, df.blocks)} metadata`, { at: [left, 2.72], align: 'start', bold: true }),
+    label(drawing, `${disk.label} disk`, { at: [right, 2.72], align: 'end' }),
+    keyed(block(left, 1.95, occupied, 0.72, COLORS.Metadata!), 'disk:metadata'),
+    keyed(block(left + occupied, 1.95, width - occupied, 0.72, '#e6edf3'), 'disk:free'),
+    label(drawing, `${percent(reserve.free, df.blocks)} free`, { at: [(left + occupied + right) / 2, 1.95] }),
+    keyed(new Polygon([[left, 1.59], [left + occupied, 1.59], [right, 0.59], [left, 0.59]],
+      { fill: '#f0f3f6', stroke: COLORS.Metadata!, strokeWidth: 0.035 }), 'disk:expansion'),
+    label(drawing, `${grouped(reserve.metadata)} metadata blocks`, { at: [(left + right) / 2, -0.5], bold: true }),
+    label(drawing, 'Of metadata', { at: [metadataColumn, -1.34], align: 'end', color: soft }),
+    label(drawing, 'Of disk', { at: [right, -1.34], align: 'end', color: soft }),
+    new Line([left, -1.69], [right, -1.69], { stroke: soft, strokeWidth: 0.025 }),
+  ), 'metadata-scale');
+  let x = left;
+  for (const [i, part] of inodes.pie.entries()) {
+    const w = width * part.value / reserve.metadata;
+    const fill = COLORS[part.label]!;
+    const key = `metadata:${part.label}`, y = -2.12 - 0.82 * i;
+    const bold = part.label === shown.component;
+    const row = keyed(new Group(
+      block(left + 0.1, y, 0.32, 0.32, fill),
+      label(drawing, part.label === 'Other metadata' ? 'Other' : part.label, { at: [left + 0.58, y], align: 'start', bold }),
+      label(drawing, percent(part.value, reserve.metadata), { at: [metadataColumn, y], align: 'end', bold }),
+      label(drawing, percent(part.value, df.blocks), { at: [right, y], align: 'end', bold }),
+    ), `${key}:row`);
+    if (bold) {
+      row.add(new Line([left, y - 0.3], [left, y + 0.3], { stroke: emphasis, strokeWidth: 0.065 }));
+      emphasised(row, part.label);
+    }
+    scale.add(keyed(block(x, 0.3, w, 0.58, fill), key), row);
+    x += w;
+  }
+  return scale;
+}
 
-  static meta = {
+function describeScale(state: Ext4State) {
+  const { disk, df, reserve, inodes } = having(state, 'df', 'reserve', 'inodes');
+  const parts = inodes.pie.map(p => `${p.label}, ${percent(p.value, reserve.metadata)} of metadata and ${percent(p.value, df.blocks)} of the disk`);
+  return `The ${disk.label} disk is ${percent(reserve.free, df.blocks)} free. The lower bar expands the ${grouped(reserve.metadata)} metadata blocks, ${percent(reserve.metadata, df.blocks)} of the disk. ${parts.join('. ')}.`;
+}
+
+export default explain({
+  meta: {
     sources: [
       E2FS + 'misc/mke2fs.conf.in#L1-L29',
       E2FS + 'misc/mke2fs.c#L1433-L1443',
@@ -111,13 +156,17 @@ export default class Ext4SpaceExplainer extends Scene {
     ],
     // Sentences that reach past what one step draws, and the test that holds each.
     claims: [
+      { says: 'disk grew by only 128 MiB', test: 'model.test.ts: the check answers’ words' },
       { says: 'users can write only', shown: true as const },
-      { says: 'two bitmaps in every group', test: 'model.test.ts: the model gives dumpe2fs’s counts for every measured size and reserve' },
-      { says: 'Every group has two bitmaps', test: 'model.test.ts: the model gives dumpe2fs’s counts for every measured size and reserve' },
+      ...checkedBy(
+        'model.test.ts: the model gives dumpe2fs’s counts for every measured size and reserve',
+        'two bitmaps in every group',
+        'Every group has two bitmaps',
+      ),
       { says: 'only the kernel’s', test: 'model.test.ts: the model gives the mounted kernel’s statfs' },
     ],
-  } satisfies ExplainerMeta;
-  static settings = [
+  },
+  settings: [
     {
       id: 'size',
       label: 'Size',
@@ -133,386 +182,283 @@ export default class Ext4SpaceExplainer extends Scene {
         label: m === DEFAULT_RESERVE ? `-m ${m} (default)` : `-m ${m}`,
       })),
     },
-  ] as const;
-
-  override async construct() {
-    const answer = answerOf(this);
+  ] as const,
+  style: STYLE, headingSize: 0.6,
+  model: (options): Ext4State => ({ disk: { size: options.size, label: SIZES[options.size].label, reserve: Number(options.reserve) } }),
+  shown: {} as Ext4Shown,
+  narrative(say) {
+    const answer = this.answer;
     const { size, label: name, reserve: m } = this.state.disk;
-    const s = stage(this, { style: STYLE, headingSize: 0.6 });
-    const sp = space(SIZES[size].bytes, DEFAULT_RESERVE),
-      chosen = space(SIZES[size].bytes, m),
+    const all = (Object.keys(SIZES) as Size[]).map(k => ({ k, label: SIZES[k].label, x: space(SIZES[k].bytes, m) }));
+    const chosen = all.find(row => row.k === size)!.x,
+      sp = m === DEFAULT_RESERVE ? chosen : space(SIZES[size].bytes, DEFAULT_RESERVE),
       l = sp.layout;
     const of = (n: number) => percent(n, l.blocks);
     const ofMeta = (n: number) => percent(n, l.metadata);
-    /**
-     * A card drawn from the state: a view that builds it from `rows(state)`, so check holds it to the state.
-     * `needs` names the parts of the state it reads, which the steps before it have recorded.
-     */
-    const cardOf = <K extends keyof Ext4State>(
-      needs: readonly [K, ...K[]],
-      rows: (st: Having<Ext4State, K>) => readonly CardRow[],
-      opts: CardOptions | ((st: Having<Ext4State, K>) => CardOptions),
-    ): View<Card> =>
-      view(
-        this,
-        (state, _shown, drawing) => {
-          const st = having(state, ...needs);
-          return card(drawing, rows(st), typeof opts === 'function' ? opts(st) : opts);
-        },
-        { drawing: s.drawing, place: false },
-      );
-    /** Enter a card view as s.card enters a card, described as the card describes itself. */
-    const enterCard = async (card: View<Card>) => {
-      await s.enter(card, { runTime: 0.35, shift: [0, -0.08] });
-      return card.current;
-    };
-    /** The state's parts the steps so far have recorded. */
-    const st = <K extends keyof Ext4State>(...needs: [K, ...K[]]) => having(this.state, ...needs);
-    /** Diagram `d` shown by a view of `shown[name]`, its marks. */
-    const pieView = (d: Diagram, name: PieName) => {
-      this.shown = { ...this.shown, [name]: {} };
-      return s.diagramView(d, (_st, sh) => ({ marks: having(sh, name)[name] }));
-    };
-    /** Pie `name` marks these slices, in the pie's accent, and nothing else. */
-    const markSlices = async (v: View, d: Diagram, name: PieName, ids: string[], as: string) => {
-      this.shown = { ...this.shown, [name]: Object.fromEntries(ids.map((id) => [id, { color: d.emphasis, as }])) };
-      await this.play(v.sync({ runTime: 0.45 }));
-    };
-    /** The disk's blocks, from what the opening records. */
-    const ofDisk = (state: Having<Ext4State, 'df'>, n: number) => percent(n, state.df.blocks);
-
-    // Every whole-disk pie in this scenario, so that one config colours all of them.
-    const stages: [Space, WholeStage][] = [
-      [sp, 'free'],
-      [sp, 'reserves'],
-      [sp, 'users'],
-      [chosen, 'users'],
-    ];
-    const wholeNames = ['Metadata', 'Free', 'Kernel reserve', 'Root reserve'].filter((n) =>
-      stages.some(([x, st]) =>
-        wholePie(x, st).some((sl) => sl.label === n || (n === 'Free' && sl.label === 'Users can write')),
-      ),
-    );
-    const wholeTitle = `Every 4 KiB block of ${name}`;
-    const whole = (x: Space, st: WholeStage) => pie(wholeNames, wholeTitle, wholePie(x, st));
-
+    // Reducing the reserve can only shrink or remove its slice. The default
+    // breakdown gives every whole-disk pie the same ordered palette.
+    const breakdown = wholePie(sp, 'users');
+    const names = breakdown.map(x => x.label);
     // ------------------------------------------------------------------ the question: df on a new disk
     const gone = l.blocks - sp.users;
+    const held = sp.root + sp.kernel;
     const gib = (blocks: number) => `${((blocks * BLOCK) / 2 ** 30).toFixed(1)} GiB`;
+    say('df', {
+      render: paintDf,
+      title: `On a new ${name} disk, users can write only ${of(sp.users)}`,
+      line: `Predict: you haven’t added files yet. Where did ${size === '1g' ? bytesOf(gone) : gib(gone)} go?`,
+      predict: { options: ['Mostly free but reserved', 'Mostly in use'], answer: held > l.metadata ? 'Mostly free but reserved' : 'Mostly in use' },
+      // Linux super.c:6807-6831 ext4_statfs; measured with statfs on the mounted filesystem.
+      caption: `You format a disk for a backup. Before copying a single file, you run df. The Available column comes up ${size === '1g' ? bytesOf(gone) : gib(gone)} short of the disk’s capacity. Did formatting really use that much space?\n\nCount in blocks of ${grouped(BLOCK)} bytes. With the defaults in mkfs.ext4 1.47.3, the disk holds ${grouped(l.blocks)} blocks. Linux says an ordinary user can write ${grouped(sp.users)} of them.` });
+    // ------------------------------------------------------------------ the answer: the reserve
+    const kernelDrawn = names.includes('Kernel reserve');
+    say('reserve', {
+      render: paintReserve,
+      title: 'Free for whom?',
+      line: `Which needs more space, file records (inode tables) or the recovery log (journal)?`,
+      predict: { options: ['Inode tables', 'Journal'], answer: l.inodeTables > l.journal ? 0 : 1, reveal: 'journal' },
+      // mke2fs.c:2375-2378, 2832-2833; mke2fs.8.in:637-644; Linux super.c:4255-4283, balloc.c:620-665.
+      caption: `Ext4 occupies ${grouped(l.metadata)} blocks with its own records, called metadata. That leaves ${grouped(l.free)} free.\n\nThe formatter holds back ${sp.percent}% of the disk for root, the administrator. That’s ${grouped(sp.root)} blocks. Linux keeps another ${grouped(sp.kernel)} for the kernel${kernelDrawn ? '' : `, just ${of(sp.kernel)} of this disk`}. Of the ${grouped(gone)} blocks missing from your allowance, ${grouped(held)} are still free. An administrator can still work after your backup runs out of space.` });
+    // ------------------------------------------------------------------ inode tables
+    const perInode = l.inodeRatio / 1024;
+    say('inodes', {
+      render: paintInodes,
+      title: 'Room for files that don’t exist yet',
+      line: `One ${INODE_SIZE}-byte inode per ${perInode} KiB of disk: ${grouped(l.inodes)} inodes.`,
+      // mke2fs.c:1433-1443 size types; mke2fs.conf.in:7, 24-29 inode_ratio; mke2fs.c:2811-2812.
+      caption: `A file you plan to copy tomorrow will need a record of its owner, permissions and where to find its data. That record is an inode.\n\nFormatting makes room for ${grouped(l.inodes)} inodes, one per ${perInode} KiB. At ${INODE_SIZE} bytes apiece, they occupy ${grouped(l.inodeTables)} blocks. That’s ${ofMeta(l.inodeTables)} of the metadata and ${of(l.inodeTables)} of the disk. These defaults allow one inode per 16 KiB on smaller disks and one per 64 KiB at 20 TiB.` });
+    say('journal', {
+      render: paintJournal,
+      title: 'A place to record unfinished work',
+      line: `The journal takes ${of(l.journal)} of the disk. ${l.inodeTables > l.journal ? 'The inode tables are larger.' : 'The journal is larger.'}`,
+      // mkjournal.c:359-378.
+      caption: `A power failure could interrupt an update. Ext4 keeps a journal to recover a consistent set of records. It takes ${bytesOf(l.journal)}, or ${grouped(l.journal)} blocks. ${l.inodeTables > l.journal ? 'The inode tables take more.' : 'That’s more than the inode tables take.'}\n\nThese defaults grow the journal in steps up to 1 GiB on a 128 GiB disk. On larger disks the journal stays at 1 GiB and takes a smaller share.` });
+    say('other', {
+      render: paintOther,
+      kind: 'detail',
+      title: `The remaining ${grouped(l.other)} blocks`,
+      line: `Superblock copies in ${l.superGroups} of ${grouped(l.groups)} groups; two bitmaps in every group.`,
+      // closefs.c:23-55 (sparse_super); initialize.c:58-86 (reserved GDT); mke2fs.c:475-555, 3656-3667.
+      caption: `Ext4 divides the disk into ${grouped(l.groups)} groups. Every group has two bitmaps, one to track blocks and one to track inodes. Groups 0 and 1 and those numbered with powers of 3, 5 or 7 store copies of the filesystem layout. That makes ${l.superGroups} copies${l.reservedGdt ? `, each with ${l.reservedGdt} spare descriptor blocks for growth` : ''}.\n\nEven a fresh filesystem has a root directory, lost+found and an orphan file. Together with ${l.files.resize + l.files.journalTree > 1 ? 'two index blocks' : 'an index block'}, they account for ${l.filesTotal} blocks.` });
+    const gained = chosen.users - sp.users;
+    if (m !== DEFAULT_RESERVE) {
+      say('chosen', {
+        render: paintChosen,
+        title: `With -m ${m}, users can write ${of(chosen.users)}`,
+          line:
+            m === 0
+              ? `Only the kernel’s ${grouped(chosen.kernel)} blocks are held back; users gain ${bytesOf(gained)}.`
+              : `Root keeps ${grouped(chosen.root)} blocks; users gain ${bytesOf(gained)}.`,
+          // mke2fs.c:1905-1907 reads -m; mke2fs.c:2832-2833; tune2fs.8.in:475-477 for tune2fs -m.
+          caption: `Change just one setting. The -m option lowers root’s reserve from ${DEFAULT_RESERVE}% to ${m}% of the whole disk. Your backup gains ${grouped(gained)} blocks, or ${bytesOf(gained)}. The number of free blocks stays at ${grouped(l.free)}. No inode table shrinks. The journal stays put. So does the kernel reserve.\n\n${m === 0 ? 'Root now has no emergency allowance of its own.' : `Root still has ${grouped(chosen.root)} blocks in reserve.`}` });
+    }
+    // ------------------------------------------------------------------ three sizes
+    const share = (x: Space, n: number) => percent(n, x.layout.blocks);
+    say('sizes', {
+      render: paintSizes,
+      title: 'How much can your backup gain?',
+      line: `Metadata falls from ${all.map((a) => share(a.x, a.x.layout.metadata)).join(' to ')} of the disk as disks grow.`,
+      caption: `${answer}.\n\nImagine 6,000 blocks still free on the 1 GiB disk. Subtract 13,107 for root and 4,096 for the kernel. Availability stops at zero. Removing root’s reserve with tune2fs -m 0 makes 1,904 available. All 6,000 remain free. You gain space by giving up emergency room for root.` });
+
+    const { scene: canvas, stage: s } = studio(this);
+    const mark = (view: View, slice: string, as = 'this step') => {
+      return s.action({ shown: { ...canvas.shown, marks: { [`slice:${slice}`]: { color: s.look.emphasis, as } } }, runTime: 0.45 });
+    };
+    const whole = (slices: Slice[], label = name) => ({ source: pie(names, `Every 4 KiB block of ${label}`, slices) });
     // The opening pie names only what df shows: what users can write, and what they cannot.
     const openPie: Slice[] = [
       { label: 'Not available', value: gone },
       { label: 'Users can write', value: sp.users },
     ];
-    // One config colours both pies (a morph keeps its config): Not available, in slice 1, takes
-    // Metadata's grey, and becomes Metadata.
-    const answerNames = ['Metadata', 'Users can write', 'Kernel reserve', 'Root reserve'].filter((n) =>
-      ['Metadata', 'Users can write'].includes(n) || wholePie(sp, 'users').some((x) => x.label === n),
-    );
-    const drawAnswer = await s.prepareDiagrams([
-      { source: pie(answerNames, wholeTitle, openPie) },
-      { source: pie(answerNames, wholeTitle, wholePie(sp, 'users')) },
-    ], { box: PIE });
-    const answerSource = (state: Ext4State) => {
-      const recorded = having(state, 'disk', 'df');
-      return { source: pie(answerNames, `Every 4 KiB block of ${recorded.disk.label}`, state.reserve?.pie ?? recorded.df.pie) };
-    };
-    await this.step('df', {
-      title: `A new ${name} disk: users can write only ${of(sp.users)} of it`,
-      line: `Predict: no file is written yet. Where did ${size === '1g' ? bytesOf(gone) : gib(gone)} go?`,
-      // The larger share of what users cannot write, from the model's layout: root's reserve or the metadata.
-      predict: { options: ['Mostly the root reserve', 'Mostly metadata'], answer: sp.root > l.metadata ? 'Mostly the root reserve' : 'Mostly metadata' },
-      // Linux super.c:6807-6831 ext4_statfs; measured with statfs on the mounted filesystem.
-      caption: `We ran mkfs.ext4 1.47.3 with no options on an empty ${name} disk, ${grouped(l.blocks)} blocks of ${BLOCK} bytes, mounted it and asked the kernel’s statfs, which df reads. A user other than root can write ${grouped(sp.users)} blocks, which df shows as Avail: ${of(sp.users)} of the disk. The other ${grouped(gone)} blocks, ${of(gone)}, are unavailable to this writer before any user files are added. Does unavailable mean already occupied?`,
-    });
-    await s.clear();
-    this.state.df = { blocks: l.blocks, users: sp.users, gone, pie: openPie };
-    // The pies are drawn from the slices each step records.
-    const d3: Diagram = await s.show({ source: pie(answerNames, `Every 4 KiB block of ${name}`, st('df').df.pie) }, { box: PIE });
-    this.shown.answer = {};
-    const answerView = view(this, (state, shown) => drawAnswer(answerSource(state), { marks: shown.answer ?? {} }), { place: false });
-    // Compare the picture the animation landed on with a fresh source selected from state.
-    answerView.current.become(d3.picture());
-    this.add(answerView);
-    d3.showBy(answerView);
-    await enterCard(
-      cardOf(
-        ['disk', 'df'],
-        (st) => [
-          ['Disk', `${st.disk.label}, ${grouped(st.df.blocks)} blocks`],
-          ['df Avail', `${grouped(st.df.users)} blocks`],
-          ['Users can write', ofDisk(st, st.df.users)],
-          ['Not available', `${grouped(st.df.gone)} blocks`],
-        ],
-        { at: CARD, size: SIZE, title: 'statfs after mkfs.ext4' },
-      ),
-    );
+    const answerSource = (state: Ext4State) => whole(state.reserve?.pie ?? field(state, 'df').pie, state.disk.label);
+    let disk: Diagram;
+    let answerView: View<Group, Ext4State, Ext4Shown>;
+    let side: { at: Box; size: number; };
+    let inodeCard: View<Card, Ext4State, Ext4Shown>;
+    let journalCard: View<Card, Ext4State, Ext4Shown>;
+    // A phone's opening fits both scales and both percentage columns together.
+    const focusScale = () => s.opening('metadata-scale', { zoom: 1.65 });
 
-    // ------------------------------------------------------------------ the answer: the reserve
-    const kernelDrawn = wholePie(sp, 'users').some((x) => x.label === 'Kernel reserve');
-    const ratio = times(sp.root, l.metadata);
-    await this.step('reserve', {
-      title: `Answer: 5% is held back for root, ${ratio} all the metadata`,
-      line: `Predict: what fills the ${grouped(l.metadata)} blocks of metadata?`,
-      // mke2fs.c:2375-2378, 2832-2833; mke2fs.8.in:637-644; Linux super.c:4255-4283, balloc.c:620-665.
-      caption: `${answer}. Without -m, mke2fs reserves 5% of the blocks for root, ${grouped(sp.root)} here, free but kept for privileged use. The metadata is ${grouped(l.metadata)} blocks, ${of(l.metadata)}; once mounted the kernel holds back ${grouped(sp.kernel)} more${
-        kernelDrawn ? '' : `, ${of(sp.kernel)}, too thin to draw`
-      }. Users can write the free blocks less both reserves.`,
-    });
-    await s.clearOverlays();
-    this.state.reserve = {
-      root: sp.root,
-      kernel: sp.kernel,
-      metadata: l.metadata,
-      free: l.free,
-      users: sp.users,
-      pie: wholePie(sp, 'users'),
-    };
-    // Not available splits into its three parts, re-coloured from the answer's own config.
-    s.liveDiagram(d3);
-    await d3.morph(
-      { source: pie(answerNames, `Every 4 KiB block of ${name}`, st('reserve').reserve.pie) },
-      {
-        ops: [
-          { kind: 'rename_slice', from: 'Not available', to: 'Metadata' },
-          { kind: 'set_slice_value', label: 'Metadata', value: st('reserve').reserve.metadata },
-          ...st('reserve')
-            .reserve.pie.slice(2)
-            .map((x) => ({ kind: 'add_slice', label: x.label, value: x.value })),
-        ],
-      },
-    );
-    answerView.rebuild();
-    answerView.current.become(d3.picture());
-    this.add(answerView);
-    d3.showBy(answerView);
-    await markSlices(answerView, d3, 'answer', ['slice:Root reserve'], 'the answer');
-    await enterCard(
-      cardOf(
-        ['df', 'reserve'],
-        (st) => [
-          ['Blocks', grouped(st.df.blocks)],
-          ['Metadata', `- ${grouped(st.reserve.metadata)}`],
-          ['Free', grouped(st.reserve.free)],
-          ['Root, 5%', `- ${grouped(st.reserve.root)}`],
-          ['Kernel', `- ${grouped(st.reserve.kernel)}`],
-          ['Users can write', grouped(st.reserve.users)],
-          ['Root / metadata', times(st.reserve.root, st.reserve.metadata)],
-        ],
-        { at: CARD, size: SIZE, title: 'Where the blocks go' },
-      ),
-    );
-
-    // ------------------------------------------------------------------ inode tables
-    const perInode = l.inodeRatio / 1024;
-    await this.step('inodes', {
-      title: `Inode tables are ${ofMeta(l.inodeTables)} of the metadata`,
-      line: `One ${INODE_SIZE}-byte inode per ${perInode} KiB of disk: ${grouped(l.inodes)} inodes.`,
-      // mke2fs.c:1433-1443 size types; mke2fs.conf.in:7, 24-29 inode_ratio; mke2fs.c:2811-2812.
-      caption: `This pie’s whole is the ${grouped(l.metadata)} metadata blocks. An inode records one file, so mke2fs sets aside a fixed number, by the disk’s size type: one inode per 16 KiB for the default type, 512 MiB to under 4 TiB; per 32 KiB for big, under 16 TiB; and per 64 KiB for huge, above that. ${name}, of the ${l.type} type, gets ${grouped(
-        l.inodes,
-      )} inodes of ${INODE_SIZE} bytes, in tables set aside now: ${grouped(l.inodeTables)} blocks, ${of(l.inodeTables)} of the disk.`,
-    });
-    await s.clear();
-    this.state.inodes = {
-      type: l.type,
-      inodeRatio: l.inodeRatio,
-      inodes: l.inodes,
-      inodeTables: l.inodeTables,
-      pie: metadataPie(l),
-    };
-    const d2: Diagram = await s.show(
-      {
-        source: pie(
-          ['Inode tables', 'Journal', 'Other metadata'],
-          `The ${grouped(st('reserve').reserve.metadata)} metadata blocks`,
-          st('inodes').inodes.pie,
-        ),
-      },
-      { box: PIE },
-    );
-    const d2View = pieView(d2, 'metadata');
-    await markSlices(d2View, d2, 'metadata', ['slice:Inode tables'], 'this step');
-    const inodeCard = cardOf(
-        ['inodes', 'df'],
-        (st) => [
-          ['Size type', st.inodes.type],
-          ['One inode per', `${st.inodes.inodeRatio / 1024} KiB`],
-          ['Inodes', grouped(st.inodes.inodes)],
-          ['Bytes each', `${INODE_SIZE}`],
-          ['Blocks', grouped(st.inodes.inodeTables)],
-          ['Of the disk', ofDisk(st, st.inodes.inodeTables)],
-        ],
-        { at: CARD, size: SIZE, title: 'Inode tables' },
-      );
-    await enterCard(inodeCard);
-
-    // ------------------------------------------------------------------ journal
-    await this.step('journal', {
-      title:
-        l.journal === 262144
-          ? `The journal stops growing at 1 GiB`
-          : `The journal is ${bytesOf(l.journal)}, ${ofMeta(l.journal)} of the metadata`,
-      line: `It doubles with disk size from 16 MiB to 1 GiB; here ${of(l.journal)} of the disk.`,
-      // mkjournal.c:359-378.
-      caption: `mke2fs sizes the journal in steps of disk size, doubling from 16 MiB at 128 MiB to 1 GiB at 128 GiB, and no larger after that. ${name} gets ${grouped(
-        l.journal,
-      )} blocks, ${bytesOf(l.journal)}: ${ofMeta(l.journal)} of the metadata and ${of(l.journal)} of the disk.`,
-    });
-    // The last card goes (the pie, shown by its view, stays), and the pie marks this step's slice.
-    await this.play(new FadeOut(inodeCard, { runTime: 0.3 }));
-    await markSlices(d2View, d2, 'metadata', ['slice:Journal'], 'this step');
-    // The table's rows from the model: each step's first disk size and its journal.
-    const steps = JOURNAL_STEPS.map((b) => [`From ${bytesOf(b)}`, bytesOf(journalBlocks(b))] as [string, string]);
-    this.state.journal = { journal: l.journal };
-    // The table is the same in every scenario; its lit row, in `shown`, is the step this disk's blocks reach.
-    const journalCard = view(
-      this,
-      (state, sh, drawing) =>
-        card(drawing, steps, {
-          at: CARD,
-          size: SIZE,
-          title: 'Journal by disk size',
-          lit: sh.journalRow == null ? null : { row: sh.journalRow, as: having(state, 'disk').disk.label },
-          key: 'journal',
-        }),
-      { drawing: s.drawing, place: false },
-    );
-    await enterCard(journalCard);
-    const row = steps.filter((_, i) => JOURNAL_STEPS[i]! <= st('df').df.blocks).at(-1)!;
-    this.shown = { ...this.shown, journalRow: row[0] };
-    await this.play(journalCard.sync({ runTime: 0.4 }));
-
-    // ------------------------------------------------------------------ the rest
-    await this.step('other', {
-      title: `The other ${grouped(l.other)} blocks: copies, bitmaps and the first files`,
-      line: `Superblock copies in ${l.superGroups} of ${grouped(l.groups)} groups; two bitmaps in every group.`,
-      // closefs.c:23-55 (sparse_super); initialize.c:58-86 (reserved GDT); mke2fs.c:475-555, 3656-3667.
-      caption: `Group 0, group 1 and groups that are powers of 3, 5 or 7 keep a copy of the superblock and group descriptors: ${l.superGroups} of ${grouped(
-        l.groups,
-      )} groups${l.reservedGdt ? `, each with ${l.reservedGdt} spare descriptor blocks for growing the filesystem` : ''}. Every group has two bitmaps. The root directory, lost+found, the orphan file and ${
-        l.files.resize + l.files.journalTree > 1 ? 'two index blocks' : 'an index block'
-      } take ${l.filesTotal} blocks.`,
-    });
-    await this.play(new FadeOut(journalCard, { runTime: 0.3 }));
-    await markSlices(d2View, d2, 'metadata', ['slice:Other metadata'], 'this step');
-    // The descriptor blocks in each copy, which the card's "Blocks a copy" row adds up.
-    this.state.descBlocks = l.descBlocks;
-    this.state.other = {
-      groups: l.groups,
-      superGroups: l.superGroups,
-      superCopies: l.superCopies,
-      reservedGdt: l.reservedGdt,
-      bitmaps: l.bitmaps,
-      files: l.filesTotal,
-      other: l.other,
-    };
-    await enterCard(
-      cardOf(
-        ['other', 'descBlocks', 'df'],
-        (st) => [
-          ['Groups with copies', `${st.other.superGroups}`],
-          ['Blocks a copy', st.other.reservedGdt ? `1 + ${st.descBlocks} + ${st.other.reservedGdt}` : `1 + ${st.descBlocks}`],
-          ['All copies', grouped(st.other.superCopies)],
-          ['Bitmaps', grouped(st.other.bitmaps)],
-          ['First files', grouped(st.other.files)],
-          ['Other metadata', grouped(st.other.other)],
-          ['Of the disk', ofDisk(st, st.other.other)],
-        ],
-        { at: CARD, size: SIZE, title: 'Other metadata' },
-      ),
-    );
-
-    // ------------------------------------------------------------------ the chosen reserve
-    if (m !== DEFAULT_RESERVE) {
-      const gained = chosen.users - sp.users;
-      await this.step('chosen', {
-          title: `With -m ${m}, users can write ${of(chosen.users)}`,
-        line:
-          m === 0
-            ? `Only the kernel’s ${grouped(chosen.kernel)} blocks are held back; users gain ${bytesOf(gained)}.`
-            : `Root keeps ${grouped(chosen.root)} blocks; users gain ${bytesOf(gained)}.`,
-        // mke2fs.c:1905-1907 reads -m; mke2fs.c:2832-2833; tune2fs.8.in:475-477 for tune2fs -m.
-        caption:
-          m === 0
-            ? `mkfs.ext4 -m 0 reserves nothing for root, so only the kernel’s ${grouped(chosen.kernel)} blocks are held back. Users can write ${grouped(
-                chosen.users,
-              )} blocks, ${grouped(gained)} more than at the default, ${bytesOf(gained)}. Root then gets no more room than other users.`
-            : `mkfs.ext4 -m ${m} reserves ${m}% for root: ${grouped(chosen.root)} blocks. Users can write ${grouped(chosen.users)} blocks, ${grouped(
-                gained,
-              )} more than at the default, ${bytesOf(gained)}. tune2fs -m changes the reserve later without reformatting.`,
+    async function paintDf() {
+      const drawAnswer = await s.prepareDiagrams([whole(openPie), whole(breakdown)], { box: PIE });
+      canvas.state.df = { blocks: l.blocks, users: sp.users, gone, pie: openPie };
+      disk = await s.show(answerSource(canvas.state), { box: PIE });
+      answerView = await s.action({ add: (state, _, shown) => drawAnswer(answerSource(state), shown), runTime: 0 });
+      // Compare the picture the animation landed on with a fresh source selected from state.
+      answerView.current.become(disk.picture());
+      disk.showBy(answerView);
+      side = { at: CARD, size: SIZE };
+      await s.card(state => {
+        const { disk, df } = having(state, 'df');
+        return { ...side, title: 'statfs after mkfs.ext4', rows: [
+          ['Disk', `${disk.label}, ${grouped(df.blocks)} blocks`],
+          ['df Avail', `${grouped(df.users)} blocks`],
+          ['Users can write', percent(df.users, df.blocks)],
+          ['Not available', `${grouped(df.gone)} blocks`],
+        ] };
       });
-      await s.clear();
-      const whole3: Diagram = await s.show({ source: whole(sp, 'users') }, { box: PIE });
-      const ops =
-        m === 0
-          ? [
-              { kind: 'remove_slice', label: 'Root reserve' },
-              { kind: 'set_slice_value', label: 'Users can write', value: chosen.users },
-            ]
-          : [
-              { kind: 'set_slice_value', label: 'Users can write', value: chosen.users },
-              { kind: 'set_slice_value', label: 'Root reserve', value: chosen.root },
-            ];
-      await whole3.morph({ source: whole(chosen, 'users') }, { ops });
-      await markSlices(pieView(whole3, 'chosen'), whole3, 'chosen', ['slice:Users can write'], 'changed');
-      this.state.chosen = {
-        percent: m,
-        root: chosen.root,
-        users: chosen.users,
-        gained,
-        pie: wholePie(chosen, 'users'),
-      };
-      // The kernel's reserve with this root reserve, which the card states beside it.
-      this.state.chosenKernel = chosen.kernel;
-      await enterCard(
-        cardOf(
-        ['chosen', 'chosenKernel', 'df'],
-          (st) => [
-            [`Root, ${st.chosen.percent}%`, grouped(st.chosen.root)],
-            ['Kernel', grouped(st.chosenKernel)],
-            ['Users', grouped(st.chosen.users)],
-            ['Of the disk', ofDisk(st, st.chosen.users)],
-            ['Gained', bytesOf(st.chosen.gained)],
-          ],
-          (st) => ({ at: CARD, size: SIZE, title: `mkfs.ext4 -m ${st.chosen.percent}` }),
-        ),
-      );
     }
 
-    // ------------------------------------------------------------------ three sizes
-    const all = (Object.keys(SIZES) as Size[]).map((k) => ({ k, label: SIZES[k].label, x: space(SIZES[k].bytes, m) }));
-    const share = (x: Space, n: number) => percent(n, x.layout.blocks);
-    await this.step('sizes', {
-      title: `At -m ${m}, users can write ${all.map((a) => share(a.x, a.x.users)).join(', ')} of ${all.map((a) => a.label).join(', ')}`,
-      line: `Metadata falls from ${all.map((a) => share(a.x, a.x.layout.metadata)).join(' to ')} of the disk as disks grow.`,
-      caption: `Metadata shrinks as a share of the disk, from ${all.map((a) => share(a.x, a.x.layout.metadata)).join(' to ')}, because the journal stops at 1 GiB and larger disks get fewer inodes per byte. ${
-        m === 0
-          ? 'With no root reserve, almost everything else is for users.'
-          : `A ${m}% reserve grows with the disk: at 20 TiB it is ${bytesOf(all[2]!.x.root)}, ${times(all[2]!.x.root, all[2]!.x.layout.metadata)} the metadata.`
-      }`,
-    });
-    await s.clear();
-    this.state.sizes = Object.fromEntries(
-      all.map((a) => [a.k, { metadata: a.x.layout.metadata, root: a.x.root, users: a.x.users }]),
-    );
-    // Each disk's blocks, the whole its shares are of.
-    this.state.sizeBlocks = Object.fromEntries(all.map((a) => [a.k, a.x.layout.blocks]));
-    await enterCard(
-      cardOf(
-        ['sizes', 'sizeBlocks', 'disk'],
-        (st) =>
-          (Object.entries(st.sizes) as [Size, (typeof st.sizes)[Size]][]).map(([k, x]) => {
-            const of = (n: number) => percent(n, st.sizeBlocks[k]!);
-            return [SIZES[k].label, `metadata ${of(x.metadata)}, root reserve ${of(x.root)}, users ${of(x.users)}`] as [string, string];
+    async function paintReserve() {
+      await s.action({ draw: disk });
+      canvas.state.reserve = {
+        root: sp.root,
+        kernel: sp.kernel,
+        metadata: l.metadata,
+        free: l.free,
+        users: sp.users,
+        pie: breakdown,
+      };
+      // Not available splits into its three parts, re-coloured from the answer's own config.
+      s.liveDiagram(disk);
+      await disk.morph(
+        answerSource(canvas.state),
+        {
+          ops: [
+            { kind: 'rename_slice', from: 'Not available', to: 'Metadata' },
+            { kind: 'set_slice_value', label: 'Metadata', value: field(canvas.state, 'reserve').metadata },
+            ...breakdown.slice(2)
+              .map((x) => ({ kind: 'add_slice', label: x.label, value: x.value })),
+          ],
+        },
+      );
+      await s.action({ add: answerView, runTime: 0 });
+      answerView.current.become(disk.picture());
+      disk.showBy(answerView);
+      await mark(answerView, 'Root reserve', 'the answer');
+      await s.card(state => {
+        const { df, reserve } = having(state, 'df', 'reserve');
+        return { ...side, title: 'Where the blocks go', rows: [
+          ['Blocks', grouped(df.blocks)],
+          ['Metadata', `- ${grouped(reserve.metadata)}`],
+          ['Free', grouped(reserve.free)],
+          [`Root, ${DEFAULT_RESERVE}%`, `- ${grouped(reserve.root)}`],
+          ['Kernel', `- ${grouped(reserve.kernel)}`],
+          ['Users can write', grouped(reserve.users)],
+          ['Root / metadata', times(reserve.root, reserve.metadata)],
+        ] };
+      });
+    }
+
+    async function paintInodes() {
+      canvas.state.inodes = {
+        type: l.type,
+        inodeRatio: l.inodeRatio,
+        inodes: l.inodes,
+        inodeTables: l.inodeTables,
+        pie: metadataPie(l),
+      };
+      canvas.shown = { component: 'Inode tables' };
+      await s.action({ draw: metadataScale, describe: () => describeScale(canvas.state) });
+      focusScale();
+      inodeCard = await s.card(state => {
+        const { inodes, df } = having(state, 'inodes', 'df');
+        return { ...side, title: 'Inode tables', rows: [
+          ['Size type', inodes.type],
+          ['One inode per', `${inodes.inodeRatio / 1024} KiB`],
+          ['Inodes', grouped(inodes.inodes)],
+          ['Bytes each', INODE_SIZE],
+          ['Blocks', grouped(inodes.inodeTables)],
+          ['Of the disk', percent(inodes.inodeTables, df.blocks)],
+        ] };
+      });
+    }
+
+    async function paintJournal() {
+      // Keep both scales in place while the focus moves to the next row.
+      await canvas.play(new FadeOut(inodeCard, { runTime: 0.3 }));
+      await s.action({ shown: { component: 'Journal' }, runTime: 0.35 });
+      focusScale();
+      // The table's rows from the model: each step's first disk size and its journal.
+      const steps = JOURNAL_STEPS.map((b) => [`From ${bytesOf(b)}`, bytesOf(journalBlocks(b))] as [string, string]);
+      canvas.state.journal = { journal: l.journal };
+      // The table is the same in every scenario; its lit row, in `shown`, is the step this disk's blocks reach.
+      journalCard = await s.card((state, shown) => ({
+        ...side, title: 'Journal by disk size', rows: steps, key: 'journal',
+        lit: shown.journalRow ? { row: shown.journalRow, as: state.disk.label } : null,
+      }));
+      await s.action({ shown: { ...canvas.shown, journalRow: steps[JOURNAL_STEPS.findLastIndex(b => b <= l.blocks)]![0] }, runTime: 0.4 });
+    }
+
+    async function paintOther() {
+      await canvas.play(new FadeOut(journalCard, { runTime: 0.3 }));
+      await s.action({ shown: { component: 'Other metadata' }, runTime: 0.35 });
+      focusScale();
+      // The descriptor blocks in each copy, which the card's "Blocks a copy" row adds up.
+      canvas.state.descBlocks = l.descBlocks;
+      canvas.state.other = {
+        groups: l.groups,
+        superGroups: l.superGroups,
+        superCopies: l.superCopies,
+        reservedGdt: l.reservedGdt,
+        bitmaps: l.bitmaps,
+        files: l.filesTotal,
+        other: l.other,
+      };
+      await s.card(state => {
+        const { other, descBlocks, df } = having(state, 'other', 'descBlocks', 'df');
+        return { ...side, title: 'Other metadata', rows: [
+          ['Groups with copies', other.superGroups],
+          ['Blocks a copy', other.reservedGdt ? `1 + ${descBlocks} + ${other.reservedGdt}` : `1 + ${descBlocks}`],
+          ['All copies', grouped(other.superCopies)],
+          ['Bitmaps', grouped(other.bitmaps)],
+          ['First files', grouped(other.files)],
+          ['Other metadata', grouped(other.other)],
+          ['Of the disk', percent(other.other, df.blocks)],
+        ] };
+      });
+    }
+
+    async function paintChosen() {
+        canvas.shown = {};
+        const adjusted = await s.action({ draw: s.show(whole(breakdown), { box: PIE }) });
+        canvas.state.chosen = {
+          percent: m,
+          root: chosen.root,
+          users: chosen.users,
+          gained,
+          pie: wholePie(chosen, 'users'),
+        };
+        canvas.state.chosenKernel = chosen.kernel;
+        const users = { kind: 'set_slice_value', label: 'Users can write', value: chosen.users };
+        const ops = m === 0
+          ? [{ kind: 'remove_slice', label: 'Root reserve' }, users]
+          : [users, { kind: 'set_slice_value', label: 'Root reserve', value: chosen.root }];
+        await adjusted.morph(whole(canvas.state.chosen.pie), { ops });
+        await mark(s.diagramView(adjusted, (_, shown) => shown), 'Users can write', 'changed');
+        await s.card(state => {
+          const { chosen, chosenKernel, df, reserve } = having(state, 'chosen', 'chosenKernel', 'df', 'reserve');
+          return { ...side, title: `mkfs.ext4 -m ${chosen.percent}`, rows: [
+            [`Root, ${chosen.percent}%`, grouped(chosen.root)],
+            ['Kernel', grouped(chosenKernel)],
+            ['Metadata unchanged', grouped(reserve.metadata)],
+            [`Users at ${DEFAULT_RESERVE}%`, grouped(reserve.users)],
+            [`Users at ${chosen.percent}%`, grouped(chosen.users)],
+            ['Of the disk', percent(chosen.users, df.blocks)],
+            ['Gained', bytesOf(chosen.gained)],
+          ] };
+        });
+    }
+
+    async function paintSizes() {
+      canvas.shown = {};
+      canvas.state.sizes = Object.fromEntries(
+        all.map((a) => [a.k, { metadata: a.x.layout.metadata, root: a.x.root, kernel: a.x.kernel, users: a.x.users }]),
+      );
+      // Each disk's blocks, the whole its shares are of.
+      canvas.state.sizeBlocks = Object.fromEntries(all.map((a) => [a.k, a.x.layout.blocks]));
+      await s.action({ draw: s.card(state => {
+        const { sizes, sizeBlocks, disk } = having(state, 'sizes', 'sizeBlocks');
+        return {
+          at: regionBox('full', { top: 2.6, bottom: -3.6 }), size: 0.42,
+          title: `mkfs.ext4 -m ${disk.reserve}, shares of each disk`,
+          lit: { row: disk.label, as: 'this scenario' },
+          rows: all.map(({ k, label }) => {
+            const x = sizes[k]!, of = (n: number) => percent(n, sizeBlocks[k]!);
+            return [label, `metadata ${of(x.metadata)}, root ${of(x.root)}, kernel ${of(x.kernel)}, users ${of(x.users)}`];
           }),
-        (st) => ({
-          at: regionBox('full', { top: 2.6, bottom: -3.6 }),
-          size: 0.42,
-          title: `mkfs.ext4 -m ${st.disk.reserve}, shares of each disk`,
-          lit: { row: st.disk.label, as: 'this scenario' },
-        }),
-      ),
-    );
-  }
-}
+        };
+      }) });
+    }
+  },
+});

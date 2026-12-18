@@ -6,8 +6,8 @@
 // fixed untaken sample names for these hashes, not the independent-uniform estimate
 // (setBits / size)^3, since these hashes need not be independent; and the counts of names
 // that fill each row (12 at 16 bits, 45 at 32) belong to the insertion order in MORE.
-import { refuse } from '../../../explain/index.ts';
-import type { Refusal } from '../../../explain/index.ts';
+import { refuse } from '../../../explain/model.ts';
+import type { Refusal } from '../../../explain/model.ts';
 import { listed } from '../lib/format.ts';
 export function fnv1a(text: string): number {
   let h = 2166136261;
@@ -58,9 +58,11 @@ export function saturation(size: 16 | 32) {
 }
 export function bloomStory(size: 16 | 32) {
   const words: string[] = [...TAKEN], first = makeFilter(words.slice(0, 1), size), bits = makeFilter(words, size);
-  const queries = LOOKUPS.map(word => ({
+  const lookup = (word: string) => ({
     word, locations: locations(word, size), maybe: membership(bits, word), stored: words.includes(word),
-  }));
+  });
+  const [absent, present, probe] = LOOKUPS;
+  const queries = [lookup(absent), lookup(present), lookup(probe)] as const;
   // 10,000 untaken names: enough that the two sizes' pass rates (about 2.7% and 0.65%) are not sampling noise.
   const sample = Array.from({length: 10000}, (_, i) => `sample${i}`);
   const setBits = bits.filter(b => b === 1).length;
@@ -85,8 +87,8 @@ export interface Row {
   cleared: string[];
   check: { word: string; locations: number[]; maybe: boolean; taken: boolean } | null;
 }
-/** What the reader can do to the row: take eel or owl, check wolf, owl or cat, and clear dog's bits as dog leaves. */
-export const ROW_EVENTS = ['take eel', 'take owl', 'check wolf', 'check owl', 'check cat', 'clear dog'] as const;
+/** What the reader can do to the row: take eel or owl, check wolf, owl, cat or eel, and clear dog's bits as dog leaves. */
+export const ROW_EVENTS = ['take eel', 'take owl', 'check wolf', 'check owl', 'check cat', 'clear dog', 'check eel'] as const;
 export type RowEvent = (typeof ROW_EVENTS)[number];
 /** The row with cat and dog taken, as the story leaves it before the row fills. */
 export function rowStart(size: 16 | 32): Row {
@@ -126,7 +128,11 @@ export function check(row: Row, word: string): Row {
 export function rowNext(row: Row, event: RowEvent): Row | Refusal {
   const [verb, word] = event.split(' ') as ['take' | 'check' | 'clear', string];
   if (verb === 'check') return check(row, word);
-  if (verb === 'take')
-    return row.taken.includes(word) ? refuse(`${word} is taken already, and its bits ${listed(locations(word, row.size))} are set`) : take(row, word);
+  if (verb === 'take') {
+    if (!row.taken.includes(word)) return take(row, word);
+    return refuse(membership(row.bits, word)
+      ? `${word} is taken already, and its bits ${listed(locations(word, row.size))} are set`
+      : `${word} is taken, but clearing dog’s bits erased part of its record`);
+  }
   return row.taken.includes(word) ? clearBits(row, word) : refuse(`${word}’s bits are cleared already: ${word} has left`);
 }

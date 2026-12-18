@@ -8,6 +8,7 @@ const OPTIONS = {
   help: { type: 'boolean', short: 'h' },
   version: { type: 'boolean' },
   out: { type: 'string' },
+  link: { type: 'string' },
   scenario: { type: 'string', multiple: true },
   port: { type: 'string' },
   refresh: { type: 'boolean' },
@@ -22,14 +23,15 @@ const OPTIONS = {
 type Option = Exclude<keyof typeof OPTIONS, 'help' | 'version'>;
 const OPTION_HELP: Record<Option, string> = {
   out: '--out <path>         Artifact destination (see the command description)',
+  link: '--link <url>         Replay a copied step and its events against local source',
   scenario: '--scenario id=value  Select one scenario; repeat for different settings',
   port: '--port <integer>     Local server port, 0–65535 (default 5174; 0 chooses a free port)',
   refresh: '--refresh            Recapture pinned diagrams instead of reusing them',
-  watch: '--watch              Rebuild after source or script changes; reload the browser',
+  watch: '--watch              Reload the current step after source or script changes',
   subjects: '--subjects <path>    Review subjects JSON, instead of <scene>.review.json',
   machine: '--machine            Write the machine starter (a door that locks)',
   blank: '--blank              Write a blank explainer with TODOs for your own question',
-  json: '--json               Print the complete check/review report as JSON',
+  json: '--json               Print the selected step or the check/review report as JSON',
   'embed-sizes': '--embed-sizes        Measure framed heights at 390/640/900px with Chromium',
   question: '--question <text>    With --blank, set the reader’s question in script.md',
 };
@@ -43,7 +45,7 @@ interface CommandSpec {
 const COMMANDS = {
   init: {
     args: '<directory>', summary: 'Create an explainer in a new directory',
-    details: 'Writes script.md, scene.ts, model.ts and model.test.ts. The default is the\ntutorial’s LRU/MRU explainer. --machine adds a machine picture and review subjects.\n--blank leaves TODOs; check lists the work still needed, in order.',
+    details: 'Writes script.md, scene.ts, model.ts and model.test.ts. The default is the\ntutorial’s sorting example. --machine adds a machine picture and review subjects.\n--blank leaves TODOs; check lists the work still needed, in order.',
     options: ['machine', 'blank', 'question'],
     examples: ['rayner init my-explainer', 'rayner init my-explainer --blank --question "Why does this happen?"', 'rayner init door --machine'],
   },
@@ -69,7 +71,7 @@ const COMMANDS = {
   },
   preview: {
     args: '<scene>', summary: 'Prepare assets, build, and serve locally',
-    details: 'Prepares diagram and lettering assets, builds the page, then serves it on\nlocalhost. --watch rebuilds on save; reload the browser to see the new page.\n--out names the built HTML (default out/explainers/<id>.html).\npreview does not run check or review. Stop the server with Ctrl-C.',
+    details: 'Prepares diagram and lettering assets, builds the page, then serves it on\nlocalhost. --watch reloads the current link after a successful rebuild.\n--out names the built HTML (default out/explainers/<id>.html).\npreview does not run check or review. Stop the server with Ctrl-C.',
     options: ['out', 'refresh', 'port', 'watch'], examples: ['rayner preview my-explainer/scene.ts --watch', 'rayner preview my-explainer/scene.ts --port 5175'],
   },
   film: {
@@ -80,7 +82,7 @@ const COMMANDS = {
   'contact-sheet': {
     args: '<scene>', summary: 'Write one scenario’s resting steps as a PNG and SVG sheet',
     details: 'Draws every step’s resting picture in one contact sheet. Uses the default\nscenario unless --scenario selects settings. Consumes pinned assets. --out names\nthe PNG, with an SVG beside it; defaults to out/contact-sheets/<id>.png.',
-    options: ['out', 'scenario'], examples: ['rayner contact-sheet my-explainer/scene.ts --out out/steps.png', 'rayner contact-sheet my-explainer/scene.ts --scenario next=reuse'],
+    options: ['out', 'scenario'], examples: ['rayner contact-sheet my-explainer/scene.ts --out out/steps.png', 'rayner contact-sheet my-explainer/scene.ts --scenario order=numeric'],
   },
   describe: {
     args: '<scene>', summary: 'Print every scenario and step as JSON',
@@ -90,7 +92,7 @@ const COMMANDS = {
   see: {
     args: '<scene> [step]', summary: 'Print one resting step as text in the terminal',
     details: 'Prints the resting picture as text, its caption, description and state changes.\nDefaults to the last step of the default scenario. Choose a step by name and\nsettings with --scenario. --out also writes the picture as SVG. Consumes pinned\nassets. Use describe for every scenario and step as JSON.',
-    options: ['out', 'scenario'], examples: ['rayner see my-explainer/scene.ts', 'rayner see my-explainer/scene.ts verdict --scenario next=reuse --out verdict.svg'],
+    options: ['out', 'scenario', 'link', 'json'], examples: ['rayner see my-explainer/scene.ts', 'rayner see my-explainer/scene.ts result --scenario order=numeric --out result.svg', 'rayner see door --link "?step=locked&sent=unlock,open" --json'],
   },
   version: { args: '', summary: 'Print the version (also --version)', details: 'Prints the installed Rayner package version.', options: [], examples: ['rayner version'] },
   help: { args: '[command]', summary: 'Show help (also -h or --help)', details: 'Show the workflow, or the usage, options and examples for one command.', options: [], examples: ['rayner help', 'rayner help review', 'rayner review --help'] },
@@ -108,7 +110,7 @@ export function help(command?: Command): string {
     const spec = COMMANDS[command];
     return `${usage(command)}\n\n${spec.details}\n\nOptions:\n${spec.options.map((name) => '  ' + OPTION_HELP[name]).join('\n')}${spec.options.length ? '\n' : ''}  -h, --help          Show this help\n\nExamples:\n${spec.examples.map((line) => '  ' + line).join('\n')}\n${['init', 'version', 'help'].includes(command) ? '' : '\nA scene is a scene.ts file or a directory containing scene.ts.\n'}`;
   }
-  return `Rayner ${manifest.version} (Node 24+)\n\nUsage: rayner <command> [arguments] [options]\n\nCommands:\n${commandNames.map((name) => '  ' + name.padEnd(16) + COMMANDS[name].summary).join('\n')}\n\nAuthoring workflow:\n  init → edit → snapshots (when assets need preparation) → check\n  build writes a page; review runs check + build + browser checks.\n  review --out public/page.html saves the exact reviewed page.\n  preview --watch prepares assets, builds and serves while you edit.\n  see reads one step as text; describe reads all steps as JSON.\n\nOnly snapshots and preview prepare or prune pinned assets. Other scene commands\nconsume them and explain when preparation is needed.\nRun rayner <command> --help for its options and examples.\n\n${SETUP}\n`;
+  return `Rayner ${manifest.version} (Node 24+)\n\nUsage: rayner <command> [arguments] [options]\n\nCommands:\n${commandNames.map((name) => '  ' + name.padEnd(16) + COMMANDS[name].summary).join('\n')}\n\nTry a working example:\n  rayner init sort\n  rayner preview sort --watch\n  rayner review sort --out public/sort.html\n\nReview runs check, builds the page and checks it in a browser.\nUse see for one step as text or describe for all steps as JSON.\n\nOnly snapshots and preview prepare or prune pinned assets. Other scene commands\nconsume them and explain when preparation is needed.\nRun rayner <command> --help for its options and examples.\n\n${SETUP}\n`;
 }
 
 /** Suggest a nearby spelling without accepting abbreviations as commands. */
@@ -161,6 +163,8 @@ export function invocation(args: string[]) {
   if (command === 'version') return { command };
   const [input, step] = operands;
   if (!input) throw new TypeError(`rayner ${command} needs ${command === 'init' ? 'a new directory' : 'a scene file or directory'}\n${usage(command)}\nRun rayner ${command} --help for examples`);
+  if (flags.link !== undefined && (!flags.link || step !== undefined || flags.scenario))
+    throw new TypeError('use --link with a copied link instead of a step name or --scenario');
   if (flags.question !== undefined && !flags.blank) throw new TypeError('--question needs rayner init --blank; run rayner init --help');
   if (flags.blank && flags.machine) throw new TypeError('rayner init takes --blank or --machine, not both');
   if (command === 'contact-sheet' && flags.out && extname(flags.out) && extname(flags.out).toLowerCase() !== '.png')

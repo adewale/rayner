@@ -1,7 +1,7 @@
 import { Group, Rectangle, Text, Code, keyed } from '../src/index.ts';
 import type { Vec, Box, Mobject } from '../src/index.ts';
 import type { Palette } from '../src/color.ts';
-import { soft, raised, rule, boxCenter, emphasis, good, bad, regionBox, emphasisSource, seenSource, checkSize } from './look.ts';
+import { soft, raised, rule, boxCenter, emphasis, good, bad, regionBox, emphasisSource, seenSource, checkSize, described } from './look.ts';
 import type { Region, Emphasis } from './look.ts';
 import type { Description } from './trace.ts';
 import { wordsFor } from './words.ts';
@@ -124,7 +124,7 @@ export class Card extends Group {
   private columnRoom: number[] = [];
 
   /** @internal The kit's `card(s, rows, opts)` builds a card on a stage. */
-  constructor(context: DrawContext, rows: readonly CardRow[], options: PlacedOptions<CardOptions> = {}) {
+  constructor(context: DrawContext, rows: readonly CardRow[], options: PlacedOptions<CardOptions> & { namedCells?: boolean } = {}) {
     super();
     const { palette: colors, lang, shaping } = context;
     const api = (this.api = options.api ?? 'card()');
@@ -249,7 +249,15 @@ export class Card extends Group {
         this.add(h);
       });
     }
-    if (options.key) {
+    if (options.namedCells) {
+      // Rows and columns can move independently. Encode the pair without separator collisions.
+      keyed(this.panel, 'state:panel');
+      headings.forEach((h, j) => keyed(h, 'column:' + this.columns[j]));
+      for (const [name, label] of this.labels) {
+        keyed(label, 'label:' + name);
+        this.cells.get(name)!.forEach((cell, j) => keyed(cell, 'value:' + JSON.stringify([name, this.columns[j]])));
+      }
+    } else if (options.key) {
       const k = options.key;
       keyed(this, k);
       keyed(this.panel, `${k}:panel`);
@@ -313,6 +321,61 @@ export class Card extends Group {
   }
 
 
+}
+
+/** @internal An implicit step whose natural card would cross the stage edge.
+ * Keep one keyed value per field and one description, even across printed lines. */
+export function wrappedFields(ctx: DrawContext, natural: Card, width: number, height: number) {
+  const size = natural.size, edge = natural.direction === 'ltr' ? 1 : -1;
+  const pitch = size * ROW;
+  const x = edge * (width / 2 - PAD);
+  const parts: Group[] = [];
+  let y = -PAD - size / 2;
+  for (const [name, label] of natural.labels) {
+    const value = natural.values.get(name)!;
+    const room = width - 2 * PAD - size - label.width();
+    const lines: Text[] = [];
+    if (value.width() <= room) lines.push(value);
+    else {
+      // Only ordinary spaces are break opportunities. Never split a word, glyph or number.
+      const line = (word: string) => new Text(word, {
+        fontSize: value.fontSize, font: value.font, color: ctx.palette.ink, anchor: value.anchor, shaping: ctx.shaping,
+      });
+      const words = value.text.split(' ');
+      let current = words[0]!;
+      for (const word of words.slice(1)) {
+        const next = current + ' ' + word;
+        if (current.trim() && value.shapeRun(next, value.fontSize).width > room) {
+          lines.push(line(current));
+          current = word;
+        } else current = next;
+      }
+      lines.push(line(current));
+    }
+    if (lines.some(t => t.width() > room || !t.text.trim()) || lines.map(t => t.text).join(' ') !== value.text)
+      throw new RangeError(`s.present(): field ${JSON.stringify(name)} has no room to wrap. Use shorter words or supply draw(state, context)`);
+    const leading = Math.max(...lines.map(t => t.height())) + size * 0.06;
+    natural.remove(label, value);
+    label.moveTo([-x, y], [-edge, 0]);
+    lines.forEach((t, i) => t.moveTo([x, y - i * leading], [edge, 0]));
+    parts.push(keyed(label, 'label:' + name), keyed(lines.length === 1 ? lines[0]! : new Group(...lines), 'value:' + name));
+    y -= pitch + (lines.length - 1) * leading;
+  }
+  const h = -y + PAD - size * 1.05;
+  if (h > height) throw new RangeError('s.present(): the card needs more lines than fit on the stage. Split the step or supply draw(state, context)');
+  const panel = keyed(panelRect(ctx.palette, width, h), 'state:panel');
+  parts.forEach(m => m.shift([0, h / 2]));
+  const words = wordsFor(ctx.lang);
+  const picture = described(new Group(panel, ...parts), self => {
+    const fields: Description['parts'] = [];
+    for (let i = 1; i < self.children.length; i += 2) {
+      const name = (self.children[i] as Text).text;
+      const value = self.children[i + 1]!.family().filter(t => t instanceof Text).map(t => t.text).join(' ');
+      fields.push({ name: words.pair(name, value) });
+    }
+    return { what: words.count(fields.length, words.labelledValue), parts: fields };
+  });
+  return { panel, picture };
 }
 
 export interface CodeBlockOptions {
@@ -386,9 +449,7 @@ export class CodeBlock extends Group {
     const box = at.length === 4 ? (at as Box) : null;
     this.title = options.title;
     const pad = 0.3;
-    const head = options.title
-      ? new Text(options.title, { fontSize: 0.2, color: soft(colors), anchor: 'start', shaping })
-      : null;
+    const titleHeight = options.title ? 0.42 : 0;
     if (box) {
       const room = (options.width ?? box[2] - box[0]) - 0.7;
       // Room for at least a glyph's width of code beside the padding.
@@ -398,7 +459,7 @@ export class CodeBlock extends Group {
         this.code.scale(this.scaled);
       }
       // Taller than the box: shrink so the panel fits it.
-      const tall = box[3] - box[1] - 2 * pad - (head ? 0.42 : 0) - 1e-4;
+      const tall = box[3] - box[1] - 2 * pad - titleHeight - 1e-4;
       if (options.fitHeight && tall > 0 && this.code.height() > tall) {
         const k = tall / this.code.height();
         this.code.scale(k);
@@ -406,13 +467,17 @@ export class CodeBlock extends Group {
       }
     }
     const width = Math.max(options.width ?? 0, this.code.width() + 2 * pad + 0.1),
-      height = this.code.height() + 2 * pad + (head ? 0.42 : 0);
+      height = this.code.height() + 2 * pad + titleHeight;
     this.panel = panelRect(colors, width, height);
-    this.code.moveTo([0, head ? -0.21 : 0]);
+    this.code.moveTo([0, -titleHeight / 2]);
     // Code reads from the left: in a panel wider than it needs (a fixed `width`), the code keeps
     // its left padding rather than floating to the middle.
     this.code.shift([-width / 2 + pad + 0.05 - this.code.box()![0], 0]);
-    // A title wider than the panel shrinks to fit it, as a card's does.
+    // Match the fitted code in a close-up, within the existing title band.
+    const titleSize = Math.max(0.2, Math.min(0.3, fontSize * this.scaled));
+    const head = options.title
+      ? new Text(options.title, { fontSize: titleSize, color: soft(colors), anchor: 'start', shaping })
+      : null;
     if (head && head.width() > width - 2 * pad) head.scale((width - 2 * pad) / head.width());
     if (head) head.moveTo([-width / 2 + pad, height / 2 - 0.3], [-1, 0]);
     this.bar = tint(emphasis(colors), width - 0.14, 0.1).setOpacity(0);

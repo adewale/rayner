@@ -79,6 +79,17 @@ export function cut(text: string, n: number, unit: 'bytes' | 'points' | 'charact
   return kept.map(letter).join('');
 }
 
+/** Count only complete clusters from the original text. Re-segmenting the prefix could turn a fragment into a character. */
+export function fitClusters(text: string, limit: number): number {
+  let used = 0, fit = 0;
+  for (const group of clusters(text)) {
+    used += group.flatMap(utf8).length;
+    if (used > limit) break;
+    fit++;
+  }
+  return fit;
+}
+
 /** How a cut text ends: on whole characters of the original, on a joiner with nothing to join, or on a character cut short. */
 export type Ending = 'whole' | 'joiner' | 'short';
 /** The first `n` units of a text, and how that ends. */
@@ -93,13 +104,15 @@ export const hex = (cp: number): string => `U+${cp.toString(16).toUpperCase().pa
 export const byteHex = (b: number): string => b.toString(16).toUpperCase().padStart(2, '0');
 
 /** One word the page takes apart. */
-export interface Word { id: string; text: string; says: string; script: string }
+export interface Word { id: string; text: string; says: string; label: string }
 export const WORDS = [
-  { id: 'hello', text: 'hello', says: 'hello', script: 'English' },
-  { id: 'nihao', text: '你好', says: 'nǐ hǎo', script: 'Chinese' },
-  { id: 'shalom', text: 'שָׁלוֹם', says: 'shalom', script: 'Hebrew' },
-  { id: 'salam', text: 'سَلَام', says: 'salām', script: 'Arabic' },
-  { id: 'namaste', text: 'नमस्ते', says: 'namaste', script: 'Hindi' },
+  { id: 'hello', text: 'hello', says: 'hello', label: 'English' },
+  { id: 'nihao', text: '你好', says: 'nǐ hǎo', label: 'Chinese' },
+  { id: 'shalom', text: 'שָׁלוֹם', says: 'shalom', label: 'Hebrew' },
+  { id: 'salam', text: 'سَلَام', says: 'salām', label: 'Arabic' },
+  { id: 'namaste', text: 'नमस्ते', says: 'namaste', label: 'Hindi' },
+  { id: 'composed', text: 'café', says: 'café', label: 'é alone' },
+  { id: 'decomposed', text: 'cafe\u0301', says: 'café', label: 'e + accent' },
 ] as const satisfies readonly Word[];
 export type WordId = (typeof WORDS)[number]['id'];
 export const word = (id: WordId): Word => WORDS.find((w) => w.id === id)!;

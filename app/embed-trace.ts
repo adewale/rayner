@@ -1,9 +1,9 @@
 // The player receives selected, formatted readouts and picture descriptions, never raw model,
-// specimen, presentation or diagnostic records. Built and on-demand scenarios use this projection.
+// specimen, presentation or diagnostic records.
 import type { StepRecord, Trace } from '../explain/testing.ts';
 import type { SceneState } from '../src/index.ts';
 import type { ExplainerMeta } from '../explain/index.ts';
-import { watchedReadings, type WatchReading } from '../explain/internal.ts';
+import { watchedReadings, type WatchReading, type Live, type LivePlace } from '../explain/internal.ts';
 
 export type PlayerStep = Pick<StepRecord, 'step' | 't0' | 'frame0' | 't1' | 'frame1' | 'hold' | 'holdFrame' | 'meta'> & {
   derived?: PlayerDerived;
@@ -37,4 +37,9 @@ export function playerTrace(trace: Trace, watch: ExplainerMeta['watch'], lang = 
       };
     }),
   };
+}
+
+/** Keep a reference to each live site, never the machine or its scene. */
+export function livePlaces(live: ReadonlyMap<string, Live>): Map<string, LivePlace> {
+  return new Map([...live].map(([step, { machine, ...place }]) => [step, place]));
 }

@@ -3,7 +3,7 @@ import { mkdir, readFile, writeFile, rm, realpath } from 'node:fs/promises';
 import { realpathSync, existsSync, watch } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { serve } from './lib/explain-serve.ts';
+import { serve, watchedPage } from './lib/explain-serve.ts';
 import { collectProject, defaultScenario, sceneSlug } from './lib/explain-project.ts';
 import { buildExplainer, buildLoader } from './lib/explain-build.ts';
 import { BLANK_FILES, MACHINE_STARTER, MACHINE_STARTER_FILES, STARTER, STARTER_FILES, blankStarter, packageImports } from './lib/explain-init.ts';
@@ -77,7 +77,7 @@ export async function main(args: string[], io: CommandIO): Promise<void> {
       await writeFile(join(dir, file), packageImports(await readFile(join(from, file), 'utf8')));
     print(flags.machine
       ? `Created ${join(dir, 'script.md')}, the intent to write first, and ${join(dir, 'scene.ts')}, a machine explainer: its picture in picture.ts, its model in model.ts (next refuses with a reason), the model's test in model.test.ts, and the review's subjects in scene.review.json`
-      : `Created ${join(dir, 'script.md')}, the intent to write first, and ${join(dir, 'scene.ts')}, with its model in model.ts and the model's test in model.test.ts`);
+      : `Created ${dir}. Edit the inputs in model.ts and the steps in scene.ts. Run rayner preview ${JSON.stringify(input)} --watch.`);
     return;
   }
   const preparing = command === 'snapshots' || command === 'preview';
@@ -143,7 +143,9 @@ export async function main(args: string[], io: CommandIO): Promise<void> {
     const directory = flags.out ?? resolve('out/checks', slug);
     const report = await checkProject(project, directory);
     if (flags.json) print(JSON.stringify(report, null, 2));
-    const scenarios = report.scenarios as {steps: number; machines?: {states: number; sampled?: boolean; phoneWarnings?: string[]}[]; legibility: {minLabelPx1280: number | null; minLabelPx390: number | null; minLabelPx390WholeStage: number | null}}[];
+    const scenarios = report.scenarios as {steps: number; script: {notes: string[]}; machines?: {states: number; sampled?: boolean; phoneWarnings?: string[]}[]; legibility: {minLabelPx1280: number | null; minLabelPx390: number | null; minLabelPx390WholeStage: number | null}}[];
+    const notes = new Set(scenarios.flatMap(s => s.script.notes));
+    for (const note of [...notes].slice(0, 5)) warn(`Editorial note: ${note}`);
     const warnings = scenarios.flatMap(s => (s.machines ?? []).flatMap(m => m.phoneWarnings ?? []));
     for (const warning of [...new Set(warnings)].slice(0, 5)) warn(`Phone warning: ${warning}`);
     const min = (key: keyof typeof scenarios[number]['legibility']) => {
@@ -174,8 +176,9 @@ export async function main(args: string[], io: CommandIO): Promise<void> {
     return defaultScenario(project, values);
   }
   if (command === 'see') {
-    const { see } = await import('./lib/explain-see.ts');
-    print(await see(project, selectedScenario(), step, flags.out));
+    const { see, readLink } = await import('./lib/explain-see.ts');
+    const link = flags.link ? readLink(slug, flags.link) : undefined;
+    print(await see(project, link ? defaultScenario(project, link.settings) : selectedScenario(), link?.step ?? step, flags.out, flags.json, link?.sent));
     return;
   }
   if (command === 'contact-sheet') {
@@ -202,15 +205,15 @@ export async function main(args: string[], io: CommandIO): Promise<void> {
     `Built ${out} (${Math.round(Buffer.byteLength(result.html) / 1024)} KiB; ${project.scenarios.length} scenarios)`,
   );
   if (command === 'preview') {
-    // The page is served from disk with its header recipe, so a rebuild shows on reload.
-    const { url } = await serve(dirname(out), Number(flags.port ?? '5174'), basename(out));
-  print(
-      `Preview ${url}/ (Ctrl-C to stop; ${flags.watch ? 'rebuilds on save' : 'rerun after edits, or pass --watch'})`,
+    const watched = flags.watch ? watchedPage(result) : undefined;
+    const { url } = await serve(dirname(out), Number(flags.port ?? '5174'), basename(out), watched);
+    print(
+      `Preview ${url}/ (Ctrl-C to stop; ${watched ? 'reloads on save' : 'rerun after edits, or pass --watch'})`,
     );
-    if (flags.watch)
+    if (watched)
       watchAndRebuild(dirname(project.file), out, async () => {
         const next = await collectProject(input, collection);
-        await buildExplainer(next, out);
+        watched.update(await buildExplainer(next, out));
         return `Rebuilt ${slug}: ${next.scenarios.length} scenarios`;
       }, io);
   }
@@ -244,8 +247,10 @@ export function watchAndRebuild(folder: string, out: string, rebuild: () => Prom
     return loop;
   };
   const watcher = watch(folder, { recursive: true }, (_, name) => {
-    // Sources and the script only: the rebuild's own outputs (page, sheet, snapshots) must not retrigger it.
-    if (!name || !(/\.(ts|mts|js|mjs)$/.test(name) || basename(name) === 'script.md') || /\.snapshots(\/|\.json$)/.test(name)) return;
+    // A scene can import recorded JSON. Preview also writes JSON on each build, even inside the watched folder.
+    if (!name || /\.snapshots[\\/]/.test(name)) return;
+    const data = name.endsWith('.json') && !/\.(snapshots|lettering|headers|receipt|embed|review)\.json$/.test(name);
+    if (!data && !/\.(ts|mts|js|mjs)$/.test(name) && basename(name) !== 'script.md') return;
     if (resolve(folder, name) === resolve(out)) return;
     clearTimeout(timer);
     timer = setTimeout(run, 200);

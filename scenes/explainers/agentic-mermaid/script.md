@@ -1,12 +1,12 @@
 # What does a Mermaid verifier check?
 
-- **Reader:** uses, or is deciding whether to trust, an agent that edits Mermaid diagrams and checks them with a verifier; reads a flowchart without help, and has not looked at what a verifier's ok and warnings actually test.
+- **Reader:** a developer evaluating an agent’s claim that its edited diagram passed verification.
 - **Answer:** Verify fails a diagram that Agentic Mermaid’s renderer cannot draw, warns about structural gaps such as an unlabelled branch out of a decision, and leaves what the labels mean unchecked
 - **Changed condition:** the agent's first edit. With the branch labels left out, verify keeps ok true and warns once per unlabelled exit of the decision; with yes sent to Database, or to Reply, it reports ok true with no warnings either way, although only one sends a cache hit to Reply. Cutting the end off the last edge fails verify in every scenario.
-- **Reader's own work:** predict whether verify accepts the agent's diagram before the report; choose which first edit the agent made; answer the check questions, which ask what verify reports for diagrams the scene does not show (an undeclared node, a second edge between the same nodes, a rectangle instead of a decision, a decision with one exit).
+- **Reader's own work:** predict the verifier’s report, predict both destinations and follow the hit and miss paths in each diagram.
 - **Checked against:** the pinned verifier, agentic-mermaid 0.5.1: every report shown is its verify result, captured with the diagram's snapshot; `scene.test.ts` runs verifyMermaid on each scenario's broken source, which cannot be captured, and requires the report the scene writes for it, and on each check question's diagram and requires the answer given here.
 - **Grounding:** live: agentic-mermaid 0.5.1’s verifier
-- **Leaves out:** what Mermaid implementations in general accept; any check of what a diagram's labels mean, including the cache-specific check the ending describes; diagrams beyond three-node flowcharts and the verifier's other warnings.
+- **Leaves out:** what Mermaid implementations in general accept; general task verification (the cache tests check the two immediate destinations in these snapshots); diagrams beyond three-node flowcharts and the verifier's other warnings.
 
 ## Check yourself
 
@@ -18,11 +18,9 @@
    No: ok: true with no warnings. DECISION_BRANCH_UNLABELED is about the exits of a decision diamond, and a rectangle is not a decision, so there is nothing for it to flag.
 4. The agent deletes the whole line for the edge to Database and leaves the edge to Reply unlabelled: A{Cached} --> B[Reply]. How many warnings?
    None: ok: true with no warnings. The warning is for a decision with two or more exits, and Cached now has one, so its one unlabelled exit is not flagged.
+5. A ticket machine prints when payment succeeds and refunds when payment fails. A test checks that success reaches Print. Would that catch a machine that always prints? What would you add?
+   Both machines pass that test. Follow the failure path too. It must reach Refund without printing a ticket.
 
 ## Why this explainer
 
-An agent that edits diagrams will report that its edit "verified". The reader should leave knowing exactly what that word covers: the renderer can draw the source, and each exit of a decision says which exit it is. It does not cover whether the diagram describes a working system. The cache lookup is the example because a wrong answer there is easy to see once you follow yes out of Cached, and because its mistake, labels the wrong way round, passes every check the verifier makes.
-
-The default scenario is the swapped labels, so the first thing the reader sees is a wrong diagram that verifies cleanly. The broken arrow and the missing labels then show the two things verify does catch, a failure and a warning, before the meaning step sets the wrong and right diagrams side by side with identical reports. That comparison is the moment to remember: the same findings, opposite answers to where a cache hit goes.
-
-The broken source cannot enter the capture pipeline, which refuses a diagram that fails verify, so its report is written in the scene and held to the pinned verifier by the test. Warnings name edges such as A->C#0, with a count because parallel edges share endpoints; the scene explains the name where the first one appears. The history detail keeps source, typed edit and verified snapshot as separate artifacts; the snapshot preserves the drawing, renderer version and findings, and adds no guarantee about the domain.
+In the default edit the verifier accepts a diagram that gets a hit wrong. The reader predicts both destinations and follows the arrows before comparing the separate tool and cache reports. The broken arrow, warning, repair and history are separate details.

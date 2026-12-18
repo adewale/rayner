@@ -22,6 +22,8 @@ export function check(trace: Trace, values: Record<string, string>): void {
   // The opening is the same refused program in every scenario: x is an Arc<Cell<i32>>, and its
   // answer step shows the point that wrapping Cell<i32> in Arc moves to Neither.
   assertStepState(trace, 'spawn', { opening: threads('arc', 'cell') });
+  assertStepState(trace, 'writers', { owners: 2, payload: 'Cell', lock: 'Mutex' });
+  assert.equal(trace.steps.find(s => s.step === 'writers')!.meta.predict?.answer, 'Neither');
   assertStepState(trace, 'arc-cell', { opened: build('arc', 'cell')[1] });
   // The input type's two answers are said on its point where it is placed (once, among the
   // single types), and the built type's on its point in the last wrapper step.

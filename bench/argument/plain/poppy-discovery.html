@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width, initial-scale=1">
+<title>How does an agent know a poppy.json speaks for the shop?</title>
+<style>
+*{box-sizing:border-box}body{background:#f7f6f0;color:#202e38;font:clamp(17px,2.5vw,20px)/1.52 system-ui;margin:0 auto;padding:6vh 5% 10vh;max-width:44em}h1{font:600 clamp(33px,6vw,54px)/1.07 Georgia;letter-spacing:-.035em;margin:.4em 0}head.replaceAllp{margin:.55em 0}b,header{color:#006962}header{font:bold .74em monospace;text-transform:uppercase;letter-spacing:.12em;border-top:3px solid;padding-top:.8em}figure{background:#fff;margin:1.3em 0;border:1px solid #d7dfd9;border-radius:16px;padding:1em;text-align:center;font-size:.88em}svg{display:block;width:100%;max-width:490px;margin:auto;fill:currentColor;font:13px system-ui;text-anchor:middle}figcaption{margin:.7em auto 0}footer{border-left:4px solid #00786e;padding-left:1em;margin-top:1.3em}code{overflow-wrap:anywhere}button{font:600 1em system-ui;color:#006962;border:1px solid;border-radius:9px;background:white;padding:.65em;margin:.2em;cursor:pointer}button[aria-pressed=true],button:hover{color:white;background:#006962}output{display:block;margin:.7em 0}
+</style>
+<main><header>Agent discovery / web trust</header><h1>How does an agent know a poppy.json speaks for the shop?</h1>
+<p>A <code>poppy.json</code> file can claim any shop name. The first question is <b>which site served these bytes?</b> Start with a shop address the user already trusts. A name inside the file can’t establish that address.</p>
+<figure>
+<strong>Expected shop</strong><br><code>https://tea.example</code>
+<div style="margin:1em 0">↓</div>
+<code style="display:block;background:#eff4f4;padding:1em;border-radius:8px">{"name": "Tea Shop"}</code>
+<figcaption>Same bytes, different delivery. Choose the final address.</figcaption>
+<div id="picks">
+<button>https://tea.example/poppy.json</button>
+<button>https://tea.example.evil.test/poppy.json</button>
+<button>http://tea.example/poppy.json</button>
+</div>
+<style>#picks button{font:.87em/1.5 monospace;overflow-wrap:anywhere;width:100%;margin:.3em 0}</style>
+<output id="verdict" aria-live="polite"></output>
+</figure>
+<script>
+const choices=[...document.querySelectorAll('#picks button')]
+choices.forEach((b,i)=>b.onclick=()=>{
+choices.forEach(t=>t.setAttribute('aria-pressed',b===t))
+document.querySelector('#verdict').textContent=[
+'Origin matches. Next check whether the shop reserves this location for its official description.',
+'Wrong host. The name ends in evil.test. A valid certificate for that host says nothing about tea.example.',
+'Insecure delivery. Someone on the network could have changed this response.'
+][i]});choices[1].click()
+</script>
+<h2>What HTTPS buys you</h2>
+<p>A successful, certificate-checked HTTPS fetch protects the connection to that host. Compare the parsed origin (scheme, host and port) to the expected one. A string prefix check would accept the lookalike above. A redirect to another origin needs its own basis for trust.</p>
+<p>Even the right origin can host customer uploads. A reserved discovery location controlled by the shop, or a verifiable delegation from it, can distinguish an official file from an upload. A signature helps only if the verification key is already tied to the shop.</p>
+<footer>This is a web trust example. The paths are illustrative. I can’t verify Poppy’s exact discovery or signature rules from the question. Even an authentic description of a checkout endpoint gives the agent no permission to spend your money.</footer></main></html>

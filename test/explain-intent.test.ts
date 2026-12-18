@@ -93,9 +93,18 @@ test('every adoption starts from the declared metadata: withIntent and loadProje
   }
 });
 
+test('a script is optional until a caption asks for its answer', async () => {
+  const { Scene } = await import('../src/index.ts');
+  const { stage } = await import('../explain/testing.ts');
+  class NoScript extends Scene {}
+  const s = stage(new NoScript({ async frame() {} }));
+  assert.throws(() => s.answer, /NoScript has no answer.*script\.md.*meta\.answer/);
+});
+
 test('independent project loads retain their own script and inherited declarations when their bound scenes run again', async () => {
   const { Scene } = await import('../src/index.ts');
-  const { answerOf, settingsOf } = await import('../explain/index.ts');
+  const { stage } = await import('../explain/testing.ts');
+  const { settingsOf } = await import('../explain/testing.ts');
   const { loadProject, traceScene, withIntent, withSettings } = await import('../explain/testing.ts');
   class Base extends Scene {
     static meta: { sources: string[]; title?: 'Original?' } = { sources: ['first source'] };
@@ -106,8 +115,9 @@ test('independent project loads retain their own script and inherited declaratio
     override state = { answer: '', selected: '' };
     selection(): string { return settingsOf(this, Base).mode!; }
     override async construct() {
-      await this.step('answer', { caption: answerOf(this) });
-      this.state = { answer: answerOf(this), selected: this.selection() };
+      const s = stage(this);
+      await this.step('answer', { caption: s.answer });
+      this.state = { answer: s.answer, selected: this.selection() };
     }
   }
   class Template extends Base {}
@@ -200,15 +210,19 @@ test('loadProject names an unknown metadata key and the scene file even when its
 test('Hanoi\'s scene declares no title, answer or questions, and its page shows the script\'s', async () => {
   const project = await collectProject('scenes/tutorial/hanoi', { write: false });
   const meta = project.Scene.meta as Record<string, unknown>;
-  assert.equal(meta.title, 'How few moves can carry a tower to another peg?');
+  assert.equal(meta.title, 'How do you solve the Tower of Hanoi?');
   assert.equal(meta.answer, 'the smaller tower moves twice and the largest disk once');
-  assert.equal((meta.questions as unknown[]).length, 2);
+  assert.equal((meta.questions as unknown[]).length, 4);
   const folder = await mkdtemp(join(tmpdir(), 'rayner-intent-'));
   try {
     const { html } = await buildExplainer(project, join(folder, 'hanoi.html'));
-    assert.match(html, /<title>How few moves can carry a tower to another peg\?<\/title>/);
-    assert.match(html, /The model is checked against: a search of every arrangement of three, four and five disks/);
-    assert.match(html, /Suppose the tower must end on B instead\./);
+    assert.match(html, /<title>How do you solve the Tower of Hanoi\?<\/title>/);
+    assert.deepEqual(meta.grounding, { grade: 'none' });
+    assert.match(html, /<p class="grounding" data-grade="none">Internal checks only for this model\.</);
+    assert.match(html, /<details class="grounding-details">.*?a search of every arrangement from two through six disks/);
+    assert.match(html, /Change the goal from C to B/);
+    assert.match(html, /Where must both small disks go before disk 3 can move directly to C/);
+    assert.match(html, /Could nine moves in all suffice/);
   } finally {
     await rm(folder, { recursive: true, force: true });
   }
@@ -250,13 +264,17 @@ test('the page’s receipt is one sentence for the grade, with the full Checked 
   const line = 'CPython 3.12’s storage, captured by `oracle/dict.py` into `fixtures/dict.json`';
   const en = groundingHtml(line, { grade: 'live', subject: 'CPython 3.12’s dict storage' }, 'en', chromeFor('en').checkedAgainst);
   assert.equal(en,
-    '<p class="grounding" data-grade="live">Checked live, each time the model’s tests run, against CPython 3.12’s dict storage.</p>' +
+    '<p class="grounding" data-grade="live">Live comparison with CPython 3.12’s dict storage.</p>' +
     '<details class="grounding-details"><summary>How it was checked</summary><p>CPython 3.12’s storage, captured by <code>oracle/dict.py</code> into <code>fixtures/dict.json</code></p></details>');
   assert.ok(!en.includes('`'), 'no raw backticks reach the reader');
-  assert.match(groundingHtml(line, { grade: 'recorded', subject: 'Postgres 18.6, on 2026-10-25' }, 'en', chromeFor('en').checkedAgainst), />Checked against a recording made once, which the model’s tests compare with: Postgres 18\.6, on 2026-10-25\.</);
-  assert.match(groundingHtml(line, { grade: 'read', subject: 'RFC 7636' }, 'en', chromeFor('en').checkedAgainst), />Checked by reading, not running: RFC 7636\.</);
-  assert.match(groundingHtml(line, { grade: 'none' }, 'en', chromeFor('en').checkedAgainst), />Not checked against an outside system: only the model’s own tests check it\.</);
-  assert.match(groundingHtml(line, { grade: 'recorded', subject: 'openfisca-france 176.1.3' }, 'fr', chromeFor('fr').checkedAgainst), />Vérifié par un enregistrement fait une fois, auquel les tests du modèle se comparent\s?: openfisca-france 176\.1\.3\..*<summary>Comment il a été vérifié<\/summary>/);
+  assert.match(groundingHtml(line, { grade: 'recorded', subject: 'Postgres 18.6, on 2026-10-25' }, 'en', chromeFor('en').checkedAgainst), />Comparison with recorded results from Postgres 18\.6, on 2026-10-25\.</);
+  assert.match(groundingHtml(line, { grade: 'read', subject: 'RFC 7636' }, 'en', chromeFor('en').checkedAgainst), />Based on a reading of RFC 7636\.</);
+  assert.match(groundingHtml(line, { grade: 'none' }, 'en', chromeFor('en').checkedAgainst), />Internal checks only for this model\.</);
+  assert.match(groundingHtml(line, { grade: 'recorded', subject: 'openfisca-france 176.1.3' }, 'fr', chromeFor('fr').checkedAgainst), />Comparaison avec les résultats enregistrés pour openfisca-france 176\.1\.3\..*<summary>Comment il a été vérifié<\/summary>/);
+  const { groundingSentence } = await import('../explain/grounding.ts');
+  assert.equal(groundingSentence({ grade: 'live', subject: 'Git' }, 'fr'), 'Comparaison en direct avec Git.');
+  assert.equal(groundingSentence({ grade: 'read', subject: 'la RFC 7636' }, 'fr'), 'Vérification par lecture de la RFC 7636.');
+  assert.equal(groundingSentence({ grade: 'none' }, 'fr'), 'Vérifications internes uniquement pour ce modèle.');
   // Without a grade the line is the receipt, as before, with its files as code.
   assert.equal(groundingHtml(line, undefined, 'en', chromeFor('en').checkedAgainst),
     '<p class="grounding">The model is checked against: CPython 3.12’s storage, captured by <code>oracle/dict.py</code> into <code>fixtures/dict.json</code></p>');
@@ -271,13 +289,13 @@ test('a catalogued explainer’s page, describe and gallery card give the same g
   assert.deepEqual(grounding, { grade: 'recorded', subject: 'a Postgres 18.6 server, measured on 2026-10-25' });
   const d = await describeExplainer(project.Scene, { snapshots: project.store, drawings: false });
   assert.deepEqual(d.grounding, { ...grounding, label: 'Recorded: a Postgres 18.6 server, measured on 2026-10-25',
-    sentence: 'Checked against a recording made once, which the model’s tests compare with: a Postgres 18.6 server, measured on 2026-10-25.' });
+    sentence: 'Comparison with recorded results from a Postgres 18.6 server, measured on 2026-10-25.' });
   assert.match(galleryTile({ id: 'pg-page', title: 'Pages', lang: 'en', grounding: { grade: 'recorded', label: d.grounding!.label } }),
     /<\/span><small class="grounding" data-grade="recorded">Recorded: a Postgres 18\.6 server, measured on 2026-10-25<\/small><\/a>/);
   const folder = await mkdtemp(join(tmpdir(), 'rayner-grounding-'));
   try {
     const { html } = await buildExplainer(project, join(folder, 'pg-page.html'));
-    assert.ok(html.includes(`<h2>Sources</h2><p class="grounding" data-grade="recorded">${d.grounding!.sentence}</p><details class="grounding-details"><summary>How it was checked</summary><p>a real Postgres 18.6 server (Docker <code>postgres:18</code>`));
+    assert.ok(html.includes(`<summary>Sources</summary><p class="grounding" data-grade="recorded">${d.grounding!.sentence}</p><details class="grounding-details"><summary>How it was checked</summary><p>a real Postgres 18.6 server (Docker <code>postgres:18</code>`));
   } finally {
     await rm(folder, { recursive: true, force: true });
   }

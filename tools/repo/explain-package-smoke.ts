@@ -102,12 +102,13 @@ try {
   const shipped = (await listTree(installed)).filter((e) => e.isFile()).map((e) => relativePosix(installed, join(e.parentPath, e.name)));
   const listed = (installedManifest.files as string[]).map((pattern) => pattern.endsWith('*.md') ? (f: string) => posix.dirname(f) === posix.dirname(pattern) && f.endsWith('.md') : (f: string) => f === pattern || f.startsWith(pattern + '/'));
   assert.deepEqual(shipped.filter((f) => !['package.json', 'README.md'].includes(f) && !listed.some((matches) => matches(f))), [], 'the archive ships only what "files" lists');
-  assert.deepEqual(shipped.filter((f) => /^(?:tools\/(?:repo|lib|oracle)\/|test\/|scenes\/explainers\/|bench\/|specs\/|out\/|cli\/|integrations\/|dist\/integrations\/)/.test(f) || /\.test\.ts$/.test(f) && !f.startsWith('scenes/tutorial/')), [],
+  assert.deepEqual(shipped.filter((f) => /^(?:tools\/(?:repo|lib|oracle)\/|test\/|scenes\/explainers\/|bench\/|specs\/|out\/|cli\/|integrations\/|dist\/integrations\/)/.test(f) || /\.test\.ts$/.test(f) &&
+    !f.startsWith('scenes/tutorial/') && !/^recipes\/how-rayner-works\/(model|scene)\.test\.ts$/.test(f)), [],
     'the archive ships no repository-only file');
   // What the library needs, for scenes, hosts and snapshot replay, and what the command reads at run time.
   for (const file of ['explain/audio.ts', 'src/lettering-outlines.ts', 'explain/diagram-snapshot.ts', 'explain/diagrams.ts', 'dist/vendor/glyph.js', 'vendor/licenses/glyph-MIT.txt', 'LICENSE',
     'dist/tools/explain.js', 'app/embed.ts', 'app/embed-audio.ts', 'app/embed-audio.css', 'app/loader.ts', 'tools/lettering.py', 'tools/lettering-requirements.txt', 'tools/lettering-outline-fonts.sh',
-    'vendor/glyph-math.js', 'vendor/font-data-sfnt.json', 'vendor/glyph.pin.json', 'vendor/lettering/inter.woff2', 'vendor/licenses/LatinModernMath-GUST.txt', 'scenes/tutorial/lru-mru/scene.ts'])
+    'vendor/glyph-math.js', 'vendor/font-data-sfnt.json', 'vendor/glyph.pin.json', 'vendor/lettering/inter.woff2', 'vendor/licenses/LatinModernMath-GUST.txt', 'recipes/how-rayner-works/model.test.ts', 'recipes/how-rayner-works/scene.test.ts', 'scenes/tutorial/lru-mru/scene.ts', 'scenes/tutorial/sort/scene.ts'])
     assert.ok(shipped.includes(file), `the archive is missing ${file}`);
   // The shaper ships once, beside the compiled modules that import it.
   assert.ok(!shipped.includes('vendor/glyph.js'), 'the archive ships the shaper twice');
@@ -153,10 +154,14 @@ try {
     }
     return target;
   };
+  // Regression scenes share a renderer. Compile it against the installed
+  // public test harness, without reaching into the package's private modules.
+  await mkdir(join(folder, 'lib'), { recursive: true });
+  await copyAuthorSource(join(ROOT, 'scenes/explainers/lib/production.ts'), join(folder, 'lib/production.ts'));
   // Preparation names the missing diagram add-on; consuming a missing pin asks for preparation.
   // Pinned natural diagrams (font-metrics) replay without capture dependencies.
   await mkdir(join(folder, 'drawn'));
-  await writeFile(join(folder, 'drawn/scene.ts'), `import{Scene}from'rayner';import{stage}from'rayner/explain';export default class Drawn extends Scene{static meta={id:'drawn',title:'One diagram'};async construct(){const s=stage(this);await this.step('one',{caption:'A diagram from Mermaid source.'});await s.show({source:'graph LR\\nA --> B'});}}`);
+  await writeFile(join(folder, 'drawn/scene.ts'), `import{Scene}from'rayner';import{stage}from'rayner/testing';export default class Drawn extends Scene{static meta={id:'drawn',title:'One diagram'};async construct(){const s=stage(this);await this.step('one',{caption:'A diagram from Mermaid source.'});await s.show({source:'graph LR\\nA --> B'});}}`);
   const addOn = Object.entries(installedManifest.peerDependencies as Record<string, string>).map(([name, range]) => `${name}@${range}`);
   const refused = await run(process.execPath, [cli, 'snapshots', 'drawn'], { cwd: folder }).then(() => undefined, (error: { stderr: string }) => error);
   assert.ok(refused, 'a diagram to capture without the diagram add-on is refused');
@@ -170,14 +175,17 @@ try {
   });
   // The collection's own tests import Agentic Mermaid, and they type-check below: install the add-on now.
   await run('npm', ['install', '--no-audit', '--no-fund', '--save-dev', ...addOn], { cwd: folder, maxBuffer: 4 * 1024 * 1024 });
-  // Public-API extension recipes must work from the installed archive too.
-  await run(process.execPath, [join(installed, 'dist/recipes/render.js'), '--out', join(folder, 'recipe-output')], { cwd: folder });
+  // Run the engine probes as an outside consumer. Their code stays out of
+  // the archive and resolves every library import against the installation.
+  assert.ok(!shipped.some(file => file.startsWith('dist/recipes/') || /^recipes\/[^/]+\.ts$/.test(file)));
+  await cp(join(ROOT, 'recipes'), join(folder, 'engine-probes'), { recursive: true });
+  await run(process.execPath, [join(folder, 'engine-probes/render.ts'), '--out', join(folder, 'recipe-output')], { cwd: folder });
   const recipeTrace = JSON.parse(await readFile(join(folder, 'recipe-output/document.trace.json'), 'utf8'));
   assert.equal(recipeTrace.steps.find((s: {step: string}) => s.step === 'result').after.destination, 'cache');
   assert.ok(Math.abs(JSON.parse(await readFile(join(folder, 'recipe-output/continuous.state.json'), 'utf8')).angle - Math.PI / 2) < 1e-9);
   const choreographyTrace = JSON.parse(await readFile(join(folder, 'recipe-output/choreography.trace.json'), 'utf8'));
   assert.equal(choreographyTrace.steps.at(-1).after.count, 9);
-  assert.ok(existsSync(join(folder, 'recipe-output/invariants.trace.json')), 'the invariant recipe runs from the archive');
+  assert.ok(existsSync(join(folder, 'recipe-output/invariants.trace.json')), 'the invariant probe runs against the archive');
   // The drawing kit resolves from the installed archive as rayner/drawing.
   const kit = await run(process.execPath, ['--input-type=module', '-e', "const k = await import('rayner/drawing'); console.log(Object.keys(k).sort().join(','))"], { cwd: folder });
   // The same names the checkout's kit exports (test/drawing.test.ts pins those), 3D included.
@@ -198,7 +206,12 @@ try {
     `type-checked only ${authored.scenes} scene files, ${authored.tests} tests and ${authored.recipes} recipes`);
 
   await run(process.execPath, [cli, 'init', 'first'], { cwd: folder });
-  // The starter is the tutorial's LRU/MRU explainer. Its model test runs as the tutorial says,
+  await run(bin, ['init', '--machine', 'door'], { cwd: folder });
+  await run(bin, ['check', 'door'], { cwd: folder });
+  const moment = JSON.parse((await run(bin, ['see', 'door', '--link', '?step=locked&sent=unlock,open', '--json'], { cwd: folder })).stdout);
+  assert.deepEqual(moment.step.state, { door: 'locked' });
+  assert.deepEqual(moment.live.state, { door: 'open' });
+  // The starter is the tutorial's sorting example. Its model test runs as the tutorial says,
   // and it draws no diagram, so it checks without a browser. check takes the scene to be the export
   // that extends the command's own Scene class, so it passes only if the scene and the command
   // loaded one engine.
@@ -206,8 +219,10 @@ try {
   await run(process.execPath, [cli, 'check', 'first'], { cwd: folder });
   // Evidence references must resolve in the author's project, not the installed package.
   const starter = join(folder, 'first/scene.ts');
-  await writeFile(starter, (await readFile(starter, 'utf8')).replace('static meta = {',
-    `static meta = { claims: [{ says: 'LRU evicts the item used longest ago', test: "first/model.test.ts: LRU matches Wikipedia" }],`));
+  const sourceText = await readFile(starter, 'utf8');
+  assert.match(sourceText, /meta: \{/);
+  await writeFile(starter, sourceText.replace('meta: {',
+    `meta: { claims: [{ says: 'By default, sort() compares strings', test: "first/model.test.ts: the comparison rule predicts" }],`));
   await run(process.execPath, [cli, 'check', 'first'], { cwd: folder });
   // The blank starter: its files type-check against the packed declarations, and check fails it with
   // its to-do list, the script first and the picture last.
@@ -250,20 +265,34 @@ try {
       page.on('pageerror', (error) => errors.push(error.message));
       await page.goto(url);
       await page.waitForSelector('[data-ready=true]');
+      await page.locator('.predict .option', { hasText: '10' }).click();
       await page.getByRole('button', { name: 'Next step', exact: true }).click();
-      await page.waitForFunction(() => document.querySelector('[aria-current=step]')?.getAttribute('data-step') === 'evict');
-      assert.match(await page.locator('.caption').innerText(), /LRU evicts the item used longest ago, A/);
+      await page.waitForFunction(() => document.querySelector('[aria-current=step]')?.getAttribute('data-step') === 'predict');
+      await page.locator('.predict .option', { hasText: 'Middle' }).click();
+      await page.getByRole('button', { name: 'Next step', exact: true }).click();
+      await page.waitForFunction(() => document.querySelector('[aria-current=step]')?.getAttribute('data-step') === 'result');
+      const comparator = 'Our comparison function changes that.', revised = 'Now compare by value.';
+      const caption = page.locator('.caption'), initial = await caption.innerText();
+      assert.match(initial, /By default, sort\(\) compares strings/);
+      assert.ok(!initial.includes(comparator), initial);
       // meta.id defaults to the starter's folder name, so the page is first.html.
-      await page.goto(url + '/first.html?next=reuse&step=rest');
+      await page.goto(url + '/first.html?order=numeric&step=result');
       await page.waitForSelector('[data-ready=true]');
-      assert.match(await page.locator('.caption').innerText(), /all four repeats miss/);
+      const numeric = await caption.innerText();
+      assert.match(numeric, /The result is \[1, 9, 10\]/);
+      assert.ok(numeric.includes(comparator) && !numeric.includes(revised), numeric);
       const source = join(folder, 'first/scene.ts');
-      await writeFile(source, (await readFile(source, 'utf8')).replace('so all four repeats miss.', 'so every repeat misses.'));
-      // Wait for the watch rebuild before reload; this also covers macOS fs.watch.
+      const previous = await readFile(source, 'utf8');
+      const edit = previous.replace(comparator, revised);
+      assert.notEqual(edit, previous);
+      await writeFile(source, edit);
+      // Watch reloads the current linked state, including the active comparison.
       await waitUntil(() => log.includes('Rebuilt'), () => `Installed watch rebuild timed out: ${log}`);
-      await page.reload();
-      await page.waitForSelector('[data-ready=true]');
-      assert.match(await page.locator('.caption').innerText(), /every repeat misses/);
+      await page.locator('[data-ready=true] .caption').filter({ hasText: revised }).waitFor();
+      const rebuilt = await caption.innerText();
+      assert.equal(rebuilt, numeric.replace(comparator, revised));
+      assert.equal(new URL(page.url()).searchParams.get('order'), 'numeric');
+      assert.equal(new URL(page.url()).searchParams.get('step'), 'result');
       assert.deepEqual(errors, []);
     } finally {
       try { await browser?.close(); }
@@ -277,7 +306,7 @@ try {
     }
   }
   // Use native objects only, so this distribution smoke needs no browser.
-  const native = `import{Scene,Text,FadeIn}from'rayner';import{stage,settingsOf}from'rayner/explain';export default class Outside extends Scene{static meta={id:'outside',title:'An outside author'};static settings=[{id:'case',label:'Case',default:'a',options:[{value:'a',label:'A'},{value:'b',label:'B'}]}];async construct(){const s=stage(this);await this.step('one',{title:'First step',caption:'A native scene outside the checkout.'});await this.play(new FadeIn(new Text(settingsOf(this).case,{color:s.look.ink})));}}`;
+  const native = `import{Text}from'rayner';import{explain}from'rayner/explain';export default explain({meta:{id:'outside',title:'An outside author'},settings:[{id:'case',label:'Case',default:'a',options:[{value:'a',label:'A'},{value:'b',label:'B'}]}],narrative(say,values){say('one',{title:'First step',caption:'A native scene outside the checkout.',draw:(_,drawing)=>new Text(values.case,{color:drawing.look.ink})});}});`;
   // This author keeps the title in the scene, so the starter's script.md (its other home) goes.
   await rm(join(folder, 'first/script.md'));
   await writeFile(join(folder, 'first/scene.ts'), native);
@@ -383,7 +412,7 @@ try {
   if (process.env.EXPLAIN_LETTERING === '1') {
     const target = join(folder, 'captured-lettering');
     await mkdir(target);
-    await writeFile(join(target, 'scene.ts'), `import{Scene,Text,MathTex}from'rayner';import{stage}from'rayner/explain';export default class L extends Scene{static meta={id:'captured-lettering',title:'Captured lettering',lettering:{scripts:['Arab'],math:true}};async construct(){const s=stage(this,{heading:false});await this.step('arabic',{caption:'Arabic'});await s.enter(new Text('السَّلَامُ عَلَيْكُمْ',{color:s.look.ink}));await this.step('math',{caption:'Maths'});await s.clear();await s.enter(new MathTex('\\\\frac{1}{2}+x^2',{color:s.look.ink}));}}`);
+    await writeFile(join(target, 'scene.ts'), `import{Text,MathTex}from'rayner';import{explain}from'rayner/explain';export default explain({heading:false,meta:{id:'captured-lettering',title:'Captured lettering',lettering:{scripts:['Arab'],math:true}},narrative(say){say('arabic',{title:'Arabic',caption:'Arabic',draw:(_,drawing)=>new Text('السَّلَامُ عَلَيْكُمْ',{color:drawing.look.ink})});say('math',{title:'Maths',caption:'Maths',draw:(_,drawing)=>new MathTex('\\\\frac{1}{2}+x^2',{color:drawing.look.ink})});}});`);
     await run(bin, ['snapshots', target, '--refresh'], {
       cwd: folder,
       env: { ...process.env, RAYNER_LETTERING_FONTS: process.env.RAYNER_LETTERING_FONTS ?? join(ROOT, 'out/lettering-fonts') },
@@ -417,9 +446,7 @@ try {
         const sceneFile = join(target, 'scene.ts');
         await writeFile(sceneFile, (await readFile(sceneFile, 'utf8')).replace("caption:'Arabic'", "caption:'Arabic after an edit'"));
         await waitFor(() => log.includes('Rebuilt'));
-        await page.reload();
-        await page.waitForSelector('[data-ready=true]');
-        assert.equal(await page.locator('.caption').innerText(), 'Arabic after an edit');
+        await page.locator('[data-ready=true] .caption').filter({ hasText: 'Arabic after an edit' }).waitFor();
       } finally {
         await browser?.close();
         if (preview.exitCode === null && preview.signalCode === null) {
@@ -435,7 +462,7 @@ try {
     [
       '--input-type=module',
       '-e',
-      `import{Scene}from'rayner';import{stage}from'rayner/explain';const scene=new Scene({skipUntil:Infinity,async frame(){}});await scene.run();stage(scene);console.log(scene.mobjects.length);`,
+      `import{Scene}from'rayner';import{stage}from'rayner/testing';const scene=new Scene({skipUntil:Infinity,async frame(){}});await scene.run();stage(scene);console.log(scene.mobjects.length);`,
     ],
     { cwd: folder },
   );
@@ -460,7 +487,12 @@ try {
   await run(process.execPath, [cli, 'snapshots', 'my-explainer'], { cwd: folder });
   await writeFile(join(folder, 'describe.ts'), example);
   const walked = (await run(process.execPath, ['describe.ts'], { cwd: folder })).stdout;
-  assert.match(walked, /^After A B C D, request: C D C D · rest: .+\n  changed: .*\bHits\b/m);
+  // A caption may span paragraphs. Keep the change list attached to this step.
+  const numericResult = walked.split(/^(?=Compare function: )/m)
+    .find(step => step.startsWith('Compare function: (a, b) => a - b · result: '));
+  assert.ok(numericResult, walked);
+  assert.match(numericResult, /result: The result is \[1, 9, 10\]/);
+  assert.match(numericResult.trimEnd(), /\n  changed: .*\bResult\b.*$/);
 
   console.log(
     'Package gate passed: one tested archive installed plainly, its entry points the only modules it exports and nothing outside its files; the command working from its bin link with PNG authoring and without the diagram add-on (an optional peer), which a diagram to capture asks for by its install line and which then replays morph edits; installed TypeScript consumer, every explainer, its tests and every recipe type-checked against the packed declarations, executable JS bin, external native author, settings, checks, the blank starter type-checked and its to-do list, see, build, optional score audio, describeExplainer and its REFERENCE example, notices, lettering on request, one compiled engine shared by the command and its scenes' +

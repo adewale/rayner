@@ -2,7 +2,7 @@
 // do, and the invariants every animation keeps (seek-exact, no jumps).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Scene, Group, Text, Code, Circle, Rectangle, Polygon, Line, Arc, Labeled, Arrow, VMobject, FadeIn, Transform, LaggedStart, keyed } from '../src/index.ts';
+import { Scene, Group, Text, Code, Circle, Rectangle, Polygon, Line, Arc, Labeled, Arrow, VMobject, FadeIn, Transform, AnimationGroup, keyed } from '../src/index.ts';
 import { StringSink } from '../src/svg.ts';
 import { renderFrame } from '../src/timeline.ts';
 import { SnapshotSink } from '../src/svg.ts';
@@ -236,7 +236,7 @@ test('one animation of the source: plays inside a group, and play() refuses a se
   const a = new Text('ab'), b = new Text('abc'), dot = new Circle({ radius: 0.1 }).shift([2, 2]);
   const s = new Scene(new StringSink());
   s.construct = async function (this: Scene) {
-    await this.play(new LaggedStart([new Transform(a, b, { match: 'text' }), new FadeIn(dot)]));
+    await this.play(new AnimationGroup([new Transform(a, b, { match: 'text' }), new FadeIn(dot)], { lagRatio: 0.2 }));
     const c = new Text('abc').shift([0, 1]);
     await assert.rejects(this.play(new Transform(b, c, { match: 'text' }), new Transform(b.children[0]!, new Rectangle({ width: 2, height: 2 }))), /both animate/);
   };
@@ -401,7 +401,7 @@ test('find and findAll address parts by key, depth first, on a mobject and acros
 });
 
 test('View.sync({ match: "keys" }) keeps a keyed cell across a rearrangement and seeks exactly', async () => {
-  const { view } = await import('../explain/index.ts');
+  const { view } = await import('../explain/view.ts');
   const scene = Object.assign(new Scene(new StringSink()), { state: { order: [1, 2, 3] } });
   const v = view(scene, (st) => new Group(...st.order.map((z, i) => {
     const g = new Group(new Rectangle({ width: 0.8, height: 0.8 }), new Text(`c${z}`, { fontSize: 0.3 })).moveTo([i * 2 - 2, 0]);

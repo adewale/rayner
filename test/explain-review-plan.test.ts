@@ -5,7 +5,7 @@ import { copyFile, mkdir, mkdtemp, readFile, rm, unlink, writeFile } from 'node:
 import { dirname, join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { Scene } from '../src/index.ts';
-import { Machine } from '../explain/index.ts';
+import { Machine } from '../explain/drawing.ts';
 import { describeExplainer } from '../explain/testing.ts';
 import { fc, params } from './lib/pbt.ts';
 import { reviewScope, reviewScenarios, reviewScenarioKey, mergeStoryReviews, reviewCodeHash, readStoryPlan } from '../tools/lib/explain-review-plan.ts';

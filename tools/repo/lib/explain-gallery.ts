@@ -12,12 +12,12 @@ export function galleryTile(item: { id: string; title: string; lang: string; gro
 }
 
 type GalleryCatalog = Pick<import('../../lib/explain-artifacts.ts').Catalog, 'product'> & {scenes: Pick<import('../../lib/explain-artifacts.ts').CatalogScene, 'id' | 'title' | 'lang' | 'group' | 'tier' | 'grounding'>[]};
-/** Full collections lead with the showcase tier, of either group, and list the gallery tier behind "More"; coverage scenes get no card. An explicit subset shows its selected cards. */
 /** The player stylesheet's design tokens (everything before its body rule), which the gallery and embed lab share. */
 export async function galleryTokens(root: string): Promise<string> {
   const css = await readFile(join(root, 'app/embed.css'), 'utf8');
   return css.slice(0, css.indexOf('\nbody{'));
 }
+/** A full collection leads with its showcase. A subset shows all the selected cards. */
 export function galleryPage(catalog: GalleryCatalog, tokens: string, collection = true): string {
   const { product, scenes } = catalog,
     entry = product.entry;

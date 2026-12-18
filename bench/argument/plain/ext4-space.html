@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Where does an empty ext4 filesystem’s space go?</title>
+<style>
+body{max-width:620px;margin:4vh auto;padding:0 5% 3em;color:#202337;background:#faf8f1;font:17px/1.5 system-ui}
+header{font:bold 13px monospace;text-transform:uppercase;letter-spacing:.1em;color:#006b63}
+h1{font:600 clamp(32px,6vw,45px)/1.1 Georgia;letter-spacing:-.035em;margin:.4em 0}
+h2{font:600 24px Georgia;margin:1.2em 0 .3em}
+p{margin:.6em 0 1em}
+figure{margin:1.2em 0;padding:4%;background:white;border:1px solid #deded5;border-radius:14px;font-size:16px}
+svg,input{display:block;width:100%;accent-color:#006b63}
+svg{font:15px system-ui;fill:#202337}
+code,pre{font: .92em/1.55 monospace;overflow-wrap:anywhere;white-space:pre-wrap}
+pre{margin:.5em 0}
+button{font:inherit;color:#006b63;border:1px solid;border-radius:7px;background:white;padding:6px 10px;margin:3px 2px;cursor:pointer}
+[aria-pressed=true]{background:#006b63;color:white}
+footer{border-left:4px solid #006b63;padding-left:1em;font-weight:600;margin-top:1.5em}
+</style>
+<header>Linux  /  Storage</header>
+<h1>Where does an empty ext4 filesystem’s space go?</h1>
+<p>On a fresh 100 GiB partition, <code>df</code> might show only about 93 GiB available. Check the <b>Size</b> column before blaming the filesystem’s structures. If it says 98 GiB, only 2 GiB went missing at that step.</p>
+<figure><b>One illustrative 100 GiB filesystem</b>
+<pre style="font-size:clamp(12px,3vw,16px)"># df -BM /data
+  Size    Used   Avail  Use%
+100352M   16M   <span id=a>95216</span>M    1%</pre><svg viewBox="0 0 360 117" role="img" aria-label="Partition split between overhead, used, available, and reserved. The small used part is thinner than a pixel."><text x="0" y="18">100 GiB partition</text><text x="360" text-anchor="end" y="18">98 GiB Size</text>
+<rect y="30" width="360" height="30" fill="#cdcdcd"/><rect x="7.2" y="30" width=".05625" height="30"/><rect x="7.25625" y="30" width="352.74375" height="30" fill="#edb557"/><rect id=bar x="7.25625" y="30" width="334.74375" height="30" fill="#006b63"/>
+<text x="12" y="51" fill="white" id=free>Available · 92.98 GiB</text>
+<text y="88" x="0">2 GiB overhead</text><text y="88" x="360" text-anchor="end" id=held fill="#8a4e04">5 GiB reserved</text><text y="110">16 MiB used (too thin to see)</text></svg><label for=r>Reserved percentage of the partition · <output id=p>5%</output></label>
+<input type=range min=0 max=10 value=5 id=r>
+Move the slider to change who may allocate space. The filesystem stays the same size.</figure>
+<h2>Two subtractions</h2>
+<p><b>Partition → Size.</b> ext4 normally excludes fixed overhead when it reports its block count to Linux. That can include inode tables for future files, allocation bitmaps, backup metadata and an internal journal. With one 256-byte inode per 16 KiB, the tables alone take about 1.56 GiB here.</p>
+<p><b>Size → Avail.</b> The root directory and <code>lost+found</code> can already use blocks. On top of that, ext4 usually keeps a reserve, often set to 5% at format time. Privileged writers can dip into it when ordinary users run out of room. Those free blocks have no fixed location. The gold segment shows a count.</p>
+<p>In MiB, start with 100352, subtract 16 used, then subtract 5120 reserved. You get 95216 available. <code>df</code> rounds the tiny positive usage up to 1%.</p>
+<h2>Check your own numbers</h2>
+<p>Use the device mounted at your path in place of <code>/dev/sdb1</code>. These commands only read information.</p>
+<pre>df -B1 /data
+sudo tune2fs -l /dev/sdb1</pre>
+<p>Multiply “Reserved block count” by “Block size”. On a fresh volume this should roughly match Size − Used − Avail in bytes. Compare “Block count” × “Block size” with Size to estimate excluded overhead. A drive sold as 100 GB also starts with just 93.13 GiB because the units differ.</p>
+<footer>Lowering the reserve can raise Avail. It also takes away emergency room for services that need to keep writing when the disk fills.</footer>
+<script>r.oninput=()=>{let n=+r.value,v=100336-1024*n
+a.textContent=v;p.textContent=n+'%';held.textContent=n+' GiB reserved'
+bar.setAttribute('width',v*3.6/1024);free.textContent='Available · '+(v/1024).toFixed(2)+' GiB'}</script></html>

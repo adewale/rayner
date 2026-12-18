@@ -2,23 +2,30 @@
 // Its limits: one client's bucket, initially full; every request costs one token; times are supplied
 // and never run backwards; a request is accepted or refused at once, with no queue, no reservation of
 // future tokens and no server work. The balance is brought up to date lazily, when a request arrives.
-// Compared with golang.org/x/time/rate v0.15.0 on the explainer's schedule only (oracle/,
+// Compared with golang.org/x/time/rate v0.15.0 on the recorded five-second schedule (oracle/,
 // model.test.ts), not with every feature of that package.
+export const CAPACITY = 5;
 export class TokenBucket {
   tokens: number;
-  lastRefill = 0;
+  lastRefill: number;
   readonly rate: number;
   readonly capacity: number;
-  constructor(rate: number, capacity = 5) {
+  // A refusal observes the refill but spends nothing. Recomputing from the last
+  // spend keeps refused probes from nudging an exact threshold below one token.
+  #spent: { at: number; after: number };
+  constructor(rate: number, capacity = CAPACITY, spent = { at: 0, after: capacity }) {
+    this.#spent = spent;
     this.rate = rate;
     this.capacity = capacity;
-    this.tokens = capacity;
+    this.tokens = spent.after;
+    this.lastRefill = spent.at;
   }
   allow(now: number): boolean {
-    this.tokens = Math.min(this.capacity, this.tokens + (now - this.lastRefill) * this.rate);
+    this.tokens = Math.min(this.capacity, this.#spent.after + (now - this.#spent.at) * this.rate);
     this.lastRefill = now;
     if (this.tokens < 1) return false;
     this.tokens--;
+    this.#spent = { at: now, after: this.tokens };
     return true;
   }
 }
@@ -36,20 +43,20 @@ export interface BucketState {
   calls: BucketCall[];
   responses: (200 | 429)[]; balances: number[]; allowed: number; rejected: string[];
 }
-export const bucketStart = (rate: number, capacity = 5): BucketState =>
+export const bucketStart = (rate: number, capacity = CAPACITY): BucketState =>
   ({ rate, capacity, tokens: capacity, lastRefill: 0, calls: [], responses: [], balances: [], allowed: 0, rejected: [] });
 /** The next request, arriving at `at`: allow(at) on the bucket the state describes. */
 export function bucketRequest(st: BucketState, at: number): BucketState {
-  const bucket = new TokenBucket(st.rate, st.capacity);
-  Object.assign(bucket, { tokens: st.tokens, lastRefill: st.lastRefill });
+  const bucket = new TokenBucket(st.rate, st.capacity, st.calls.findLast(c => c.ok));
   const ok = bucket.allow(at),
     call: BucketCall = { at, ok, found: bucket.tokens + (ok ? 1 : 0), after: bucket.tokens };
+  // Keep the trace fields for inspection. All four readouts describe the same calls.
+  const calls = [...st.calls, call];
+  const rejected = calls.flatMap((c, i) => c.ok ? [] : [`R${i + 1}`]);
   return {
-    ...st, tokens: bucket.tokens, lastRefill: bucket.lastRefill,
-    calls: [...st.calls, call],
-    responses: [...st.responses, ok ? 200 : 429],
-    balances: [...st.balances, bucket.tokens],
-    allowed: st.allowed + (ok ? 1 : 0),
-    rejected: ok ? st.rejected : [...st.rejected, `R${st.calls.length + 1}`],
+    ...st, tokens: bucket.tokens, lastRefill: bucket.lastRefill, calls,
+    responses: calls.map(c => c.ok ? 200 : 429),
+    balances: calls.map(c => c.after),
+    allowed: calls.length - rejected.length, rejected,
   };
 }

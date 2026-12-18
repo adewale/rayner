@@ -3,6 +3,7 @@
 // layer through its entry points and this module only (test/layers.test.ts), so every name they depend
 // on beyond the public API is listed here, where a change to it can be seen. Not an entry point: the
 // package does not export it, and the command reaches it by its private specifier (docs/ENGINE.md, "Layers").
+export { recheckObservations } from './observation.ts';
 export { stepAudio } from './audio.ts';
 export { captionLookProblems } from './caption-looks.ts';
 export { checkClaimsMeta, claimsReport } from './claims.ts';
@@ -26,8 +27,8 @@ export { checkScriptMeta, isDetail, normalise, offPath, predictionsOf, scriptRep
 export type { Prediction, TeachingStep } from './script.ts';
 export { bindSnapshots, isIdentifier, resolveSettings, scenarioName, scenariosOf, settingsProblem, stepQuery } from './settings.ts';
 export type { SettingsProblem } from './settings.ts';
-export { isFurniture, isHeading, paletteOf, paperOf, withoutHeading } from './stage.ts';
-export { checkWatch, htmlEscape, pictureChange, pictureHtml, pictureSummary, stepWords, undescribed, watchedReadings, wordsHtml } from './trace.ts';
+export { afterMoves, prepareInterval, isFurniture, isHeading, isStillExample, paletteOf, paperOf, withoutHeading } from './stage.ts';
+export { checkWatch, htmlEscape, pictureChange, pictureHtml, pictureSummary, stepWords, undescribed, watchedReadings } from './trace.ts';
 export type { WatchReading } from './trace.ts';
 export { isView, viewMismatch, viewInput } from './view.ts';
 export { describedIn, primaryLanguage, wordsFor } from './words.ts';

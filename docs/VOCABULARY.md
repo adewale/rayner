@@ -20,14 +20,13 @@ One row per idea.
 | Model state | `scene.state` | JSON only; the domain (a bucket's tokens, a statechart's configuration) and nothing about how it is shown; a step records it as `before` and `after` | |
 | What is shown | `scene.shown` | Authored presentation as JSON: which chapter is visible (`shown.chapter`) or which row is emphasised; a view's draw may read it, a machine changes only its `result` field ([transient responses](MACHINES.md#transient-responses)); the trace records it as `shown` | `phase` and `reader` inside `scene.state`; `shown.phase`; helper descriptions mixed into presentation |
 | Derived data | `addJson(part)`, `derivedJson()`, a trace step's `derived` | Computed observations separate from authored state and presentation; the stage registers its picture description as `derived.picture` | Helpers adding fields to `stateJson()` or `shownJson()` |
-| Step | `scene.step(id, meta)` | A stop with a title, line and caption | |
+| Step | `say(id, details)` | A stop with a title and caption, optionally a line under the title | |
 | Reader questions | `meta.questions`, the script's `## Check yourself` list | The questions the player asks after the last step, each answer behind a disclosure; "check" is kept for verification | `meta.checks` |
 | Step kind | `kind: 'short' \| 'main' \| 'detail'` | Which path a step is on: the reader's short path, the story, or a detail players skip | `reader: true`, `detail: true` |
 | Scenario | `scenario`, `scenariosOf`, `scenarios` | One value for every setting | `variant`, `variantsOf`, `variants`, and `case`, `casesOf`, `cases` (`case` is reserved in JavaScript) |
 | Picture | a `Mobject` tree | What a frame shows | |
-| State to picture | `draw` | The name for a pure function that makes a picture from what it is given, which the checks call again. Four take different arguments: a view's `draw(state, shown)`, with a third drawing context when the view binds one; `s.diagramView`'s `draw(state, shown)`, which returns what the diagram's picture marks, a `DiagramPicture`, rather than a mobject; a staged step's `draw(state, drawing)`, which takes its local specimen and a detached snapshot of the palette, lettering, direction and language; and a follow's `draw(value)` (`FollowSpec`), the picture at one value of the number it follows | `render` (views), the parameterless `draw(stage)` (steps), `build` |
-| View | `view(scene, draw)`, `view.sync()` | A picture kept equal to `draw(scene.state, scene.shown)`; sync morphs it there. `view(scene, draw)` is the one way to make one, and `View` is its type | `View.render`, `view(build)`, `stateView` |
-| Staged steps | `s.steps([...])` | A list of steps, each `{ id, title, line, caption, state, draw }`; each picture is drawn from its own local `StepRecord.state`, leaving `scene.state` and its typed `before`/`after` intact | `lesson()`, `readerFirst()`, `presentFrame()` and the three `*Frame` types in the scene library |
+| State to picture | `draw` | A pure function that makes a picture. A step’s `draw(state, context)` receives its own specimen. A drawing shared across steps can also read `shown` as its third argument. Stage drawings use the same order in a narrative. Diagram views return a `DiagramPicture` from `(state, shown)`. A `FollowSpec` draws a single value. | `render` (views), the parameterless `draw(stage)` (steps), `build` |
+| Narrative | `narrative(say, options) { … }` | Each step has an id, title and caption. By default its card or custom drawing uses the local `StepRecord.state`. With one shared drawing, steps update `scene.state` from recorded states or moves. | `lesson()`, `readerFirst()`, `presentFrame()` and the three `*Frame` types in the scene library |
 | The phone's opening | **`s.opening(...)`**, a step's `opening` keys | The parts a caption compares, which the first close-up holds together; set per step | `s.reading(...)` and `reading` ("reading" sat beside the reader and its reader steps) |
 | Emphasis a scene draws itself | `emphasised(mobject, as)` | A mark the scene's own draw makes, tagged with what it shows where it is drawn; the phone's tour visits new emphasis first | `emphasises(scene, now)`; `s.emphasise(now)`, a callback read from state beside the draw |
 | What a mark says | `as` | The word a mark's description gives it, the same everywhere: a card's `lit: { row, as }`, a code panel's `lit: { lines, as }`, a diagram mark's `{ color, as }`, `emphasised(m, as)`. A code panel's highlighted lines are lit; `focus` means only the camera (`s.focus`) | `litAs` on a card; `focus` and `focusAs` on a code panel; `emphasised(m, what)` |
@@ -42,7 +41,7 @@ One row per idea.
 | Where a picture stands | `at` | The one placement word in the drawing kit: a point (a label's, a tile's, a legend's first entry), or the anchor a layout is shifted to (a flow's row, bars, a table's header row). What a picture measures or points at (a callout's target, a dimension's ends, a pin's point) is positional content, not placement | Positional `(x, y)`, the `y` and `xs` options |
 | Text size | `size` | The text size in the drawing kit's options, the stage's annotations and notes, a legend and a diagram's notes; the engine's `Text` keeps `fontSize`, as in Manim | A positional size in `label` |
 | A legend's layout | `stack: 'column' \| 'row'` | Entries stacked or side by side | `direction`, which means left-to-right or right-to-left on the stage and a card |
-| Matching by key | `match: 'key'`, `{ by: 'key', ... }` | Keyed parts pair with keyed parts; a view's `sync()` matches this way, staged, unless told otherwise | `match: 'keys'` |
+| Matching by key | `match: 'key'`, `{ by: 'key', ... }` | Keyed parts pair with keyed parts; Rayner matches this way, staged, unless told otherwise | `match: 'keys'` |
 | Enlarging diagram artwork | `d.enlarge(ids \| 'all')` | The diagram's parts scaled up inside its own box; the camera does not move (`s.focus` moves it) | `d.focus` |
 | Event-driven model | `Machine`, `machinesOf(scene)` | `start`, `events`, `next`, `views`; `send(event)` for one event and `sendSequence(events)` for an ordered list, freshly authored or recorded | `Session`, `sessionsOf`; a describe field `sessions`; animation verbs for model events |
 | Refused event | `next` returns `refuse(reason)`, the reason in the reader's words (`undefined` refuses with none) | Which buttons a reader cannot press in a state, and why; one function, so the buttons, their reasons and the model cannot disagree | A refused event returning the same state; `why(state, event)`, a reason in a function of its own |
@@ -59,7 +58,7 @@ One row per idea.
 | The reader's events | `sent` | The events a reader sent at a live step, in the URL beside `step` | |
 | Authored transition | `transition: { [event]: (t) => Animation }` | The motion for an event, built from `{ event, before, after, target, choreograph }` when its turn comes; the views then finish in place on the pictures of `after` | Hand animation beside the machine |
 | Authored transition parts | `t.choreograph(view)`: `morph`, `enter`, `leave`, `insert`, `own`, `follow`, `travel`, `rest`; `from`, `to`, `has` and `keys` read the two pictures | One event's motion, part by part, by key ([the calls](MACHINES.md#refused-events-bounds-and-authored-transitions)) | |
-| A sampled value | `view.tween((t) => state)`; `tweenState(scene, stateAt, { views })` for shared sampling; `c.follow({ from, to, draw }, { targets })` in a transition | A state, or one number, sampled between two ends and redrawn with `become` | |
+| A sampled value | `change` with `runTime`, or `stateAt(t)` | Every selected representation reads the same sample during playback and scrubbing. |
 | Taking another's data in place | `become(other)` | Keeps identity and keys; refuses to drop a keyed child | |
 | Pen animation | `s.sketch(m)` | Draw `m` stroke by stroke with a pen or pencil | `s.draw(m)` |
 | 2D camera | `scene.frame` | The box of the scene that is on screen; its class is the engine's own | |
@@ -69,7 +68,7 @@ One row per idea.
 | Review subjects | `scene.review.json`'s `subjects` | What a caption names, for the reader review to find on screen | that file's `claims` |
 | Records | trace, evidence, receipt | What each step showed, what an animation decided, what a build produced ([defined in the engine map](ENGINE.md#correctness-by-construction)) | |
 | Diagram traversal | `diagram-walk` evidence | What `d.walk` traversed: `from`, `to`, `edge` and optional `step`; recorded where it played | Helper-generated `state.walks` |
-| Words for a picture | `describe` | The same word on the stage (`describe` on `s.keep` and `s.enter`), on a card, code panel and `Diagram` (`describe()` returns a `Description`), on a staged step (`describe(state)`), in `describeExplainer` and `rayner describe` | `Scene.describe()` for the state's JSON: it is `stateJson()` |
+| Words for a picture | `describe` | The same word on the stage (`describe` on `s.keep` and `s.action`), on a card, code panel and `Diagram` (`describe()` returns a `Description`), on a staged step (`describe(state)`), in `describeExplainer` and `rayner describe` | `Scene.describe()` for the state's JSON: it is `stateJson()` |
 | Tables | `table(s, headers, rows, { key })`, rows `{ key, cells }` | The drawing kit's `table()`, with keyed cells: `key:row:column`, each row `key:row`, the header row `key:head`. A row's own `key` (or its index) is its identity, so a moved row is the same part; a duplicated row key or header is refused. Adopted by python-dict (entries keyed `e0`, `e1`, ...) and bloom-filter (lookups keyed by name, sample rows by row length) | A second table primitive |
 | Graphs | `Diagram` | Captured from Mermaid; `walk`, `morph` and `picture` (its marks, notes and dimming, drawn from state) | A separate `Graph` type |
 
@@ -78,7 +77,7 @@ One row per idea.
 
 ## Decisions
 
-Five vocabularies meet in Rayner: the engine (Manim's words, kept on purpose), the explanation
+Five vocabularies meet in Rayner: the drawing engine, the explanation
 (step, caption, stage, scenario), verification (invariant, claim, trace, evidence), the reader's
 controls, and each explainer's own domain. `draw(state)` is where an explainer's domain becomes
 pictures, which is why it has one name everywhere. These decisions keep them apart:
@@ -103,7 +102,7 @@ pictures, which is why it has one name everywhere. These decisions keep them apa
 
 Each name's promise is checkable:
 
-- Staged steps are views of state. `s.steps` draws each step's picture as a view of its
+- Staged steps are views of state. Rayner draws each step's picture as a view of its
   state, and `rayner check` holds it to its draw as it holds every view: it fails one whose
   picture differs from a fresh draw at its step's end, or whose sampled alternative inputs never demonstrate a different picture. The latter is a bounded diagnostic, not proof about all possible states; a threshold picture needs a valid contrasting example. Constants computed once
   per scenario, such as henge's model, pass: they are the same in both runs.
@@ -119,8 +118,7 @@ Each name's promise is checkable:
 - `seenFrom` hides what the body hides. great-circle and henge draw with it: henge's two tilted
   Earths have a translucent body, the axis dashed inside it (`hidden: 'dashed'`) and solid where
   it stands out of each pole (`'behind'`). Henge also draws each place's sky as a sphere, from
-  outside (the dome) and from its centre (the street, gnomonic), turns the year with a view's
-  tween over the orbital longitude, and puts its places on a globe with the street carried on as
+  outside (the dome) and from its centre (the street, gnomonic), turns the year by varying the orbital longitude, and puts its places on a globe with the street carried on as
   a great circle.
 
 ## API audit decisions
@@ -146,10 +144,8 @@ author could not preserve or check the result reliably with ordinary TypeScript:
   step where the machine played.
 - A custom component opts into descriptions explicitly with `described`. The callback reads the
   component passed to it, including on copies. Calling any method coincidentally named `describe`
-  would let unrelated third-party methods change the transcript.
-- `tweenState` makes whole-model sampling explicit for several views. `view.tween` remains a useful
-  single-view convenience, `view.sync` morphs endpoints and a transition's `follow` draws temporary
-  motion. They have different jobs; replacing them with one animation language obscures ownership.
+  would let unrelated third-party methods change the picture description.
+- One timed change supplies every drawing with the same sample. The author need only name the field and its destination. Use `stateAt` when the path itself matters.
 - The CLI distinguishes preparation, checks, building and browser review. `snapshots` and
   `preview` can prepare pinned assets; other scene commands consume them. `contact-sheet` names
   the image sheet it creates. Help names each command's inputs, outputs and applicable options.
@@ -191,14 +187,12 @@ implementation. Automated checks do not substitute for evidence about authoring 
 
 A scheduler replacing direct awaits, a global view registry, a public project-builder hierarchy
 and a universal choice abstraction are not a promised backlog. Ordinary TypeScript and the
-existing model, settings and prediction concepts keep those responsibilities explicit. Manim's
-animation vocabulary, `view.tween` and the kit's palette helpers stay for their distinct jobs.
+existing model, settings and prediction concepts keep those responsibilities explicit. For custom motion, give `stateAt(t)` to sample the model at each instant.
 
 ## Names deliberately kept
 
-- `scene.frame` for the camera, because Manim authors know `camera.frame`.
-- `become` and `Transform`: animations named as verbs follow Manim's
-  convention.
+- `scene.frame` sets the bounds of the visible part of the stage.
+- `become` immediately replaces the geometry of an object. `Transform` animates a change over time.
 - `keep`, `enter`, `focus`, `carry` and `opening`: stage verbs read well at their call sites.
 - `note` for a few words of secondary text, on the stage (`s.note`) and beside a diagram's part (`d.notePicture`, a picture's `notes`): in both a note comments on the picture rather than labelling it, and its owner says where it stands.
 - `describe`: words for what is shown, on the stage, on a part and in `rayner describe`. What a scene returns as JSON for its trace is named for what it is: `stateJson()`, `shownJson()` and `derivedJson()`.
@@ -219,8 +213,7 @@ worse than none. `Circumscribe` is kept, because it can `keep`.
 - `render` for state to picture. It already names the output pipeline: `renderFrame`.
 - `picture` as the function's name. It is a noun and stays the name for the result;
   `picture(state)` reads as a lookup.
-- Renaming `scene.frame` to `scene.camera`. It breaks a published, Manim-familiar name to free a word the 3D
-  work does not need.
+- Renaming `scene.frame` to `scene.camera`. The frame describes a rectangle in the scene. The engine renders whatever it contains.
 - `Camera` for the 3D eye. It would clash with `scene.frame`'s documentation ("the scene's camera").
   In Manim a camera renders the scene; here the viewpoint is state that a view draws, and it
   should sound like state. For the same reason `viewpoint` is not an engine type.

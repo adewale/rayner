@@ -1,14 +1,10 @@
 // The answers to the script's reader questions, computed from the model: rayner check holds script.md's to these.
-import { isRefusal } from '../../../explain/index.ts';
+import { storyStates } from '../lib/poppy-kit.ts';
 import { AGENT_SIGNER, CHECKS, FORGETFUL, USER_IDS, attempt, genuine, next, receive, remember, start, TIME } from './model.ts';
 import type { CheckId, Policy, SealWorld, Tamper, Verdict } from './model.ts';
 
 const play = (policy: Policy, tampers: readonly Tamper[]): SealWorld =>
-  tampers.reduce<SealWorld>((w, t) => {
-    const after = next(w, t);
-    if (isRefusal(after)) throw new Error(`${t}: ${after.reason}`);
-    return after;
-  }, start(policy));
+  storyStates(start(policy), tampers, next).at(-1)!;
 const verdictOf = (policy: Policy, tampers: readonly Tamper[]): Verdict => play(policy, tampers).last!.verdict;
 /** The claim or link a failed check reads, in the reader's words. */
 const AT: Partial<Record<CheckId, string>> = { request: 'htm and htu', aud: 'aud', time: 'iat', replay: 'jti', delegation: 'the delegation', 'one-user': 'the key' };
@@ -23,7 +19,7 @@ export const questions = {
     const memory = remember(FORGETFUL, genuine(), receive(genuine(), TIME.signed + 1, 'remembers'));
     const caught = receive(attempt('other-user').request, attempt('other-user').now, 'remembers', memory);
     const expired = verdictOf('remembers', ['expired']);
-    return `Sign headers as any User ID it knows, signed out only: the exchange gets ${status(used)}. A Company that remembers which User ID each key signed for refuses it for anyone but ${USER_IDS['example.com']}: ${caught.answer.reason}. At 07:00 nothing works: ${expired.answer.reason}.`;
+    return `Sign headers as any User ID it knows, signed out only: the exchange gets ${status(used)}. A Company that remembers which User ID each key signed for refuses it for anyone but ${USER_IDS['example.com']}: ${caught.answer.reason}. At 07:00 that key fails because ${expired.answer.reason}.`;
   },
   4: () => {
     const remembers = verdictOf('remembers', ['send', 'replay']), forgets = verdictOf('required', ['send', 'replay']);

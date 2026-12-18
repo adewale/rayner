@@ -4,9 +4,10 @@ import { renderAsync } from '@resvg/resvg-js';
 import { Animation, Circle, FadeIn, FadeOut, Group, Scene, Succession, Text, Transform, keyed, linear, toSvgString } from '../src/index.ts';
 import type { SceneClass } from '../src/index.ts';
 import { KeyedMotionSink } from '../src/internal.ts';
-import { Machine, stage, view } from '../explain/index.ts';
+import { Machine } from '../explain/drawing.ts';
+import { view } from '../explain/view.ts';
 import { liveSteps, runLive } from '../explain/live.ts';
-import { loadFonts } from '../explain/testing.ts';
+import { stage, loadFonts } from '../explain/testing.ts';
 import { KeySink, exploreMachines } from '../tools/lib/explain-check.ts';
 
 await loadFonts();
@@ -25,7 +26,7 @@ function jumpScene(key: string, nestedMoves = false): SceneClass {
         next: st => ({ right: !st.right }), runTime: 1,
         transition: { go: t => new Transform(panel.current, t.target(panel), { runTime: 1, rateFunc: x => x < 0.5 ? 0 : 1 }) } });
       await this.step('read');
-      await s.enter(panel, { describe: () => this.state.right ? 'Dots on right' : 'Dots on left' });
+      await s.present({ add: panel, describe: () => this.state.right ? 'Dots on right' : 'Dots on left' });
       machine.offer();
     }
   };
@@ -91,7 +92,7 @@ function wordScene(grouped: boolean): SceneClass {
       const machine = new Machine(this, { start: this.state, events: ['short', 'long'], views: [gauge], limit: 3,
         next: (_st, event) => ({ reading: event }), runTime: 1 });
       await this.step('read');
-      await s.enter(gauge, { describe: () => this.state.reading });
+      await s.present({ add: gauge, describe: () => this.state.reading });
       machine.offer();
     }
   };

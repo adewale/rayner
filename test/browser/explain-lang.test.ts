@@ -7,7 +7,7 @@ import { serve } from '../../tools/lib/explain-serve.ts';
 import { collectProject, ROOT } from '../../tools/lib/explain-project.ts';
 import type { Project } from '../../tools/lib/explain-project.ts';
 import { buildExplainer } from '../../tools/lib/explain-build.ts';
-import { chromeFor, scenarioNameIn, CHROME, descriptionLang, descriptionsLang } from '../../app/embed-strings.ts';
+import { chromeFor, CHROME, descriptionsLang } from '../../app/embed-strings.ts';
 import { settingsProblem } from '../../explain/settings.ts';
 import type { SettingsProblem } from '../../app/embed-strings.ts';
 import { resolveSettings } from '../../explain/settings.ts';
@@ -22,25 +22,25 @@ import { launch } from '../../tools/lib/browser.ts';
 const NB = ' ';
 // One scene per language: a setting, a card (so each step has a generated description) and a caption.
 const scene = (lang: string, label: string, caption: string) =>
-  `import{Scene}from'rayner';import{stage,settingsOf}from'rayner/explain';export default class L extends Scene{static meta={id:'lang-${lang}',title:'${label}',lang:'${lang}',sources:['https://example.com/source']};static settings=[{id:'n',label:'${label}',default:'1',options:[{value:'1',label:'1'},{value:'2',label:'2'}]}];async construct(){const s=stage(this);await this.step('one',{title:'${label}',caption:'${caption}'});await s.card([['${label}',settingsOf(this).n]]);}}`;
+  `import{Scene}from'rayner';import { stage, settingsOf } from 'rayner/testing';export default class L extends Scene{static meta={id:'lang-${lang}',title:'${label}',lang:'${lang}',sources:['https://example.com/source']};static settings=[{id:'n',label:'${label}',default:'1',options:[{value:'1',label:'1'},{value:'2',label:'2'}]}];async construct(){const s=stage(this);await this.step('one',{title:'${label}',caption:'${caption}'});await s.card([['${label}',settingsOf(this).n]]);}}`;
 // A French scene that uses every kind of generated words: a flowchart shown by its view, marked,
 // noted, walked with and without a trail drawn and dimmed; a titled card with a lit row; code with a
 // diff and a lit line; a chart with two bar series and two lines; kept text with no describe.
-const rich = `import{Scene,Text}from'rayner';import{stage}from'rayner/explain';export default class R extends Scene{static meta={id:'riche',title:'Riche',lang:'fr'};async construct(){const s=stage(this);
+const rich = `import{Scene,Text}from'rayner';import{stage}from'rayner/testing';export default class R extends Scene{static meta={id:'riche',title:'Riche',lang:'fr'};async construct(){const s=stage(this);
 await this.step('flux',{title:'Flux',caption:'Le revenu passe par le barème.'});
 const d=await s.show({source:'graph LR\\nA["Revenu"] --> B["Barème"]\\nB --> C["Impôt"]'},{box:[-8,0,8,3.4]});
 this.shown.trail=[];this.shown.keep=null;
 const v=s.diagramView(d,(st,sh)=>({marks:{A:d.accent,...d.trail(sh.trail)},notes:[{id:'C',text:'plafond'}],dim:sh.keep}));
 await s.card([['Parts','2'],['Quotient','15 000 €']],{title:'Foyer',at:[-4,-2],lit:{row:'Parts'}});
 await this.step('trajet',{title:'Trajet',caption:'Le revenu va au barème.'});
-await d.walk([['A','B']]);this.shown.trail=[['A','B']];this.shown.keep=['A','B'];await this.play(v.sync());
+await d.walk([['A','B']]);await s.present({shown:{trail:[['A','B']],keep:['A','B']}});
 await s.code(['+ seuil: 11600','+ plafond: 1807','- seuil: 11497','taux: 11 %'],{diff:true,title:'barème',at:[4,-2],lit:{lines:3}});
 await this.step('chemin',{title:'Chemin',caption:'Puis à l’impôt.'});
 await d.walk([['B','C']]);
 await this.step('graphique',{title:'Graphique',caption:'Les montants par mois.'});
 await s.clear();
 await s.show({source:'xychart-beta\\n x-axis "Mois" ["janvier","février","mars","avril","mai"]\\n y-axis "Montant" 0 --> 2000\\n bar [10, 20.5, 1500, 3, 4]\\n bar [30, 40, 50, 60, 70]\\n line [5, 5, 5, 5, 5]\\n line [1, 90, 90, 90, 90]'},{box:[-8,-2,8,3.4]});
-await s.enter(new Text('Seuil libre').moveTo([-3,-3]),new Text('Autre texte').moveTo([3,-3]));
+await s.present({ add: [new Text('Seuil libre').moveTo([-3,-3]), new Text('Autre texte').moveTo([3,-3])] });
 }}`;
 let folder: string;
 const built: Record<'fr' | 'en' | 'de', { project: Project; html: string; file: string }> = {} as never;
@@ -67,10 +67,10 @@ after(() => rm(folder, { recursive: true, force: true }));
 /** Every step's summary and full list, as a reader hears them (tags dropped, entities decoded). */
 const described = (project: Project) =>
   project.scenarios.flatMap(({ trace }) =>
-    trace.steps.map((s, i) => ({
+    trace.steps.map(s => ({
       step: s.step,
       summary: pictureSummary(s.derived),
-      html: pictureHtml(s.derived, trace.steps[i - 1]?.derived),
+      html: pictureHtml(s.derived),
     })),
   );
 const text = (html: string) =>
@@ -105,7 +105,7 @@ const ENGLISH = (() => {
 const englishIn = (t: string) => [...new Set(wordsIn(t).filter((w) => ENGLISH.has(w)))];
 
 test('page words come from a table by primary language, English when there is none', () => {
-  assert.equal(chromeFor('fr').transcript, 'Transcription');
+  assert.equal(chromeFor('fr').sources, 'Sources');
   assert.equal(chromeFor('fr-BE').next, 'Suivant');
   // The step heading's kicker, and with a title a step bar segment's name; the rail's disclosure.
   assert.equal(chromeFor('en').stepOf(3, 4), 'Step 3 of 4');
@@ -181,8 +181,8 @@ test('the invalid-settings notice names the problem in the page’s language, in
 
 test('a scenario name keeps English punctuation in English and takes French punctuation in French', () => {
   const { Scene } = built.en.project;
-  assert.equal(scenarioNameIn('en', Scene, { n: '2' }), scenarioName(Scene, { n: '2' }));
-  assert.equal(scenarioNameIn('fr', built.fr.project.Scene, { n: '2' }), `Enfants à charge${NB}: 2`);
+  assert.equal(scenarioName(Scene, { n: '2' }, chromeFor('en').setting), scenarioName(Scene, { n: '2' }));
+  assert.equal(scenarioName(built.fr.project.Scene, { n: '2' }, chromeFor('fr').setting), `Enfants à charge${NB}: 2`);
 });
 
 test('every vocabulary key has a French entry; a language with none describes in English', () => {
@@ -197,10 +197,6 @@ test('every vocabulary key has a French entry; a language with none describes in
   assert.equal(wordsFor('de').marked, 'marked');
   assert.equal(wordsFor('fr-BE').marked, 'en évidence');
   // A page marks descriptions lang="en" only where they are not in its language.
-  assert.equal(descriptionLang('fr'), '');
-  assert.equal(descriptionLang('fr-CA'), '');
-  assert.equal(descriptionLang('en-GB'), '');
-  assert.equal(descriptionLang('de'), ' lang="en"');
   assert.equal(descriptionsLang('de'), 'en');
   assert.equal(descriptionsLang('fr'), undefined);
 });
@@ -290,7 +286,7 @@ test('a French scene’s resting pictures are described in French, with French t
     at('trajet').html,
     `<ul><li>${flow}${NB}:<ul><li>${note} (note)${NB};</li><li>Revenu (en évidence)${NB};</li><li>Revenu → Barème (sur le trajet)${NB};</li>` +
       `<li>Barème${NB};</li><li>Barème → Impôt (en retrait)${NB};</li><li>Impôt (en retrait).</li></ul></li>` +
-      `<li>${card}${NB}:<ul><li>Parts${NB}: 2 (en évidence)${NB};</li><li>le reste comme à l’étape précédente.</li></ul></li>` +
+      `<li>${card}${NB}:<ul><li>Parts${NB}: 2 (en évidence)${NB};</li><li>Quotient${NB}: 15 000 €.</li></ul></li>` +
       `<li>${code}${NB}:<ul><li>1${NB}: + seuil: 11600 (ajoutée)${NB};</li><li>2${NB}: + plafond: 1807 (ajoutée)${NB};</li>` +
       `<li>3${NB}: - seuil: 11497 (supprimée)${NB};</li><li>4${NB}: taux: 11 % (en surbrillance).</li></ul></li></ul>`,
   );
@@ -329,8 +325,8 @@ const GOLDEN_DESCRIPTIONS = [
     id: "seasons",
     step: "distance",
     summary:
-      "A chart of daylight in hours, 0 to 24, through the months January to December; Tromsø’s daylight through the year, from 0.0 h to 24.0 h, flat at 24 h for 60 days and at 0 h for 61; 15 January marked on the chart at 0.0 h; The same model at 69.7° S, Tromsø’s curve turned upside down: 24.0 h on 15 January; Two bars on one scale of sunlight per square metre, in percent of an overhead Sun: the tilt moves Tromsø’s noon sunlight from 0% in December to 69% in June; the distance moves an overhead Sun’s from 97% in July to 103% in January, 7% more; Beside the 15 January dots: Tromsø 0.0 h, 69.7° S 24.0 h. New in this step: 15 January marked on the chart at 0.0 h; The same model at 69.7° S, Tromsø’s curve turned upside down: 24.0 h on 15 January; Two bars on one scale of sunlight per square metre, in percent of an overhead Sun: the tilt moves Tromsø’s noon sunlight from 0% in December to 69% in June; the distance moves an overhead Sun’s from 97% in July to 103% in January, 7% more; and 1 more.",
-    html: "<ul><li>A chart of daylight in hours, 0 to 24, through the months January to December;</li><li>Tromsø’s daylight through the year, from 0.0 h to 24.0 h, flat at 24 h for 60 days and at 0 h for 61;</li><li>15 January marked on the chart at 0.0 h;</li><li>The same model at 69.7° S, Tromsø’s curve turned upside down: 24.0 h on 15 January;</li><li>Two bars on one scale of sunlight per square metre, in percent of an overhead Sun: the tilt moves Tromsø’s noon sunlight from 0% in December to 69% in June; the distance moves an overhead Sun’s from 97% in July to 103% in January, 7% more;</li><li>Beside the 15 January dots: Tromsø 0.0 h, 69.7° S 24.0 h.</li></ul>",
+      "A chart of daylight in hours, 0 to 24, through the months January to December; Tromsø’s daylight through the year, from 0.0 h to 24.0 h, flat at 24 h for 60 days and at 0 h for 61; The same model at 69.7° S, Tromsø’s curve turned upside down: 24.0 h on 15 January; 15 January marked on the chart at 0.0 h; Beside the 15 January dots: Tromsø 0.0 h, 69.7° S 24.0 h; Two bars on one scale of sunlight per square metre, in percent of an overhead Sun: the tilt moves Tromsø’s noon sunlight from 0% in December to 69% in June; the distance moves an overhead Sun’s from 97% in July to 103% in January, 7% more. New in this step: The same model at 69.7° S, Tromsø’s curve turned upside down: 24.0 h on 15 January; 15 January marked on the chart at 0.0 h; Beside the 15 January dots: Tromsø 0.0 h, 69.7° S 24.0 h; and 1 more.",
+    html: "<ul><li>A chart of daylight in hours, 0 to 24, through the months January to December;</li><li>Tromsø’s daylight through the year, from 0.0 h to 24.0 h, flat at 24 h for 60 days and at 0 h for 61;</li><li>The same model at 69.7° S, Tromsø’s curve turned upside down: 24.0 h on 15 January;</li><li>15 January marked on the chart at 0.0 h;</li><li>Beside the 15 January dots: Tromsø 0.0 h, 69.7° S 24.0 h;</li><li>Two bars on one scale of sunlight per square metre, in percent of an overhead Sun: the tilt moves Tromsø’s noon sunlight from 0% in December to 69% in June; the distance moves an overhead Sun’s from 97% in July to 103% in January, 7% more.</li></ul>",
   },
   {
     id: "mr-cache",
@@ -341,8 +337,8 @@ const GOLDEN_DESCRIPTIONS = [
   {
     id: "glyph",
     step: "letterforms",
-    summary: "Lines join each of the 14 glyphs of the top row to its smaller copy; nothing joins the JetBrains Mono row; 5 labels.",
-    html: "<ul><li>Lines join each of the 14 glyphs of the top row to its smaller copy; nothing joins the JetBrains Mono row;</li><li>5 labels:<ul><li>Hello, outlines;</li><li>Hello, outlines;</li><li>Hello, outlines;</li><li>14 of 14 paired;</li><li>0 of 14 paired.</li></ul></li></ul>",
+    summary: "The outlined space advances the pen without drawing any ink; Lines join each of the 14 ink outlines of the top row to its smaller copy; nothing joins the JetBrains Mono row; 5 labels.",
+    html: "<ul><li>The outlined space advances the pen without drawing any ink;</li><li>Lines join each of the 14 ink outlines of the top row to its smaller copy; nothing joins the JetBrains Mono row;</li><li>5 labels:<ul><li>Hello, outlines;</li><li>Hello, outlines;</li><li>Hello, outlines;</li><li>14 of 14 ink outlines pair;</li><li>0 of 14 ink outlines pair.</li></ul></li></ul>",
   },
   {
     id: "exgit",
@@ -361,41 +357,18 @@ test('English descriptions match the golden descriptions byte for byte', async (
   }
 });
 
-test('a French page has French chrome and French descriptions, with no lang="en"', () => {
-  const { html } = built.fr;
-  assert.match(html, /^<!doctype html>\n<html lang="fr">/);
-  assert.match(html, /<summary>Transcription<\/summary>/);
-  assert.match(html, /<h2>Sources<\/h2>/);
-  assert.match(html, /<h2>Enfants à charge\u202f: 1<\/h2>/);
-  // The bundle is minified to ASCII, so only the unaccented start of the message is matched.
-  assert.ok(html.includes('Le lecteur interactif n'));
-  assert.doesNotMatch(html, /<summary>Transcript<\/summary>/);
-  // Each step's description in the transcript is French, in the page's language.
-  const descriptions = [...html.matchAll(/<\/p><div( lang="en")?><ul><li>([^<]*)/g)];
-  assert.equal(descriptions.length, 2); // one step in each of two scenarios
-  assert.ok(descriptions.every((m) => m[1] === undefined));
-  assert.deepEqual(
-    descriptions.map((m) => m[2]),
-    [`1 valeur étiquetée${NB}:`, `1 valeur étiquetée${NB}:`],
-  );
-});
-
-test('a page in a language with no vocabulary marks its English descriptions lang="en"', () => {
-  const { html } = built.de;
-  assert.match(html, /^<!doctype html>\n<html lang="de">/);
-  const descriptions = [...html.matchAll(/<\/p><div( lang="en")?><ul><li>([^<]*)/g)];
-  assert.equal(descriptions.length, 2);
-  assert.ok(descriptions.every((m) => m[1] === ' lang="en"' && m[2] === '1 labelled value:'));
-});
-
-test('an English page is unchanged: English chrome and no lang attribute on its descriptions', () => {
-  const { html } = built.en;
-  assert.match(html, /^<!doctype html>\n<html lang="en">/);
-  assert.match(html, /<summary>Transcript<\/summary><section data-scenario="n=1"><h2>Children: 1<\/h2>/);
-  assert.match(html, /<h2>Sources<\/h2>/);
-  assert.ok(html.includes('The interactive player could not start. The transcript is available below.'));
-  assert.equal([...html.matchAll(/<\/p><div><ul>/g)].length, 2);
-  assert.doesNotMatch(html, /<div lang="en">/);
+test('the page localizes sources and leaves the current description to the player', () => {
+  for (const { html } of [built.en, built.fr]) {
+    assert.match(html, /<summary>Sources<\/summary>/);
+    assert.doesNotMatch(html, /class="transcript"/);
+  }
+  assert.match(built.fr.html, /<html lang="fr">/);
+  assert.match(built.de.html, /<html lang="de">/);
+  assert.match(built.en.html, /<html lang="en">/);
+  assert.ok(built.fr.html.includes('Le lecteur interactif n'));
+  assert.ok(built.en.html.includes('The interactive player could not start.'));
+  assert.deepEqual(described(built.fr.project).map(d => text(d.html).includes('valeur étiquetée')), [true, true]);
+  assert.deepEqual(described(built.de.project).map(d => text(d.html).includes('labelled value')), [true, true]);
 });
 
 test(
@@ -420,7 +393,7 @@ test(
           pictureLang: document.querySelector('.described > div')?.getAttribute('lang'),
           summary: document.getElementById('picture-summary')?.textContent,
           picture: document.querySelector('.described > div')?.textContent,
-          transcript: document.querySelector('.transcript > summary')?.textContent,
+          sources: document.querySelector('.sources > summary')?.textContent,
           notice: document.querySelector('.notice')?.textContent,
         }));
       };
@@ -438,7 +411,7 @@ test(
           pictureLang: null,
           summary: '1 valeur étiquetée.',
           picture: undefined,
-          transcript: 'Transcription',
+          sources: 'Sources',
           notice: '',
         },
       );
@@ -463,7 +436,7 @@ test(
           pictureLang: null,
           summary: undefined,
           picture: undefined,
-          transcript: 'Transcript',
+          sources: 'Sources',
           notice: undefined,
         },
       );

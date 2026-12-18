@@ -8,7 +8,7 @@ const CHOICE: Record<string, keyof typeof SUMS> = { 'two-tenths': '0.1+0.2', 'th
 /** Every double, place and printed decimal a step shows is the model's, in both sums; the model has its own CPython oracle. */
 export function check(trace: Trace, values: Record<string, string>): void {
   const m = sumStory(SUMS[CHOICE[values.sum!]!]);
-  assertSteps(trace, ['surprise', 'stored', 'line', 'predict', 'round', 'print', 'others']);
+  assertSteps(trace, ['surprise', 'stored', 'line', 'predict', 'round', 'print', 'lower-even', 'passing', 'others']);
   // What the machine says about the sum is the machine's own arithmetic on this run.
   const [a, b, expected] = [Number(m.a), Number(m.b), Number(m.expected)];
   assert.equal(m.sum, a + b);
@@ -23,8 +23,14 @@ export function check(trace: Trace, values: Record<string, string>): void {
   // The question shows the exact sum's place and not yet its tick; the next step gives the tick.
   assertStepState(trace, 'predict', { ticks, sumAt: m.sumAt, sumTick: null });
   for (const step of ['round', 'print']) assertStepState(trace, step, { ticks, expectedAt: m.expectedAt, expectedTick: m.expectedTick, sumAt: m.sumAt, sumTick: m.sumTick });
+  assertStepState(trace, 'passing', { others: others().filter(row => row.equal) });
+  assert.equal(trace.steps.find(s => s.step === 'passing')!.meta.predict?.answer, '0.5 + 0.25');
   assertStepState(trace, 'others', { others: others() });
   const meta = (step: string) => trace.steps.find((s) => s.step === step)!.meta;
+  const other = SUMS[Object.entries(CHOICE).find(([value]) => value !== values.sum)![1]];
+  const result = Number(other.a) + Number(other.b);
+  assert.ok(String(meta('surprise').caption).includes(`${other.a} + ${other.b}. It prints ${result}, so comparing it with ${other.expected} gives ${result === Number(other.expected)}`));
+  assert.equal(meta('surprise').predict?.answer, 'Before addition');
   assert.equal(meta('predict').predict?.answer, m.equal ? `The same double as ${m.expected}` : 'A different double');
   // The words follow the outcome: the title of the rounding step, and the line that says whether == holds.
   assert.match(String(meta('round').title), m.equal ? /onto the double 0\.4 is kept as/ : /one double past 0\.3’s/);

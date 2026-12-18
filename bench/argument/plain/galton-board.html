@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width, initial-scale=1">
+<title>Why do balls dropped through pegs pile up in a bell shape?</title>
+<style>
+*{box-sizing:border-box}body{background:#f7f6f0;color:#202e38;font:clamp(17px,2.5vw,20px)/1.52 system-ui;margin:0 auto;padding:6vh 5% 10vh;max-width:44em}h1{font:600 clamp(33px,6vw,54px)/1.07 Georgia;letter-spacing:-.035em;margin:.4em 0}head.replaceAllp{margin:.55em 0}b,header{color:#006962}header{font:bold .74em monospace;text-transform:uppercase;letter-spacing:.12em;border-top:3px solid;padding-top:.8em}figure{background:#fff;margin:1.3em 0;border:1px solid #d7dfd9;border-radius:16px;padding:1em;text-align:center;font-size:.88em}svg{display:block;width:100%;max-width:490px;margin:auto;fill:currentColor;font:13px system-ui;text-anchor:middle}figcaption{margin:.7em auto 0}footer{border-left:4px solid #00786e;padding-left:1em;margin-top:1.3em}button{font:600 1em system-ui;color:#006962;border:1px solid;border-radius:9px;background:white;padding:.65em;margin:.2em;cursor:pointer}button[aria-pressed=true],button:hover{color:white;background:#006962}output{display:block;margin:.7em 0}
+</style>
+<main><header>Probability / counting paths</header><h1>Why do balls dropped through pegs pile up in a bell shape?</h1>
+<p>Every sequence of bounces is equally likely. The middle bin wins because <b>many different sequences end there</b>. To reach the far right, a ball has to go right every single time.</p>
+<h2>Four bounces, five bins</h2>
+<p>Imagine four rows of perfectly fair pegs. Each bounce sends the ball one step left or right, independently of the last. Two rights and two lefts cancel out, in any order.</p>
+<figure>
+<svg viewBox="0 0 320 234" role="img" aria-label="Four levels of pegs above five bins. From left to right, 1, 4, 6, 4 and 1 paths.">
+<g id="board"></g><path id="route" fill="none" stroke="#cf5618" stroke-linejoin="round" stroke-width="4"/><g id="pins"></g>
+</svg>
+<div id="bins" style="display:grid;grid-template-columns:repeat(5,1fr);margin:0 3%"><button>1</button><button>4</button><button>6</button><button>4</button><button>1</button></div>
+<figcaption>Choose a bin by its path count. Try each of its routes.</figcaption>
+<div id="paths"></div>
+<output aria-live="polite" id="odds"></output>
+</figure>
+<script>
+const qs=s=>document.querySelector(s),bins=[...qs('#bins').children],ways=[[],[],[],[],[]]
+function lines(s,x,y){
+if(s.length===4){ways[(x-44)/58].push(s);return}
+for(let d of [-29,29]){
+qs('#board').innerHTML+='<path d="M'+x+' '+y+'l'+d+' 30" stroke="#cbd7d5"/>'
+lines(s+(d>0?'R':'L'),x+d,y+30)}}
+lines('',160,12)
+for(let row=0;row<4;row++)for(let i=0;i<=row;i++)qs('#pins').innerHTML+='<circle cx="'+(160+(2*i-row)*29)+'" cy="'+(12+30*row)+'" r="4"/>'
+function choose(k){
+bins.forEach((el,i)=>el.setAttribute('aria-pressed',k===i))
+qs('#paths').innerHTML=ways[k].map(s=>'<button>'+s+'</button>').join('')
+let list=[...qs('#paths').children]
+list.forEach(el=>el.onclick=()=>{
+list.forEach(t=>t.setAttribute('aria-pressed',el===t))
+qs('#route').setAttribute('d','M160 12'+[...el.textContent].map(c=>'l'+(c==='R'?29:-29)+' 30').join(''))})
+list[0].click()
+qs('#odds').textContent=k+' right, '+(4-k)+' left · '+ways[k].length+' out of 16 · '+ways[k].length*6.25+'%'
+}
+bins.forEach((el,i)=>{
+el.onclick=()=>choose(i)
+for(let j=0;j<ways[i].length;j++)qs('#board').innerHTML+='<rect x="'+(22+58*i)+'" y="'+(218-14*j)+'" width="44" height="12" rx="3" fill="#319b8a"/>'
+});choose(2)
+</script>
+<p>Each new bounce doubles the list of possible routes. After four there are 2 × 2 × 2 × 2 = <b>16</b>. LLRR and LRLR look different on the way down, but both finish in the middle. Six routes do, giving that bin six times the chance of either edge.</p>
+<footer>More rows give a finer, bell-like outline. More balls make the actual pile follow those odds more closely. With only a handful of balls, even an edge can get lucky.</footer></main></html>

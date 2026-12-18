@@ -1,5 +1,5 @@
-import { refuse } from '../../../explain/index.ts';
-import type { Refusal } from '../../../explain/index.ts';
+import { refuse } from '../../../explain/model.ts';
+import type { Refusal } from '../../../explain/model.ts';
 import { CHANNELS, COMPANY, ISSUER_METADATA, POPPY_JSON, USER_IDS } from '../poppy/model.ts';
 import type { Channel } from '../poppy/model.ts';
 
@@ -418,8 +418,8 @@ export const BASE_WEB: Web = {
 };
 
 /** Who serves the document the agent fetches: the events a reader chooses between. */
-export type Server = 'shop' | 'uk' | 'copy' | 'claim' | 'upload' | 'small' | 'outage';
-export const SERVER_ORDER: readonly Server[] = ['shop', 'copy', 'claim', 'upload', 'small', 'outage', 'uk'];
+export const SERVER_ORDER = ['shop', 'copy', 'claim', 'upload', 'small', 'outage', 'uk'] as const;
+export type Server = typeof SERVER_ORDER[number];
 /** For each: the domain the agent starts from, the web it sees and the issuer it already knows. */
 export const SERVERS: Record<Server, { start: string; web: Web; known: string | null }> = {
   shop: { start: 'www.example.com', web: BASE_WEB, known: null },
@@ -499,13 +499,11 @@ export function next(w: World, event: DiscoveryEvent): World | Refusal {
 }
 
 /** The events of the story, in order: what the steps replay. */
-const checks = (n: number): DiscoveryEvent[] => Array.from({ length: n }, () => 'check' as const);
-export const STORY: readonly DiscoveryEvent[] = [
-  ...checks(2), ...checks(2),
-  'copy', ...checks(2),
-  'claim', ...checks(4),
-  'upload', ...checks(1),
-  'small', ...checks(3),
-  'outage', ...checks(3),
-  'uk', ...checks(4),
+// Pause the first shop after reading its file. Later shops run straight to a verdict.
+const checksFor = (server: Server) => progress({ server, ran: GATES.length }).results.map(() => 'check' as const);
+const shop = checksFor('shop'), pause = GATES.indexOf('read') + 1;
+export const STEPS = [
+  shop.slice(0, pause), shop.slice(pause),
+  ...(['copy', 'claim', 'upload', 'small', 'outage', 'uk'] as const).map(server => [server, ...checksFor(server)]),
 ];
+export const STORY: readonly DiscoveryEvent[] = STEPS.flat();

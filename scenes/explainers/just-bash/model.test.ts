@@ -1,5 +1,6 @@
+import { exploreModel } from '../../../explain/testing.ts';
 import { test } from 'node:test';
-import { isRefusal } from '../../../explain/index.ts';
+import { isRefusal } from '../../../explain/model.ts';
 import assert from 'node:assert/strict';
 import { fc, params } from '../lib/pbt.ts';
 import { exec, sessionOfShells, sessionNextShell, scriptBound, BASH_EVENTS, PIPELINE, FILE } from './model.ts';
@@ -56,20 +57,7 @@ const after = (s: ShellSession, e: BashEvent): ShellSession | undefined => {
 
 /** Every session the script's command lines reach from the empty shell, with the shortest events to each. */
 function reachable(): { state: ShellSession; path: BashEvent[] }[] {
-  const seen = new Map<string, { state: ShellSession; path: BashEvent[] }>();
-  const queue = [{ state: sessionOfShells(), path: [] as BashEvent[] }];
-  while (queue.length) {
-    const at = queue.shift()!;
-    if (seen.has(JSON.stringify(at.state))) continue;
-    seen.set(JSON.stringify(at.state), at);
-    for (const e of BASH_EVENTS) {
-      // The machine's bound first: the script writes once, though exec would go on.
-      if (scriptBound(at.state, e) !== undefined) continue;
-      const next = after(at.state, e);
-      if (next) queue.push({ state: next, path: [...at.path, e] });
-    }
-  }
-  return [...seen.values()];
+  return exploreModel({ start: sessionOfShells(), events: BASH_EVENTS, next: sessionNextShell, bound: scriptBound });
 }
 
 test('in every order of the script’s commands, s0 stays empty and only the kept shell’s cat prints HELLO', () => {
@@ -94,6 +82,21 @@ test('in every order of the script’s commands, s0 stays empty and only the kep
   assert.deepEqual(run(['RUN_PIPELINE', 'CAT_NEWEST'])!.cats, [null, 'HELLO\n']);
   // cat on s0 is the same before and after the write: the same state either way.
   assert.deepEqual(run(['CAT_S0', 'RUN_PIPELINE']), run(['RUN_PIPELINE', 'CAT_S0']));
+});
+
+test('the guided ending still answers old cat links and a fresh session makes command order matter', () => {
+  const afterEvents = (from: ShellSession, ...events: BashEvent[]) => events.reduce((state, event) => {
+    assert.ok(BASH_EVENTS.includes(event));
+    assert.equal(scriptBound(state, event), undefined);
+    return after(state, event)!;
+  }, from);
+  const ending = afterEvents(sessionOfShells(), 'RUN_PIPELINE', 'CAT_NEWEST', 'CAT_S0');
+  assert.deepEqual(afterEvents(ending, 'CAT_NEWEST', 'CAT_S0'), ending);
+  assert.deepEqual(ending.cats, ['', 'HELLO\n']);
+  const fresh = afterEvents(ending, 'FRESH');
+  assert.deepEqual(fresh, sessionOfShells());
+  assert.equal(after(fresh, 'FRESH'), undefined);
+  assert.deepEqual(afterEvents(fresh, 'CAT_NEWEST', 'RUN_PIPELINE', 'CAT_NEWEST'), ending);
 });
 
 test('the session refuses what exec refuses: ls in every state; and the script writes shout.txt once', () => {

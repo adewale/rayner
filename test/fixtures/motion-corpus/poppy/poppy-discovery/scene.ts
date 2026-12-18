@@ -1,6 +1,7 @@
 import { AnimationGroup, Scene, Succession, Text } from '../../../src/index.ts';
 import type { Animation, Mobject } from '../../../src/index.ts';
-import { answerOf, isRefusal, stage, Machine, view } from '../../../explain/index.ts';
+import { isRefusal, stage, Machine } from '../../../explain/index.ts';
+import { view } from '../../../explain/view.ts';
 import type { Choreography, ExplainerMeta, Transition } from '../../../explain/index.ts';
 import { beats, pass, sheet } from '../lib/poppy-kit.ts';
 import type { Beat } from '../lib/poppy-kit.ts';
@@ -134,7 +135,7 @@ export default class PoppyDiscovery extends Scene {
       caption:
         'Your agent is about to shop at www.example.com. In chapter 1 its first move was to read the shop’s poppy.json, a file that tells it where to send your requests and your tokens. But a JSON file is the easiest thing on the web to forge. Before you go on, think how you would make an agent believe that a file of yours speaks for example.com.',
     });
-    await s.enter(world, { describe: () => sayWorld(this.state) });
+    await s.present({ add: world, describe: () => sayWorld(this.state) });
 
     await this.step('read', {
       title: 'The file speaks for the host that served it',
@@ -147,7 +148,7 @@ export default class PoppyDiscovery extends Scene {
     await this.step('handshake', {
       title: 'A handshake with the issuer',
       line: 'The domain names its issuer; the issuer names it back.',
-      caption: `Who issues this shop’s tokens? example.com’s protected resource metadata, the signpost, names auth.example.com. The agent then asks the issuer, whose own metadata lists example.com among its domains. Each side points at the other, and from now on the Company is known by its issuer. That is the answer: ${answerOf(this)}. Three forgers now try to get round one check each.`,
+      caption: `Who issues this shop’s tokens? example.com’s protected resource metadata, the signpost, names auth.example.com. The agent then asks the issuer, whose own metadata lists example.com among its domains. Each side points at the other, and from now on the Company is known by its issuer. That is the answer: ${s.answer}. Three forgers now try to get round one check each.`,
     });
     await play(2);
 

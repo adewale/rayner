@@ -1,14 +1,15 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { loadFonts, loadProject } from '../../../explain/testing.ts';
+import { stage, loadFonts, loadProject } from '../../../explain/testing.ts';
 import Discovery from './scene.ts';
 import { AnimationGroup, Scene, Succession, Text, VMobject, toSvgString } from '../../../src/index.ts';
 import type { Box, Mobject } from '../../../src/index.ts';
-import { Machine, stage, view } from '../../../explain/index.ts';
-import type { View } from '../../../explain/index.ts';
+import { Machine } from '../../../explain/drawing.ts';
+import type { View } from '../../../explain/testing.ts';
 import { Resvg } from '@resvg/resvg-js';
 import { routeInkCheck } from '../lib/route-ink/fidelity.ts';
-import { PALETTE, drawWorld, sceneOf } from './picture.ts';
+import { POPPY_STAGE } from '../lib/poppy-kit.ts';
+import { drawWorld, sceneOf } from './picture.ts';
 import { next, SERVER_ORDER } from './model.ts';
 import type { World } from './model.ts';
 
@@ -195,8 +196,8 @@ test('the issuer arm reaches a cleared register, including a legal-duration seri
   class LateRegister extends Scene {
     override state: World = { server: 'shop', ran: 2 };
     override async construct() {
-      const s = stage(this, { palette: { ...PALETTE }, heading: false });
-      const world = view(this, (state, _shown, drawing) => drawWorld(state, drawing), { drawing: s.drawing, place: false });
+      const s = stage(this, POPPY_STAGE);
+      const world = await s.present({ add: drawWorld });
       const machine = new Machine<World, 'check'>(this, {
         start: this.state, events: ['check'], next, views: [world], runTime: 1.55,
         transition: { check(t) {
@@ -209,11 +210,39 @@ test('the issuer arm reaches a cleared register, including a legal-duration seri
           ]);
         } },
       });
-      await s.enter(world);
       await this.play(machine.send('check'));
     }
   }
   const poison = issuerOrderCheck();
   await new LateRegister({ async frame(scene) { poison.frame(scene); } }).run();
   assert.throws(() => poison.assertOrdered(['shop']), /arm reaches its destination while the old register is still painted/);
+});
+
+test('prediction: a timeout cannot stand in for a confirmed missing issuer', async () => {
+  const project = await loadProject(Discovery, import.meta.dirname);
+  for (const { trace } of project.scenarios)
+    assert.equal(trace.steps.find(s => s.step === 'no-issuer')!.meta.predict?.answer, 'No');
+});
+
+test('saved stops pause after the first read and reach each shop’s own last check', async () => {
+  const { scenarios } = await loadProject(Discovery, import.meta.dirname);
+  const { steps } = scenarios[0]!.trace;
+  assert.deepEqual(steps.map(({ step, after }) => [step, after.server, after.ran]), [
+    ['stranger', 'shop', 0], ['read', 'shop', 2], ['handshake', 'shop', 4],
+    ['copy', 'copy', 2], ['claim', 'claim', 4], ['upload', 'upload', 1],
+    ['no-issuer', 'small', 3], ['outage', 'outage', 3], ['one-company', 'uk', 4],
+  ]);
+});
+
+test('only the second request fails, and prior knowledge changes the same 404 decision', async () => {
+  await loadProject(Discovery, import.meta.dirname, { atRest(scene, step) {
+    if (!['no-issuer', 'outage'].includes(step.name)) return;
+    const rows = scene.familyMembers().filter(m => m instanceof Text).map(m => (m as Text).text);
+    assert.ok(rows.includes('200 OK') && rows.includes('2   Metadata'));
+    assert.ok(rows.includes(step.name === 'outage' ? 'Timed out' : '404'));
+    if (step.name === 'no-issuer') {
+      assert.ok(rows.includes('Issuer on file → stop'));
+      assert.ok(rows.includes('No issuer on file → signed out'));
+    }
+  } });
 });

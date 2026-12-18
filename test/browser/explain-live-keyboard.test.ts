@@ -25,9 +25,11 @@ test('native Enter and Space retain live-event focus, outcomes and order at both
   const browser = await launch();
   try {
     await writeFile(join(dir, 'scene.ts'), `import {Scene,Text,Group,keyed} from 'rayner';
-import {Machine,stage,view,refuse} from 'rayner/explain';
+import { Machine } from 'rayner/drawing';
+import { refuse } from 'rayner/model';
+import { stage } from 'rayner/testing';
 export default class Repeat extends Scene {static meta={id:'keyboard-repeat'};state={n:0};
-async construct(){const s=stage(this);const p=view(this,st=>new Group(keyed(new Text('count '+st.n,{fontSize:.6}),'count')));
+async construct(){const s=stage(this);const p=await s.present({add:st=>new Group(keyed(new Text('count '+st.n,{fontSize:.6}),'count')),runTime:0});
 s.keep(p,{describe:()=>p.texts.join(' ')});const m=new Machine(this,{start:{n:0},events:['repeat','refuse','beyond'],labels:{repeat:'Again',refuse:'Refuse',beyond:'Stop'},views:[p],runTime:.05,
 next:(st,e)=>e==='refuse'?refuse('a deliberate refusal'):{n:st.n+1},bound:(_st,e)=>e==='beyond'?'the story ends here':undefined});
 await this.step('read');m.offer();await this.wait(.05);}}`);
@@ -58,9 +60,15 @@ await this.step('read');m.offer();await this.wait(.05);}}`);
           assert.match(await page.locator('.live-said').innerText(), /^Again\./);
           assert.deepEqual(await order(), ['repeat', 'refuse', 'beyond']);
         }
+        // A keyboard user can also inspect another event with the pointer.
+        const refuse = page.locator('[data-event=refuse]');
+        await refuse.hover();
+        assert.ok(await repeat.evaluate(b => b.matches(':focus-visible')));
+        assert.equal(await page.locator('.live .reason:visible').innerText(), 'a deliberate refusal');
         for (const event of ['refuse', 'beyond']) {
           const button = page.locator(`[data-event=${event}]`), before = await picture(page);
           await button.focus();
+          assert.equal(await page.locator('.live .reason:visible').count(), 1);
           assert.equal(await button.getAttribute('aria-disabled'), 'true');
           assert.equal(await button.getAttribute('data-outcome'), event === 'refuse' ? 'refused' : 'beyond');
           for (const key of ['Enter', 'Space']) {
@@ -99,12 +107,28 @@ await this.step('read');m.offer();await this.wait(.05);}}`);
         assert.equal(await unlock.getAttribute('data-outcome'), 'refused');
         assert.equal(await unlock.getAttribute('aria-disabled'), 'true');
         assert.deepEqual(await order(), ['open', 'close', 'lock', 'unlock']);
+        // A disabled event can keep keyboard focus or the pointer after a press.
+        // Its explanation must leave the controls for the next action in place.
+        const reason = page.locator('#' + await unlock.getAttribute('aria-describedby'));
+        const clear = async () => {
+          const box = await reason.boundingBox(), tools = await page.locator('.live-tools').boundingBox();
+          assert.ok(box && tools && box.height > 0, 'the reason and tools are visible');
+          assert.ok(box.y >= tools.y + tools.height, 'the explanation stays below Undo and Reset');
+          assert.ok(box.x >= 0 && box.x + box.width <= width, 'the explanation fits the viewport');
+          return tools;
+        };
+        const keys = await clear();
         const closed = await picture(page);
         await page.keyboard.press('Space');
         assert.equal(sent(page), 'unlock');
         assert.equal(await picture(page), closed);
         assert.match(await page.locator('.live-said').innerText(), /the door is closed, not locked/);
         assert.equal(await focused(page, 'unlock'), true);
+        await page.keyboard.press('Tab');
+        assert.equal(await reason.isVisible(), false);
+        assert.deepEqual(await page.locator('.live-tools').boundingBox(), keys);
+        await unlock.hover();
+        assert.deepEqual(await clear(), keys);
         assert.deepEqual(errors, []);
       } finally { await page.close(); }
     }

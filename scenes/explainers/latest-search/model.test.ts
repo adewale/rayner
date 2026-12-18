@@ -1,8 +1,9 @@
+import { exploreModel } from '../../../explain/testing.ts';
 import { test } from 'node:test';
-import { isRefusal } from '../../../explain/index.ts';
+import { isRefusal } from '../../../explain/model.ts';
 import assert from 'node:assert/strict';
-import { createSearch, runSearch, SEARCH_CODE, raceStart, raceNext, raceReplay, raceShowsStale, RACE_EVENTS } from './model.ts';
-import type { Lifetime, Query, RaceEvent, RaceState } from './model.ts';
+import { TYPED, createSearch, runSearch, repeatSearch, SEARCH_CODE, raceStart, raceNext, raceReplay, racePage, raceShowsStale, RACE_EVENTS } from './model.ts';
+import type { Lifetime, Query, RaceEvent } from './model.ts';
 
 /** The page after `events`, from createSearch and real promises resolved in that order. */
 async function promiseRun(guarded: boolean, events: readonly RaceEvent[]) {
@@ -25,6 +26,16 @@ async function promiseRun(guarded: boolean, events: readonly RaceEvent[]) {
 }
 
 test('tickets distinguish repeated query text and do not invent an error fallback', async () => {
+  // Fixed independent reference even when the displayed replies change.
+  assert.deepEqual(await repeatSearch([
+    { ticket: 3, query: 'ca', hits: 8 },
+    { ticket: 2, query: 'cat', hits: 1 },
+    { ticket: 1, query: 'ca', hits: 2 },
+  ]), [
+    { ticket: 3, query: 'ca', hits: 8, byText: 8, byTicket: 8 },
+    { ticket: 2, query: 'cat', hits: 1, byText: 8, byTicket: 8 },
+    { ticket: 1, query: 'ca', hits: 2, byText: 2, byTicket: 8 },
+  ]);
   const deferred = () => {
     let resolve!: (value: 'A' | 'B') => void;
     const promise = new Promise<'A' | 'B'>(done => { resolve = done; });
@@ -47,6 +58,21 @@ test('tickets distinguish repeated query text and do not invent an error fallbac
   await assert.rejects(withFailure(Promise.reject(new Error('newest failed'))), /newest failed/);
   old.resolve('A'); await oldCompletion;
   assert.deepEqual(fallbackWrites, [], 'an older success remains stale after the latest request fails');
+});
+
+test('blank, zero hits and stale writes stay distinct in every reply order', async () => {
+  const a = { ticket: 1, query: 'x', hits: 0 }, b = { ticket: 2, query: 'xy', hits: 3 }, c = { ticket: 3, query: 'x', hits: 7 };
+  for (const order of [[a,b,c], [a,c,b], [b,a,c], [b,c,a], [c,a,b], [c,b,a]]) {
+    const rows = await repeatSearch(order);
+    assert.deepEqual(rows.map(r => r.ticket), order.map(r => r.ticket));
+    for (const [i, row] of rows.entries()) {
+      const seen = order.slice(0, i + 1);
+      assert.equal(row.byTicket, seen.includes(c) ? 7 : null);
+      assert.equal(row.byText, seen.findLast(r => r !== b)?.hits ?? null);
+    }
+  }
+  await assert.rejects(repeatSearch([a,a,c]), /distinct ticket/);
+  await assert.rejects(repeatSearch([a,c]), /distinct ticket/);
 });
 
 test('controlled promises expose the stale overwrite and the latest-request guard in both completion orders', async () => {
@@ -101,21 +127,11 @@ test('the pictured ticket check and publish call match the executed handler', ()
 
 test('the race machines reach every interleaving, each as real promises run it; only the unguarded page can show a stale result', async () => {
   for (const guarded of [false, true]) {
-    // Breadth first over raceNext, as rayner check explores it.
-    const seen = new Map<string, RaceState>([[JSON.stringify(raceStart(guarded)), raceStart(guarded)]]);
-    const queue = [raceStart(guarded)];
-    while (queue.length) {
-      const st = queue.shift()!;
-      for (const e of RACE_EVENTS) {
-        const next = raceNext(st, e);
-        if (isRefusal(next) || seen.has(JSON.stringify(next))) continue;
-        seen.set(JSON.stringify(next), next);
-        queue.push(next);
-      }
-    }
-    const states = [...seen.values()];
+    const routes = exploreModel({ start: raceStart(guarded), events: RACE_EVENTS, next: raceNext });
+    const states = routes.map(({ state }) => state);
+    assert.deepEqual(routes.find(r => raceShowsStale(r.state))?.path, guarded ? undefined : ['start A', 'start B', 'A lands']);
     assert.equal(states.length, 10, 'start, A started, then every order of B starting and the two landings');
-    // A starts first ("ca" is typed before "cat"), and every response lands after its search started, once.
+    // A starts first, and every response lands after its search started, once.
     const complete = states.filter((st) => st.log.length === 4).map((st) => st.log.join(', ')).sort();
     assert.deepEqual(complete, ['start A, A lands, start B, B lands', 'start A, start B, A lands, B lands', 'start A, start B, B lands, A lands']);
     for (const st of states) {
@@ -137,11 +153,29 @@ test('the race refuses what cannot happen yet, or again, and says why', () => {
     const refused = raceNext(raceReplay(false, log), event);
     return isRefusal(refused) ? refused.reason : undefined;
   };
-  assert.equal(why([], 'start B'), '“ca” is typed before “cat”, so search A starts first');
+  const reason = `“${TYPED.A}” is typed before “${TYPED.B}”, so search A starts first`;
+  assert.equal(why([], 'start B'), reason);
   assert.equal(why([], 'A lands'), 'search A has not started, so it has no response to land');
   assert.equal(why(['start A'], 'start A'), 'search A has started already, and each search starts once');
   assert.equal(why(['start A'], 'B lands'), 'search B has not started, so it has no response to land');
   assert.equal(why(['start A', 'A lands'], 'A lands'), 'search A’s response has landed already, and a response lands once');
   assert.equal(why(['start A'], 'start B'), undefined);
-  assert.throws(() => raceReplay(true, ['start B']), /start B cannot happen after nothing: “ca” is typed before “cat”/);
+  assert.throws(() => raceReplay(true, ['start B']), { name: 'RangeError', message: `start B cannot happen after nothing: ${reason}` });
+});
+
+test('the guard cannot hide an actual stale write, and a later keystroke does not make an earlier write stale', () => {
+  const guarded = raceReplay(true, ['start A', 'start B', 'B lands', 'A lands']);
+  assert.deepEqual(racePage(guarded).map(p => p.shown), [null, 'B']);
+  // Deliberate defect. If the page ran the correct rules again it would conceal the bad write.
+  const broken = { ...guarded, writes: ['B', 'A'] as Query[], page: 'A' as const };
+  assert.deepEqual(racePage(broken).at(-1), { from: 3, to: null, shown: 'A', stale: true });
+  assert.ok(raceShowsStale(broken));
+  assert.equal(raceShowsStale(raceReplay(true, ['start A', 'A lands', 'start B'])), false);
+});
+
+test('a stale flash can disappear before the last reply', async () => {
+  const { repeatedPages } = await import('./model.ts');
+  const pages = (order: 'old-first' | 'new-first') => repeatedPages(order).map(r => [r.byText, r.byTicket]);
+  assert.deepEqual(pages('old-first'), [[2, null], [2, null], [8, 8]]);
+  assert.deepEqual(pages('new-first'), [[8, 8], [8, 8], [2, 8]]);
 });

@@ -1,12 +1,12 @@
 // How the galton-board explainer draws its board: pegs in a triangle, a bin under each gap, the
 // arcs a ball hops along, and the chart the pile makes. Everything is placed from the model's rows
 // and turns, so a route drawn here is a route the model lists.
-import { Axes, Dot, Group, Line, Text, VMobject, keyed } from '../../../src/index.ts';
+import { Axes, Brace, Dot, Group, Line, Rectangle, Text, VMobject, keyed } from '../../../src/index.ts';
 import { ArcBetweenPoints } from '../../../extras/index.ts';
 import type { Vec } from '../../../src/index.ts';
-import type { DrawContext } from '../../../explain/index.ts';
+import type { DrawContext } from '../../../explain/drawing.ts';
 import { bell } from './model.ts';
-import type { Turn } from './model.ts';
+import type { BoardStory, Turn } from './model.ts';
 
 /** Bins are one unit apart; the board's centre line, its first peg, the gap between rows and the bins' floor. */
 export const W = 1, CX = -3.7, TOP = 2.35, DY = 0.42, FLOOR = -2.45;
@@ -105,11 +105,22 @@ export function binAxes(s: DrawContext, rows: number): Axes {
   return axes;
 }
 
-/** The pile as bars, one per bin, each keyed `bar:<bin>`. */
-export function drawPile(s: DrawContext, axes: Axes, counts: readonly number[]): Group {
-  const bars = axes.bar(counts, { x: counts.map((_, k) => k), width: 0.8, colors: s.look.emphasis, fillOpacity: 0.85 });
-  bars.children.forEach((bar, k) => keyed(bar, `bar:${k}`));
-  return keyed(bars, 'pile');
+// Each landing adds a fixed-height chip. It darkens as it settles, without
+// stretching the balls below it. Unused slots sit collapsed at the floor.
+export function drawPile(s: DrawContext, axes: Axes, counts: readonly number[], bins: number[][], elapsed: number | undefined, settle: number): Group {
+  const bars = bins.map((times, bin) => {
+    const stack = times.map((time, i) => {
+      const landed = i < counts[bin]!;
+      const age = elapsed === undefined ? settle : Math.max(0, elapsed - time);
+      return new Rectangle({
+        width: 0.8, height: landed ? CHART_H / TALLEST : 0,
+        fill: s.look.emphasis, stroke: 'none', fillOpacity: 0.85,
+        opacity: landed ? 0.25 + 0.75 * Math.min(1, age / settle) : 0,
+      }).moveTo(axes.c2p(bin, landed ? i + 0.5 : 0));
+    });
+    return keyed(new Group(...stack), `bar:${bin}`);
+  });
+  return keyed(new Group(...bars), 'pile');
 }
 
 /** How many balls each bin holds, under its floor. Keyed `count:<bin>`. */
@@ -119,11 +130,18 @@ export function drawCounts(s: DrawContext, rows: number, counts: readonly number
 }
 
 /** The bell curve with the pile's mean and spread, scaled to `total` balls, and its area over bins `lo` to `hi`. */
-export function drawBell(s: DrawContext, axes: Axes, rows: number, total: number, lo: number, hi: number) {
+export function drawBell(s: DrawContext, axes: Axes, { rows, total, lo, hi, middle }: BoardStory) {
+  // The brace and fill share the bin walls, in the same coordinates as the curve.
+  const left = lo - 0.5, right = hi + 0.5;
+  const brace = keyed(new Brace([binX(rows, left), FLOOR - 0.72, binX(rows, right), FLOOR],
+    [0, -1], { stroke: s.look.ink, strokeWidth: 0.04 }), 'brace');
+  const held = new Text(`${middle} of ${total} balls`, { fontSize: SIZE, color: s.look.ink, shaping: s.shaping });
+  brace.putAtTip(held, 0.12);
   const height = (x: number) => total * bell(rows, x);
   return {
+    brace, held,
     curve: keyed(axes.plot(height, { xRange: [-0.5, rows + 0.5], samples: 97, color: s.look.ink, strokeWidth: 0.05 }), 'bell:curve'),
-    area: keyed(axes.areaUnder(height, [lo - 0.5, hi + 0.5], { color: s.look.ink, fillOpacity: 0.22 }), 'bell:area'),
+    area: keyed(axes.areaUnder(height, [left, right], { color: s.look.ink, fillOpacity: 0.22 }), 'bell:area'),
   };
 }
 

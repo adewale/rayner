@@ -1,7 +1,7 @@
 // Retained chart/state oracle; the public lesson uses one ticket-based story.
-import { Scene, Group, Text, Axes, FadeIn } from '../../../../src/index.ts';
-import type { View } from '../../../../explain/index.ts';
-import { stage, settingsOf, view, having } from '../../../../explain/index.ts';
+import { Group, Text, Axes, FadeIn } from '../../../../src/index.ts';
+import { production } from '../../lib/production.ts';
+import { having } from '../../../../explain/model.ts';
 import { code } from '../../../../explain/drawing.ts';
 import { runSearch, SEARCH_CODE } from '../model.ts';
 import type { CompletionOrder, Query, SearchSnapshot } from '../model.ts';
@@ -21,19 +21,19 @@ type ChartState = SearchSnapshot & {
   guardedHistory?: (Query | null)[];
 };
 
-export default class LatestSearchExplainer extends Scene {
-  override state: ChartState | { phase: 'idle' } = { phase: 'idle' };
-  override shown: { codeFocus?: { lines: [number, number]; as: string } } = {};
-
-  static meta = {
+export default production({
+  style: 'github-dark', headingSize: 0.6,
+  model: (): ChartState | { phase: 'idle' } => ({ phase: 'idle' }),
+  shown: {} as { codeFocus?: { lines: [number, number]; as: string } },
+  meta: {
     id: 'latest-search',
     title: 'Why can an older search replace the latest result?',
     sources: [
       'https://github.com/adewale/rayner/blob/main/scenes/explainers/latest-search/model.ts',
       'https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Promise/then',
     ],
-  };
-  static settings = [
+  },
+  settings: [
     {
       id: 'guard',
       label: 'Latest-request guard',
@@ -52,11 +52,8 @@ export default class LatestSearchExplainer extends Scene {
         { value: 'old-first', label: 'A then B' },
       ],
     },
-  ] as const;
-  chart: View | null = null;
-
-  override async construct() {
-    const values = settingsOf(this, LatestSearchExplainer);
+  ] as const,
+  async *construct(s, values) {
     const guarded = values.guard === 'on';
     const order = values.order;
     // The displayed states come from resolving real JavaScript promises in an
@@ -68,7 +65,6 @@ export default class LatestSearchExplainer extends Scene {
     ]);
     const first = order === 'new-first' ? 'B' : 'A';
     const second = order === 'new-first' ? 'A' : 'B';
-    const s = stage(this, { style: 'github-dark', headingSize: 0.6 });
     const snapshot = (index: number, compare = false) => {
       const now = run.snapshots[index]!;
       return {
@@ -95,7 +91,6 @@ export default class LatestSearchExplainer extends Scene {
       caption:
         'Start A, then B, without waiting for either answer. B is the latest request. Without a guard, older A can replace B if it finishes last. We control when each promise resolves; the chart records what the page displays after each completion, not elapsed time.',
     });
-    await s.clear();
     this.state = snapshot(0);
     const colors = s.look;
     // The reference axes and key never rebuild during a state change. Only
@@ -115,14 +110,13 @@ export default class LatestSearchExplainer extends Scene {
       color: colors.ink,
     }).moveTo([-3.7, -3.97]);
     const latest = new Text('Latest request: B', { fontSize: 0.45, color: colors.ink }).moveTo([-3.7, 2.42]);
-    s.keep(axes, key, latest, {
+    yield { draw: [axes, key, latest], runTime: 0,
       describe:
         'B is the latest request. Chart of the displayed result after zero, one and two completions: zero means none, one means A, two means B.',
-    });
+    };
     await this.play(new FadeIn(axes), new FadeIn(key), new FadeIn(latest));
-    const chart = view(
-      this,
-      (model, _shown, drawing) => {
+    const chart = await s.action({
+      add: (model, drawing) => {
         const state = having(model, 'history');
         const picture = new Group();
         const line = (values: (Query | null)[], color: string) => {
@@ -152,9 +146,9 @@ export default class LatestSearchExplainer extends Scene {
         } else label(`Displayed: ${shown(state.shown)}`, -3.7, 1.57, 0.45);
         return picture;
       },
-      { drawing: s.drawing, place: false },
-    );
-    this.chart = chart;
+      runTime: 1,
+    });
+    Object.assign(this, { chart });
     s.keep(chart, {
       describe: () => {
         const state = having(this.state, 'history');
@@ -166,15 +160,12 @@ export default class LatestSearchExplainer extends Scene {
         );
       },
     });
-    await this.play(new FadeIn(chart));
     // The lit lines are how the code is shown (this.shown); the panel is a view of them.
     this.shown.codeFocus = { lines: [2, 2], as: 'ticket' };
-    const codeView = view(
-      this,
-      (_st, sh, drawing) => code(drawing, SEARCH_CODE, { at: [0.7, -3.35, 7.55, 2.6], size: 0.34, lit: having(sh, 'codeFocus').codeFocus, key: 'code' }),
-      { drawing: s.drawing, place: false },
-    );
-    await s.enter(codeView, { runTime: 0.4 });
+    yield {
+      add: (_st, drawing, sh) => code(drawing, SEARCH_CODE, { at: [0.7, -3.35, 7.55, 2.6], size: 0.34, lit: having(sh, 'codeFocus').codeFocus, key: 'code' }),
+      runTime: 0.4,
+    };
 
     const firstResult = run.snapshots[1]!;
     await this.step('first', {
@@ -191,10 +182,8 @@ export default class LatestSearchExplainer extends Scene {
             ? 'The older A resolves first, but B has already started. A has the old ticket, so the guarded callback does not publish it; the page stays empty until B arrives.'
             : 'The older A resolves first. Without a guard its callback publishes A, while B remains pending.',
     });
-    this.state = snapshot(1);
-    await this.play(chart.sync({ match: 'index', runTime: 0.55 }));
-    this.shown.codeFocus = { lines: [4, 5], as: 'guard' };
-    await this.play(codeView.sync({ runTime: 0.4 }));
+    yield { state: snapshot(1), match: 'index' as const, runTime: 0.55 };
+    yield { shown: { codeFocus: { lines: [4, 5] as [number, number], as: 'guard' } }, runTime: 0.4 };
 
     const last = run.snapshots[2]!;
     await this.step('second', {
@@ -207,8 +196,7 @@ export default class LatestSearchExplainer extends Scene {
             : 'A resolves after B. Without the ticket check A publishes over B, although the user’s latest search was B.'
           : 'B resolves after A. It is the latest request, so B is displayed in either policy. The order of completion matters to the unguarded result.',
     });
-    this.state = snapshot(2);
-    await this.play(chart.sync({ match: 'index', runTime: 0.55 }));
+    yield { state: snapshot(2), match: 'index' as const, runTime: 0.55 };
 
     await this.step('compare', {
       kind: 'detail',
@@ -221,7 +209,6 @@ export default class LatestSearchExplainer extends Scene {
           ? 'The same two promises resolve B, then older A. Without a guard, older A overwrites the latest B. The ticket check ignores A, so B remains displayed. This models one page’s result update; it does not cancel either request or measure network speed.'
           : 'The same two promises resolve older A, then latest B. Both policies end on B. The guard still ignores A while B is pending, rather than briefly showing the older result. This models a page update, not request cancellation.',
     });
-    this.state = snapshot(2, true);
-    await this.play(chart.sync({ match: 'text', staged: false, runTime: 0.55 }));
+    yield { state: snapshot(2, true), match: 'text' as const, staged: false, runTime: 0.55 };
   }
-}
+});

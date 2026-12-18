@@ -1,7 +1,24 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { galleryTile } from '../tools/repo/lib/explain-gallery.ts';
+import { readdir } from 'node:fs/promises';
+import { galleryTile, galleryPage } from '../tools/repo/lib/explain-gallery.ts';
 import { EXPLAINERS, PRODUCT } from '../scenes/explainers/catalog.ts';
+import { TEST_FIXTURES, TEST_SCENES } from './lib/scene-inventory.ts';
+import { selectedIds } from '../tools/repo/lib/explain-export-selection.ts';
+
+test('every scene belongs once to the published catalog or the test fixtures', async () => {
+  const folders = (await readdir('scenes/explainers', { withFileTypes: true }))
+    .filter(entry => entry.isDirectory() && entry.name !== 'lib')
+    .map(entry => entry.name);
+  assert.deepEqual(TEST_SCENES.map(scene => scene.id).sort(), folders.sort());
+  const ids = EXPLAINERS.map(scene => scene.id);
+  for (const id of TEST_FIXTURES) {
+    assert.throws(() => selectedIds(id, ids), /unknown explainer/);
+  }
+  const html = galleryPage({ product: PRODUCT, scenes: [...EXPLAINERS] }, '');
+  const cards = [...html.matchAll(/<img src="([^"]+)\.png"/g)].map(match => match[1]);
+  assert.deepEqual(cards.sort(), ids.sort(), 'each published lesson has one card and fixtures have none');
+});
 
 test('catalog tiles open the beginning of every lesson without changing curated posters', () => {
   for (const item of EXPLAINERS) {
@@ -13,8 +30,7 @@ test('catalog tiles open the beginning of every lesson without changing curated 
   assert.match(galleryTile({ id: 'quotient-familial', title: 'Le quotient familial', lang: 'fr' }, true), /hreflang="fr".*loading="eager".*lang="fr"/);
 });
 
-test('gallery entries and subset cards come from the selected catalog', async () => {
-  const {galleryPage}=await import('../tools/repo/lib/explain-gallery.ts');
+test('gallery entries and subset cards come from the selected catalog', () => {
   const catalog={product:{entry:{id:'other',step:'question',settings:{case:'two'},label:'Start here'}},scenes:[
     {id:'featured',title:'Featured',lang:'en',group:'topic' as const,tier:'showcase' as const},
     {id:'other',title:'Other',lang:'en',group:'topic' as const,tier:'showcase' as const},

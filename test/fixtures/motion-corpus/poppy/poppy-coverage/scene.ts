@@ -1,6 +1,8 @@
 import { AnimationGroup, Scene, Text } from '../../../src/index.ts';
 import type { Animation } from '../../../src/index.ts';
-import { answerOf, isRefusal, settingsOf, stage, Machine, view } from '../../../explain/index.ts';
+import { isRefusal, stage, Machine } from '../../../explain/index.ts';
+import { view } from '../../../explain/view.ts';
+import { settingsOf } from '../../../explain/testing.ts';
 import type { Choreography, ExplainerMeta, Setting, Transition } from '../../../explain/index.ts';
 import { clearRoute } from '../lib/clear-route.ts';
 import { beats, carry, flight, pass } from '../lib/poppy-kit.ts';
@@ -178,14 +180,14 @@ export default class Coverage extends Scene {
       caption:
         'You ask your agent to close your account at example.com. It tries the API, the website and the shop’s own agent, finds no way, and gives up. The shop sees only a visitor who left. Poppy tells an agent to read the shop’s task list before it starts; this one skipped it. What would the list have said? Try “Read the shop’s list” here, or continue through the explanation.',
     });
-    await s.enter(world, { describe: () => sayWorld(this.state) });
+    await s.present({ add: world, describe: () => sayWorld(this.state) });
     await this.play(machine.sendSequence(STORY.slice(0, 1)));
     machine.offer();
 
     await this.step('board', {
       title: 'The shop posts what it won’t do',
       line: 'One list would have saved the search.',
-      caption: `The agent fetches the list with its seal and no key, since it describes the shop, not your account. “Close an account” was on it all along. A limit set by your account is not listed; that comes back as an error. So what can a Company tell your agent? ${answerOf(this)}.`,
+      caption: `The agent fetches the list with its seal and no key, since it describes the shop, not your account. “Close an account” was on it all along. A limit set by your account is not listed; that comes back as an error. So what can a Company tell your agent? ${s.answer}.`,
     });
     await this.play(machine.sendSequence(STORY.slice(1, 2)));
 

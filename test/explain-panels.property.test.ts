@@ -15,9 +15,9 @@ import { REGIONS, emphasis, good, bad } from '../explain/look.ts';
 import type { Region } from '../explain/look.ts';
 import { fc, params } from './lib/pbt.ts';
 import { hexColor } from './lib/random-snapshot.ts';
-import { view } from '../explain/index.ts';
+import { view } from '../explain/view.ts';
 import { ViewSync } from '../explain/view.ts';
-import type { View } from '../explain/index.ts';
+import type { View } from '../explain/testing.ts';
 
 await loadFonts();
 
@@ -273,6 +273,19 @@ test('scale probe: a keyed sync of 600 lines of code pairs its repeated lines qu
   const [ca, cb] = [counts(a), counts(b)];
   assert.equal(kept.size, [...ca].reduce((n, [text, k]) => n + Math.min(k, cb.get(text) ?? 0), 0));
   assert.ok(performance.now() - t < 10_000);
+});
+
+test('the heading tracks fitted code inside its existing band without resizing the code', () => {
+  const colors = { paper: '#000000', ink: '#ffffff', accent: '#ff8800', muted: '#888888' };
+  for (const size of [0.16, 0.28, 0.45]) {
+    for (const width of [4, 8]) {
+      const block = code(colors, ['01234567890123456789'], { at: [-4, -3, 4, 3], width, size, title: 'Master' });
+      const head = block.children.find((m): m is Text => m instanceof Text && m.text === 'Master')!;
+      const body = block.code.lines[0]!.textSize();
+      assert.ok(Math.abs(body - Math.min(size, (width - 0.7) / 12)) < EPS);
+      assert.ok(Math.abs(head.textSize() - Math.max(0.2, Math.min(0.3, body))) < EPS);
+    }
+  }
 });
 
 test('a titled block keeps its title inside the panel and above the code', () => {
@@ -663,7 +676,7 @@ test('a row whose value count matches neither one nor the columns is refused', (
 });
 
 test('the stage’s card and code panel are the kit’s card and code, entered: the same picture and words', async () => {
-  const { stage } = await import('../explain/index.ts');
+  const { stage } = await import('../explain/testing.ts');
   const kit = await import('../explain/drawing.ts');
   const { pictureFingerprint } = await import('../explain/stage.ts');
   const sc = scene();

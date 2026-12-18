@@ -1,31 +1,22 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { diagramFindings, loadSnapshots } from '../../../explain/testing.ts';
-import type { DiagramSnapshot } from '../../../explain/index.ts';
+import { diagramFindings, loadProject, loadSnapshots, withIntent } from '../../../explain/testing.ts';
+import type { ExplainerMeta } from '../../../explain/index.ts';
+import type { View } from '../../../explain/testing.ts';
 import { verifyMermaid, WARNING_SEVERITY } from 'agentic-mermaid/agent';
 import MermaidExplainer, { BROKEN, BROKEN_REPORT } from './scene.ts';
 import { readFileSync } from 'node:fs';
-import { withIntent } from '../../../explain/testing.ts';
-import type { ExplainerMeta } from '../../../explain/index.ts';
 
 // The scene's metadata with its script's intent adopted, as the command adopts it.
 const scriptMeta = withIntent(MermaidExplainer, readFileSync('scenes/explainers/agentic-mermaid/script.md', 'utf8'), 'scenes/explainers/agentic-mermaid/script.md').meta as ExplainerMeta;
 
-/** This explainer's pinned snapshots, as test/explain-real.test.ts reads the collection's. */
-const corpus: { id: string; s: DiagramSnapshot }[] = [];
-for (const s of Object.values(await loadSnapshots('scenes/explainers/agentic-mermaid'))) corpus.push({ id: 'agentic-mermaid', s });
-
-/** The pinned snapshot of explainer `id` whose source contains `text`. */
-const pinned = (id: string, text: string) => {
-  const found = corpus.find((c) => c.id === id && c.s.spec.source.includes(text));
-  assert.ok(found, `no pinned ${id} diagram with ${text}`);
-  return found.s;
-};
+const snapshots = Object.values(await loadSnapshots(import.meta.dirname));
 
 test('the Mermaid explainer’s check answers are what the pinned verifier reports on each check’s diagram', () => {
   // The swapped labels and the right ones: both captured snapshots carry ok: true and no warnings.
   for (const text of ['A -->|yes| C[Database]', 'A{Cached} -->|yes| B[Reply]']) {
-    const s = pinned('agentic-mermaid', text);
+    const s = snapshots.find(s => s.spec.source.includes(text));
+    assert.ok(s, text);
     assert.equal(s.findings.ok, true);
     assert.deepEqual(diagramFindings(s), []);
   }
@@ -34,6 +25,8 @@ test('the Mermaid explainer’s check answers are what the pinned verifier repor
     return { ok: r.ok, warnings: (r.warnings ?? []).map((w) => `${w.code} ${(w as { edge?: string }).edge}`) };
   };
   const [undeclared, second, rectangle, single] = scriptMeta.questions!;
+  // Sending both branches to Reply passes a hit-only test and still misses the lookup.
+  assert.deepEqual(report('graph LR\nA{Cached} -->|yes| B[Reply]\nA -->|no| B'), { ok: true, warnings: [] });
   // Both edges labelled yes: the verifier does not compare what labels say (no longer a check question; the claim stands).
   assert.deepEqual(report('graph LR\nA{Cached} -->|yes| B[Reply]\nA -->|yes| C[Database]'), { ok: true, warnings: [] });
   // A node used only as an edge's target: Mermaid creates it as a rectangle labelled with its id.
@@ -81,4 +74,32 @@ test('the Mermaid explainer’s broken step shows what the pinned verifier repor
     };
     assert.deepEqual(got, BROKEN_REPORT, edit);
   }
+});
+
+test('the two hit tests keep their own edges after either edit and refuse a swapped source on redraw', async () => {
+  const project = await loadProject(MermaidExplainer, import.meta.dirname);
+  const checked: string[] = [];
+  for (const scenario of project.scenarios) await new scenario.Scene({
+    skipUntil: Infinity, async frame() {},
+    async stepEnd(scene, step) {
+      if (step.name !== 'meaning') return;
+      const views = scene.mobjects.filter((m): m is View => 'draw' in m && typeof m.draw === 'function');
+      const sources = (scene as InstanceType<typeof MermaidExplainer>).state.sources;
+      for (const slot of ['wrong', 'right'] as const) {
+        const summary = scene.find('mermaid-report-' + slot)!;
+        assert.equal(summary.children.length, 2, 'tool output and task tests have separate panels');
+        const [tool, tests] = summary.children;
+        assert.ok(tool!.box()![1] > tests!.box()![3]);
+        assert.ok(tests!.box()![1] >= -4.5);
+        const diagram = views.filter(v => v.current.find(slot + ':A'));
+        assert.equal(diagram.length, 1);
+        const edges = diagram[0]!.current.family().map(m => m.key).filter(k => k?.startsWith(slot + ':edge:'));
+        assert.deepEqual(edges.sort(), [slot + ':edge:A->B#0', slot + ':edge:A->C#0']);
+        const other = sources[slot === 'right' ? 'wrong' : 'right'];
+        assert.throws(() => diagram[0]!.draw({ sources: { [slot]: other } }, scene.shown), /Unexpected source/);
+      }
+      checked.push(scenario.values.edit!);
+    },
+  }).run();
+  assert.deepEqual(checked.sort(), ['complete', 'missing', 'swapped']);
 });

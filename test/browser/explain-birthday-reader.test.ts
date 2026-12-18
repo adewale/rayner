@@ -4,6 +4,7 @@ import {mkdtemp,rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import type {Browser} from 'playwright-core';
+import { selected } from '../../scenes/explainers/birthday-paradox/oracle/rooms.ts';
 import {collectProject} from '../../tools/lib/explain-project.ts';
 import type {Project} from '../../tools/lib/explain-project.ts';
 import {buildExplainer} from '../../tools/lib/explain-build.ts';
@@ -18,7 +19,8 @@ let project:Project,folder:string,browser:Browser,server:Awaited<ReturnType<type
 before(async()=>{
   if(!enabled)return;
   project=await collectProject('scenes/explainers/birthday-paradox',{write:false});
-  assert.deepEqual(project.scenarios.map(v=>v.values),[10,23,40].map(people=>({people:String(people)})));
+  assert.equal(selected.length, 3);
+  assert.deepEqual(project.scenarios.map(v=>v.values),selected.map(people=>({people:String(people)})));
   folder=await mkdtemp(join(tmpdir(),'rayner-birthday-reader-'));
   await buildExplainer(project,join(folder,'birthday.html'));
   server=await serve(folder,0,'birthday.html');browser=await launch();
@@ -82,5 +84,6 @@ test('every birthday card and its date are visible together in each phone openin
       }finally{await page.close();}
     }
   }
-  assert.equal(openings,6);assert.equal(cards,146);assert.equal(labels,146);
+  const total = 2 * selected.reduce((sum, n) => sum + n, 0);
+  assert.equal(openings,6);assert.equal(cards,total);assert.equal(labels,total);
 });

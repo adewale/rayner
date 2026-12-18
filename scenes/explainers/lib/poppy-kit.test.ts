@@ -1,8 +1,9 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {Scene,VMobject,toSvgString} from '../../../src/index.ts';
-import {drawContext} from '../../../explain/drawing.ts';
-import {key,ticket,PALETTE} from './poppy-kit.ts';
+import {FadeIn,Scene,VMobject,toSvgString} from '../../../src/index.ts';
+import { drawContext, Machine } from '../../../explain/drawing.ts';
+import { refuse } from '../../../explain/model.ts';
+import {key,ticket,PALETTE,together,storyStates} from './poppy-kit.ts';
 import type {KeyOptions,TicketOptions} from './poppy-kit.ts';
 
 const drawing=drawContext({palette:PALETTE});
@@ -46,4 +47,93 @@ test('both service-key presentations retain the hole and independently visible b
     cases.push([onPaper,facing,width]);
   }
   assert.equal(cases.length,8);
+});
+
+test('storyStates records only the events supplied, stopping at the first refused operation', () => {
+  const start = { count: 0 };
+  const add = ({ count }: typeof start, event: 'add' | 'stop') =>
+    event === 'add' ? { count: count + 1 } : refuse('closed');
+  assert.deepEqual(storyStates(start, [], add), [start]);
+  assert.deepEqual(storyStates(start, ['add', 'add'], add), [{count: 0}, {count: 1}, {count: 2}]);
+  assert.throws(() => storyStates(start, ['add', 'stop', 'add'], add), /stop is refused: closed/);
+  assert.throws(() => storyStates(start, ['stop'], () => undefined), /stop is refused$/);
+});
+
+// Preserve the old grouped playback regression as a test of Machine.preview and sendSequence.
+/**
+ * Each step plays one event or a group such as a 403 followed by a retry.
+ * Lookahead includes every event, even the intermediate answers within one step.
+ */
+function storyPlayer<S extends object, E extends string>(machine: Machine<S, E>, steps: readonly (E | readonly E[])[]) {
+  const groups = steps.map(step => typeof step === 'string' ? [step] : [...step]);
+  if (groups.some(group => group.length === 0)) throw new RangeError('a story step needs an event');
+  const after = machine.preview(groups.flat());
+  let played = 0;
+  async function play() {
+    if (arguments.length) throw new RangeError('Group events in the story and call play() without a count');
+    const group = groups[played];
+    if (!group) throw new RangeError('No steps left in the story');
+    await machine.sendSequence(group);
+    played++;
+  }
+  return { after, play };
+}
+
+test('storyPlayer keeps repeated events in order and rejects a playback count without consuming a step', async () => {
+  const scene = new (class extends Scene { override state = { log: '' }; })({ async frame() {} });
+  const machine = new Machine(scene, {
+    start: scene.state, views: [], events: ['a', 'b'],
+    next: (state, event) => ({ log: state.log + event }),
+  });
+  const { after, play } = storyPlayer(machine, ['a', ['a', 'b']]);
+  assert.deepEqual(after.map(state => state.log), ['', 'a', 'aa', 'aab']);
+  await play();
+  assert.equal(scene.state.log, 'a');
+  // @ts-expect-error Counts at the point of playback would restate the story.
+  await assert.rejects(play(3), /without a count/);
+  assert.equal(scene.state.log, 'a');
+  await play();
+  assert.equal(scene.state.log, 'aab');
+  await assert.rejects(play(), /No steps left/);
+});
+
+test('parallel flights align phases, preserve their order and let longer flights finish', () => {
+  assert.deepEqual(together([]), []);
+  assert.deepEqual(together([[], []]), []);
+  const [a, b, c] = [new VMobject(), new VMobject(), new VMobject()] as const;
+  const phases = together([
+    [new FadeIn(a, {runTime: 0.3}), new FadeIn(b, {runTime: 0.7})],
+    [],
+    [new FadeIn(c, {runTime: 0.5})],
+  ]);
+  assert.equal(phases.length, 2);
+  assert.deepEqual(phases.map(phase => phase.runTime), [0.5, 0.7]);
+  assert.deepEqual(phases.map(phase => phase.targets().length), [2, 1]);
+  assert.equal(phases[0]!.targets()[0], a);
+  assert.equal(phases[0]!.targets()[1], c);
+  assert.equal(phases[1]!.targets()[0], b);
+});
+
+test('grouped lookahead and playback use the same JSON, stop at story bounds and reject refusals', async () => {
+  const scene = new (class extends Scene {
+    override state: { count: number; extra?: string } = { count: 0 };
+  })({ async frame() {} });
+  const machine = new Machine(scene, {
+    views: [], events: ['add', 'stop'],
+    next: (state, event) => event === 'stop' ? refuse('closed') :
+      { count: state.count + ('extra' in state ? 10 : 1), extra: undefined },
+    bound: state => state.count >= 3 ? 'only three' : undefined,
+  });
+  assert.throws(() => storyPlayer(machine, [['add'], []]), /a story step needs an event/);
+  const pair: ('add' | 'stop')[] = ['add', 'add'];
+  const { after, play } = storyPlayer(machine, [pair, 'add']);
+  pair[1] = 'stop';
+  assert.deepEqual(after, [{count: 0}, {count: 1}, {count: 2}, {count: 3}]);
+  assert.deepEqual(scene.state, {count: 0});
+  assert.throws(() => storyPlayer(machine, [['add', 'stop']]), /closed/);
+  assert.throws(() => storyPlayer(machine, [['add', 'add'], 'add', 'add']), /only three/);
+  await play();
+  assert.deepEqual(scene.state, after[2]);
+  await play();
+  assert.deepEqual(scene.state, after[3]);
 });

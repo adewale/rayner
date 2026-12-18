@@ -1,0 +1,72 @@
+[
+  {
+    "id": "agentic-mermaid",
+    "prose": "A cache hit should go straight to Reply. An agent sends “yes” to Database and reports that Agentic Mermaid passed the diagram. The verifier can draw it, and both exits from the decision have labels, so the report is clean. Remove both labels and the verifier warns once per exit while still passing the diagram. Swap the original labels and the report stays clean even though the hit now takes the right path. Check both routes yourself, since a chart that always replies would also pass a hit-only test.",
+    "picture": "Cached?        yes        no        ok    warnings\nReversed       Database   Reply     true     0\nCorrect        Reply      Database  true     0\nNo labels      —          —         true     2",
+    "direction": "Hold the two labelled rows together and let the reader trace the yes column, then the no column. A moving arrow would make the unchanged reports harder to compare.",
+    "revision": "Source inspection shows how to name the offending edges. In method/agentic-mermaid.ts extend reports beyond warnings.length to print the edge IDs for DECISION_BRANCH_UNLABELED. Rayner’s agentic-mermaid/scene.ts already prints w.edge in reportLines and marks both exits in showWarnings."
+  },
+  {
+    "id": "exgit",
+    "prose": "Save “hello” and a newline in hello.txt, then commit it. Git stores the bytes in a blob, puts the filename and blob ID in a directory tree, and records that tree’s ID in the commit. Editing the text to “hello again” changes all three IDs. A rename changes the tree and commit while leaving the bytes untouched. Even two names in one snapshot can share the same blob.",
+    "picture": "Original    hello.txt    → ce01362\nEdit        hello.txt    → 13ab7f7\nRename      greeting.txt → ce01362\nCopy        hello.txt ───┐\n            copy.txt  ───┴→ ce01362",
+    "direction": "Hold the starting file in view. For the copy, draw both filenames pointing to the same ID so that two references cannot be mistaken for two stored blobs.",
+    "revision": "To show the copy beside the rename, method/exgit.ts already maps both through secondCommit and parseTree in rows. In Rayner’s exgit/scene.ts extend the final rename table with secondCommit(\"copy\") from objects.ts and map both tree entries. Use a change plus filename as the row key because hello.txt recurs. This comparison is by source inspection."
+  },
+  {
+    "id": "git-branches",
+    "prose": "Both branches start at A, then feature makes B. If main is still at A, moving it to B keeps its whole history because B points back to A. Suppose main made its own commit C, even one that changed no files. Following B’s parents now misses C, so an ordinary merge creates M with both C and B as parents. The two checkouts can look identical while their histories differ.",
+    "picture": "Before merge       After merge      Parents\nmain A, feature B  main B           B → A\nmain C, feature B  main M           M → C → A\n                                    └→ B → A",
+    "direction": "Let the reader try moving main to B with an empty C. Keep the file list fixed and mark which commits are still reachable, then add M and trace both parents.",
+    "revision": "For a change from Home to News in title.txt, update the shared git-branches/model.ts gitStory title type and default plus the CLI examples in model.test.ts. By inspection, method/git-branches.ts only mentions a title. Rayner’s git-branches/scene.ts also spells out Home in the prediction and captions, and fidelity.ts checks “The Home edit”."
+  },
+  {
+    "id": "ical-recurrence",
+    "prose": "Alice schedules six Mondays and invites Bob only to 16 November. His calendar receives that single meeting, so it has no weekly rule to edit. Moving the previous Monday sends Bob another invitation for his unchanged date. Cancelling 16 November instead excludes that date from Alice’s six and sends Bob a cancellation. Baïkal keeps his one record marked cancelled, so seeing it there can mean the update worked.",
+    "picture": "Alice’s change    Messages to Bob      Bob’s 16 Nov\nMove week 2       REQUEST → REQUEST    scheduled\nSkip week 3       REQUEST → CANCEL     cancelled\n                  Alice keeps 5 dates  Bob keeps 1 record",
+    "direction": "Show each change starting from the invitation. Align 16 November in the two stored records and keep the message between them so readers can separate delivery from storage.",
+    "revision": "To expose both messages, replace messages[i?1:0] in method/ical-recurrence.ts with a join over messages.map(m => m.method) and pluralize the heading. Inspection of Rayner’s ical-recurrence/scene.ts shows sent already holds that sequence, and picture.ts prints bob.sent.join(\", then \")."
+  },
+  {
+    "id": "melody-rhythm",
+    "prose": "Tap four beats twice and listen for a new note on the second “one”. In the even tune, E starts there. In the shifted tune, G starts halfway through beat four and lasts a whole beat, so the fifth tap lands inside G. That pull against the beat is called syncopation. Shorten that G by half a beat and give the time to E. G still starts late, but E now lands on the fifth tap and D still meets the sixth.",
+    "picture": "Tap         4   &   5   &   6\nEven        G   —   E   —   D\nShifted     —   G   —   E   D\nShorter G   —   G   E   —   D\nLetter = new note    — = hold",
+    "direction": "Play the two late G versions against the same clicks while a cursor passes the fifth tap. Repeat on one pitch to isolate where each sound starts.",
+    "revision": "For a 120 BPM performance, method/melody-rhythm.ts has 96 in boundaryClips, beatMs and the printed tempo. Rayner’s melody-rhythm/scene.ts feeds BPM to musicStory and uses the resulting bpm for boundaryClips, but fidelity.ts also pins 96 in its expected clips and state. This is a source comparison."
+  },
+  {
+    "id": "pg-page",
+    "prose": "On this 64-bit PostgreSQL build, the header and its padding take 24 bytes per row. A four-byte integer brings the row to 28 bytes, which the page rounds up to 32. An eight-byte integer fills those same 32 bytes exactly. With a four-byte pointer for each row, either layout fits 226 times in the 8,168 usable bytes. Add twelve bytes of short text before rounding, and the wider layout crosses the next eight-byte boundary.",
+    "picture": "Columns     Raw   Rounded   With pointer   Rows/page\nint4         28      32           36           226\nint8         32      32           36           226\nint4 + text  40      40           44           185\nint8 + text  44      48           52           157",
+    "direction": "Hold all four rows together. Shade only the gaps between raw and rounded sizes, then let the reader check where the extra four bytes go.",
+    "revision": "To show the page count for 10,000 rows, add a column to rows and its heading in method/pg-page.ts, reading pagesFor10000 from each scenarioOf result. Rayner’s pg-page/scene.ts already maps that value to compare[column].pages and prints it on the final card. This follows from the source."
+  },
+  {
+    "id": "poppy-refusals",
+    "prose": "Your agent tries to exchange a jacket and the shop replies HTTP 400. Read the error name before touching the account key. An expired delegation means the agent must repair its signed proof, so it can keep the Session and cart. An ended Session requires a fresh one and just one retry, leaving the old cart behind in this example. If the version is unsupported, fetch poppy.json uncached first and start a new Session only if a different compatible version is available.",
+    "picture": "HTTP 400              First move          Session\ninvalid_session       Repair delegation   Keep\nsession_ended         Start fresh         Replace, retry once\nversion_unsupported   Read poppy.json     Replace if switching",
+    "direction": "Ask which 400 can keep the cart. Reveal the remedy and Session ID side by side, holding the account key fixed so the reader sees which proof actually failed.",
+    "revision": "To change the rate-limit example from 30 to 45 seconds, edit RETRY_AFTER in poppy-refusals/model.ts. Static inspection shows method/poppy-refusals.ts uses reply.retryAfter in choices. Rayner’s scene.ts uses pace.retryAfter and picture.ts reads reply.retryAfter for the slip. Both inherit the change."
+  },
+  {
+    "id": "seasons",
+    "prose": "Earth is farthest from the Sun in early July, but that slightly weakens sunlight in both hemispheres together. Earth’s tilted axis keeps pointing nearly the same way as it travels around the Sun. In June the north leans toward the Sun, and London spends more of each spin in daylight. Its higher noon Sun also concentrates a metre-wide beam on a shorter stretch of level ground. Half an orbit later the south gets the longer days.",
+    "picture": "At the solstices             June    December\nDaylight at 51.5° north     16.4 h     7.6 h\nDaylight at 51.5° south      7.6 h    16.4 h\nNoon beam in London         1.13 m    3.85 m",
+    "direction": "Turn one globe through a day with two opposite latitudes marked. Pause at the two solstices with the axis parallel and the noon beams drawn to one scale.",
+    "revision": "To add a 51.5° south comparison, append a row to sites in method/seasons.ts. In Rayner’s seasons/scene.ts add observe(\"south\", \"51.5° S\", -51.5) to places for a selectable solstice row. Add the matching latitude to fidelity.ts and check the new label in picture.ts drawLatitudeCircles. This is a source inspection."
+  },
+  {
+    "id": "token-bucket",
+    "prose": "Six requests reach a full five-token bucket at the same instant. Each accepted call spends one, so the sixth gets HTTP 429 because no time has passed to earn another. At one token per second a retry half a second later also fails, but the half token stays. At two per second the same wait buys exactly one request. Even starting full at that faster rate, ten seconds can supply at most five saved tokens plus twenty new ones. Once the bucket holds five, extra waiting earns nothing.",
+    "picture": "Time      1 token/s            2 tokens/s\n0 s       5 pass, 1 refused    5 pass, 1 refused\n0.5 s     0.5 → 0.5 refused    1 → 0 passed\n1 s       1 → 0 passed         1 → 0 passed\n          Balance before → after each retry",
+    "direction": "Freeze the clock during the six calls. Advance in half-second steps with the rates side by side, leaving the rejected half token visible until the next call.",
+    "revision": "Move R10 to four seconds by changing the final TIMES entry in token-bucket/example.ts. By inspection, method/token-bucket.ts recomputes replay but still prints “5 s”, four seconds of silence and eight earned tokens. Change those to 4 s, three seconds and six tokens. Rayner’s scene.ts derives the chart end, wait and uncapped credit. The Go fixture remains a five-second reference."
+  },
+  {
+    "id": "hanoi",
+    "prose": "Move the tower from A to C one top disk at a time, placing it on an empty peg or a larger disk. To move disk 3 straight to C, you must uncover it and leave C empty, so both smaller disks have to wait on B. Borrow C to build that little tower on B, then send disk 3 home. Now borrow A to bring the little tower onto disk 3. For a taller tower repeat the same plan until the tower you need to move is just one disk.",
+    "picture": "Moves             A     B     C\nStart            321    ·     ·\nA→C A→B C→B       3     21    ·\nA→C               ·     21    3\nB→A B→C A→C       ·     ·     321\nRead each stack bottom first.",
+    "direction": "Pause before disk 3 moves and ask where the smaller disks can legally wait. Allow a trial move and show the rule that blocks an illegal landing. Keep disk numbers visible as the spare peg changes.",
+    "revision": "To offer four disks, method/hanoi.ts needs a size choice feeding plan, start and finished, a fourth colour, narrower disks, and revised three-disk labels and hints. The precomputed board set grows from 27 to 81 positions. Rayner’s tutorial/hanoi/scene.ts already offers 4 and uses plan(n), and picture.ts derives widths from the disk count. This is a source comparison."
+  }
+]

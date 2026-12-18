@@ -2,7 +2,7 @@
 
 **Status: built as a view's tween and a transition's follow ([following one number](CHOREOGRAPHY.md#following-one-number)).** This
 note records the survey, taken on 2026-11-03 across the 40 explainers the collection then held (a dated survey figure, not a current count), that fixed its
-size, and the larger design it turned down. The [continuous recipe](../recipes/continuous.ts)
+size, and the larger design it turned down. The [continuous recipe](https://github.com/adewale/rayner/blob/main/recipes/continuous.ts)
 shows the same idea written by hand as an ordinary `Animation`.
 
 ## The problem
@@ -10,7 +10,7 @@ shows the same idea written by hand as an ordinary `Animation`.
 One model quantity should decide several drawings at once: a day decides the orbit,
 chart cursor and readout; an elapsed time decides the bucket's level and the chart's
 climb. Animated separately, the pictures can disagree between endpoints, and a
-`View.sync` morphs between two endpoint pictures without evaluating the model in
+morph interpolates between endpoint pictures without evaluating the model in
 between.
 
 The engine already gives the guarantee this needs. A frame is

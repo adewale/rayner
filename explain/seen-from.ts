@@ -14,8 +14,9 @@
 // that matters is far, body, near, and it never depends on a sort. `depthOrder(picture)` checks it
 // for any picture seenFrom drew, at rest or mid-Follow.
 import { Group, VMobject, Dot, Circle, keyed } from '../src/index.ts';
-import type { Mobject, Vec, Box } from '../src/index.ts';
+import type { Mobject, Scene, Vec, Box } from '../src/index.ts';
 import { center } from '../src/box.ts';
+import { appendPolyline } from '../src/vmobject.ts';
 
 /** A point in the model: x toward latitude 0, longitude 0; y toward longitude 90° E; z toward the north pole. */
 export type Vec3 = readonly [number, number, number];
@@ -361,8 +362,7 @@ const isSurface = (points: readonly Vec3[], l: Lens) => points.every((p) => l.on
 function path(style: ConstructorParameters<typeof VMobject>[0], lines: Vec3[][], l: Lens, closed = false): VMobject {
   const m = new VMobject(style);
   for (const line of lines) {
-    m.startNewPath(l.project(line[0]!));
-    for (const p of line.slice(1)) m.addLineTo(l.project(p));
+    appendPolyline(m, line.map(p => l.project(p)));
     if (closed) m.closePath();
   }
   return m;
@@ -450,9 +450,10 @@ export function seenFrom(model: Model3D, viewpoint: Viewpoint, options: SeenOpti
 
 const RANK: Record<Layer, number> = { far: 0, body: 1, surface: 2, above: 3 };
 const seenOf = (m: Mobject) => (m as Mobject & { seen?: SeenPiece }).seen;
-/** The seenFrom pictures in `m`'s family (m included), outermost first. */
-export function seenPictures(m: Mobject): SeenDrawing[] {
-  return m.family().filter((x): x is SeenDrawing => !!(x as Mobject & { seenPicture?: SeenPicture }).seenPicture);
+/** The seenFrom drawings in one picture or the whole scene, outermost first. */
+export function seenPictures(m: Mobject | Scene): SeenDrawing[] {
+  const family = 'familyMembers' in m ? m.familyMembers() : m.family();
+  return family.filter((x): x is SeenDrawing => !!(x as Mobject & { seenPicture?: SeenPicture }).seenPicture);
 }
 const fmt = (vp: Viewpoint) => `${vp.kind} yaw ${vp.yaw.toFixed(1)}°, pitch ${vp.pitch.toFixed(1)}°`;
 /** A piece's drawn anchors, subpath by subpath. */
@@ -483,7 +484,7 @@ function anchors(m: Mobject): Vec[][] {
  * A viewpoint change that reaches a picture without redrawing it fails the second rule: what was
  * near is now behind the body, still drawn in front.
  */
-export function depthOrder(picture: Mobject): true | string | undefined {
+export function depthOrder(picture: Mobject | Scene): true | string | undefined {
   const drawings = seenPictures(picture);
   if (!drawings.length) return undefined;
   for (const g of drawings) {

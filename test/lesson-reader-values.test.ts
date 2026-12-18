@@ -2,8 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Scene, Text, Rectangle } from '../src/index.ts';
 import { NullSink } from '../src/timeline.ts';
-import { loadFonts, loadProject } from '../explain/testing.ts';
-import { stage } from '../explain/index.ts';
+import { stage, loadFonts, loadProject } from '../explain/testing.ts';
 import { fc, params } from './lib/pbt.ts';
 import { bars } from '../explain/drawing.ts';
 
@@ -115,7 +114,7 @@ test('token introductions and the ring’s fill and result steps draw the indepe
           const markers = scene.find('overview:readout:2');
           const at = step.name === 'result' && v.values.operations === 'wrap' ? 2 : 0;
           assert.ok(markers instanceof Text);
-          assert.equal(markers.text, `H head: ${at}   T tail: ${at}`);
+          assert.equal(markers.text, `Next read ${at} · write ${at}`);
           const queue = scene.find('overview:readout:1');
           assert.ok(queue instanceof Text);
           assert.equal(queue.text, [...expected.slice(at), ...expected.slice(0, at)].join('  '));
@@ -336,10 +335,10 @@ test('GNOME sample labels explain every participant outcome and retain the repor
   let participants = 0;
   for (const selected of ['P1', 'P2', 'P3', 'P4', 'P5', 'P6'] as const) {
     const sample = frames(selected)[1]!;
-    assert.equal(sample.state.task, tasks[selected]);
-    const picture = sample.draw(sample.state, stage(new Scene(new NullSink())).drawing);
+    assert.equal(sample.example.task, tasks[selected]);
+    const picture = sample.draw(sample.example, stage(new Scene(new NullSink())).drawing);
     assert.equal(picture.children.length, 6);
-    const outcomes = sample.state.outcomes as { participant: string; colour: string; meaning: string }[];
+    const outcomes = sample.example.outcomes as { participant: string; colour: string; meaning: string }[];
     assert.equal(outcomes.length, 6);
     for (let i = 0; i < 6; i++) {
       const participant = `P${i + 1}`;

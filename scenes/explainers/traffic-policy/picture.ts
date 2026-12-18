@@ -2,8 +2,8 @@
 // the pods, drawn from what the step records. The cluster diagram itself is Mermaid source, built in the scene.
 import { Group, Rectangle, Text, VMobject, keyed } from '../../../src/index.ts';
 import type { Mobject } from '../../../src/index.ts';
-import { add, frac, percent, podsOf, q, value } from './model.ts';
-import type { Policy, Q } from './model.ts';
+import { frac, percent, podsOf, value } from './model.ts';
+import type { Flow, Policy, Q } from './model.ts';
 
 export const NODES = ['Node 1', 'Node 2', 'Node 3'];
 export const POLICY: Record<Policy, string> = { cluster: 'Cluster', local: 'Local' };
@@ -16,9 +16,9 @@ const FLOW_W = 3.4,
   BAR_H = 0.42,
   FLOW_TEXT = 0.3;
 // Short enough for a phone's opening view to hold one whole panel at a readable size.
-const LB_Y = 1.2,
+const LB_Y = 0.90,
   NODE_Y = -0.2,
-  POD_Y = -1.6;
+  POD_Y = -1.30;
 /** A band from [a0, a1] at height ya down to [b0, b1] at yb, its sides eased into vertical at both ends. */
 function band(a0: number, a1: number, ya: number, b0: number, b1: number, yb: number, color: string) {
   const m = (ya + yb) / 2;
@@ -30,27 +30,18 @@ function band(a0: number, a1: number, ya: number, b0: number, b1: number, yb: nu
   v.closePath();
   return v;
 }
-/** A fraction as the state records it ("1/6", "0"), read back as the model's exact fraction. */
-export const parse = (f: string): Q => {
-  const [num, den = '1'] = f.split('/');
-  return q(Number(num), Number(den));
-};
-/** What the flow step records of one policy: each node's share, and every band as [node, pod, share]. */
+/** The model's exact fractions stay intact until the panel formats them. */
 export interface FlowState {
-  nodes: string[];
-  bands: [string, string, string][];
+  nodes: Q[];
+  bands: Flow[];
+  shares: Record<string, Q>;
 }
 /**
  * One policy's flow, centred at x = cx, drawn from what the step records: the node shares and the
  * bands, each pod's share being the bands that reach it. The keys name the panel, each band and each pod.
  */
 export function flowPanel(counts: readonly number[], policy: Policy, flow: FlowState, cx: number, ink: string, paper: string, mine: boolean) {
-  const pods = podsOf(counts),
-    node = flow.nodes.map(parse),
-    bands = flow.bands.map(([at, pod, f]) => ({ node: NODES.indexOf(at), pod, share: parse(f) }));
-  const share: Record<string, Q> = Object.fromEntries(
-    pods.map((p) => [p.id, bands.filter((b) => b.pod === p.id).reduce((sum, b) => add(sum, b.share), q(0))]),
-  );
+  const pods = podsOf(counts), { nodes: node, bands, shares: share } = flow;
   const w = (x: Q) => value(x) * FLOW_W;
   const text = (words: string, color = ink, size = FLOW_TEXT, bold = false) =>
     new Text(words, { fontSize: size, color, weight: bold ? 'bold' : 'normal' });
@@ -61,10 +52,11 @@ export function flowPanel(counts: readonly number[], policy: Policy, flow: FlowS
   const podX = new Map<string, number>();
   counts.forEach((c, j) => pods.filter((p) => p.node === j).forEach((p, i) => podX.set(p.id, nodeX[j]! + (i - (c - 1) / 2) * 0.95)));
   const parts: Mobject[] = [];
-  // The policy's name sits left of the load balancer, with "this scenario" under it for the scenario's own policy.
+  // The policy's name sits left of the load balancer, with "selected" under it for the scenario's own policy.
   const nameAt: [number, number] = [cx - FLOW_W / 2 - 0.2, LB_Y + BAR_H / 2];
   const title = new Group(text(POLICY[policy], ink, 0.34, true).moveTo(nameAt, [1, 0]));
-  if (mine) title.add(text('this scenario', ink).moveTo([nameAt[0], nameAt[1] - 0.42], [1, 0]));
+  if (mine) title.add(text('selected', ink).moveTo([nameAt[0], nameAt[1] - 0.42], [1, 0]));
+  title.add(text('Equal weight per healthy node').moveTo([cx, LB_Y + 0.88]));
   // Load balancer bar, its bottom cut into one segment per node, in node order.
   const lb = new Group(box(cx - FLOW_W / 2, cx + FLOW_W / 2, LB_Y, ink), text('Load balancer', paper).moveTo([cx, LB_Y + BAR_H / 2]));
   let lbAt = cx - FLOW_W / 2;
@@ -83,7 +75,7 @@ export function flowPanel(counts: readonly number[], policy: Policy, flow: FlowS
     if (value(node[j]!) > 0) {
       const [a0, a1] = nodeIn.get(j)!;
       parts.push(band(a0, a1, LB_Y, x0, x0 + width, NODE_Y + BAR_H, NODE_COLORS[j]!));
-      nodeBars.push(new Group(box(x0, x0 + width, NODE_Y, NODE_COLORS[j]!), text(NODES[j]!, paper).moveTo([nodeX[j]!, NODE_Y + BAR_H / 2])));
+      nodeBars.push(new Group(box(x0, x0 + width, NODE_Y, NODE_COLORS[j]!), keyed(text(`${j + 1} · ${frac(node[j]!)}`, paper).moveTo([nodeX[j]!, NODE_Y + BAR_H / 2]), `traffic-flow:${policy}:node:${j + 1}`)));
     } else {
       const outline = box(x0, x0 + width, NODE_Y, 'none', ink);
       outline.style.dashArray = '0.12 0.08';
@@ -127,7 +119,7 @@ export function flowPanel(counts: readonly number[], policy: Policy, flow: FlowS
               .join(', ')}`,
       )
       .join('; ');
-    return `${POLICY[policy]}: bands as wide as their share of requests, from the load balancer to the nodes and on to the pods. ${nodeWords}. Pods end with ${pods.map((p) => `${p.id} ${percent(share[p.id]!)}`).join(', ')}.`;
+    return `${POLICY[policy]}: expected shares with equal weight per healthy node, from the load balancer to the nodes and on to the pods. ${nodeWords}. Pods end with ${pods.map((p) => `${p.id} ${percent(share[p.id]!)}`).join(', ')}.`;
   };
   return { group, words };
 }

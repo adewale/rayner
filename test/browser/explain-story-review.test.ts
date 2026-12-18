@@ -13,8 +13,7 @@ import { serve } from '../../tools/lib/explain-serve.ts';
 import { launch } from '../../tools/lib/browser.ts';
 import { Scene, Text, Line, Group, Rectangle, VMobject, keyed } from '../../src/index.ts';
 import { renderElements, toSvgString } from '../../src/svg.ts';
-import { traceScene } from '../../explain/testing.ts';
-import { stage } from '../../explain/index.ts';
+import { stage, traceScene } from '../../explain/testing.ts';
 import { emphasises } from '../../explain/look.ts';
 import {Card, CodeBlock} from '../../explain/panels.ts';
 import {palette} from '../../explain/palettes.ts';
@@ -723,11 +722,11 @@ test(
     try {
       await writeFile(
         join(dir, 'scene.ts'),
-        `import{Scene,Text,Line,keyed}from'rayner';import{stage,settingsOf}from'rayner/explain';import{emphasises}from${JSON.stringify(join(ROOT, 'explain/look.ts'))};
+        `import{Scene,Text,Line,keyed}from'rayner';import { stage, settingsOf } from 'rayner/testing';import{emphasises}from${JSON.stringify(join(ROOT, 'explain/look.ts'))};
       export default class Story extends Scene{static meta={id:'story',title:'Story subjects'};static settings=[{id:'route',label:'Route position',default:'visible',options:[{value:'visible',label:'Entering the viewport'},{value:'outside',label:'Outside the authored picture'}]}];async construct(){const s=stage(this);
-      await this.step('opening',{caption:'The first subject is shown.'});const a=new Text('First subject',{fontSize:.7});keyed(a,'first');await s.enter(a,{describe:'First subject'});
-      await this.step('ending',{caption:'The final subject replaces the first.'});await s.clear();const b=new Text('Final subject',{fontSize:.7});keyed(b,'last');b.clipBox=[-7,-2,7,2];await s.enter(b,{describe:'Final subject'});
-      await this.step('split',{caption:'Read the left and right subjects.'});await s.clear();const l=new Text('Left',{fontSize:.2}).moveTo([-5,0]),r=new Text('Right',{fontSize:.2}).moveTo([5,0]);keyed(l,'left');keyed(r,'right');r.clipBox=[4,-1,6,1];await s.enter(l,r,{describe:'The left and right subjects'});await this.step('return',{caption:'Return to the right subject.'});await s.clear();const again=new Text('Again',{fontSize:.7}).moveTo([4,0]);keyed(again,'again');await s.enter(again,{describe:'Again on the right'});await this.step('route',{caption:'The highlighted route enters the window.'});await s.clear();const outside=settingsOf(this).route==='outside';const route=new Line(outside?[20,0]:[-10,0],outside?[21,0]:[0,0],{stroke:'#ff0000',strokeWidth:.05});keyed(route,'window-route');route.clipBox=outside?[19,-1,22,1]:[-1,-1,1,1];this.add(route,new Text('Unrelated context',{fontSize:.2}).moveTo([6,3]));const other=outside?new Text('Other subject',{fontSize:.7}):null;if(other)this.add(other);emphasises(this,()=>other?[[route,'visible route'],[other,'other subject']]:[[route,'visible route']]);}}`,
+      await this.step('opening',{caption:'The first subject is shown.'});const a=new Text('First subject',{fontSize:.7});keyed(a,'first');await s.present({ add: a, describe:'First subject' });
+      await this.step('ending',{caption:'The final subject replaces the first.'});await s.clear();const b=new Text('Final subject',{fontSize:.7});keyed(b,'last');b.clipBox=[-7,-2,7,2];await s.present({ add: b, describe:'Final subject' });
+      await this.step('split',{caption:'Read the left and right subjects.'});await s.clear();const l=new Text('Left',{fontSize:.2}).moveTo([-5,0]),r=new Text('Right',{fontSize:.2}).moveTo([5,0]);keyed(l,'left');keyed(r,'right');r.clipBox=[4,-1,6,1];await s.present({ add: [l, r], describe:'The left and right subjects' });await this.step('return',{caption:'Return to the right subject.'});await s.clear();const again=new Text('Again',{fontSize:.7}).moveTo([4,0]);keyed(again,'again');await s.present({ add: again, describe:'Again on the right' });await this.step('route',{caption:'The highlighted route enters the window.'});await s.clear();const outside=settingsOf(this).route==='outside';const route=new Line(outside?[20,0]:[-10,0],outside?[21,0]:[0,0],{stroke:'#ff0000',strokeWidth:.05});keyed(route,'window-route');route.clipBox=outside?[19,-1,22,1]:[-1,-1,1,1];this.add(route,new Text('Unrelated context',{fontSize:.2}).moveTo([6,3]));const other=outside?new Text('Other subject',{fontSize:.7}):null;if(other)this.add(other);emphasises(this,()=>other?[[route,'visible route'],[other,'other subject']]:[[route,'visible route']]);}}`,
       );
       const project = await collectProject(dir, { write: false }),
         scenario = project.scenarios[0]!;
@@ -937,7 +936,7 @@ test('narrow-opening plans keep a nonopening text claim separate from a same-nam
       const s = stage(this); await this.step('comparison');
       const context = new Text('Same', {fontSize: .7}).moveTo([-2, 0]);
       const subject = new Text('Result', {fontSize: .7}).moveTo([2, 0]); keyed(subject, 'Same');
-      await s.enter(context, subject, {describe: 'Context and result'});
+      await s.present({ add: [context, subject], describe: 'Context and result' });
     }
   }
   const scenario = {Scene: CollidingNames, values: {}, trace: await traceScene(CollidingNames)};
@@ -956,7 +955,7 @@ test('story label metrics preserve the smallest native em dimension under rotati
         override async construct() {
           const s = stage(this); await this.step('turned');
           const text = new Text('1', {fontSize: .6}).stretch(x / 4, 0).stretch(y / 4, 1).rotate(angle);
-          keyed(text, 'turned'); await s.enter(text, {describe: 'A transformed number'});
+          keyed(text, 'turned'); await s.present({ add: text, describe: 'A transformed number' });
         }
       }
       const frame = (await storyFrames(Turned, [{step: 'turned', opening: true, targets: [{key: 'turned'}]}])).get('turned')!;
@@ -973,11 +972,11 @@ test(
     const browser = await launch();
     let server: Awaited<ReturnType<typeof serve>> | undefined;
     try {
-      await writeFile(join(dir, 'scene.ts'), `import{Scene,Text,Group,keyed}from'rayner';import{stage,settingsOf}from'rayner/explain';
+      await writeFile(join(dir, 'scene.ts'), `import{Scene,Text,Group,keyed}from'rayner';import { stage, settingsOf } from 'rayner/testing';
 export default class Narrow extends Scene{static meta={id:'narrow',title:'Width-sensitive comparison'};static settings=[{id:'spacing',label:'Spacing',default:'compact',options:[{value:'compact',label:'Compact'},{value:'wide',label:'Wide'},{value:'all-detail',label:'All detail fallback'}]}];async construct(){
 const s=stage(this);await this.step('comparison',{kind:settingsOf(this).spacing==='all-detail'?'detail':'main',caption:'Keep both values together.'});const x=settingsOf(this).spacing==='wide'?6.5:3;
-const left=new Text('Before 1',{fontSize:.6}).moveTo([-x,0]),right=new Text('After 2',{fontSize:.6}).moveTo([x,0]);keyed(left,'left');keyed(right,'right');const g=new Group(left,right);s.opening(g);await s.enter(g,{describe:'Before one, after two'});
-await this.step('reference',{kind:'detail',caption:'Reference implementation value.'});await s.clear();const r=new Text('Reference',{fontSize:.2});keyed(r,'reference');await s.enter(r,{describe:'Reference value'});
+const left=new Text('Before 1',{fontSize:.6}).moveTo([-x,0]),right=new Text('After 2',{fontSize:.6}).moveTo([x,0]);keyed(left,'left');keyed(right,'right');const g=new Group(left,right);s.opening(g);await s.present({ add: g, describe:'Before one, after two' });
+await this.step('reference',{kind:'detail',caption:'Reference implementation value.'});await s.clear();const r=new Text('Reference',{fontSize:.2});keyed(r,'reference');await s.present({ add: r, describe:'Reference value' });
 }}`);
       const project = await collectProject(dir, {write: false});
       await buildExplainer(project, join(dir, 'narrow.html'));
@@ -1062,7 +1061,7 @@ test('served review rejects hidden reordered and duplicated layers despite a cha
   const browser = await launch();
   let server: Awaited<ReturnType<typeof serve>> | undefined;
   try {
-    await writeFile(join(dir, 'scene.ts'), `import{Scene,Group,Rectangle,Text,keyed}from'rayner';import{settingsOf}from'rayner/explain';
+    await writeFile(join(dir, 'scene.ts'), `import{Scene,Group,Rectangle,Text,keyed}from'rayner';import { settingsOf } from 'rayner/testing';
       export default class Layers extends Scene{
         static meta={id:'layers',title:'Which layers are painted?'};
         static settings=[{id:'mode',label:'Layer change',default:'reordered',options:['reordered','added','removed'].map(value=>({value,label:value}))}];
@@ -1266,7 +1265,7 @@ test('320px opening paint requires each named shape and label to contribute thro
   const browser = await launch();
   let server: Awaited<ReturnType<typeof serve>> | undefined;
   try {
-    await writeFile(join(dir, 'scene.ts'), `import{Scene,Rectangle,Text,Group,keyed}from'rayner';import{stage,settingsOf}from'rayner/explain';
+    await writeFile(join(dir, 'scene.ts'), `import{Scene,Rectangle,Text,Group,keyed}from'rayner';import { stage, settingsOf } from 'rayner/testing';
 export default class Occlusion extends Scene{static meta={id:'occlusion',title:'Named opening paint'};
 static settings=[{id:'channels',label:'Disabled paint',default:'opacity',options:[{value:'opacity',label:'Zero opacity'},{value:'color',label:'Transparent colour'}]}];async construct(){
 const transparent=settingsOf(this).channels==='color';
@@ -1412,7 +1411,7 @@ test('ordinary story subjects require composited glyph cores at desktop, phone, 
   const browser = await launch();
   let server: Awaited<ReturnType<typeof serve>> | undefined;
   try {
-    await writeFile(join(dir, 'scene.ts'), `import{Scene,Text,Circle,Group,Rectangle}from'rayner';import{stage,settingsOf}from'rayner/explain';
+    await writeFile(join(dir, 'scene.ts'), `import{Scene,Text,Circle,Group,Rectangle}from'rayner';import { stage, settingsOf } from 'rayner/testing';
 export default class Reading extends Scene{static meta={id:'ordinary-paint',title:'Read the gauge'};
 static settings=[{id:'order',label:'Paint',default:'exposed',options:['exposed','hidden','partial','thin','dim'].map(value=>({value,label:value}))}];
 async construct(){const s=stage(this,{heading:'The gauge'}),order=settingsOf(this).order;await this.step('read',{caption:'The gauge reads SIX.'});
@@ -1499,12 +1498,12 @@ test('live subject review uses the same composited label proof in standalone and
   const browser = await launch();
   let server: Awaited<ReturnType<typeof serve>> | undefined;
   try {
-    await writeFile(join(dir, 'scene.ts'), `import{Scene,Text,Circle,Group,keyed}from'rayner';import{Machine,view,stage,settingsOf}from'rayner/explain';
+    await writeFile(join(dir, 'scene.ts'), `import{Scene,Text,Circle,Group,keyed}from'rayner';import { Machine } from 'rayner/drawing';import { stage, settingsOf } from 'rayner/testing';
 export default class LiveReading extends Scene{static meta={id:'live-paint',title:'Read the response'};state={done:false};
 static settings=[{id:'order',label:'Paint',default:'exposed',options:['exposed','hidden'].map(value=>({value,label:value}))}];
 async construct(){const s=stage(this),hidden=settingsOf(this).order==='hidden';
-const picture=view(this,st=>{const label=new Text(st.done?'SIX':'ONE',{fontSize:.8,color:'#f53a47'}),card=new Circle({radius:1.5,fill:'#1f3261',stroke:'none'});return keyed(new Group(...(hidden?[label,card]:[card,label])),'response');});
-s.keep(picture,{describe:()=>picture.texts.join(' ')});this.add(picture);
+const picture=await s.present({add:st=>{const label=new Text(st.done?'SIX':'ONE',{fontSize:.8,color:'#f53a47'}),card=new Circle({radius:1.5,fill:'#1f3261',stroke:'none'});return keyed(new Group(...(hidden?[label,card]:[card,label])),'response');},runTime:0});
+s.keep(picture,{describe:()=>picture.texts.join(' ')});
 const machine=new Machine(this,{start:this.state,views:[picture],events:['read'],next:st=>st.done?undefined:{done:true},runTime:.2});
 await this.step('offer',{caption:'Read the response.'});machine.offer();await this.wait(.1);}}`);
     const {liveSubjects, reviewLiveStates} = await import('../../tools/lib/explain-live-review.ts');
@@ -1531,9 +1530,9 @@ test('composited subjects preserve CSS individual transforms on later occluders 
   const browser = await launch();
   let server: Awaited<ReturnType<typeof serve>> | undefined;
   try {
-    await writeFile(join(dir, 'scene.ts'), `import{Scene,Text,Circle,Group}from'rayner';import{stage}from'rayner/explain';
+    await writeFile(join(dir, 'scene.ts'), `import{Scene,Text,Circle,Group}from'rayner';import{stage}from'rayner/testing';
 export default class Reading extends Scene{static meta={id:'individual-transform',title:'Read SIX'};async construct(){const s=stage(this);
-await s.steps([{id:'read',title:'Read the gauge',caption:'The gauge reads SIX.',state:{answer:'SIX'},
+await s.present([{id:'read',title:'Read the gauge',caption:'The gauge reads SIX.',example:{answer:'SIX'},
 draw:st=>new Group(new Text(st.answer,{fontSize:.8,color:'#f53a47'}),new Circle({radius:1.5,fill:'#1f3261',stroke:'none'}).moveTo([3.6,0])),describe:st=>st.answer}]);}}`);
     const project = await collectProject(dir, {write:false}), scenario = project.scenarios[0]!;
     const claims = [{step:'read',targets:[{text:'SIX'}]}];
@@ -1626,7 +1625,7 @@ test('coincident semantic carriers preserve filled copies and thicker routes whi
   let server: Awaited<ReturnType<typeof serve>> | undefined;
   try {
     const modes = ['fill','fill-copy','fill-covered','fill-keyed','fill-nested','fill-frame','fill-shifted','route','route-copy','route-replacement','route-covered','route-endpoints','route-plate','label','label-copy','label-covered','label-keyed','label-partial'];
-    await writeFile(join(dir, 'scene.ts'), `import{Scene,Rectangle,Line,Circle,Text,Group,keyed}from'rayner';import{stage,settingsOf}from'rayner/explain';
+    await writeFile(join(dir, 'scene.ts'), `import{Scene,Rectangle,Line,Circle,Text,Group,keyed}from'rayner';import { stage, settingsOf } from 'rayner/testing';
 export default class Carriers extends Scene{static meta={id:'carriers',title:'Read the subject'};
 static settings=[{id:'kind',label:'Picture',default:'fill',options:${JSON.stringify(modes)}.map(value=>({value,label:value}))}];
 async construct(){stage(this);const mode=settingsOf(this).kind;await this.step('read',{caption:'The subject is shown.'});
@@ -1698,7 +1697,7 @@ test('story paint snapshots stay lazy across four decoders and release image and
   const dir = await mkdtemp(join(tmpdir(), 'rayner-lazy-paint-')), browser = await launch();
   let server: Awaited<ReturnType<typeof serve>> | undefined;
   try {
-    await writeFile(join(dir, 'scene.ts'), `import{Scene,Text,Group,Rectangle,keyed}from'rayner';import{stage}from'rayner/explain';
+    await writeFile(join(dir, 'scene.ts'), `import{Scene,Text,Group,Rectangle,keyed}from'rayner';import{stage}from'rayner/testing';
 export default class Labels extends Scene{static meta={id:'lazy-paint',title:'Eight visible values'};async construct(){stage(this);await this.step('read',{caption:'Read all eight values.'});
 this.add(keyed(new Group(new Rectangle({width:12,height:7,fill:'none',stroke:'#888888'}),...Array.from({length:8},(_,i)=>new Text('Value '+i,{fontSize:.6}).moveTo([i%2?3:-3,2.1-Math.floor(i/2)*1.4]))),'values'),new Rectangle({width:1,height:1,fill:'#ff00ff',stroke:'none'}).moveTo([7,3]));await this.wait(.05);}}`);
     const project = await collectProject(dir, {write:false}), scenario = project.scenarios[0]!;
@@ -1842,7 +1841,7 @@ test('context measurements preserve geometry without paint credit and partial la
   const dir = await mkdtemp(join(tmpdir(), 'rayner-context-measure-')), browser = await launch();
   let server: Awaited<ReturnType<typeof serve>> | undefined;
   try {
-    await writeFile(join(dir, 'scene.ts'), `import{Scene,Text,Rectangle,keyed}from'rayner';import{stage}from'rayner/explain';
+    await writeFile(join(dir, 'scene.ts'), `import{Scene,Text,Rectangle,keyed}from'rayner';import{stage}from'rayner/testing';
 export default class Context extends Scene{static meta={id:'context-measure',title:'Read SIX'};async construct(){stage(this);await this.step('read',{caption:'Read the complete word SIX.'});
 const word=new Text('SIX',{fontSize:.8}).moveTo([-2,0]);word.children[0].setStyle({fillRule:'nonzero'});keyed(word.children[0],'labels');
 this.add(word,new Text('MEASURE',{fontSize:.6}).moveTo([3,2]),new Rectangle({width:3,height:1,fill:'#0000ff',stroke:'none'}).setOpacity(.2).moveTo([-2,0]));await this.wait(.05);}}`);
@@ -1947,10 +1946,10 @@ test('live changed-label size uses its actually painted stop rather than a large
   const dir=await mkdtemp(join(tmpdir(),'rayner-live-painted-size-')),browser=await launch();
   let server:Awaited<ReturnType<typeof serve>>|undefined;
   try{
-    await writeFile(join(dir,'scene.ts'),`import{Scene,Text,Rectangle,Group,keyed}from'rayner';import{stage,view,Machine}from'rayner/explain';
+    await writeFile(join(dir,'scene.ts'),`import{Scene,Text,Rectangle,Group,keyed}from'rayner';import { Machine } from 'rayner/drawing';import { stage } from 'rayner/testing';
 export default class Sizes extends Scene{static meta={id:'painted-size',title:'Read the result'};state={done:false};async construct(){const s=stage(this);
-const picture=view(this,st=>keyed(new Group(new Text(st.done?'Result 1':'Result 0',{fontSize:.2}).moveTo([-4,0]),new Text(st.done?'Result 1':'Result 0',{fontSize:.2}).moveTo([-4,0]),new Text('Context',{fontSize:.8}).moveTo([4,0]),new Rectangle({width:2.2,height:.7,fill:'#0000ff',stroke:'none'}).setOpacity(.2).moveTo([-4,0])),'picture'));
-s.keep(picture,{describe:()=>picture.texts.join(' ')});this.add(picture);const machine=new Machine(this,{start:this.state,views:[picture],events:['read'],next:st=>st.done?undefined:{done:true},runTime:.2});
+const picture=await s.present({add:st=>keyed(new Group(new Text(st.done?'Result 1':'Result 0',{fontSize:.2}).moveTo([-4,0]),new Text(st.done?'Result 1':'Result 0',{fontSize:.2}).moveTo([-4,0]),new Text('Context',{fontSize:.8}).moveTo([4,0]),new Rectangle({width:2.2,height:.7,fill:'#0000ff',stroke:'none'}).setOpacity(.2).moveTo([-4,0])),'picture'),runTime:0});
+s.keep(picture,{describe:()=>picture.texts.join(' ')});const machine=new Machine(this,{start:this.state,views:[picture],events:['read'],next:st=>st.done?undefined:{done:true},runTime:.2});
 await this.step('offer',{caption:'Read the result.'});machine.offer();await this.wait(.1);}}`);
     const {liveSubjects,reviewLiveStates}=await import('../../tools/lib/explain-live-review.ts');
     const project=await collectProject(dir,{write:false}),scenario=project.scenarios[0]!;
@@ -1999,7 +1998,7 @@ test('support-disjoint batches preserve each native singleton patch and local gl
   let server:Awaited<ReturnType<typeof serve>>|undefined;
   try{
     const modes=['clear','covered','partial','clip','alias','dim','halo','transform','ancestor','ancestor-covered','ancestor-clipped','fallback-filter','fallback-percent','fallback-marker','fallback-clip','fallback-animation','fallback-nonuniform','fallback-rotate','fallback-reflect'];
-    await writeFile(join(dir,'scene.ts'),`import{Scene,Text,Group,Rectangle}from'rayner';import{stage,settingsOf}from'rayner/explain';
+    await writeFile(join(dir,'scene.ts'),`import{Scene,Text,Group,Rectangle}from'rayner';import { stage, settingsOf } from 'rayner/testing';
 export default class Batches extends Scene{static meta={id:'batch-equivalence',title:'Two independent words'};static settings=[{id:'mode',label:'Picture',default:'clear',options:${JSON.stringify(modes)}.map(value=>({value,label:value}))}];
 async construct(){stage(this);const mode=settingsOf(this).mode;await this.step('read',{caption:'Read Fine and Full.'});
 const fine=new Text('Fine',{fontSize:.7}).setStyle({fill:'none',stroke:'#ffffff',strokeWidth:.001}).moveTo([-3,1.2]);
@@ -2109,7 +2108,7 @@ test('disjoint ink cannot batch when another changed support enters its comparis
   {skip:!process.env.EXPLAIN_BROWSER&&'set EXPLAIN_BROWSER=1 for batch comparison-hole controls'},async()=>{
   const dir=await mkdtemp(join(tmpdir(),'rayner-batch-holes-')),browser=await launch();let server:Awaited<ReturnType<typeof serve>>|undefined;
   try{
-    await writeFile(join(dir,'scene.ts'),`import{Scene,Rectangle,keyed}from'rayner';import{stage}from'rayner/explain';
+    await writeFile(join(dir,'scene.ts'),`import{Scene,Rectangle,keyed}from'rayner';import{stage}from'rayner/testing';
 export default class Holes extends Scene{static meta={id:'comparison-holes',title:'Independent outlines'};async construct(){stage(this);await this.step('read');
 this.add(keyed(new Rectangle({width:4,height:4,fill:'none',stroke:'#f53a47',strokeWidth:.05}).moveTo([-2,0]),'outer'),keyed(new Rectangle({width:1,height:1,fill:'none',stroke:'#00ff00',strokeWidth:.05}).moveTo([-2,0]),'inner'),new Rectangle({width:4.05,height:4.05,fill:'none',stroke:'#ffffff',strokeWidth:.3}).moveTo([-2,0]));await this.wait(.05);}}`);
     const project=await collectProject(dir,{write:false}),scenario=project.scenarios[0]!,frame=(await storyFrames(scenario.Scene,[{step:'read',targets:[{key:'outer',paint:'stroke'},{key:'inner',paint:'stroke'}]}])).get('read')!;

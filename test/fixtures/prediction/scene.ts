@@ -1,8 +1,8 @@
 // Two predictions, each answer computed from a one-line model: one revealed by the next step, one
 // by a named later step. The reader tests (test/browser/explain-predict.test.ts) choose an option and
-// read the reveal, standalone, framed and on a phone; the transcript test reads the built page.
+// read the reveal, standalone, framed and on a phone.
 import { Scene, Text } from '../../../src/index.ts';
-import { stage, settingsOf } from '../../../explain/index.ts';
+import { stage, settingsOf } from '../../../explain/testing.ts';
 
 /** The model: whether n is even, and how many times it halves before it is odd. */
 const parity = (n: number) => (n % 2 === 0 ? 'Even' : 'Odd');
@@ -15,7 +15,7 @@ export default class Prediction extends Scene {
     const n = Number(settingsOf(this).n), s = stage(this);
     const say = async (words: string) => {
       await s.clear();
-      await s.enter(new Text(words, { fontSize: 0.8, color: s.look.ink }), { describe: words });
+      await s.present({ add: new Text(words, { fontSize: 0.8, color: s.look.ink }), describe: words });
     };
     await this.step('ask', { title: 'Even or odd?', line: `Predict: is ${n} even or odd?`, caption: 'Choose before the answer.', predict: { options: ['Even', 'Odd'], answer: parity(n) } });
     await say(`${n}`);

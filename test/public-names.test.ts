@@ -1,17 +1,13 @@
-// The export rule (docs/ENGINE.md, "Public names" and "What stays in the public API") as a test. Every
-// value each entry point exports needs a reason to be public: used (computed from the explainers, tutorial
-// scenes, the tutorial's printed kit example and recipes that import it), tooling (it lives in
-// rayner/testing, and test/public-names.json says who uses it outside a scene and for what) or kept
-// (test/public-names.json says why it stays public, and names a guide section and a test, which must exist
-// and mention it). The reference's engine features table, the skill's examples table, the engine map's
-// table of kept names and the feature index (docs/FEATURE-TOUR.md) are rendered from the same file.
+// The export rule (docs/ENGINE.md, "Public names") is independent of the example inventory.
+// The same ledger supplies the reference, skill and feature index with checked example links.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { globSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import ts from 'typescript';
 import { ROOT, classOf, entryPoints, problems, publicNames, readLedger, rendered, usage } from '../tools/repo/lib/public-names.ts';
 import type { Ledger } from '../tools/repo/lib/public-names.ts';
+import { TEST_FIXTURES } from './lib/scene-inventory.ts';
 import { UNDOCUMENTED, docsProblems, docsReport, documented } from '../tools/repo/lib/public-docs.ts';
 
 const u = usage();
@@ -22,107 +18,95 @@ test('every public name of every entry point has a live reason to be public', as
   assert.deepEqual(await problems(ledger, ROOT, u), []);
 });
 
-test('the engine features, examples, kept names and feature index tables are rendered from the ledger: run node tools/repo/public-names.ts --write', () => {
+test('the engine features, examples and feature index tables are rendered from the ledger: run node tools/repo/public-names.ts --write', () => {
   for (const [file, text] of rendered(ledger, ROOT, u))
     assert.equal(readFileSync(file, 'utf8'), text, `${relative(ROOT, file)} differs from what the ledger renders`);
 });
 
-test('the rule rejects a name with no reason, a broken guide or test, and an entry for a name no longer exported', async () => {
+test('example use neither admits an export nor determines whether it can stay', async () => {
+  // Hold the ledger fixed while removing all example evidence. There are no links to check in that case.
+  const standalone = { ...ledger, examples: [], lookup: [] };
+  const empty = { names: new Map(), code: new Map() };
+  assert.equal(classOf(empty, 'rayner', 'Brace'), 'unused');
+  assert.deepEqual(await problems(standalone, ROOT, empty), []);
+
+  // Drop the purpose, preserving the guide, test, check and actual users. Each entry must still fail.
+  const l = copy();
+  for (const [entry, name] of [
+    ['rayner', 'Scene'], ['rayner', 'Brace'], ['rayner/drawing', 'tile'], ['rayner/extras', 'GrowFromEdge'],
+  ] as const) {
+    assert.equal(classOf(u, entry, name), 'used', name);
+    delete l.names[entry]![name]!.reason;
+  }
+  const found = await problems(l, ROOT, u);
+  assert.deepEqual(found.map((issue) => issue.split(' has no reason to be public:')[0]).sort(),
+    ['Brace (rayner)', 'GrowFromEdge (rayner/extras)', 'Scene (rayner)', 'tile (rayner/drawing)']);
+});
+
+test('a missing purpose points to the ledger and the source of the export', async () => {
+  const exported = await publicNames();
+  exported.get('rayner/drawing')!.push('newHelper');
+  exported.get('rayner/testing')!.push('newTool');
+  const found = (await problems(ledger, ROOT, u, exported)).join('\n');
+  assert.match(found, /newHelper \(rayner\/drawing\) has no reason to be public: .*independently of examples in test\/public-names\.json, or stop exporting it from explain\/drawing\.ts/);
+  assert.match(found, /newTool \(rayner\/testing\) has no reason to be public: .*test or tool.* or stop exporting it from explain\/testing\.ts/);
+});
+
+test('the ledger rejects a blank or misplaced reason, missing evidence, invented users and stale names', async () => {
   const found = async (edit: (l: Ledger) => void) => {
     const l = copy();
     edit(l);
     return (await problems(l, ROOT, u)).join('\n');
   };
-  const unused = async (edit: (l: Ledger) => void) => {
-    const l = copy();
-    edit(l);
-    const exported = await publicNames();
-    return (await problems(l, ROOT, u, new Map([...exported].map(([e, n]) => [e, e === 'rayner' ? [...n, 'Unused'] : n])))).join('\n');
-  };
-  assert.match(await unused(() => {}), /Unused \(rayner\) has no reason to be public: no explainer, tutorial scene or recipe uses it; .* or stop exporting it from src\/index\.ts/);
-  assert.match(await found((l) => (l.names['rayner']!['Gone'] = { check: 'Views: x' })), /Gone \(rayner\) is in test\/public-names\.json but rayner does not export it/);
-  assert.match(await found((l) => (l.names['rayner']!['Brace'] = { guide: 'docs/EMPHASIS.md#no-such-section', test: 'test/emphasis.test.ts' })), /docs\/EMPHASIS\.md has no section #no-such-section/);
-  assert.match(await found((l) => (l.names['rayner']!['Brace'] = { guide: 'docs/EMPHASIS.md#circumscribe', test: 'test/emphasis.test.ts' })), /docs\/EMPHASIS\.md#circumscribe does not mention it/);
-  assert.match(await found((l) => (l.names['rayner']!['Brace'] = { guide: 'docs/EMPHASIS.md#the-shapes', test: 'test/no-such.test.ts' })), /its test test\/no-such\.test\.ts does not exist/);
-  assert.match(await found((l) => (l.names['rayner']!['Brace'] = { guide: 'docs/EMPHASIS.md#the-shapes', test: 'test/diff.test.ts' })), /test\/diff\.test\.ts does not mention it/);
-  assert.match(await found((l) => (l.names['rayner']!['Brace'] = { guide: 'docs/EMPHASIS.md#the-shapes' })), /Brace \(rayner\): a name is taught by a guide section and a test, both/);
-  assert.match(await found((l) => ((l.names['rayner']!['Scene'] = {} as Record<string, unknown>)['users'] = ['fork'])), /Scene \(rayner\): users is not part of a ledger entry/);
-  // A guide and a test show that a name works, not why it is public: an unused name keeps a written reason.
-  assert.match(await unused((l) => (l.names['rayner']!['Unused'] = { guide: 'docs/CAMERA.md#what-it-is', test: 'test/camera.test.ts' })), /Unused \(rayner\) has no reason to be public/);
-  // Tooling is a written reason, not where a name lives.
-  assert.match(await found((l) => delete l.names['rayner/testing']!['loadFonts']), /loadFonts \(rayner\/testing\) has no reason to be public: rayner\/testing is tooling, and test\/public-names\.json gives it no tooling reason/);
-  assert.match(await found((l) => (l.names['rayner/testing']!['loadFonts'] = { tooling: ' ' })), /loadFonts \(rayner\/testing\): its tooling reason must not be empty/);
-  assert.match(await found((l) => (l.names['rayner']!['Brace'] = { tooling: 'a host page that draws braces around things' })), /Brace \(rayner\): only a name in rayner\/testing is tooling/);
+  assert.match(await found(l => { l.names['rayner']!['Brace']!.reason = ' '; }), /Brace \(rayner\) has no reason to be public/);
+  assert.match(await found(l => { l.names['rayner']!['Brace'] = { reason: 'Group annotations' }; }), /Brace \(rayner\): name a guide section and a test/);
+  assert.match(await found(l => { l.names['rayner']!['Brace']!.guide = 'docs/EMPHASIS.md#no-such-section'; }), /docs\/EMPHASIS\.md has no section #no-such-section/);
+  assert.match(await found(l => { l.names['rayner']!['Brace']!.guide = 'docs/EMPHASIS.md#circumscribe'; }), /docs\/EMPHASIS\.md#circumscribe does not mention it/);
+  assert.match(await found(l => { l.names['rayner']!['Brace']!.test = 'test/no-such.test.ts'; }), /its test test\/no-such\.test\.ts does not exist/);
+  assert.match(await found(l => { l.names['rayner']!['Brace']!.test = 'test/diff.test.ts'; }), /test\/diff\.test\.ts does not mention it/);
+  assert.match(await found(l => { delete l.names['rayner']!['Brace']!.test; }), /Brace \(rayner\): a name is taught by a guide section and a test, both/);
+  assert.match(await found(l => { Object.assign(l.names['rayner']!['Scene']!, { users: ['seasons'] }); }), /Scene \(rayner\): users is not part of a ledger entry/);
+  assert.match(await found(l => { l.names['rayner']!['Gone'] = {}; }), /Gone \(rayner\) is in test\/public-names\.json but rayner does not export it/);
+  assert.match(await found(l => { l.names['rayner']!['Scene']!.check = 'Unknown: x'; }), /must lead with a check/);
+  assert.match(await found(l => { delete l.names['rayner/testing']!['loadFonts']; }), /loadFonts \(rayner\/testing\) has no reason to be public/);
+  assert.match(await found(l => { l.names['rayner/testing']!['loadFonts']!.tooling = ' '; }), /loadFonts \(rayner\/testing\) has no reason to be public/);
+  assert.match(await found(l => { l.names['rayner/testing']!['loadFonts']!.reason = 'Font setup'; }), /loadFonts \(rayner\/testing\): a tooling name needs a tooling reason/);
+  assert.match(await found(l => { l.names['rayner']!['Brace']!.tooling = 'A host page draws braces'; }), /Brace \(rayner\): only a name in rayner\/testing is tooling/);
 });
 
-test('what stays in the public API: a user or a written reason', async () => {
-  const exported = await publicNames();
-  const without = (name: string, keep: (user: string) => boolean) => ({ ...u, names: new Map([...u.names].map(([e, m]) => [e, new Map([...m].map(([n, users]) => [n, n === name ? new Set([...users].filter(keep)) : users]))])) });
-  const found = async (edit: (l: Ledger) => void, uu = u, exports = exported) => {
-    const l = copy();
-    edit(l);
-    return (await problems(l, ROOT, uu, exports)).join('\n');
-  };
-  // A new export with neither a user nor a reason fails, naming the ledger and the entry point's source to edit.
-  const plus = (entry: string, name: string) => new Map([...exported].map(([e, n]) => [e, e === entry ? [...n, name] : n]));
-  assert.match(await found(() => {}, u, plus('rayner/drawing', 'newHelper')),
-    /newHelper \(rayner\/drawing\) has no reason to be public: no explainer, tutorial scene or recipe uses it; use it in one, give it a reason in test\/public-names\.json with the guide and test that teach it, or stop exporting it from explain\/drawing\.ts/);
-  assert.match(await found(() => {}, u, plus('rayner/testing', 'newTool')),
-    /newTool \(rayner\/testing\) has no reason to be public: rayner\/testing is tooling, .* or stop exporting it from explain\/testing\.ts/);
-  // A name nothing uses stays only with a reason; none does today, so every name outside rayner/testing has a user.
-  for (const [entry, names] of exported) if (entry !== 'rayner/testing') for (const name of names) assert.equal(classOf(u, entry, name), 'used', `${name} (${entry})`);
-  // rayner/extras is built on the public API, and its names are held to the rule as any other entry point's are.
-  assert.equal(classOf(u, 'rayner/extras', 'GrowFromEdge'), 'used');
-  assert.match(await found(() => {}, without('thereAndBack', () => false)), /thereAndBack \(rayner\/extras\) has no reason to be public: no explainer, tutorial scene or recipe uses it; .* or stop exporting it from extras\/index\.ts/);
-  // A used name meets the rule again when it loses its users (galton-board is smooth's one today).
-  assert.equal(classOf(u, 'rayner', 'smooth'), 'used');
-  const lost = without('smooth', () => false);
-  assert.equal(classOf(lost, 'rayner', 'smooth'), 'unused');
-  assert.match(await found(() => {}, lost), /smooth \(rayner\) has no reason to be public: no explainer, tutorial scene or recipe uses it/);
-  // The tutorial's printed kit example counts as a use, so tones needs no reason while it draws with it.
-  assert.equal(classOf(u, 'rayner/drawing', 'tones'), 'used');
-  assert.match(await found(() => {}, without('tones', () => false)), /tones \(rayner\/drawing\) has no reason to be public/);
-  // A written rationale is reviewed for meaning; neither word counts nor a source name decide it.
-  const plusUnused = plus('rayner', 'Unused');
-  const reason = (r: Record<string, string>) => (l: Ledger) => (l.names['rayner']!['Unused'] = r);
-  const taught = { guide: 'docs/CAMERA.md#what-it-is', test: 'test/camera.test.ts' };
-  // A concise rationale can cite an upstream and survives a name gaining its first user.
-  const rationale = (l: Ledger) => {
-    l.names['rayner']!['Brace'] = { reason: 'Manim ports', guide: 'docs/EMPHASIS.md#the-shapes', test: 'test/emphasis.test.ts' };
-    // The synthetic no-user case must not retain a lookup claiming an example uses Brace.
-    l.lookup = l.lookup.filter((row) => !row.names.includes('Brace'));
-  };
-  assert.equal(await found(rationale, without('Brace', () => false)), '');
-  assert.equal(await found(rationale), '');
-  const retained = copy();
-  rationale(retained);
-  assert.ok(!rendered(retained, ROOT, u).get(join(ROOT, 'docs/ENGINE.md'))!.includes('Manim ports'), 'a used name with rationale is not an unused exception');
-  assert.equal(await found((l) => (l.names['rayner']!['Brace'] = { reason: 'Group annotations' })), '', 'used APIs may retain rationale without extra ledger ceremony');
-  assert.equal(await found((l) => (l.names['rayner/testing']!['loadFonts'] = { tooling: 'Font setup' })), '');
-  assert.match(await found(reason({ reason: ' ', ...taught }), u, plusUnused), /Unused \(rayner\): its reason must not be empty/);
-  assert.match(await found(reason({ reason: 'the class of every scene camera, which an author names as a type' }), u, plusUnused), /Unused \(rayner\): a name kept with a reason is taught by a guide section and run by a test/);
-  assert.match(await found((l) => (l.names['rayner/testing']!['loadFonts']!.reason = 'an author test that draws text needs the fonts loaded first')), /loadFonts \(rayner\/testing\): a tooling name says why it is public in its tooling reason, not a reason/);
-  // this.frame.animate is a pattern, not a name: a scene on a stage moves the camera with s.focus.
-  const zoomed = { ...u, code: new Map([...u.code].map(([k, c]) => [k, k === 'seasons' ? c + '\nawait this.play(this.frame.animate.fit(sun));' : c])) };
-  assert.match(await found(() => {}, zoomed), /seasons moves the camera with frame\.animate on a stage; use s\.focus/);
+test('a scene with a stage keeps the heading in view when moving the camera', async () => {
+  const zoomed = { ...u, code: new Map(u.code) };
+  zoomed.code.set('tutorial/sort', zoomed.code.get('tutorial/sort') + '\nawait this.play(this.frame.animate.fit(sun));');
+  assert.match((await problems(ledger, ROOT, zoomed)).join('\n'), /tutorial\/sort moves the camera with frame\.animate on a stage; keep the heading visible/);
+});
+
+test('the usage inventory excludes private fixtures', () => {
+  for (const scene of TEST_FIXTURES) assert.equal(u.code.has(scene), false, scene);
 });
 
 test('the tables cannot claim what their scenes do not do', async () => {
-  const found = async (edit: (l: Ledger) => void) => {
+  const found = async (edit: (l: Ledger) => void, usage = u) => {
     const l = copy();
     edit(l);
-    return (await problems(l, ROOT, u)).join('\n');
+    return (await problems(l, ROOT, usage)).join('\n');
   };
-  const row = ledger.examples.findIndex((r) => r.scenes.includes('mr-cache'));
+  const row = ledger.examples.findIndex((r) => r.scenes.includes('tutorial/sort'));
   assert.ok(row >= 0);
-  assert.match(await found((l) => l.examples[row]!.names.push('Brace')), /none of mr-cache uses Brace/);
+  assert.match(await found(l => { l.examples[row]!.scenes = []; }), /name a working example/);
+  // All the catalogued examples now use explain. Inject a missing import.
+  const missing = structuredClone(u);
+  assert.ok(missing.names.get('rayner/explain')!.get('explain')!.delete('unified-diff'));
+  assert.match(await found(l => { l.examples[row]!.scenes.push('unified-diff'); }, missing), /unified-diff does not use the public explain entry point/);
+  assert.match(await found((l) => l.examples[row]!.names.push('BraceLabel')), /none of tutorial\/sort uses BraceLabel/);
   assert.match(await found((l) => (l.examples[row]!.shows += ', `NumberLine`')), /it names NumberLine but does not list it in names/);
   assert.match(await found((l) => l.examples[row]!.scenes.push('no-such-scene')), /no-such-scene is not a scene/);
-  assert.match(await found((l) => (l.examples[row]!.patterns = { 's.sketch': '\\bs\\.sketch\\(' })), /none of mr-cache shows s\.sketch/);
+  assert.match(await found((l) => (l.examples[row]!.patterns = { 's.sketch': '\\bs\\.sketch\\(' })), /none of tutorial\/sort shows s\.sketch/);
   // A feature row's "used by" is computed, so a scene that stops using a name drops out of it.
-  const before = rendered(ledger, ROOT, u), after = rendered(ledger, ROOT, { ...u, names: new Map([...u.names].map(([e, m]) => [e, new Map([...m].map(([n, s]) => [n, new Set([...s].filter((x) => x !== 'mr-cache'))]))])), code: new Map([...u.code].filter(([k]) => k !== 'mr-cache')) });
+  const changed = structuredClone(u);
+  changed.names.get('rayner')!.get('TransformDiff')!.delete('unified-diff');
+  const before = rendered(ledger, ROOT, u), after = rendered(ledger, ROOT, changed);
   const reference = [...before.keys()].find((f) => f.endsWith('REFERENCE.md'))!;
-  const usersOfDiff = /`TransformDiff`: [^;|]*`mr-cache`/;
+  const usersOfDiff = /`TransformDiff`: [^;|]*`unified-diff`/;
   assert.match(before.get(reference)!, usersOfDiff);
   assert.doesNotMatch(after.get(reference)!, usersOfDiff);
 });
@@ -145,7 +129,7 @@ test('the feature index points each feature at a catalogued explainer that uses 
   assert.match(await found((l) => l.lookup[restore]!.scenes.push('glyph')), /lookup "An object put back where it was": glyph uses none of saveState, Transform\(m, 'saved'\)/);
   // A feature no explainer uses says so, until one does.
   const arcs = (l: Ledger) => l.lookup.push({ feature: 'An arc of a circle', uses: '`Arc`', guide: '[Scene](REFERENCE.md#scene)', scenes: [], names: ['Arc'] });
-  assert.match(await found(arcs), /lookup "An arc of a circle": seasons uses Arc; name it in its scenes/);
+  assert.match(await found(arcs), /lookup "An arc of a circle": great-circle, seasons use Arc; name one in its scenes/);
   // The page links the file that uses the feature, in the repository, since the package does not ship the collection.
   const index = rendered(ledger, ROOT, u);
   const page = index.get([...index.keys()].find((f) => f.endsWith('FEATURE-TOUR.md'))!)!;
@@ -158,8 +142,11 @@ test('the feature index points each feature at a catalogued explainer that uses 
 const docs = docsReport();
 
 test('every public value, type and member is documented in docs/, or listed as having no author purpose', () => {
-  assert.ok(docs.rows.filter((r) => r.kind === 'member' && r.name.startsWith('Stage.')).length > 15, 'the stage’s members are part of the surface');
-  assert.ok(docs.rows.some((r) => r.name === 'View.sync') && docs.rows.some((r) => r.name === 'Card.describe'), 'class members, type-only classes included');
+  assert.ok(docs.rows.filter((r) => r.entry === 'rayner/testing' && r.kind === 'member' && r.name.startsWith('Stage.')).length > 15, 'the fixture stage’s members are public tooling');
+  assert.ok(!docs.rows.some(r => r.entry === 'rayner/explain' && ['stage', 'Stage', 'View', 'Action', 'StagedStepsOptions', 'EngineFixture'].includes(r.name)));
+  assert.ok(docs.rows.some((r) => r.name === 'View.current') && docs.rows.some((r) => r.name === 'Card.describe'), 'class members, type-only classes included');
+  for (const name of ['view', 'Stage.view', 'View.sync', 'View.tween', 'View.rebuild', 'SyncOptions', 'TweenOptions', 'ViewPlace', 'ViewOptions'])
+    assert.ok(!docs.rows.some(r => r.name === name), name + ' would put drawing management back in the public API');
   assert.ok(!docs.rows.some((r) => r.name === 'View.placed' || r.name === 'Mobject.id'), '@internal and hidden members are not public');
   assert.ok(docs.rows.some((r) => r.name === 'Sink.frame') && !docs.rows.some((r) => r.name === 'StringSink.frame'), 'a member that implements an exported interfaceâs is the interfaceâs');
   assert.ok(docs.rows.some((r) => r.name === 'Animation.evidence') && !docs.rows.some((r) => r.name === 'TransformDiff.evidence'), 'an override is its ancestorâs name, not its own');
@@ -168,8 +155,8 @@ test('every public value, type and member is documented in docs/, or listed as h
 
 test('the docs check rejects a public name no guide names, and a stale entry among the undocumented', () => {
   const missing = { ...docs, rows: docs.rows.map((r) => (r.name === 'having' ? { ...r, documented: false } : r)) };
-  assert.match(docsProblems(missing).join('\n'), /having \(rayner\/explain\) is public but no guide in docs\/ names it/);
-  assert.match(docsProblems(docs, { ...UNDOCUMENTED, 'having (rayner/explain)': 'x' }).join('\n'), /having \(rayner\/explain\) is listed as undocumented but a guide documents it/);
+  assert.match(docsProblems(missing).join('\n'), /having \(rayner\/model\) is public but no guide in docs\/ names it/);
+  assert.match(docsProblems(docs, { ...UNDOCUMENTED, 'having (rayner/model)': 'x' }).join('\n'), /having \(rayner\/model\) is listed as undocumented but a guide documents it/);
   assert.match(docsProblems(docs, { ...UNDOCUMENTED, 'Gone (rayner)': 'x' }).join('\n'), /Gone \(rayner\) is listed as undocumented but is not public/);
   // The rules: a value or type by its name in code, an options bag by a documented signature, a member by `.name` or a
   // span it leads in a section that names its owner, or by `r.name` for one of its owner's receivers.
@@ -193,11 +180,8 @@ test('the docs check rejects a public name no guide names, and a stale entry amo
   assert.ok(documented(n('member', 'Card.labels'), ['Card\ncard.labels'], new Set()));
 });
 
-// No deprecation period before 1.0 (docs/ENGINE.md, "What stays in the public API"): a name that loses
-// its last user is removed or made internal in the next release, and its changelog lists it. So no
-// entry point marks an export @deprecated, the ledger calls no name deprecated, and the unreleased
-// changelog has no Deprecated section.
-test('no name is deprecated: one that loses its users is removed, and the changelog lists it', () => {
+// Retire a name when it no longer solves an author or tooling problem (docs/ENGINE.md).
+test('before 1.0 a retired name is removed without a deprecation period', () => {
   const said = (r: { tooling?: string; reason?: string }) => /\bdeprecated\b/i.test(`${r.tooling ?? ''} ${r.reason ?? ''}`);
   const inLedger = Object.entries(ledger.names).flatMap(([entry, names]) => Object.entries(names).filter(([, r]) => said(r)).map(([name]) => `${entry} ${name}`));
   const marked: string[] = [];
@@ -215,4 +199,14 @@ test('no name is deprecated: one that loses its users is removed, and the change
   const changelog = readFileSync(join(ROOT, 'CHANGELOG.md'), 'utf8');
   const unreleased = changelog.slice(0, changelog.indexOf('\n## ', changelog.indexOf('## ') + 1));
   assert.ok(!unreleased.split(/^### /m).some((section) => section.startsWith('Deprecated\n')), 'the unreleased changelog lists removed names, not deprecated ones');
+});
+
+test('examples leave presentation to the narrative driver', () => {
+  for (const file of globSync(['scenes/**/*.ts', 'recipes/**/*.ts'], { cwd: ROOT })) {
+    if (file.endsWith('.test.ts')) continue;
+    const source = readFileSync(join(ROOT, file), 'utf8');
+    assert.doesNotMatch(source, /\.present\s*\(/, file);
+    assert.doesNotMatch(source, /\b(?:s|stage)\.step\s*\(/, file);
+    assert.doesNotMatch(source, /\b(?:s|stage)\.clear(?:Overlays)?\s*\(|\bdraw\s*:\s*\[\s*\]/, file);
+  }
 });

@@ -13,6 +13,9 @@ export async function check(trace: Trace, values: Record<string, string>): Promi
     font: values.font,
     width: new Text('Hello, outlines', { font, fontSize: 0.9 }).advance(),
   });
+  assert.deepEqual(trace.steps.map(s => [s.step, s.shown?.lit]), [
+    ['reader-width', undefined], ['measure', 'l, l, l, i'], ['reader-shape', undefined], ['letterforms', undefined],
+  ], 'the narrow stems are highlighted while the gains card is visible');
   const evidenceOf = (step: string) => trace.steps.find((s) => s.step === step)!.evidence ?? [];
   // The measure step's caption adds the line up: JetBrains Mono gives each of the line's
   // characters one advance, and the l gains most from it.

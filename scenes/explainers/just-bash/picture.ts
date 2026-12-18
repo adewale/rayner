@@ -1,62 +1,63 @@
 import { Arrow, Group, Rectangle, Text } from '../../../src/index.ts';
 import type { Mobject } from '../../../src/index.ts';
-import { exec } from './model.ts';
+import { exec, FILE, PIPELINE, sessionOfShells } from './model.ts';
 import type { Shell, ShellSession } from './model.ts';
 import { flow, keyedParts, label, table, emphasised } from '../../../explain/drawing.ts';
-import type { Stage, DrawContext, StagedStepsOptions } from '../../../explain/index.ts';
+import type { DrawContext } from '../../../explain/drawing.ts';
 
-export const FILE = 'shout.txt';
 export const files = (sh: Shell) => Object.keys(sh.fs).join(', ') || 'none';
 /** What cat's stdout amounts to, in words. */
 export const prints = (out: string) => (out ? `prints ${out.trim()}` : 'prints nothing');
 
 
-export function frames(s: Stage, answer: string, opts?: StagedStepsOptions): Promise<void> {
-  const original = { fs: {}, steps: 0 },
-    run = exec(
-      original,
-      [
-        ['echo', 'hello'],
-        ['tr', 'a-z', 'A-Z'],
-      ],
-      'shout.txt',
-    );
-  const old = exec(original, [['cat', 'shout.txt']]).stdout,
-    next = exec(run.shell, [['cat', 'shout.txt']]).stdout;
-  return s.steps([
-    {
-      id: 'reader-pipeline',
-      title: 'The command ran, yet cat finds nothing in shout.txt',
-      line: 'Predict: where did HELLO go?',
-      caption: `Run echo hello | tr a-z A-Z > shout.txt in a small in-memory shell. echo produces hello and a newline, tr uppercases it, and the redirect stores HELLO in shout.txt instead of printing it. Then run cat shout.txt on the shell you started with: it ${prints(old)}, and nothing reported an error. This model hands strings from command to command; it does not run an operating-system shell.`,
-      state: { file: run.shell.fs['shout.txt']!, stdout: run.stdout, startingCat: old },
-      draw: (st, s) =>
-        new Group(
-          flow(s, ['echo hello', `tr → ${st.file.trim()}`, 'shout.txt'], { key: 'reader-flow' }),
-          label(s, 'hello', { at: [-2.55, 2.25], color: s.look.emphasis, size: 0.65 }),
-          label(s, st.file.trim(), { at: [2.55, 2.25], color: s.look.emphasis, size: 0.65 }),
-          label(s, 'cat shout.txt on the starting shell:', { at: [0, -1.15], size: 0.62 }),
-          label(s, prints(st.startingCat), { at: [0, -2.05], color: s.look.bad, size: 0.7 }),
-        ),
+export function* frames(answer: string) {
+  const original = sessionOfShells().shells[0]!;
+  const run = exec(original, PIPELINE, FILE);
+  const old = exec(original, [['cat', FILE]]).stdout,
+    next = exec(run.shell, [['cat', FILE]]).stdout;
+  const redirect = { file: run.shell.fs[FILE]!, stdout: run.stdout, startingCat: old };
+  yield {
+    kind: 'short' as const, id: 'reader-pipeline',
+    title: 'You kept both shells. Where did HELLO go?',
+    line: 'Predict: which shell can read HELLO back?',
+    predict: {
+      options: ['Original', 'Returned', 'Both', 'Neither'],
+      answer: old ? next ? 'Both' : 'Original' : next ? 'Returned' : 'Neither',
     },
-    {
-      id: 'reader-values',
-      title: 'Answer: the file is in the shell exec returned',
-      line: 'Same command, two shell values: only the returned one holds shout.txt.',
-      caption: `In this model, ${answer}. cat ${prints(next)} with the returned shell and ${prints(old)} with the original, which still has no files. A caller that drops the return value has thrown away the shell that holds the write, although the command ran.`,
-      state: { old, next, file: run.shell.fs['shout.txt']! },
-      draw: (st, s) =>
-        table(
-          s,
-          ['Shell', 'shout.txt', 'cat prints'],
-          [
-            ['original', 'missing', st.old.trim() || 'nothing'],
-            ['returned', st.file.trim(), st.next.trim()],
-          ],
-          { key: 'comparison', columns: [-5, 0, 5], at: [0, 2], gap: 1.6 },
-        ),
+    caption: `You ask a shell to turn hello into HELLO and save it in ${FILE}. The command succeeds. You try to read the file with cat and get silence. Did you save an empty file?\n\nKeep both values. The shell you started with is s0. The one exec returned is s1. On s0, cat ${prints(old)}. A missing file and an empty one sound exactly alike in this model.`,
+    example: redirect,
+    draw: (st: typeof redirect, s: DrawContext) =>
+      new Group(
+        flow(s, ['echo hello', `tr → ${st.file.trim()}`, 'shout.txt'], { key: 'reader-flow' }),
+        label(s, 'hello', { at: [-2.55, 2.25], color: s.look.emphasis, size: 0.65 }),
+        label(s, st.file.trim(), { at: [2.55, 2.25], color: s.look.emphasis, size: 0.65 }),
+        label(s, 'cat shout.txt on the starting shell:', { at: [0, -1.15], size: 0.62 }),
+        label(s, prints(st.startingCat), { at: [0, -2.05], color: s.look.bad, size: 0.7 }),
+      ),
+  };
+  const bothShells = { old, next, file: run.shell.fs[FILE]! };
+  yield {
+    kind: 'short' as const, id: 'reader-values',
+    predict: {
+      prompt: 'Which shell should start a second write to keep both files together?',
+      options: ['Original', 'Returned', 'Either'],
+      answer: 'Returned',
     },
-  ], opts);
+    title: 'Answer: the file is in the shell exec returned',
+    line: 'Same command, two shell values: only the returned one holds shout.txt.',
+    caption: `Check each file list. The original has no entry for ${FILE}. The returned shell has an entry and cat reads HELLO from it. The shells diverge at the write because ${answer}. If you want a second write to keep the first file, you have to pass it s1.`,
+    example: bothShells,
+    draw: (st: typeof bothShells, s: DrawContext) =>
+      table(
+        s,
+        ['Shell', 'shout.txt', 'cat prints'],
+        [
+          ['original', 'missing', st.old.trim() || 'nothing'],
+          ['returned', st.file.trim(), st.next.trim()],
+        ],
+        { key: 'comparison', columns: [-5, 0, 5], at: [0, 2], gap: 1.6 },
+      ),
+  };
 }
 
 // ---- the session's picture ------------------------------------------------------------------

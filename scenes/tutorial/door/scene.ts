@@ -1,39 +1,49 @@
-import { Scene, Succession } from '../../../src/index.ts';
-import { stage, Machine, view } from '../../../explain/index.ts';
-import { DOOR_EVENTS, doorNext, doorStart, type DoorEvent, type DoorState } from './model.ts';
-import { drawDoor } from './picture.ts';
+import { explain } from '../../../explain/index.ts';
+import { DOOR_EVENTS, doorNext, doorStart, type DoorState } from './model.ts';
+import { drawDoor, pushComparison } from './picture.ts';
 
-// A machine explainer: the model in model.ts drives the door, the picture is a view of the state,
-// and the step where the machine last plays is live, so the reader presses the events there.
-export default class DoorMachine extends Scene {
-  override state: DoorState = doorStart();
+const outcomes = { open: 'Opens the door', closed: 'Leaves the door closed' };
+const answer = (rule: DoorState | undefined) => {
+  if (!rule || rule.door === 'locked') throw new Error('The key must unlock the door');
+  return outcomes[rule.door];
+};
 
-  override async construct() {
-    const s = stage(this);
-    const door = view(this, (st, _shown, drawing) => drawDoor(st, drawing.look), { drawing: s.drawing });
-    // The model, its events and the picture of its state. `next` returns refuse(reason) where the
-    // door refuses an event, and the player says that reason on the event's button.
-    const machine = new Machine<DoorState, DoorEvent>(this, {
-      start: doorStart(), events: DOOR_EVENTS, next: doorNext, views: [door],
-      // Close the panel before its new word appears. All other events use keyed sync.
-      transition: { close(t) {
-        const c = t.choreograph(door);
-        return new Succession([c.morph('door:panel', {runTime: 0.3}), c.rest({runTime: 0.25})]);
-      } },
+export default explain({
+  model: doorStart,
+  events: DOOR_EVENTS, next: doorNext,
+  draw: (state, ctx, { compare }) => ({
+    ...drawDoor(state, ctx),
+    ...(compare && state.door !== 'locked' && pushComparison(state, ctx)),
+  }),
+  shown: { compare: false },
+  describe: ({ door }, { compare }) => compare && door === 'closed'
+    ? 'Left, the bolt blocks the push. Centre, the key withdraws the bolt and the panel stays closed. Right, a push opens it.'
+    : door === 'open' ? 'Open door, panel swung aside.'
+    : door === 'locked' ? 'Locked door, panel shut and bolt in place.' : 'Closed door, panel shut and bolt withdrawn.',
+  narrative(say) {
+    say('door', {
+      words: ({ rule }) => ({
+        title: 'Will the key open the door?',
+        line: 'Watch the bolt on the right and the wide panel.',
+        caption: 'The first delivery of the morning has arrived. You’re inside the shop. The driver is outside with both hands full. Between you is a locked glass door.\n\nYou reach for the key. Once you’ve turned it, can the driver walk straight in?',
+        predict: { options: Object.values(outcomes), answer: answer(rule), reveal: 'rule' },
+      }),
     });
-
-    await this.step('door', {
-      title: 'A door that can lock',
-      line: 'Predict: can a locked door open?',
-      caption: 'The door is open. It can close, a closed door can lock, and a locked door can unlock. Each is an event, and the model says what each event does to the door, or why the door refuses it.',
+    say('locked', {
+      live: true,
+      title: 'The same push, twice',
+      line: 'Press open, then unlock, then open again.',
+      caption: 'First, push the door. A bolt sticks out of the door into the frame. The bolt catches. The door stays locked.\n\nNow turn the key. The bolt slides back into the door. Try that same push again.',
     });
-    await s.enter(door, { describe: () => `A door, ${this.state.door}` });
-
-    await this.step('locked', {
-      title: 'Answer: it must unlock first',
-      line: 'Press the events: a refused one says why.',
-      caption: 'Close the door, then lock it. A locked door must unlock before it opens: open is refused now, and the model says why. Press the events to drive the door yourself.',
+    say('rule', {
+      send: ['unlock'], shown: { compare: true },
+      words: ({ rule }) => ({
+        title: `Unlocking ${answer(rule).toLowerCase()}`,
+        line: 'Compare the two pushes with the key turn in the middle.',
+        caption: rule?.door === 'open'
+          ? 'This door has an automatic opener. Turning the key withdraws the bolt and swings the panel aside. The driver can walk in. A second push would find the door already open.'
+          : 'The key withdraws the bolt. Opening still takes a push. This time the panel swings aside and the driver steps inside.\n\nImagine writing the controls for this door. Is it enough to remember whether it’s open or shut? Both pushes began with a shut door. The first met the bolt. The second swung the panel open. To tell those situations apart, the controller needs three states. The door can be locked, closed and unlocked, or open.',
+      }),
     });
-    await this.play(machine.sendSequence(['close', 'lock']));
-  }
-}
+  },
+});

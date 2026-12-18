@@ -1,5 +1,5 @@
-import { isRefusal, refuse } from '../../../explain/index.ts';
-import type { Refusal } from '../../../explain/index.ts';
+import { isRefusal, refuse } from '../../../explain/model.ts';
+import type { Refusal } from '../../../explain/model.ts';
 import { AGENT, COMPANY, OPERATIONS, SCOPES, SID, THIEF, USER_IDS, answer, hashOf, sign } from '../poppy/model.ts';
 import type { AccessToken, Answer, HttpRequest, OperationKey } from '../poppy/model.ts';
 
@@ -343,7 +343,7 @@ export type Tamper = 'send' | 'replay' | 'late' | 'url' | 'aud' | 'thief' | 'pub
 /**
  * The tampers the player offers, in the order it shows its buttons: eight, which a phone can hold.
  * `late` (the same copy two minutes later, refused by iat) stays in the model and its tests; the
- * story shows it in a separate late-copy detail.
+ * story returns to it in the final comparison.
  */
 export const TAMPERS: readonly Tamper[] = ['send', 'replay', 'url', 'aud', 'thief', 'published', 'expired', 'other-user'];
 /** The tampers made from the genuine request as it travelled, so nothing exists to copy before it is sent. */
@@ -400,6 +400,17 @@ export function attempt(tamper: Tamper): { request: Request; now: number; by: 'a
   }
 }
 
+/** The agent at 07:00, assuming the same Session is still open. Like the leaked-key request, this carries no token. */
+export function renewedExchange() {
+  const { request: { method, url }, now } = attempt('expired');
+  const sub = USER_IDS['example.com'], key = 'Kc2wP6mR';
+  const delegation = delegate(AGENT, PUBLISHED.agent, key, now, SIX_HOURS, 'Zf7nQ3aT');
+  const signer = { ...AGENT_SIGNER, byUser: { ...AGENT_SIGNER.byUser, [sub]: { key, delegation } } };
+  const session = sealRequest(signer, { method, url }, { company: COMPANY, sub, sid: SID, now, jti: 'Xb8kM2yV' });
+  if (isRefusal(session)) throw new Error(session.reason);
+  return { request: { method, url, session }, now };
+}
+
 /**
  * The world between the agent and example.com: whether the Company makes its two optional checks,
  * whether the agent has sent its genuine request, what a Company that remembers has kept, and the
@@ -437,4 +448,5 @@ export function ruleOf(last: SealWorld['last']): { section: string; says: string
 }
 
 /** The tampers of the story, in order: what the steps replay. */
-export const STORY: readonly Tamper[] = ['send', 'url', 'aud', 'thief', 'published', 'replay', 'expired', 'other-user'];
+export const STEPS = ['send', ['url', 'aud'], ['thief', 'published'], ['replay', 'expired'], 'other-user'] as const;
+export const STORY: readonly Tamper[] = STEPS.flat();

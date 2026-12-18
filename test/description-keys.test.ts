@@ -1,5 +1,5 @@
 // Authored emphasis words are data, including words Object.prototype also names.
-// Keep one real description-boundary owner: grouping, summary and transcript must agree.
+// Keep one real description-boundary owner: grouping, summary and picture list must agree.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { picture, pictureSummary, pictureHtml } from '../explain/trace.ts';

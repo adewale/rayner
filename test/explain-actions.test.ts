@@ -6,9 +6,10 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Scene, Succession, FadeIn, FadeOut, Circle, Rectangle, AnimationGroup } from '../src/index.ts';
 import { NullSink } from '../src/timeline.ts';
-import { loadFonts } from '../explain/testing.ts';
-import { stage, Diagram } from '../explain/index.ts';
-import type { DiagramSnapshot } from '../explain/index.ts';
+import { stage, loadFonts } from '../explain/testing.ts';
+import { Diagram } from '../explain/drawing.ts';
+import { having } from '../explain/model.ts';
+import type { DiagramSnapshot } from '../explain/drawing.ts';
 import { diagramKey, snapshotResolver, useDiagrams } from '../explain/diagram-snapshot.ts';
 import { fixedSnapshot, square } from './lib/random-snapshot.ts';
 import { settle, whenReady, beginAnimation } from '../src/animation.ts';
@@ -52,7 +53,7 @@ test('an awaited action plays each beat in a play of its own; composed in a Succ
   const e = await b.s.show(spec, { build: 'frame' });
   const dot = new Circle({ radius: 0.2 });
   const start = b.scene.frameCount;
-  await b.scene.play(new Succession([b.s.enter(dot, { runTime: 0.5 }), e.reveal('rest'), e.walk([['A', 'B']])]));
+  await b.scene.play(new Succession([b.s.present({ add: dot, runTime: 0.5 }), e.reveal('rest'), e.walk([['A', 'B']])]));
   const reveal = 0.65 + 2 * 0.12 * 0.65;
   assert.equal(b.scene.frameCount - start, Math.round((0.5 + reveal + 0.18 + 0.8 + 0.18) * fps));
   assert.deepEqual(b.scene.evidence.filter(e => e.kind === 'diagram-walk').map(({ kind, ...walk }) => walk), [{ from: 'A', to: 'B', edge: 'edge:A->B#0' }]);
@@ -81,7 +82,7 @@ test('s.show composes in play(), which waits for the layout it reads, and gives 
   const shown = s.show(spec);
   assert.throws(() => shown.value, /once the play that holds it begins/);
   const box = new Rectangle({ width: 1, height: 1 });
-  await scene.play(shown, s.enter(box));
+  await scene.play(shown, s.present({ add: box }));
   assert.ok(shown.value instanceof Diagram);
   assert.ok(scene.mobjects.includes(shown.value.root) && shown.value.visible.has('B'));
 });
@@ -91,7 +92,7 @@ test('s.show composes inside a Succession or group: the play waits for its layou
   const a = setUp();
   const box = new Rectangle({ width: 1, height: 1 });
   const shown = a.s.show(spec);
-  const inTurn = new Succession([a.s.enter(box, { runTime: 0.5 }), shown]);
+  const inTurn = new Succession([a.s.present({ add: box, runTime: 0.5 }), shown]);
   const start = a.scene.frameCount;
   await a.scene.play(inTurn);
   assert.ok(shown.runTime > 0, 'its run time is known once the play began');
@@ -100,16 +101,16 @@ test('s.show composes inside a Succession or group: the play waits for its layou
   // Nested in a group inside a Succession: the group's members' layout is waited for too.
   const b = setUp();
   const nested = b.s.show(spec);
-  await b.scene.play(new Succession([new AnimationGroup([nested, b.s.enter(new Circle({ radius: 0.2 }))])]));
+  await b.scene.play(new Succession([new AnimationGroup([nested, b.s.present({ add: new Circle({ radius: 0.2 }) })])]));
   assert.ok(nested.value instanceof Diagram && b.scene.mobjects.includes(nested.value.root));
 });
 
 test('an action plays once: a second play, or awaiting one that played in a play, is refused', async () => {
   const { scene, s } = setUp();
-  const entry = s.enter(new Circle({ radius: 0.3 }));
+  const entry = s.present({ add: new Circle({ radius: 0.3 }) });
   await scene.play(entry);
-  await assert.rejects(scene.play(entry), /^Error: s\.enter\(\): it has already played in a play/);
-  await assert.rejects(async () => entry, /^Error: s\.enter\(\): it has already played in a play/);
+  await assert.rejects(scene.play(entry), /^Error: s\.present\(\): it has already played in a play/);
+  await assert.rejects(async () => entry, /^Error: s\.present\(\): it has already played in a play/);
   const card = s.card([['k', 'v']]);
   const value = await card;
   assert.equal(await card, value, 'awaiting it again gives the same card, without a second play');
@@ -125,11 +126,11 @@ test('an action made but never played fails its step, and the scene at its end',
     override async construct() {
       const s = stage(this, { heading: false });
       await this.step('one');
-      s.enter(new Circle({ radius: 0.3 }));
+      s.present({ add: new Circle({ radius: 0.3 }) });
       await this.step('two');
     }
   }
-  await assert.rejects(new Forgot(new NullSink()).run(), /^Error: s\.enter\(\): it was made in step "one" but never played/);
+  await assert.rejects(new Forgot(new NullSink()).run(), /^Error: s\.present\(\): it was made in step "one" but never played/);
   class AtTheEnd extends Scene {
     override async construct() {
       const s = stage(this, { heading: false });
@@ -157,11 +158,11 @@ test('an action left by an end listener fails its own step, including the last s
         const s = stage(this, { heading: false });
         await this.step('one');
         if (trackedAlready) await s.clear();
-        this.onStepEnd(() => { s.enter(new Circle()); });
+        this.onStepEnd(() => { s.present({ add: new Circle() }); });
         if (!last) await this.step('two');
       }
     }
-    await assert.rejects(new Late(new NullSink()).run(), /^Error: s\.enter\(\): it was made in step "one" but never played/);
+    await assert.rejects(new Late(new NullSink()).run(), /^Error: s\.present\(\): it was made in step "one" but never played/);
   }
 });
 
@@ -170,8 +171,8 @@ test('opening and closing listeners can plan and play actions in their named ste
   class Listeners extends Scene {
     override async construct() {
       const s = stage(this, { heading: false });
-      let enter: ReturnType<typeof s.enter> | undefined;
-      this.onStep(() => { enter = s.enter(circle); });
+      let enter: import('../explain/testing.ts').Action | undefined;
+      this.onStep(() => { enter = s.present({ add: circle }); });
       await s.clear(); // Begin tracking before the first named step.
       await this.step('one');
       this.onStepEnd(async () => { await enter; });
@@ -184,11 +185,11 @@ test('opening and closing listeners can plan and play actions in their named ste
 test('an unplayed action made before the first named step fails as that step begins', async () => {
   class Before extends Scene {
     override async construct() {
-      stage(this, { heading: false }).enter(new Circle());
+      stage(this, { heading: false }).present({ add: new Circle() });
       await this.step('one');
     }
   }
-  await assert.rejects(new Before(new NullSink()).run(), /^Error: s\.enter\(\): it was made before the first step but never played/);
+  await assert.rejects(new Before(new NullSink()).run(), /^Error: s\.present\(\): it was made before the first step but never played/);
 });
 
 test('an action’s errors surface when it plays, awaited or composed, not when it is called', async () => {
@@ -512,4 +513,128 @@ test('the diagrams a scene made are counted on that scene, so another run in the
   await b.s.show(spec, { build: 'frame' });
   await b.s.show(spec, { build: 'frame', box: 'left' });
   assert.deepEqual([diagramsOn(a.scene), diagramsOn(b.scene)], [1, 2]);
+});
+
+test('a projected card follows model and emphasis together and keeps its identity across sync', async () => {
+  class Stock extends Scene {
+    override state = { count: 3 };
+    override shown = { marked: false };
+    override async construct() {
+      const s = stage(this, { heading: false });
+      await this.step('stock');
+      const entry = s.card((state, shown) => ({
+        title: 'Stock', rows: [['Available', state.count]],
+        lit: shown.marked ? { row: 'Available', as: 'changed' } : null,
+      }));
+      const stock = await entry;
+      assert.equal(stock, entry.value);
+      assert.equal(stock.current.values.get('Available')!.text, '3');
+      assert.equal(stock.current.bar.style.opacity, 0);
+      const label = stock.current.labels.get('Available')!;
+      const other = await s.card(state => ({ rows: [['Available', state.count]], at: 'right' }));
+      assert.notEqual(other.current.key, stock.current.key);
+      this.state.count++;
+      this.shown.marked = true;
+      await stock.sync();
+      assert.equal(stock.current.values.get('Available')!.text, '4');
+      assert.equal(stock.current.bar.style.opacity, 1);
+      assert.equal(stock.current.labels.get('Available')!.key, label.key);
+      assert.equal(other.current.values.get('Available')!.text, '3');
+      await s.clearOverlays();
+      assert.ok(!this.mobjects.includes(stock) && !this.mobjects.includes(other));
+      if (false) {
+        // @ts-expect-error State is inferred from the scene.
+        s.card(state => ({ rows: [['Available', state.amount]] }));
+      }
+    }
+  }
+  await new Stock(new NullSink()).run();
+});
+
+test('a projected card refuses misplaced options or missing rows before entry', () => {
+  const { s } = setUp();
+  const draw = () => ({ rows: [['Key', 'Value']] as const });
+  // @ts-expect-error A projection owns its options.
+  assert.throws(() => s.card(draw, { title: 'Ignored' }).value, /return options with rows/);
+  for (const bad of [undefined, [], { rows: 'x' }, Object.create(draw())])
+    assert.throws(() => s.card(() => bad).value, /object with a rows array/);
+});
+
+test('projected code can change lines and focus together, with a stable name for the retained line', async () => {
+  class CodeSample extends Scene {
+    override state = { lines: ['read()', 'write()'] };
+    override shown = { line: 0 };
+    override async construct() {
+      const s = stage(this, { heading: false });
+      const view = await s.code((state, shown) => ({ lines: state.lines, lit: { lines: shown.line } }));
+      const before = view.current.code.lines[1]!.key;
+      assert.ok(before);
+      this.state = { lines: ['open()', 'read()', 'write()'] };
+      this.shown.line = 2;
+      await view.sync();
+      assert.equal(view.current.code.lines[2]!.key, before);
+      assert.equal(view.current.code.lines[2]!.text, 'write()');
+      assert.match(view.current.describe().parts[2]!.name, /write\(\)/);
+      assert.equal(view.current.describe().parts[2]!.mark, 'focused');
+      this.shown.line = 3;
+      await assert.rejects(async () => await view.sync(), /lit names lines 3..3/);
+    }
+  }
+  await new CodeSample(new NullSink()).run();
+});
+
+test('two projections sync together in the scene language and check required fields again on redraw', async () => {
+  class Stock extends Scene {
+    static meta = { lang: 'fr' };
+    override state: { count?: number } = { count: 2 };
+    override async construct() {
+      const s = stage(this, { heading: false });
+      const left = await s.card(st => ({
+        key: 'stock', at: 'left', rows: [['Restant', having(st, 'count').count]],
+      }));
+      const right = await s.card(st => ({ at: 'right', rows: [['Vendu', 2 - having(st, 'count').count]] }));
+      assert.notEqual(left.current.key, right.current.key);
+      this.state.count = 1;
+      await this.play(left.sync(), right.sync());
+      assert.match(left.current.describe().what, /valeur étiquetée/);
+      assert.match(left.current.describe().parts[0]!.name, /^Restant\s: 1$/);
+      assert.match(right.current.describe().parts[0]!.name, /^Vendu\s: 1$/);
+      this.state = {};
+      await assert.rejects(async () => await left.sync(), /having\(\).*count/);
+    }
+  }
+  await new Stock(new NullSink()).run();
+});
+
+test('a projected panel cannot claim a generated identity before or after automatic entry', async () => {
+  const { s } = setUp();
+  assert.throws(() => s.card(() => ({ key: 'stage:panel:2', rows: [['Stock', 1]] })).value, /reserved/);
+  const stock = await s.card(() => ({ rows: [['Stock', 1]] }));
+  assert.ok(stock.current.key);
+  assert.throws(() => s.code(() => ({ key: stock.current.key!, lines: ['read()'] })).value, /reserved/);
+  const fixed = await s.card([['Stock', 2]], { key: 'stage:panel:fixed' });
+  assert.equal(fixed.key, 'stage:panel:fixed');
+});
+
+test('fixed panel addresses are respected by projected panels in either entry order and during sync', async () => {
+  const { scene, s } = setUp();
+  const key = 'stage:panel:1';
+  const fixed = s.card([['Stock', 3]], { key, at: 'right' });
+  const projected = s.card(() => ({ rows: [['Stock', 3]], at: 'left' }));
+  await scene.play(fixed, projected);
+  assert.equal(fixed.value.key, key);
+  const identity = projected.value.current.key!;
+  assert.notEqual(identity, key);
+  assert.notEqual(projected.value.current.values.get('Stock')!.key, fixed.value.values.get('Stock')!.key);
+  await projected.value.sync();
+  assert.equal(projected.value.current.key, identity);
+  assert.throws(() => s.code(['read()'], { key: identity }).value, /in use by a projected panel/);
+  await s.clearOverlays();
+  assert.equal((await s.code(['read()'], { key: identity })).key, identity);
+  const other = setUp();
+  const pending = other.s.code(() => ({ lines: ['read()'] }));
+  assert.throws(() => other.s.card([['Stock', 3]], { key: pending.value.current.key! }).value, /in use by a projected panel/);
+  await pending;
+  await other.s.clear();
+  assert.equal((await other.s.card([['Stock', 3]], { key })).key, key);
 });

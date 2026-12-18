@@ -39,7 +39,7 @@ and draws each frame from those ends and the progress alone. Here it is in full,
 <!-- from extras/animations.ts -->
 ```ts
 import { Animation, MoveAlongPath, linear } from 'rayner';
-import type { AnimationOptions, Mobject, MoveAlongPathOptions, VMobject, Vec } from 'rayner';
+import type { AnimationOptions, Mobject, VMobject, Vec } from 'rayner';
 ```
 
 Everything comes from `rayner`: the base class, and the types for its options. (`MoveAlongPath`,
@@ -146,8 +146,7 @@ animations to their promises.
 
 ## The recipes
 
-Each recipe is a maintained example of one public extension point.
-Run all five in a checkout (Node 24+, no browser):
+These repository fixtures exercise engine extensions. Run them in a checkout with Node 24 or later.
 
 ```sh
 npm ci
@@ -156,23 +155,11 @@ npm run recipes -- --out out/recipes
 node --test test/recipes.test.ts
 ```
 
-After installation in an author project:
-
-```sh
-node node_modules/rayner/dist/recipes/render.js --out out/recipes
-```
-
-Packages built from this source include the recipes; older releases may not. The
-installed runner is compiled JavaScript, because Node does not strip TypeScript inside
-`node_modules`; copy the `recipes/*.ts` sources into your project to edit them. They
-import only from the public entry points (`rayner`, `rayner/explain`, `rayner/drawing`,
-`rayner/extras` and `rayner/testing`). `npm run check` type-checks them, the standard tests run
-them, and `npm run pack:smoke` runs them from a fresh install. Their output is raw
-engine content, not a checked explainer.
+The package excludes the engine fixtures. The smoke test copies them into a separate project and runs them against the installed package. For an explanation with a player, start with [the tutorial](TUTORIAL.md).
 
 ### Bind data to a scene and inspect it
 
-[document.ts](../recipes/document.ts) takes an ordinary request input, computes a
+[document.ts](https://github.com/adewale/rayner/blob/main/recipes/document.ts) takes an ordinary request input, computes a
 route, and exposes it as a drawing, its state and a trace. [Scene outputs](SCENE-OUTPUTS.md)
 covers every output API.
 
@@ -183,7 +170,7 @@ inputs without learning a JSON animation language.
 
 ### Make a reusable shape and composite
 
-[extensions.ts](../recipes/extensions.ts) contains three independently useful units:
+[extensions.ts](https://github.com/adewale/rayner/blob/main/recipes/extensions.ts) contains three independently useful units:
 
 - `Diamond extends VMobject` builds one custom path with `setPolygon`.
 - `StatusBadge extends Group` combines that path and a text label. Getters find
@@ -196,7 +183,7 @@ renderer without registering anything, because they are built from existing path
 primitives. The copy test moves the cloned path and changes the cloned label, then
 checks that the originals and parent references are unchanged.
 
-When the stage enters the row, the transcript names each badge and its current
+When the stage enters the row, the picture description names each badge and its current
 status. A component supplies these words wherever it is nested. Read mutable
 parts through the callback argument so a copy reports its own label.
 
@@ -219,7 +206,7 @@ assume `copy()` knows how to clone an arbitrary closure or external handle.
 
 ### Make several objects follow one parameter
 
-[continuous.ts](../recipes/continuous.ts) supplies `orbit(angle)`, `makeOrbit()` and
+[continuous.ts](https://github.com/adewale/rayner/blob/main/recipes/continuous.ts) supplies `orbit(angle)`, `makeOrbit()` and
 `FollowAngle extends Animation`. One angle determines a dot's position, the radius
 endpoint and a decimal readout. Sample the middle of the one-second sweep, frame 15 at 30 fps:
 
@@ -264,7 +251,7 @@ writes, named for the one-writer check.
 
 ### Hold an invariant on every frame
 
-[invariants.ts](../recipes/invariants.ts) moves a dot half way round a circle twice
+[invariants.ts](https://github.com/adewale/rayner/blob/main/recipes/invariants.ts) moves a dot half way round a circle twice
 and registers one invariant: the dot stays on its circle.
 
 ```ts
@@ -296,7 +283,7 @@ and never held.
 
 ### Consume a scene in another application
 
-[render.ts](../recipes/render.ts) shows the output adapter: it chooses a registered
+[render.ts](https://github.com/adewale/rayner/blob/main/recipes/render.ts) shows the output adapter: it chooses a registered
 Scene class and writes SVG, its state and its trace. Replace file writes
 with your application's response, cache or editor view. A sink can stream frames
 instead. Keep host-specific imports in that adapter rather than adding filesystem
@@ -308,7 +295,7 @@ page, embed the page `rayner build` writes. See
 
 ### Compose built-in animation techniques
 
-[choreography.ts](../recipes/choreography.ts) uses `GrowFromEdge` and `PulseAlongPath`
+[choreography.ts](https://github.com/adewale/rayner/blob/main/recipes/choreography.ts) uses `GrowFromEdge` and `PulseAlongPath`
 from `rayner/extras` with native shapes and a readout drawn from state.
 [Reusable choreography](CHOREOGRAPHY.md) documents their timing, ownership, opacity,
 snapshot and cleanup contracts.
@@ -330,7 +317,7 @@ Each extension point has one rule for what happens when two of them act on the s
 
 Test an extension with the same tools Rayner's own suite uses, without a browser. From `rayner/testing`, `traceScene` runs a scene and returns each step's state, evidence and timing. From `rayner`, `renderFrame` and `toSvgString` give the picture at a frame. The invariants recipe's sink runs invariants over a full run. [test/recipes.test.ts](https://github.com/adewale/rayner/blob/main/test/recipes.test.ts) tests the recipes this way: the copied composite owns its own children, the sampled orbit stays on its circle, and the morphed one leaves it. Give each extension one test of normal use and one that shows its limit failing.
 
-The [shared-orbit recipe](../recipes/shared-orbit.ts) gives two independently mounted views one sampled state with `tweenState(scene, stateAt, { views })`. Its point and radius agree on every frame and after seeking. `view.tween` is the single-view form; parallel samplers writing the same scene state are refused. Run `npm run recipes -- --scene shared-orbit` to write its SVG and trace.
+The [shared-orbit recipe](https://github.com/adewale/rayner/blob/main/recipes/shared-orbit.ts) changes the angle once with `change: { angle: Math.PI }, runTime: 1`. Its point and radius agree on every frame and after seeking. A single drawing uses the same syntax. Run `npm run recipes -- --scene shared-orbit` to write its SVG and trace.
 
 ## Composition, compositionality and modularity
 

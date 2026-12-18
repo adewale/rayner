@@ -26,7 +26,7 @@ The domain API is accepted against four independent boundaries:
   the hidden-global failure case.
 - Watch tests independently supply conflicting same-key values in all four channels, with
   absent specimens, literal/prototype-sensitive keys, locale and a single display cap. The
-  same readings must reach describe, transcript, check report and the pruned player payload.
+  same readings must reach describe, check report and the pruned player payload.
   Served-reader tests cover the actual ticket-link and request-state distinction.
 - Observation tests count full model states and actual checked continuations independently of
   displayed values. The guarded search's ten-state/nine-edge inventory has three published
@@ -48,11 +48,11 @@ Engine tests that request an explainer's default scene replay its pinned snapsho
 | --- | --- |
 | Domain values | Each explainer folder's own evidence (below); `view-readouts.test.ts` pins reader values |
 | Engine geometry and animation | Seeded properties, Manim/raster references, native SVG and seek/cache tests |
-| Public extension recipes | `recipes.test.ts` checks model/picture/trace agreement, copy ownership, intermediate geometry, seeking and schedule conflicts; package smoke runs the shipped recipes from a fresh install |
-| Staged steps | Each `s.steps` picture is a view of its local `StepRecord.state`, separate from the persistent model's `before` and `after`. `rayner check` redraws that input and draws other states; `staged-steps.test.ts` shows counter and captured-constant defects failing, and verifies the typed model during frames and callbacks |
+| Public extension recipes | `recipes.test.ts` checks model/picture/trace agreement, copy ownership, intermediate geometry, seeking and schedule conflicts; package smoke runs the checkout’s probes against a fresh install |
+| Staged steps | Each local example’s picture is a view of its local `StepRecord.state`, separate from the persistent model's `before` and `after`. `rayner check` redraws that input and draws other states; `staged-steps.test.ts` shows counter and captured-constant defects failing, and verifies the typed model during frames and callbacks |
 | Shared sampled state | `tween-state.test.ts` rejects competing model writers before sampling, checks two dependent views against one model at every frame, and compares seeks with full frames after preceding syncs |
 | Machines | `rayner check` inventories bounded durable states and distinct incoming presentations, reports truncation, and checks each picture, its labels at 1280 px included, and at a live step on a 390 px phone; `machine.test.ts` checks replay, seeking, shortest paths, a picture that cannot tell states apart, and a live step whose note reads under 12 px on the phone |
-| Caption length | `rayner check` fails a caption over 80 words in any scenario; `explain-script.test.ts` checks how words are counted and the limit |
+| Editorial notes | `explain-script.test.ts` and `explain-gates.test.ts` keep a held picture, a long caption, an implicit answer or an unlabelled colour cue reviewable without failing the build |
 | Motion | `rayner check` follows every keyed part through every play of every scenario and every event from each explored machine state, within its declared limit, and fails a jump, flicker, words readable before the token that causes them lands, a token over a label, or words scaled down to travel; `keyed-motion.test.ts` brings back one defect of each of the first three kinds that filming the Poppy series found (a transition squeezed into a shorter run time, a name that blinks mid-flight, an answer written as its ticket sets off) in `test/fixtures/motion` and shows each failing and the fixed scene passing, and shows the last two on small scenes; `motion-corpus.test.ts` holds the check to its recall on 59 defects filmed in the Poppy series, each brought back as edits to the current scenes ([the motion corpus](MOTION-CORPUS.md): a sample by default, every entry with `FULL=1`) |
 | Scene invariants | `rayner check` runs each `addInvariant` invariant on every frame of every scenario and each sampled live transition, authored or default, with explicit sampled-transition checked/held counts; `recipes.test.ts` proves an invariant fails on the counterexample, and each explainer's invariant was shown to fail on its old behaviour |
 | Extracted choreography | `choreography.test.ts` checks geometric anchors, route/opacity samples, legacy frame equivalence, JSON state boundaries, nested schedules and writer conflicts |
@@ -79,6 +79,8 @@ A scheduled failure is evidence to investigate even when the fixed-seed PR check
 The unified-diff regression in `scenes/explainers/unified-diff/model.test.ts` preserves the repeated-context, overlapping-hunk case found by campaign [43872787322](https://github.com/adewale/rayner/actions/runs/43872787322), seed `698884227`.
 
 ## An explainer's own evidence
+
+The [catalog](https://github.com/adewale/rayner/blob/main/scenes/explainers/catalog.ts) lists the lessons that `demos:check` builds and `demos:review` verifies. The [test inventory](https://github.com/adewale/rayner/blob/main/test/lib/scene-inventory.ts) adds six fixtures at their original paths so their source oracles, recorded diagrams and benchmark inputs still work. These cover code diffs and embeds (`mr-cache`), shell state (`just-bash`), journey diagrams (`gnome-files`), maps and raster comparisons (`wcag-map`), right-to-left panel layout (`layout-direction`) and Lantern’s original source (`fork`). The shared fidelity test runs every scenario in both sets. `test/explain-gallery.test.ts` checks that each folder belongs to exactly one set.
 
 Each explainer folder (`scenes/explainers/<id>/`, `scenes/tutorial/<id>/`) holds the evidence for what it says, and its script's **Checked against** line names those files, which `rayner check` requires to be there:
 

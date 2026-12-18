@@ -1,8 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Scene, Transform } from '../src/index.ts';
-import { Machine, stage, view } from '../explain/index.ts';
-import { card } from '../explain/drawing.ts';
+import { Machine, card } from '../explain/drawing.ts';
+import { stage } from '../explain/testing.ts';
+import { view } from '../explain/view.ts';
 import { traceRun } from '../src/trace.ts';
 import { observedValue } from '../explain/internal.ts';
 import { describeScenario } from '../explain/describe.ts';
@@ -23,12 +24,12 @@ function pageScene(observe?: (state: Readonly<RaceState>) => unknown, constant =
       const s = stage(this, { heading: false }), drawing = s.drawing;
       await this.step('page', { caption: 'The published page.' });
       const page = view(this, state => card(drawing, [['Result', constant ? 'Blank' : state.page ?? 'Blank']], { title: 'Published page', width: 8, size: .65 }));
-      const transition = Object.fromEntries(RACE_EVENTS.map(event => [event, (t: import('../explain/index.ts').Transition<RaceState, RaceEvent>) => {
+      const transition = Object.fromEntries(RACE_EVENTS.map(event => [event, (t: import('../explain/drawing.ts').Transition<RaceState, RaceEvent>) => {
         edges.push([...t.before.log, t.event].join('|'));
         return new Transform(page.current, t.target(page).copy().shift(corrupt ? [1, 0] : [0, 0]), { runTime: .08 });
       }]));
       const machine = new Machine(this, { start: raceStart(true), events: RACE_EVENTS, next: raceNext, views: [page], transition, ...(observe ? { observe } : {}) });
-      await s.enter(page);
+      await s.present({ add: page });
       machine.offer();
     }
   }
@@ -114,7 +115,7 @@ test('an observed machine cannot waive an ordinary earlier use of the same blind
         const make = () => new Machine(this, { start: {n:0}, events:['up'], next: st => ({n:Math.min(2,st.n+1)}), views:[blind], observe: () => 0 });
         let machine = registeredEarly ? make() : undefined;
         await this.step('ordinary', { caption: 'An ordinary view must read its input.' });
-        await s.enter(blind);
+        await s.present({ add: blind });
         await this.step('observed', { caption: 'The machine declares a singleton observation here.' });
         machine ??= make(); machine.offer();
       }

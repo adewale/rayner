@@ -12,3 +12,8 @@ export function offerMachine(scene: Pick<Scene, 'currentStep'>, machine: object)
 }
 
 export const offeredMachine = (step: Step): object | undefined => owners.get(step);
+
+// A demonstration can use the same event rules and independent exploration
+// without inferring a set of controls at the last move.
+// Record where the picture was shown even when this step only set up the initial state.
+export const guidedOnly = new WeakMap<object, string>();

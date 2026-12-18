@@ -5,6 +5,7 @@ import { spawn } from 'node:child_process';
 import { access, realpath, stat } from 'node:fs/promises';
 import { dirname, join, relative, resolve, sep, isAbsolute } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { stripVTControlCharacters } from 'node:util';
 import { isPlaceholder, normalise, placeholdersIn, stepWords } from '../../explain/internal.ts';
 import { COMPILED, ROOT } from './roots.ts';
 import { entryPoints } from './entry-points.ts';
@@ -38,18 +39,49 @@ function raynerResolution(): string {
 }
 
 /**
- * A node:test reporter that writes each test that ended as a line of JSON: its name with its suites'
- * in front, whether it passed or was skipped, and the first lines of its error. Suites are left out.
+ * Emit one JSON array only after the reporter finishes. A truncated stream must
+ * never look like a shorter successful run. Suites are left out.
  */
 const REPORTER =
   'data:text/javascript,' +
   encodeURIComponent(
-    `export default async function*(events){const path=[];for await(const {type,data:d} of events){` +
+    `export default async function*(events){const path=[],rows=[];for await(const {type,data:d} of events){` +
       `if(type==='test:start')path[d.nesting]=d.name;` +
       `if((type==='test:pass'||type==='test:fail')&&d.details?.type!=='suite'){` +
       `const e=d.details?.error,c=e?.cause instanceof Error?e.cause.message:e?.cause?.message??e?.message;` +
-      `yield JSON.stringify({name:[...path.slice(0,d.nesting),d.name].join(' > '),passed:type==='test:pass',skipped:d.skip!==undefined||d.todo!==undefined,error:typeof c==='string'?c:undefined})+'\\n'}}}`,
+      `rows.push({name:[...path.slice(0,d.nesting),d.name].join(' > '),passed:type==='test:pass',skipped:d.skip!==undefined||d.todo!==undefined,comparison:e?.cause?.code==='ERR_ASSERTION'&&['strictEqual','deepStrictEqual'].includes(e.cause.operator),error:typeof c==='string'?c:undefined})}}yield JSON.stringify(rows)}`,
   );
+
+/** Keep Node's own rendering of assertion values. The first three lines of a
+ * comparison often stop at the opening bracket. Read each side in order so a
+ * moved item is distinguishable from a replacement. Clip by Unicode code point. */
+function failureSummary(error: string, comparison?: boolean): string {
+  const lines = stripVTControlCharacters(error).split('\n').map(line => line.trim()).filter(Boolean);
+  const divider = comparison ? lines.lastIndexOf('+ actual - expected') : -1;
+  const hint = ' · run node --test model.test.ts in the scene folder for details';
+  const clip = (text: string[], from = 0, width = 90) =>
+    (from ? '…' : '') + text.slice(from, from + width).join('') + (text.length > from + width ? '…' : '');
+  const body = lines.slice(divider + 1).filter(line => !/^\^+$/.test(line) && line !== '... Skipped lines');
+  if (divider < 0 || !body.some(line => /^[+-] /.test(line))) {
+    const short = Array.from(lines.slice(0, 3).join(' '));
+    return clip(short, 0, 260) + (short.length > 260 || lines.length > 3 ? hint : '');
+  }
+  // An unchanged final item can retain the comma of its old position.
+  const side = (omit: string) => body.filter(line => !line.startsWith(omit))
+    .map(line => line.replace(/^[+-]\s+/, ''))
+    .map((line, i, all) => (all[i + 1] === ']' || all[i + 1] === '}') ? line.replace(/,$/, '') : line)
+    .join(' ');
+  const label = Array.from(lines.slice(0, divider).join(' ').replace(/:$/, ''));
+  const actual = side('- '), expected = side('+ ');
+  if (actual === expected) return `${clip(label)} · Node shows no visible difference${hint}`;
+  const a = Array.from(actual), b = Array.from(expected);
+  let at = 0;
+  while (at < a.length && a[at] === b[at]) at++;
+  const long = Math.max(a.length, b.length) > 90;
+  const start = long ? Math.max(0, at - 25) : 0;
+  const more = long || label.length > 90 || lines.includes('... Skipped lines') || body.includes('...');
+  return `${clip(label)} · actual ${clip(a, start)} · expected ${clip(b, start)}${more ? hint : ''}`;
+}
 
 /**
  * Run the `model.test.ts` beside `sceneFile` with `node --test` in a child process, and report it;
@@ -66,24 +98,31 @@ export async function runModelTest(sceneFile: string): Promise<ModelTestReport |
     const child = spawn(process.execPath, ['--import', raynerResolution(), '--test', `--test-reporter=${REPORTER}`, file], { env, stdio: ['ignore', 'pipe', 'pipe'] });
     let stdout = '',
       stderr = '';
-    child.stdout.on('data', (d: Buffer) => (stdout += d));
-    child.stderr.on('data', (d: Buffer) => (stderr += d));
+    child.stdout.setEncoding('utf8').on('data', (d: string) => (stdout += d));
+    child.stderr.setEncoding('utf8').on('data', (d: string) => (stderr += d));
     child.on('error', fail);
     child.on('close', (code) => done({ stdout, stderr, code }));
   });
-  const ended = stdout
-    .split('\n')
-    .filter((line) => line.startsWith('{'))
-    .map((line) => JSON.parse(line) as { name: string; passed: boolean; skipped: boolean; error?: string });
+  type Result = { name: string; passed: boolean; skipped: boolean; comparison?: boolean; error?: string };
+  let ended: Result[] = [];
+  try {
+    const rows = JSON.parse(stdout);
+    if (Array.isArray(rows) && rows.every(r => typeof r?.name === 'string' && typeof r.passed === 'boolean' && typeof r.skipped === 'boolean'))
+      ended = rows;
+  } catch {
+    // Missing or incomplete reporter output is not evidence of a passing test.
+  }
   const results = ended.filter((r) => !r.skipped);
   const failed = results
     .filter((r) => !r.passed)
     .map((r) => {
-      const said = r.error?.split('\n').map((line) => line.trim()).filter(Boolean).slice(0, 3).join(' ');
+      const said = r.error && failureSummary(r.error, r.comparison);
       return said ? `${r.name} (${said})` : r.name;
     });
   // A run that fails with no test failing (it could not start) says why on its stderr.
   if (code !== 0 && !failed.length) failed.push(`node --test exited with ${code}: ${stderr.trim().split('\n').slice(-3).join(' ')}`);
+  if (code === 0 && !ended.length)
+    failed.push('node --test reported no test results. Run node --test model.test.ts in the scene folder and check that the expected test names appear');
   const shown = relative(process.cwd(), file);
   return { file: shown.startsWith('..') ? file : shown, tests: results.length, passed: results.filter((r) => r.passed).length, skipped: ended.length - results.length, failed };
 }

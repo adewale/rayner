@@ -1,9 +1,9 @@
 import { Scene, keyed } from '../../../src/index.ts';
-import { stage, settingsOf } from '../../../explain/index.ts';
+import { stage, settingsOf } from '../../../explain/testing.ts';
 import { Diagram } from '../../../explain/diagrams.ts';
 import { labelOf } from '../../../explain/labels.ts';
 import snapshot from '../../../scenes/explainers/font-metrics/scene.snapshots/4ee0d75a90dc9b78.json' with { type: 'json' };
-import type { DiagramSnapshot } from '../../../explain/index.ts';
+import type { DiagramSnapshot } from '../../../explain/drawing.ts';
 
 export default class ImportedReading extends Scene {
   static meta = { id: 'imported-reading', title: 'Read the imported label' };

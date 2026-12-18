@@ -15,17 +15,14 @@
 // reader opens with a disclosure on the way to the last step may push what is below it.
 import { execFileSync } from 'node:child_process';
 import { mkdtemp, rm, readFile, lstat, readlink, mkdir, writeFile } from 'node:fs/promises';
-import { EXPLAINERS } from '../../scenes/explainers/catalog.ts';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 import type { Browser } from 'playwright-core';
-import { measure } from './lib/bench-measure.ts';
 import type { Sample } from './lib/bench-measure.ts';
 import { MIN_PAIRS, compare, order, verdict, worstShift } from './lib/bench-stats.ts';
 import type { Comparison, Rule } from './lib/bench-stats.ts';
 import { sha256 } from '../lib/hash.ts';
-import { PHONE_VIEWPORT } from '../lib/review-sizes.ts';
 
 const { values: flags } = parseArgs({
   options: {
@@ -46,10 +43,15 @@ if (!Number.isSafeInteger(reps) || reps < 1) throw new Error('--reps must be a p
 if (!Number.isFinite(cpu) || cpu < 1) throw new Error('--cpu must be finite and at least 1');
 // Playwright waits through Node timers, which reset an overflowing delay to 1 ms.
 if (!Number.isFinite(readMs) || readMs < 0 || readMs > 2_147_483_647) throw new Error('--read-ms must be finite and between 0 and 2147483647');
-if (new Set(ids).size !== ids.length || ids.some((id) => !EXPLAINERS.some((e) => e.id === id))) throw new Error('--explainers must name distinct catalog entries');
-const [{ launch }, { ROOT }, { serve }] = await Promise.all([import('../lib/browser.ts'), import('../lib/explain-project.ts'), import('../lib/explain-serve.ts')]);
-// A phone: the narrow stage opens each step on a close-up, so its layout work is measured too.
-const VIEWPORT = PHONE_VIEWPORT;
+// Reject malformed options before loading the catalogue and its rendering dependencies.
+const invalidSelection = '--explainers must name distinct lessons or test fixtures';
+if (new Set(ids).size !== ids.length || ids.some(id => !id || id.includes('/'))) throw new Error(invalidSelection);
+const { TEST_SCENES } = await import('../../test/lib/scene-inventory.ts');
+if (ids.some(id => !TEST_SCENES.some(e => e.id === id))) throw new Error(invalidSelection);
+const [{ launch }, { ROOT }, { serve }, { measure }, { PHONE_VIEWPORT: VIEWPORT }] = await Promise.all([
+  import('../lib/browser.ts'), import('../lib/explain-project.ts'), import('../lib/explain-serve.ts'),
+  import('./lib/bench-measure.ts'), import('../lib/review-sizes.ts'),
+]);
 
 const METRICS: { key: Exclude<keyof Sample, 'shift' | 'trace'>; label: string; rule: Rule }[] = [
   { key: 'ready', label: 'load → ready', rule: { rel: 0.1, floor: 100 } },

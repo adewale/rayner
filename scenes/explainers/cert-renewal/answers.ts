@@ -25,5 +25,5 @@ export const questions = {
   1: () =>
     `With the 30-day setting, ${CHECK.twenty.fixed.renewals} renewed and ${CHECK.twenty.fixed.refused} runs refused, the first at hour ${CHECK.twenty.fixed.first}${CHECK.twenty.sameAsShort ? ', exactly as for 160-hour certificates' : ''}: any certificate shorter than 30 days is due from issue, so every run asks until the limit refuses. The default renews two thirds of the way through, since 20 days is not under ten: at day ${days(CHECK.twenty.share.due)}, ${CHECK.twenty.share.renewals} times a year.`,
   2: () =>
-    `At day ${days(CHECK.tenDay.at)}, the first twice-daily run within 10 days of expiry, leaving ${CHECK.tenDay.retries} runs to retry. The setting replaces the default rather than adding to it: without it Certbot would renew at day ${days(CHECK.tenDay.fraction.due)} with ${CHECK.tenDay.fraction.retries} runs to spare.`,
+    `At day ${days(CHECK.tenDay.at)}, the first twice-daily run within 10 days of expiry. Of the ${CHECK.tenDay.retries} checks in that window, one is the first attempt and ${CHECK.tenDay.retries - 1} remain for retries. The setting replaces the default. Without it Certbot would try on day ${days(CHECK.tenDay.fraction.due)}, leaving ${CHECK.tenDay.fraction.retries - 1} later checks.`,
 };

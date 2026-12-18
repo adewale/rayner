@@ -1,5 +1,6 @@
+import { exploreModel } from '../../../explain/testing.ts';
 import test from 'node:test';
-import { isRefusal } from '../../../explain/index.ts';
+import { isRefusal } from '../../../explain/model.ts';
 import assert from 'node:assert/strict';
 import { DOOR_EVENTS, doorNext, doorStart, type Door, type DoorEvent } from './model.ts';
 
@@ -10,6 +11,11 @@ const after = (door: Door, event: DoorEvent) => {
 };
 
 test('an open door closes, a closed door locks or opens, and a locked door only unlocks', () => {
+  const first = doorNext(doorStart(), 'unlock');
+  assert.ok(!isRefusal(first));
+  assert.deepEqual(first, { door: 'closed' });
+  assert.ok(isRefusal(doorNext(first, 'unlock')));
+  assert.deepEqual(doorNext(first, 'open'), { door: 'open' });
   const table = (['open', 'closed', 'locked'] as const).map((door) => DOOR_EVENTS.map((e) => after(door, e)));
   assert.deepEqual(table, [
     ['refused: the door is open already', 'closed', 'refused: an open door cannot lock, so close it first', 'refused: the door is open, not locked'],
@@ -18,15 +24,8 @@ test('an open door closes, a closed door locks or opens, and a locked door only 
   ]);
 });
 
-test('from the open door, every state is reached, and every state has an event to press', () => {
-  const seen = new Set<Door>([doorStart().door]);
-  for (const queue = [doorStart().door]; queue.length; ) {
-    const door = queue.shift()!;
-    for (const e of DOOR_EVENTS) {
-      const next = doorNext({ door }, e);
-      if (!isRefusal(next) && !seen.has(next.door)) { seen.add(next.door); queue.push(next.door); }
-    }
-  }
-  assert.deepEqual([...seen].sort(), ['closed', 'locked', 'open']);
+test('from the locked door, every state is reached, and every state has an event to press', () => {
+  const seen = exploreModel({ start: doorStart(), events: DOOR_EVENTS, next: doorNext }).map(r => r.state.door);
+  assert.deepEqual(seen.sort(), ['closed', 'locked', 'open']);
   for (const door of seen) assert.ok(DOOR_EVENTS.some((e) => !isRefusal(doorNext({ door }, e))), door);
 });

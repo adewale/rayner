@@ -216,13 +216,21 @@ test('the guest’s messages and copy are the ones sabre/vobject’s Broker prod
     const sabre = FROZEN.answers.schedules[change]!,
       model = guestCopy(change);
     assert.deepEqual(sabre.messages.map((m) => m.method), model.messages.map((m) => m.method), change);
-    // A REQUEST carries the VEVENTs the guest attends; Broker.php:513–539 builds a CANCEL from the
-    // first VEVENT's DTSTART and the attendee alone, which the model does not use.
     sabre.messages.forEach((m, i) => {
-      if (m.method === 'REQUEST') assert.deepEqual(m.components, model.messages[i]!.components.map(stored), `${change} message ${i}`);
+      assert.deepEqual(m.components, model.messages[i]!.components.map(stored), `${change} message ${i}`);
     });
     assert.deepEqual(sabre.copy, model.copy.map(stored), change);
   }
+});
+
+test('the series CANCEL has no recurrence id and the stored cancellation keeps the original one', () => {
+  const { messages, copy } = guestCopy('skip');
+  const invitation = messages[0]!.components[0]!, cancel = messages[1]!.components[0]!;
+  assert.equal(cancel.uid, invitation.uid);
+  assert.equal(cancel.dtstart, DTSTART);
+  assert.equal(cancel.recurrenceId, null);
+  assert.deepEqual(copy, [{ ...invitation, status: 'CANCELLED' }]);
+  assert.equal(copy[0]!.recurrenceId, GUEST_MEETING);
 });
 
 test('sabre/vobject, run now in Docker, gives the frozen answers', (tc) => {
@@ -382,4 +390,12 @@ test('the copies view: Alice’s rule excludes the cancelled week; Bob’s copy 
     }),
     params(),
   );
+});
+
+test('hiding cancellations makes two different histories look empty', () => {
+  const { copy } = guestCopy('skip');
+  const [third, fourth] = RULE_STARTS.slice(2, 4).map(slot => expand(copy).filter(m => m.slot === slot));
+  assert.deepEqual([third!, fourth!].map(ms => ms.filter(m => !m.cancelled)), [[], []]);
+  assert.deepEqual(third!.map(m => m.cancelled), [true]);
+  assert.deepEqual(fourth, []);
 });

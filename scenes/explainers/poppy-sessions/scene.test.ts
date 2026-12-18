@@ -4,7 +4,7 @@ import { Mobject, Scene, Text, renderFrame, toSvgString } from '../../../src/ind
 import { loadFonts, loadProject, withSettings } from '../../../explain/testing.ts';
 import { renderAsync } from '@resvg/resvg-js';
 import Sessions from './scene.ts';
-import { start, TAMPERS } from './model.ts';
+import { renewedExchange, start, TAMPERS } from './model.ts';
 
 await loadFonts();
 
@@ -24,6 +24,26 @@ test('frame zero starts in the selected Sessions memory policy before the guided
     }});
     assert.deepEqual(scene.state, start(company));
     assert.equal(frames, 1);
+  }
+});
+
+test('clock contrasts the pictured expired key with a fresh header for the same open Session in both policies', async () => {
+  const { scenarios } = await loadProject(Sessions, import.meta.dirname);
+  const { session } = renewedExchange().request;
+  assert.equal(scenarios.length, 2);
+  for (const { trace } of scenarios) {
+    assert.equal(trace.steps.find(s => s.step === 'one-user')!.meta.predict?.answer, 'Request age');
+    const original = trace.steps.find(s => s.step === 'send')!;
+    assert.equal(original.after.last?.verdict.answer.status, 200);
+    assert.match(original.meta.caption!, /00:13:20.*00:13:21.*succeeds \(200\)/);
+    assert.doesNotMatch(original.meta.caption!, /00:15:20/);
+    assert.match(trace.steps.at(-1)!.meta.caption!, /00:15:20.*120 seconds.*400.*06:00/);
+    const clock = trace.steps.find(step => step.step === 'clock')!;
+    assert.equal(clock.after.last?.verdict.failed, 'delegation');
+    assert.match(clock.meta.caption!, /pictured request gets 400.*different request signed/);
+    assert.match(clock.meta.caption!, /Must the Session ID change\? Assume the Session is still open/);
+    assert.ok(clock.meta.caption!.includes(`newly delegated key ${session.signedBy}, keeping ID ${session.sid}`));
+    assert.match(clock.meta.caption!, /The header passes\. Without a token the exchange gets 401/);
   }
 });
 
@@ -55,22 +75,29 @@ async function assertLatePicture(scene: Scene): Promise<void> {
   assert.ok(await painted(scene, tears[0]!) > 0, 'late-copy paints the time-row tear');
 }
 
-test('both policies expose a late-copy detail with painted signing time, arrival time and iat failure, keeping eight controls', async () => {
+test('both policies expose a late-copy ending with painted signing time, arrival time and iat failure, keeping eight controls', async () => {
   const project = await loadProject(Sessions, import.meta.dirname);
   assert.equal(project.scenarios.length, 2, 'both memory policies');
-  assert.equal(TAMPERS.length, 8, 'the detail adds no phone button');
+  assert.equal(TAMPERS.length, 8, 'the comparison adds no phone button');
   assert.equal(TAMPERS.includes('late'), false);
   let pictures = 0, inverse = 0, partial = 0;
   for (const scenario of project.scenarios) {
-    const expected = ['stranger', 'address', 'delegation', 'send', 'moved', 'signer', 'clock', 'one-user',
+    const expected = ['stranger', 'address', 'delegation', 'send', 'moved', 'signer', 'copies', 'clock', 'one-user',
       ...(scenario.values.company === 'remembers' ? ['first-use'] : []), 'late-copy'];
     assert.deepEqual(scenario.trace.steps.map(step => step.step), expected, 'exact authored step inventory');
     const detail = scenario.trace.steps.find(step => step.step === 'late-copy')!;
-    assert.equal(detail.meta.kind, 'detail');
+    assert.notEqual(detail.meta.kind, 'detail');
     assert.equal(detail.after.last?.tamper, 'late');
     assert.equal(detail.after.last?.verdict.failed, 'time');
     assert.match(detail.after.last!.verdict.answer.reason!, /120 s .* outside the 60 s window/);
     const scene = await renderFrame(scenario.Scene, detail.frame1);
+    const rows = scene.familyMembers().filter((m): m is Text => m instanceof Text && !!m.key?.startsWith('copies:'));
+    assert.deepEqual(rows.map(m => m.text), ['IDs', '10 s', '120 s', 'On', 'repeat', 'too old', 'Off', '200', 'too old']);
+    for (const [i, word] of rows.entries()) {
+      const bounds = word.box()!;
+      const next = i % 3 === 2 ? -1.79 : rows[i + 1]!.box()![0];
+      assert.ok(bounds[2] < next, `${word.text} needs room before the next column or ticket`);
+    }
     await assertLatePicture(scene); pictures++;
     // The negative control starts with native visible ink and changes only its paint.
     // A correct model and description cannot hide a missing arrival time.
@@ -92,4 +119,31 @@ test('both policies expose a late-copy detail with painted signing time, arrival
   assert.equal(pictures, 2, 'one exact public step frame per policy');
   assert.equal(inverse, 2, 'both native missing-time controls rejected and restored');
   assert.equal(partial, 2, 'both native partial-time controls rejected and restored');
+});
+
+test('the saved Session keeps each pair together and the first-use detail starts its own history', async () => {
+  const { scenarios } = await loadProject(Sessions, import.meta.dirname);
+  for (const { trace, values } of scenarios) {
+    const remembers = values.company === 'remembers';
+    const events = trace.steps.flatMap(({ step, evidence }) => {
+      const group = evidence?.filter(e => e.kind === 'event').map(e => e.event);
+      return group?.length ? [[step, ...group]] : [];
+    });
+    assert.deepEqual(events, [
+      ['send', 'send'], ['moved', 'url', 'aud'], ['signer', 'thief', 'published'],
+      ['copies', 'replay'], ['clock', 'expired'], ['one-user', 'other-user'],
+    ]);
+    assert.deepEqual(trace.steps.slice(0, 3).map(s => [s.step, s.shown?.links]), [
+      ['stranger', 0], ['address', 1], ['delegation', 3],
+    ]);
+    // Both chains stay complete. The late copy has the same ticket identity even
+    // when the shop skips the first-use detail.
+    assert.deepEqual(trace.steps.filter(s => s.meta.kind === 'detail').map(s => [s.step, s.shown?.links, s.shown?.take]), [
+      ['address', 1, undefined], ['moved', 3, undefined],
+      ...(remembers ? [['first-use', 3, 2]] : []),
+    ]);
+    const first = trace.steps.find(s => s.step === 'first-use');
+    assert.equal(first !== undefined, remembers);
+    if (first) assert.deepEqual([first.after.last?.tamper, first.after.last?.verdict.failed], ['send', 'one-user']);
+  }
 });

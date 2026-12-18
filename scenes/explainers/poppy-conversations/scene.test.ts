@@ -3,8 +3,8 @@ import { test } from 'node:test';
 import { Resvg, renderAsync } from '@resvg/resvg-js';
 import { Scene as NativeScene, Text, VMobject, toSvgString } from '../../../src/index.ts';
 import type { Mobject, Scene, Vec } from '../../../src/index.ts';
-import type { View } from '../../../explain/index.ts';
-import { isRefusal } from '../../../explain/index.ts';
+import type { View } from '../../../explain/testing.ts';
+import { isRefusal } from '../../../explain/model.ts';
 import { loadFonts, loadProject } from '../../../explain/testing.ts';
 import { routeInkCheck } from '../lib/route-ink/fidelity.ts';
 import Conversations from './scene.ts';
@@ -262,4 +262,33 @@ test('owner and close replacements keep complete endpoint title ink while fading
   for (const [step, frames] of samples) for (const key of titleKeys)
     assert.equal(checked.get(`${step}:${key}`), frames.size, `${step}: every requested native offset was reached`);
   assert.ok(poison, 'the native glyph shrink control actually ran');
+});
+
+test('prediction: a request to talk to the User cannot open the direct conversation by itself', async () => {
+  const project = await loadProject(Conversations, import.meta.dirname);
+  for (const { trace } of project.scenarios)
+    assert.equal(trace.steps.find(s => s.step === 'person')!.meta.predict?.answer, 'No');
+});
+
+test('saved stops keep each join with its table and the ownership explanation changes no turn', async () => {
+  const { scenarios } = await loadProject(Conversations, import.meta.dirname);
+  const { steps } = scenarios[0]!.trace;
+  assert.deepEqual(steps.map(({ step, evidence }) => [step, ...(evidence ?? []).filter(e => e.kind === 'event').map(e => e.event)]), [
+    ['open', 'ask'], ['read', 'read'], ['person', 'person', 'joins', 'read'], ['invite', 'invite'],
+    ['direct', 'direct', 'joins', 'read'], ['words', 'you'], ['confirmation', 'read'], ['owner'], ['close', 'close'],
+  ]);
+  for (const [id, speaker, author] of [['read', 'company agent', 'agent'], ['person', 'person', 'human']] as const) {
+    const step = steps.find(s => s.step === id)!;
+    assert.equal(step.after.said?.speaker, speaker);
+    assert.ok(step.meta.line?.includes(`role company and author.type ${author}`));
+  }
+  const words = steps.find(s => s.step === 'words')!;
+  assert.deepEqual(words.after.said, { at: 'direct', line: 'medium', speaker: 'you' });
+  assert.equal(words.meta.predict?.answer, 'author.type');
+  const confirmation = steps.find(s => s.step === 'confirmation')!;
+  assert.equal(confirmation.after.said?.line, 'confirm');
+  assert.match(confirmation.meta.line!, /Done: medium/);
+  const owner = steps.find(s => s.step === 'owner')!;
+  assert.deepEqual(owner.after, owner.before);
+  assert.equal(steps.at(-1)!.after.direct, 'closed');
 });

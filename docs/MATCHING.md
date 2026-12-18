@@ -19,7 +19,7 @@ await this.play(new Transform(before, after, { match: (part) => part.style.fill 
 
 A matched transform's other options are `ordered`, `staged` and `fadeMismatches`
 ([below](#what-unmatched-parts-do)), and its `replace` is on unless you say
-otherwise ([the options](ANIMATIONS.md#transform-and-its-options)). `View.sync()`
+otherwise ([the options](ANIMATIONS.md#transform-and-its-options)). `s.present`
 and a machine's views take the same `match` ([views](VIEWS.md#match)).
 
 ## Which key
@@ -62,9 +62,9 @@ the identity. `statecharts` uses `text: 'whole'`.
 import { Transform } from 'rayner';
 await this.play(new Transform(before, after, { match: 'key' }));
 // A relabelled node's old name fades and the new one fades in at full size
-diagram.sync({ match: { by: 'key', text: 'whole' } });
+await s.action({ shown, match: { by: 'key', text: 'whole' } });
 // Keyed cells keep their identity; the same word elsewhere stays put instead of fading
-table.sync({ match: { by: 'key', fallback: (part) => part.parent instanceof Text ? `${part.parent.text}@${where(part.parent)}` : undefined } });
+await s.action({ state, match: { by: 'key', fallback: (part) => part.parent instanceof Text ? `${part.parent.text}@${where(part.parent)}` : undefined } });
 ```
 
 `mobject.find(key)` and `scene.find(key)` return the first part with a key,
@@ -80,8 +80,8 @@ picture works this way). Pass a
 fallback to keep unkeyed parts that are the same thing in the same place
 (`periodic-groups` keys them by their words or size and position). The root's
 own key, and keys above it, are never read: they would make every part one
-component and reduce the morph to matching by index. `View.sync()` matches by
-`'key'` unless told otherwise ([views](VIEWS.md#match)), and a
+component and reduce the morph to matching by index. `s.present` matches by
+`{ by: 'key', text: 'whole' }` unless told otherwise ([views](VIEWS.md#match)), and a
 [machine](MACHINES.md)'s views morph by `{ by: 'key', text: 'whole' }` unless the
 machine says otherwise, so the parts that stay through an event keep their identity.
 
@@ -200,6 +200,13 @@ await this.play(new TransformDiff(before, after));                       // hunk
 await this.play(new TransformDiff(before, after, { hunks: parseUnifiedDiff(patch) }));   // the author's diff
 ```
 
+If you use a stage, `await s.action({ add: before })` is enough for a plain code block.
+After a replacing diff, the stage describes the new lines. When you move on,
+select the next picture with `draw: nextPicture` and the code will leave.
+If you wrote a custom description, keep the new block
+with `s.keep(after, { describe })` to choose its words. Captions and diagrams in
+a larger drawing still belong to that drawing.
+
 - **Unchanged lines** (outside the hunks, and context lines) pair glyph for
   glyph with the line the hunks say they became, so each travels whole and
   ends exactly on the after block's line.
@@ -256,16 +263,11 @@ begins ([fundamentals](ENGINE-FUNDAMENTALS.md#steps-state-and-evidence)):
 `{ kind: 'diff', hunks, lines: { unchanged, changed, removed, added }, matched,
 morphed, removed, added }`. A view's sync records its morph's `match` counts, with
 the view's key as `view`. The trace carries evidence per step, and a step's
-picture drawn as text (`rayner see`, `describeExplainer`) prints a one-line summary under it. The KV-cache explainer morphs its merge request's two texts with
-`TransformDiff`, and its `fidelity.ts` (`scenes/explainers/mr-cache/`) holds the hunks it
-records, in both of its scenarios, to `git diff --no-index --unified=0`, with its
-line counts git's. The same file checks the match evidence behind the counts
-the glyph and git explainers put on screen.
+picture drawn as text (`rayner see`, `describeExplainer`) prints a one-line summary under it. The [unified diff test](https://github.com/adewale/rayner/blob/main/scenes/explainers/unified-diff/fidelity.ts) checks that the recorded hunk moves to line four when the patch applies two lines later in the reader’s copy.
 
 ## In the explainers
 
-- [`scenes/explainers/mr-cache/scene.ts`](https://github.com/adewale/rayner/blob/main/scenes/explainers/mr-cache/scene.ts): `TransformDiff`
-  on coloured `Code`, with tinted bars placed from `diff.plan`.
+- [Unified diff](https://github.com/adewale/rayner/blob/main/scenes/explainers/unified-diff/picture.ts) passes the hunk at its actual position to `TransformDiff`. Watch the text move while the existing line numbers stay in place.
 - [`scenes/explainers/glyph/scene.ts`](https://github.com/adewale/rayner/blob/main/scenes/explainers/glyph/scene.ts): `match: 'shapes'`
   pairing glyphs by outline across sizes and fonts, with lines drawn between `pairs`
   and counts from `summary()`. It uses no `match: 'text'`.

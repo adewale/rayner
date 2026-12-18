@@ -1,4 +1,4 @@
-import type { Machine } from '../../explain/index.ts';
+import type { Machine } from '../../explain/drawing.ts';
 import { canonicalJson, cloneJson, jsonObject } from '../../src/internal.ts';
 
 type AnyMachine = Machine<object, string>;

@@ -11,6 +11,24 @@ export interface Setting {
   default: string;
   options: readonly { value: string; label: string }[];
 }
+type Choice<V> = V | readonly [V, string];
+/** Ordered link values and reader labels. The first choice is the default unless another is named. */
+export function setting<const Id extends string, const Value extends string>(
+  id: Id, label: string,
+  choices: readonly [Choice<Value>, ...Choice<Value>[]],
+  initial?: NoInfer<Value>,
+) {
+  if (!Array.isArray(choices as unknown) || !choices.length) throw new TypeError('setting(): supply a nonempty array of choices');
+  const options: { value: Value; label: string }[] = [];
+  for (const choice of choices) {
+    if (typeof choice === 'string') options.push({ value: choice, label: choice });
+    else if (Array.isArray(choice) && choice.length === 2 && typeof choice[0] === 'string' && typeof choice[1] === 'string')
+      options.push({ value: choice[0], label: choice[1] });
+    else throw new TypeError('setting(): each choice must be a string or a [value, label] pair of strings');
+  }
+  return { id, label, default: initial === undefined ? options[0]!.value : initial, options };
+}
+
 /** Resolved string values, with literal IDs and options when the declarations are known. */
 export type Settings<Declarations extends readonly Setting[] = readonly Setting[]> = {
   readonly [S in Declarations[number] as S['id']]: S['options'][number]['value'];
@@ -35,7 +53,7 @@ export interface ExplainerMeta {
   title?: string;
   /** The BCP 47 language of titles, captions and on-stage text (default `en`). */
   lang?: string;
-  /** Listed under the transcript. */
+  /** Listed under Sources. */
   sources?: readonly string[];
   /** Scripts, faces, styles or maths the build cuts lettering for. */
   lettering?: LetteringRequest;
@@ -49,15 +67,13 @@ export interface ExplainerMeta {
     readonly label: string;
   }[];
   /**
-   * The script's answer to the reader's question, in one sentence. `check` fails when no teaching
-   * step's title, line or caption contains it, and reports the step where it first appears; it
-   * should come before the explanation elaborates.
+   * The intended takeaway. The check report locates its first occurrence if quoted.
    */
   answer?: string;
   /**
-   * Questions a reader should be able to answer afterwards, each with its answer (at most six): the
+   * Questions a reader should be able to answer afterwards, each with its answer: the
    * script's `## Check yourself` list. The player asks them after the last step, with each answer
-   * behind a disclosure; the transcript and `describeExplainer` carry them too.
+   * behind a disclosure; `describeExplainer` carries them too.
    */
   questions?: readonly { question: string; answer: string }[];
   /** What the model is checked against, shown under the sources; each file it names in backticks must be in the explainer's folder. */
@@ -200,7 +216,7 @@ export type SettingsProblem =
  * setting's options, or a setting the scene does not declare. A RangeError, with its English message
  * and the problem for a page to say in its own words.
  */
-export class SettingsError extends RangeError {
+class SettingsError extends RangeError {
   readonly problem: SettingsProblem;
   constructor(problem: SettingsProblem, message = problem.kind === 'other' ? problem.message : '') {
     super(message);
@@ -278,8 +294,7 @@ export function withSettings<C extends ExplainerClass>(Source: C, values: Settin
 
 /**
  * A scenario as readers see it, "Label: option · Label: option"; empty for a scene without
- * settings. `setting` names one setting, in English unless given a language's (embed-strings.ts
- * scenarioNameIn).
+ * settings. `setting` names one setting, in English unless given the player’s formatter.
  */
 export function scenarioName(Scene: ExplainerClass, values: Settings,
   setting: (label: string, option: string) => string = (label, option) => `${label}: ${option}`): string {

@@ -4,7 +4,7 @@ Read this to draw, animate, inspect or extend a scene without the publishing
 workflow. The [tutorial](TUTORIAL.md) covers authoring an explainer, and
 [extension recipes](EXTENDING.md) give runnable examples. Every name below is a
 public export of `rayner` unless another entry point is shown: traces and sampling an
-animation are `rayner/testing`, and `view` is `rayner/explain`.
+animation are in `rayner/testing`.
 
 ## The model
 
@@ -161,7 +161,7 @@ find them, so code compiled to emulate `#` members another way still fails at th
 static `#` member lives on the class and is copied with nothing. The engine's own mobject classes keep
 theirs in ordinary fields or under symbols, and `test/core.test.ts` copies each exported one, plays
 the copy and finds it drawn as the original, and the original unchanged by a change to the copy. A custom composite should expose its
-parts through getters into its own children, as [StatusBadge](../recipes/extensions.ts)
+parts through getters into its own children, as [StatusBadge](https://github.com/adewale/rayner/blob/main/recipes/extensions.ts)
 does. If it stores named child references, override the protected hook
 `rebindReferences(source, map)` so the clone names its children, not the original's.
 Override `copyData(source)`, also protected, for mutable data inside a field (its own points,
@@ -188,6 +188,9 @@ animation extends to animate its `mobject`; `ScheduledAnimation` names either.
 `new Transform(m, target, { replace })` morphs `m` into its `target`: each frame
 sets it between the two with `m.interpolate(start, end, alpha)`, each point travelling in a
 straight line, and with `replace: true` the scene holds `target` in `m`'s place afterwards.
+
+Use `rateFunc: linear` when equal time intervals should cover equal fractions of a move.
+Use `rateFunc: smooth` to accelerate out of one resting position and slow down at the next.
 
 A custom animation extends `Animation`. Its `mobject` is what it animates, and `runTime`,
 `rateFunc` (a `RateFunc`, from the fraction of the run time elapsed to progress), `lagRatio`
@@ -256,8 +259,9 @@ scene's data (`this.play(...leaving.map((m) => new FadeOut(m)))`), whose array t
 its length, so the check is on the value.
 
 Use one `play(a, b)` for simultaneous operations, `Succession` for sequential
-operations and `AnimationGroup`/`LaggedStart` for grouped schedules. There is one scene
-clock, so one `play()`, `wait()` or `step()` runs at a time, and one started while
+operations and `AnimationGroup` for grouped schedules. To stagger the starts by a
+fifth of each preceding animation’s duration, use `new AnimationGroup(moves, { lagRatio: 0.2 })`.
+There is one scene clock, so one `play()`, `wait()` or `step()` runs at a time, and one started while
 another runs throws (`scene.phase` says which runs). Two simultaneous
 animations may not drive the same mobject or an ancestor and its descendant, and one
 animation may not be listed twice. `Scene.play()` checks and rejects both, as it begins and
@@ -268,7 +272,7 @@ member it has reached, given to it, set on it or given to `play()`, and throws, 
 (`new Succession()`, or an action's own, `s.card()`), if a group around it runs its time back past
 that start. Within its running member its time may run back, so a rate function that dips and
 recovers inside one member is accepted, a Succession of one member can run there and back, and a
-there-and-back group can hold a one-beat action such as `view.sync()`. `play()` waits for what any animation it is given reads, a group's
+there-and-back group can hold a one-beat action such as `s.action({ shown })`. `play()` waits for what any animation it is given reads, a group's
 members included, before it begins, and lays out its members' times as the play
 begins. What is made only when its turn comes, a machine's transition or an action's beat, may
 read something not ready yet: the play waits for it there, before drawing its next frame, so the
@@ -286,7 +290,7 @@ waiting last member of no run time begins and finishes as the play finishes.
 Capture starting values when an animation **begins**, not when it is constructed.
 Earlier members of a `Succession` may change them. Define intermediate geometry
 from that captured start and alpha rather than adding a per-frame displacement.
-[FollowAngle](../recipes/continuous.ts) demonstrates the extension contract.
+[FollowAngle](https://github.com/adewale/rayner/blob/main/recipes/continuous.ts) demonstrates the extension contract.
 
 The default frame rate, `scene.fps`, is 30, and the constructor refuses one outside
 (0, 240]: a trace keeps times to 1 ms, and up to 240 fps that still finds the frame.
@@ -371,7 +375,7 @@ can still fade in, the fade writing its opacity and the updater its place. An up
 that writes what an animation writes overrides it silently, so give a moving part one
 of the two.
 
-`view(scene, draw).sync()` registers no updater: it rebuilds a target from state
+`s.action({ state })` registers no updater: it rebuilds a target from state
 when its play begins and morphs to it. That suits discrete updates; it does not
 evaluate a relationship between the two endpoints, which a [view's tween](CHOREOGRAPHY.md#following-one-number) does.
 

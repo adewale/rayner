@@ -1,5 +1,5 @@
-import { refuse } from '../../../explain/index.ts';
-import type { Refusal } from '../../../explain/index.ts';
+import { refuse } from '../../../explain/model.ts';
+import type { Refusal } from '../../../explain/model.ts';
 import { AGENT, COMPANY, OPERATIONS, POPPY_JSON, SID, USER_IDS, answer, sign } from '../poppy/model.ts';
 import type { AccessToken, Answer, Channel, HttpRequest, Scope } from '../poppy/model.ts';
 
@@ -531,8 +531,8 @@ export type World = {
   last: Exchange | null;
 };
 
-export type CoverageEvent = 'read tasks' | 'close account' | 'gift card' | 'report' | 'use alternative' | 'use skill';
-export const COVERAGE_EVENTS: readonly CoverageEvent[] = ['read tasks', 'close account', 'gift card', 'report', 'use alternative', 'use skill'];
+export const COVERAGE_EVENTS = ['read tasks', 'close account', 'gift card', 'report', 'use alternative', 'use skill'] as const;
+export type CoverageEvent = typeof COVERAGE_EVENTS[number];
 
 export const start = (company: Company, approves: readonly Scope[] = ['orders:read', 'orders:write']): World =>
   ({ company, approves, board: false, close: 'no', gift: 'no', skill: false, last: null });
@@ -542,6 +542,11 @@ export const keyOf = (w: World): AccessToken => ({ value: SECRETS_HELD['access t
 /** What the agent goes on in this world. */
 export const coverageIn = (w: World): Coverage => coverageOf(w.board ? tasksResponse(w.company) : null);
 const contextFor = (w: World, task: TaskKey): Context => ({ task: TASKS[task], from: COMPANY.domain, doc: POPPY_JSON_WITH_TASKS, allowScripts: false });
+
+/** Apply the same policy to the same guide with only the user task changed. */
+export function relevantSteps(w: World, task: TaskKey) {
+  return asksOf('skill', w.company).filter(ask => weigh(ask, contextFor(w, task)).use).length;
+}
 
 export function next(w: World, event: CoverageEvent): World | Refusal {
   const coverage = coverageIn(w);

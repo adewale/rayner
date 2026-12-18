@@ -31,12 +31,12 @@ const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 
 // A scene that passes `rayner check`: the camera zooms onto one label while another, off to
 // the side, fades to 0.3. The faded label is then outside the view, and translucent.
-const DIM = `import{Scene,Text}from'rayner';import{stage}from'rayner/explain';
+const DIM = `import{Scene,Text}from'rayner';import{stage}from'rayner/testing';
 export default class Dim extends Scene{async construct(){const s=stage(this);
 await this.step('one',{caption:'Two labels.'});
 const far=new Text('dimmed node',{fontSize:0.3}).moveTo([6,3]);
-await s.enter(new Text('here',{fontSize:0.4}),{describe:'here'});
-await s.enter(far,{describe:'elsewhere'});
+await s.present({ add: new Text('here',{fontSize:0.4}), describe:'here' });
+await s.present({ add: far, describe:'elsewhere' });
 await this.step('two',{caption:'Zoom on one; the other dims.'});
 await this.play(this.frame.animate.fit([-2,-1.125,2,1.125],{margin:0}),far.animate.setOpacity(0.3));
 }}`;
@@ -68,7 +68,7 @@ test('a contact sheet --out with no extension writes NAME.png and NAME.svg besid
   await mkdir(dir);
   await writeFile(
     join(dir, 'scene.ts'),
-    `import{Scene,Text}from'rayner';import{stage}from'rayner/explain';export default class Plain extends Scene{async construct(){const s=stage(this);await this.step('one',{caption:'A label.'});await s.enter(new Text('hello',{fontSize:0.4}),{describe:'hello'});}}`,
+    `import{Scene,Text}from'rayner';import{stage}from'rayner/testing';export default class Plain extends Scene{async construct(){const s=stage(this);await this.step('one',{caption:'A label.'});await s.present({ add: new Text('hello',{fontSize:0.4}), describe:'hello' });}}`,
   );
   // A dot in the folder's name, none in the file's: the SVG used to land in the parent folder.
   const sheets = join(dir, 'v1.2');

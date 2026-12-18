@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>What is the difference between LRU and MRU?</title>
+<style>
+body{max-width:620px;margin:4vh auto;padding:0 5% 3em;color:#202337;background:#faf8f1;font:17px/1.5 system-ui}
+header{font:bold 13px monospace;text-transform:uppercase;letter-spacing:.1em;color:#006b63}
+h1{font:600 clamp(32px,6vw,45px)/1.1 Georgia;letter-spacing:-.035em;margin:.4em 0}
+h2{font:600 24px Georgia;margin:1.2em 0 .3em}
+p{margin:.6em 0 1em}
+figure{margin:1.2em 0;padding:4%;background:white;border:1px solid #deded5;border-radius:14px;font-size:16px}
+svg,input{display:block;width:100%;accent-color:#006b63}
+svg{font:15px system-ui;fill:#202337}
+code,pre{font: .92em/1.55 monospace;overflow-wrap:anywhere;white-space:pre-wrap}
+pre{margin:.5em 0}
+button{font:inherit;color:#006b63;border:1px solid;border-radius:7px;background:white;padding:6px 10px;margin:3px 2px;cursor:pointer}
+[aria-pressed=true]{background:#006b63;color:white}
+footer{border-left:4px solid #006b63;padding-left:1em;font-weight:600;margin-top:1.5em}
+</style>
+<header>Caching  /  Eviction</header>
+<h1>What is the difference between LRU and MRU?</h1>
+<p>Both policies remember when each item was last touched. When the cache fills and a new item arrives, <b>LRU</b> evicts the least recently used item. <b>MRU</b> evicts the most recently used one. The next request decides which choice paid off.</p>
+<figure><b>Three slots, four different keys</b>
+<p>Start empty. Read A, B, C, then D. Which key will you need next?</p>
+<button aria-pressed=true>Loop over A B C D</button><button aria-pressed=false>Reuse C D</button>
+<pre id=seq style="font-size:clamp(14px,3.5vw,18px)"></pre>
+<label for=at>Step <output id=n></output> of 12</label><input type=range min=1 max=12 value=5 id=at>
+<table style="width:100%;font-size:clamp(13px,3.4vw,16px);text-align:left;line-height:2"><thead><tr><th>Rule</th><th>Old → new</th><th>This read</th><th>Hits</th></tr></thead><tbody></tbody></table>
+<p id=why aria-live=polite></p>
+<small>Each row shows the cache <em>after</em> this read. On a miss we always insert the requested key.</small></figure>
+<h2>Freeze the cache just before D</h2>
+<p>Both caches contain <code>A B C</code> from oldest to newest. D misses in both. LRU drops A, keeping <code>B C D</code>. MRU drops C, keeping <code>A B D</code>. The victim is chosen before D goes in.</p>
+<p>If we loop back to <b>A</b>, MRU hits and moves A to the newest position. LRU misses and evicts B, exactly the key we’ll need next. The loop is one key longer than the cache, so LRU stays a step behind forever.</p>
+<p>If we return to <b>C</b>, the opposite happens. LRU still has it. MRU reloads C and evicts D. Now alternating C and D keeps kicking out the next key, while A and B sit unused.</p>
+<h2>Which pattern does your application have?</h2>
+<p>A program revisiting a small active set often benefits from LRU. A repeated scan just larger than the cache can favor MRU, because the item just read has a whole cycle to wait before its next turn. A one-time scan alone gives neither rule any hits.</p>
+<footer>Replay a representative request trace at the cache size you’ll actually use. Recent use is evidence about future use only if the workload makes it so.</footer>
+<script>const $=s=>document.querySelector(s),bs=document.querySelectorAll('button');
+bs.forEach((b,i)=>b.onclick=()=>{bs.forEach(v=>v.setAttribute('aria-pressed',b===v));$('#at').oninput=()=>{
+let s=i?'ABCDCDCDCDCD':'ABCDABCDABCD',n=+$('#at').value
+$('#n').textContent=n
+$('#seq').innerHTML=[...s].map((x,k)=>k===n-1?'<mark>'+x+'</mark>':x).join(' ')
+let notes=[]
+$('tbody').innerHTML=['LRU','MRU'].map((name,j)=>{
+let c=[],hits=0,hit,out
+for(let x of s.slice(0,n)){
+hit=c.includes(x);out=''
+if(hit){hits++;c.splice(c.indexOf(x),1)}
+else if(c.length===3)out=j?c.pop():c.shift()
+c.push(x)}
+notes.push(name+(hit?' already has '+s[n-1]:out?' drops '+out:' has a free slot')+'.')
+return '<tr><th>'+name+'<td><code>'+c.join('  ')+'</code><td style="color:'+(hit?'#006b63':'#934011')+'">'+(hit?'Hit':'Miss')+'<td>'+hits+'</tr>'
+}).join('')
+$('#why').textContent='Read '+s[n-1]+'. '+notes.join(' ')}
+$('#at').oninput()});bs[0].click()</script></html>

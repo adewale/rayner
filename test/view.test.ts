@@ -3,10 +3,11 @@
 // anchor, registers no updater (so seeks skip its frames), and the picture at
 // every step is what the state renders (the fidelity helper).
 import { test } from 'node:test';
-import type { Stage, SyncOptions } from '../explain/index.ts';
+import type { Stage, View } from '../explain/testing.ts';
+import type { SyncOptions } from '../explain/view.ts';
 import { ViewSync } from '../explain/view.ts';
-import { view, having, stage } from '../explain/index.ts';
-import type { View } from '../explain/index.ts';
+import { having } from '../explain/model.ts';
+import { view } from '../explain/view.ts';
 import { card, described, emphasised } from '../explain/drawing.ts';
 import { emphasisOf, partsSeen } from '../explain/look.ts';
 import type { Card } from '../explain/drawing.ts';
@@ -15,7 +16,7 @@ import { Scene, Group, Text, DecimalNumber, Rectangle, Circle, Animation, FadeIn
 import { StringSink } from '../src/svg.ts';
 import { renderFrame } from '../src/timeline.ts';
 import { SnapshotSink } from '../src/svg.ts';
-import { loadFonts, assertViewFollowsState } from '../explain/testing.ts';
+import { stage, loadFonts, assertViewFollowsState } from '../explain/testing.ts';
 import { viewMismatch } from '../explain/internal.ts';
 import { MotionSink, analyzeMotion } from '../src/internal.ts';
 import { perf } from '../src/perf.ts';
@@ -578,6 +579,15 @@ test('having narrows a state to the shapes that hold its keys and throws on a st
   assert.throws(() => having(shown, 'flow', 'lit'), /reads a state with lit/);
 });
 
+test('having requires defined own fields and never reads inherited values', () => {
+  const state = { constructor: 0, toString: false, ['__proto__']: null, missing: undefined };
+  assert.equal(having(state, 'constructor', 'toString', '__proto__'), state);
+  assert.throws(() => having(state, 'missing', 'absent'), /reads a state with missing, absent;/);
+  assert.throws(() => having({}, 'constructor', 'toString', '__proto__'), /reads a state with constructor, toString, __proto__;/);
+  const inherited = Object.create({ get pitch() { throw new Error('read the prototype'); } });
+  assert.throws(() => having(inherited, 'pitch'), /reads a state with pitch;/);
+});
+
 test('a view measures a fresh picture without changing itself, and records its fit only once it takes the picture', async () => {
   const { thereAndBack } = await import('../extras/index.ts');
   const { NullSink } = await import('../src/timeline.ts');
@@ -660,4 +670,30 @@ test('a plain view sync replaces changed keyed words as whole words with staged 
   assert.ok(inner[matchRows].fadesIn.every(r => r.sub.style.opacity === 0));
   finishAnimation(sync);
   assert.deepEqual(picture.texts, ['after']);
+});
+
+test('stage views draw in stage coordinates unless the author fixes an anchor', async () => {
+  const scene = new (class extends Scene {
+    override state = { x: 1 };
+    override shown = { y: -2 };
+    override async construct() {
+      const s = stage(this, { style: 'github-light', direction: 'rtl' });
+      const free = await s.present({ add: (state, drawing, shown) => {
+        assert.equal(drawing.look.ink, s.look.ink);
+        assert.equal(drawing.direction, 'rtl');
+        return new Text(String(state.x)).moveTo([state.x, shown.y]);
+      } });
+      const held = view(this, st => new Text(String(st.x)).moveTo([st.x, 0]), { place: 'center' });
+      this.state.x = 3;
+      this.shown.y = -1;
+      free.rebuild();
+      held.rebuild();
+      assert.equal(free.current.text, '3');
+      assert.equal(held.current.text, '3');
+      assert.ok(Math.abs(free.current.center()[0] - 3) < 1e-6);
+      assert.ok(Math.abs(free.current.center()[1] + 1) < 1e-6);
+      assert.ok(Math.abs(held.current.center()[0] - 1) < 1e-6);
+    }
+  })(new StringSink());
+  await scene.run();
 });

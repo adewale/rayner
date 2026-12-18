@@ -7,9 +7,9 @@ import {Group, Line, Rectangle, Scene, Succession, Text, Transform, VMobject, ke
 import type {Animation} from '../src/index.ts';
 import {beginAnimation, interpolateAnimation, finishAnimation} from '../src/animation.ts';
 import {choreograph} from '../explain/choreograph.ts';
-import {Machine, view} from '../explain/index.ts';
+import { Machine, pass } from '../explain/drawing.ts';
+import { view } from '../explain/view.ts';
 import {ViewSync} from '../explain/view.ts';
-import {pass} from '../explain/drawing.ts';
 import {loadFonts} from '../explain/testing.ts';
 import {KeyedMotionSink} from '../src/internal.ts';
 import {MachineMotionCheck} from '../tools/lib/explain-motion-rules.ts';

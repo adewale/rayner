@@ -4,7 +4,7 @@
 // line's own n2p puts them on the stage.
 import { Circle, Dot, Group, Line, NumberLine, Rectangle, Text, keyed } from '../../../src/index.ts';
 import type { Mobject, Vec } from '../../../src/index.ts';
-import type { DrawContext } from '../../../explain/index.ts';
+import type { DrawContext } from '../../../explain/drawing.ts';
 import { cut } from './model.ts';
 
 /** The size of the words on the picture, and of digits set in the code face. */
@@ -43,8 +43,13 @@ export function drawLine(s: DrawContext, prints: readonly string[]) {
   // A short name sits under its tick; a long one starts a little left of it, so it stays on the stage.
   first.moveTo([Math.max(x0, -7.3 + first.width() / 2), LINE_Y - 0.78]);
   const leader = keyed(new Line([x1, LINE_Y - 0.34], [x1, LINE_Y - 1.26], { stroke: s.look.soft, strokeWidth: 0.03 }), 'name:1:leader');
-  const legend = keyed(centred(s, 'Under a tick: what that double prints as', [0, LINE_Y - 2.45], { soft: true }), 'name:legend');
-  return { line: keyed(line, 'line'), marks: new Group(...marks), labels: new Group(first, leader, second, legend) };
+  const bits = [x0, x1].map((x, i) => {
+    const bytes = new DataView(new ArrayBuffer(8));
+    bytes.setFloat64(0, Number(prints[i]));
+    return keyed(centred(s, `Last bit ${bytes.getUint8(7) & 1}`, [x, LINE_Y - 2.42], { bold: true }), `bit:${i}`);
+  });
+  const legend = keyed(centred(s, 'At a tie, choose the tick ending in 0.', [0, LINE_Y - 3.22], { soft: true }), 'name:legend');
+  return { line: keyed(line, 'line'), marks: new Group(...marks), labels: new Group(first, leader, second, ...bits, legend) };
 }
 
 /** The ring for a decimal exactly as typed, the dot for the double it is stored as, and the square for an exact sum. */
@@ -55,6 +60,6 @@ export const square = (s: DrawContext, at: Vec) => new Rectangle({ width: 0.34, 
 /** Words above a mark, with a leader down to it. `side` says which way the words run from the mark. */
 export function flag(s: DrawContext, words: string, mark: Mobject, side: 'left' | 'right', y = 1.75): Group {
   const [x, top] = [mark.center()[0], mark.box()![3]];
-  const label = text(s, words).moveTo([x + (side === 'left' ? 0.12 : -0.12), y], [side === 'left' ? 1 : -1, 0]);
+  const label = text(s, words, { size: words.length > 20 ? 0.4 : SIZE }).moveTo([x + (side === 'left' ? 0.12 : -0.12), y], [side === 'left' ? 1 : -1, 0]);
   return new Group(new Line([x, y - 0.4], [x, top + 0.08], { stroke: s.look.soft, strokeWidth: 0.03 }), label);
 }

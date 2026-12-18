@@ -1,6 +1,7 @@
 import { AnimationGroup, Scene, Succession, Text } from '../../../src/index.ts';
 import type { Animation } from '../../../src/index.ts';
-import { answerOf, isRefusal, stage, Machine, view } from '../../../explain/index.ts';
+import { isRefusal, stage, Machine } from '../../../explain/index.ts';
+import { view } from '../../../explain/view.ts';
 import type { Choreography, ExplainerMeta, Transition } from '../../../explain/index.ts';
 import { beats, flight } from '../lib/poppy-kit.ts';
 import type { Mobject, Vec } from '../../../src/index.ts';
@@ -169,13 +170,13 @@ export default class Conversations extends Scene {
       caption:
         'Your agent wants to exchange the jacket from order 1042, so it talks with example.com’s own agent: JSON over HTTPS, signed with its Session header as chapter 1 showed. Its first message starts the conversation. The answer is 201 with a Conversation ID, cnv_8f3Kd2, and no reply: the Company has accepted the message, not answered it, so working is true. Where will the reply come from?',
     });
-    await s.enter(world, { describe: () => sayWorld(this.state, this.shown) });
+    await s.present({ add: world, describe: () => sayWorld(this.state, this.shown) });
     await this.play(machine.sendSequence(STORY.slice(0, 1)));
 
     await this.step('read', {
       title: 'Replies are read, not returned',
       line: 'Read until working is false.',
-      caption: `The agent reads events from its last cursor, by polling, holding the read open, or streaming. Reply events say who wrote them: here an AI. ${answerOf(this)}. If a request is lost, retry with the same request ID: the Company acts once. Use these controls to ask for a person, invite the User and open a Direct Conversation.`,
+      caption: `The agent reads events from its last cursor, by polling, holding the read open, or streaming. Reply events say who wrote them: here an AI. ${s.answer}. If a request is lost, retry with the same request ID: the Company acts once. Use these controls to ask for a person, invite the User and open a Direct Conversation.`,
     });
     await this.play(machine.sendSequence(STORY.slice(1, 2)));
     machine.offer();

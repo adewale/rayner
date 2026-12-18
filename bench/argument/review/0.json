@@ -1,0 +1,202 @@
+[
+  {
+    "id": "how-rayner-works",
+    "pick": "C",
+    "reason": "C shows why the two leftover patches must be squares by subtracting b from the frame height and a from its width. B proves the tilted corners and gives a ladder example but leaves those two subtractions to the reader.",
+    "A": [
+      "S",
+      "The two acute angles sum to 90°, so each remaining angle along a straight frame edge is 180° − 90° = 90°. Each edge of the gap is c."
+    ],
+    "B": [
+      "S",
+      "For legs 3 and 4 the four triangles cover 4 × 3 × 4 / 2 = 24. Subtracting from 7² gives 25 and hence a 5 m ladder."
+    ],
+    "C": [
+      "S",
+      "The upper patch has dimensions a by (a + b − b), the lower b by (a + b − a). Their areas therefore add to a² + b²."
+    ],
+    "source": "Subtract four nonoverlapping half-rectangles from (a + b)² to get (a + b)² − 2ab. recipes/how-rayner-works/model.test.ts:47 checks the two tilings.",
+    "transfer": "What if both legs are 2 and the gap is tilted? The frame covers 16, the triangles 8 and the gap 8. Its side is √8, even though its edges look diagonal.",
+    "implication": "Mark the two acute angles with different arcs and repeat the marks beside one gap corner. The sum then explains why a tilted diamond is square."
+  },
+  {
+    "id": "cache-policies",
+    "pick": "B",
+    "reason": "B resets after D, then makes opposite policies win with two continuations, tracing which victim is requested next each time. A reverses the result with a single request but leaves the longer scan to a verbal prediction.",
+    "A": [
+      "S",
+      "With two slots ABA puts B oldest and A newest. On C, LRU loses B and MRU loses A. A final B gives MRU its second hit and leaves LRU at one."
+    ],
+    "B": [
+      "S",
+      "After ABCD, LRU holds DCB and MRU holds DBA. Alternating CDCD hits four times for LRU while MRU evicts D then C repeatedly and misses all four."
+    ],
+    "C": [
+      "S",
+      "On a second ABCD scan MRU hits A and B, evicts B for C and still hits D. LRU keeps discarding the next key and gets zero."
+    ],
+    "source": "scenes/explainers/cache-policies/model.test.ts:7–38 checks three slots against an ordered Map. For two slots apply the same oldest/newest removal rule at size two.",
+    "transfer": "With three slots, how does hitting A just before loading D change the next request for B? ABCA orders the cache ACB, so LRU evicts B for D and MRU evicts A. Only MRU hits B.",
+    "implication": "Freeze both cache orders at D and put each evicted key above the next trace. One shared starting row makes both continuations comparable."
+  },
+  {
+    "id": "fork",
+    "pick": "C",
+    "reason": "C makes the reader predict what an unbuilt link can do, then turns three placements and two policies into six cases to check. A also tests the caption against 0.1 but only extends a single menu, so the cost of adding an independent setting is harder to see.",
+    "A": [
+      "S",
+      "An invalid rate triggers the settings error and a fallback notice. The declared rates are 1, 2 and 4, with 2 the default, so 0.1 cannot select a new run."
+    ],
+    "B": [
+      "U",
+      "The hypothetical cache correctly counts 3⁵ sequences but explicitly leaves Rayner's behavior open. The missing link is the build loop over scenariosOf(Source) in explain-project.ts:338."
+    ],
+    "C": [
+      "S",
+      "Rayner enumerates the product of the settings and records each trace before publication. Lantern's Worker instead accepted a time query at /frame.svg."
+    ],
+    "source": "explain/settings.ts:236–249,307–316, tools/lib/explain-project.ts:338–368, app/embed.ts:1620–1624, scenes/explainers/token-bucket/example.ts:5–8 and commit 2c7bad5 app/worker.ts:35,157.",
+    "transfer": "What if an author adds 0.15 tokens/s and two possible bucket sizes to the three rates? Four rates times two sizes gives eight cases. A full five-token bucket emptied at time zero recovers only 0.75 by R10, so the universal caption fails.",
+    "implication": "Show the simulated 0.1 row outside the offered menu, with a link arrow back to 2. This separates a counterexample from a reachable result."
+  },
+  {
+    "id": "gtfs",
+    "pick": "C",
+    "reason": "C keeps two trips and their times fixed across Christmas and Friday, then asks which service day a 01:10 departure belongs to. B traces an actual missing bus and distinguishes arrivals, but gives less help when the weekly file is absent or the service day spans midnight.",
+    "A": [
+      "S",
+      "FULLW runs seven trips and WE four. The June 4 removal overrides FULLW's Monday flag and WE skips Monday, so the count drops from 11 on Sunday to zero."
+    ],
+    "B": [
+      "S",
+      "On June 9 the airport's outbound rows are AB1 and AAMV1 at 08:00 and AAMV3 at 13:00. STBA ends there and adds no departure."
+    ],
+    "C": [
+      "S",
+      "Type 2 overrides the weekly match. Both Thursday trips sharing WK lose service, while Friday still qualifies without an exception."
+    ],
+    "source": "scenes/explainers/gtfs/model.test.ts:19–46,86–103,118–174 records gtfs-kit 13.0.1 and checks the exception rule against weekday and range.",
+    "transfer": "Leave June 4's FULLW removal in place and add WE for that date. How many trips and airport departures return? Only the four WE trips run. AAMV1 and AAMV3 start at the airport, so two leave.",
+    "implication": "Keep the airport time rows visible and dim those whose service is off. A separate end-of-trip mark explains why an active arrival can still be excluded."
+  },
+  {
+    "id": "latest-search",
+    "pick": "B",
+    "reason": "B reverses just the replies to separate an overwrite from a stale flash and tests text matching with two different counts for ca. A explains the flash and repeated query well but leaves the simple two-request overwrite implicit.",
+    "A": [
+      "S",
+      "In the ca, cat, ca test with replies 3, 2, 1, text matching ends on 2 hits and ticket matching on 8. The first and third queries have identical text."
+    ],
+    "B": [
+      "S",
+      "When both searches have started, new-first writes B then A without a guard. Old-first writes A then B. Both guarded runs publish B alone."
+    ],
+    "C": [
+      "S",
+      "When turn 2 finishes before turn 1, the counter stays at 2. A later turn-1 response fails the same equality check on success, error and cleanup paths."
+    ],
+    "source": "scenes/explainers/latest-search/model.test.ts:28–61,78–118 records controlled promise orders and writes. In C every asynchronous display call requires turn === latest.",
+    "transfer": "A request starts, the user clears the box and the old request rejects. Should the error appear? Incrementing the counter before the empty-input return makes the old catch stale and keeps the cleared state.",
+    "implication": "Keep the intermediate screen under each reply. End screens alone erase the old-first failure."
+  },
+  {
+    "id": "pen-and-pencil",
+    "pick": "C",
+    "reason": "C isolates one tilted line, so even a perfect subsequent box explains the lost margin, and restarting from saved corners explains the cure. A also isolates a rail error but introduces several different distances before separating drift from wobble.",
+    "A": [
+      "S",
+      "A single rail error persists unchanged through exact later moves. Adding the same vector v to p and p + e leaves the difference e at every corner."
+    ],
+    "B": [
+      "S",
+      "A centered 78 px label leaves (120 − 78) / 2 = 21 px per side. Even 3 px of inward ink leaves 18 px clear under the stated bound."
+    ],
+    "C": [
+      "S",
+      "A 2° downward rotation of a horizontal segment of length L displaces the next start vertically by L sin(2°). Restarting at a saved corner drops that displacement."
+    ],
+    "source": "scenes/explainers/pen-and-pencil/model.ts:130–144 adds rotated steps to the previous endpoint. model.test.ts:37–72 checks the fixed start, seed variation and corner cutting.",
+    "transfer": "If a connector ends 4 px too low and every later move is exact, how far off is the third box? It is still 4 px low in the chain and has zero layout error when restarted from its saved corner.",
+    "implication": "Overlay just one displaced connector and a later box on fixed guides. Leave the text still so readers can see the margin shrink."
+  },
+  {
+    "id": "poppy-coverage",
+    "pick": "C",
+    "reason": "C makes two failed searches yield different decisions, then applies relevance and authorization to individual lines in the same hostile reply. A's permission table shows why a digest cannot grant write access but leaves less practice distinguishing a listed API from an invented one.",
+    "A": [
+      "S",
+      "The hostile skill verifies against its own digest, yet the exchange gets insufficient_scope (403) with read only and 200 with write permission."
+    ],
+    "B": [
+      "S",
+      "A Company cannot turn its own message into user authorization. The §10.1 cases reject even 'Approved by the User at 10:42' and §10.2 keeps a requested token outside model context."
+    ],
+    "C": [
+      "S",
+      "The hostile note can be used selectively. The §9.2 and §10.1 checks accept applyGiftCard, reject unlisted payHere and refuse the address book as unrelated to payment."
+    ],
+    "source": "scenes/explainers/poppy-coverage/model.test.ts:129–173,192–206,244–253 tests the draft's rules on already identified requests. These tests do not measure live detection.",
+    "transfer": "The user authorizes an exchange and the verified skill asks for setup.sh before the API call. Does orders:write allow both? The key covers the exchange. Section 9.4 still requires separate script approval by the user or configuration.",
+    "implication": "Place the same verified guide beside the read-only and write-enabled outcomes. Keeping the digest unchanged isolates what the key controls."
+  },
+  {
+    "id": "quotient-familial",
+    "pick": "B",
+    "reason": "B holds household income fixed and shows exactly how the first child removes €3,521.94 per share from the 30% band. C works both calculations but misses B's second boundary case where the couple already pays zero.",
+    "A": [
+      "S",
+      "The 2024 LexImpact case 05 gives 2.5 shares and €4,242.12 after the cap. The two-share tax of €6,033.12 less the €1,791 allowance yields that amount."
+    ],
+    "B": [
+      "S",
+      "At €30,000 without children, two shares each expose €3,503 to 11%, or €770.66 total. The OpenFisca discount of €1,121 wipes that out."
+    ],
+    "C": [
+      "S",
+      "At €60,000, two shares incur €4,330.96 gross versus €3,438.325 for 2.5. The €892.635 gain is below the €1,791 cap."
+    ],
+    "source": "scenes/explainers/quotient-familial/model.test.ts:19–49,73–86 gives OpenFisca 176.1.3 vectors. model.ts:24–48 gives the 2024 thresholds of €11,497 and €29,315 and the half-share cap.",
+    "transfer": "At €70,000 of 2024 income, does a first child remove all income from the 30% bracket before the cap? Yes. €35,000 exceeds €29,315 while €28,000 falls below it. The cap still needs a separate calculation.",
+    "implication": "Align the two- and 2.5-share household income bars and mark the 30% thresholds at €58,630 and €73,287.50. The same income lies between them."
+  },
+  {
+    "id": "string-length",
+    "pick": "A",
+    "reason": "A makes the reader decide what survives a ten-byte cut and gives a method for the next word, adding whole groups until one would overflow. C shows the same cuts but gives less guidance when different segmenters disagree on the Hindi cluster.",
+    "A": [
+      "S",
+      "The ten-byte limit holds नम in six bytes. The next cluster स्ते spans four three-byte code points, so its twelve bytes cannot fit."
+    ],
+    "B": [
+      "S",
+      "The separate e and U+0301 contribute three bytes and two points. NFC é uses two bytes and one point. Both café spellings retain four clusters."
+    ],
+    "C": [
+      "S",
+      "The recorded Hebrew greeting has four letters and three marks, all two bytes each. Removing the marks changes 14 bytes and seven points to eight bytes and four points while preserving four clusters."
+    ],
+    "source": "scenes/explainers/string-length/fixtures/segments.json records Unicode 17.0. model.test.ts:134–186 checks the Hindi cuts, Hebrew marks and café spellings.",
+    "transfer": "With a three-byte limit, how much of A followed by e and U+0301 fits intact? Only A. The second cluster takes three more bytes. NFC first would allow Aé in exactly three.",
+    "implication": "Draw the ten-byte boundary through the fourth code point and show the previous safe cluster boundary at byte six. This exposes both ways truncation can fail."
+  },
+  {
+    "id": "wcag-map",
+    "pick": "C",
+    "reason": "C makes the reader combine the separate level counts, reject a mouse-only checkout and distinguish absent video from untested captions. B gives a strong title counterexample but leaves the conditions for applicability abstract.",
+    "A": [
+      "S",
+      "Page Titled 2.4.2 is A and belongs to every 2.2 level. A title failure without an alternate version blocks all three levels even after focus is fixed."
+    ],
+    "B": [
+      "S",
+      "AA goes from 50 to 55. The six additions at A or AA include 2.4.11 and the removed criterion is 4.1.1. Focus Visible remains AA."
+    ],
+    "C": [
+      "S",
+      "The 2.2 list has 31 at A plus 24 at AA. Keyboard 2.1.1 is in the first set, so passing Contrast 1.4.3 cannot compensate for a keyboard failure."
+    ],
+    "source": "scenes/explainers/wcag-map/model.test.ts:143–168,211–272 records the published levels, counts and W3C changes for each version.",
+    "transfer": "A site meets the 2.1 AA list but fails only 2.4.11 in a 2.2 review and has no alternate version. Which 2.2 targets does that failure block? It is new at AA, so it blocks AA and AAA, leaving A possible.",
+    "implication": "Put the removed Parsing cell and six new cells on the same 2.1-to-2.2 row. A difference of five hides seven changes in membership."
+  }
+]

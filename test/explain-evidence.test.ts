@@ -9,7 +9,7 @@ import { join } from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { checkedAgainstFiles, compareAnswers, namedPaths, runModelTest } from '../tools/lib/explain-evidence.ts';
 import { intentMeta, parseIntent } from '../explain/intent.ts';
-import { EXPLAINERS } from '../scenes/explainers/catalog.ts';
+import { TEST_SCENES } from './lib/scene-inventory.ts';
 
 async function folder(files: Record<string, string>): Promise<string> {
   const dir = await mkdtemp(join(tmpdir(), 'rayner-evidence-'));
@@ -25,7 +25,7 @@ test('the model test beside the scene runs in a child process: its count, and ea
     'model.test.ts': [
       "import { test, describe } from 'node:test';",
       "import assert from 'node:assert/strict';",
-      "import { isRefusal } from 'rayner/explain';",
+      "import { isRefusal } from 'rayner/model';",
       "test('holds', () => assert.equal(isRefusal({ refused: 'no' }), false));",
       "describe('a suite', () => { test('fails', () => assert.equal(1 + 1, 3)); test('also holds', () => {}); });",
       "test.skip('skipped', () => {});",
@@ -40,6 +40,68 @@ test('the model test beside the scene runs in a child process: its count, and ea
     assert.equal(report?.failed.length, 1);
     assert.match(report!.failed[0]!, /^a suite > fails \(Expected values to be strictly equal: 2 !== 3\)$/);
     assert.equal(await runModelTest(join(tmpdir(), 'no-such-explainer', 'scene.ts')), undefined, 'no model test, no report');
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('a present model test must report a test result or an explicit skip or todo', async () => {
+  const dir = await folder({ 'model.test.ts': "import { describe } from 'node:test'; describe('no cases', () => {});" });
+  try {
+    const run = () => runModelTest(join(dir, 'scene.ts'));
+    const empty = await run();
+    assert.equal(empty!.tests, 0);
+    assert.equal(empty!.skipped, 0);
+    assert.equal(empty!.failed.length, 1);
+    assert.match(empty!.failed[0]!, /no test results.*node --test model\.test\.ts/);
+
+    await writeFile(join(dir, 'model.test.ts'), "import test from 'node:test'; test.skip('optional'); test.todo('later');");
+    const skipped = await run();
+    assert.deepEqual([skipped!.tests, skipped!.passed, skipped!.skipped, skipped!.failed], [0, 0, 2, []]);
+
+    await writeFile(join(dir, 'model.test.ts'), "import test from 'node:test'; import assert from 'node:assert/strict'; test('sum', () => assert.equal(1 + 1, 2));");
+    const passed = await run();
+    assert.deepEqual([passed!.tests, passed!.passed, passed!.skipped, passed!.failed], [1, 1, 0, []]);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('model failures show both sides of a Node comparison, even after a shared prefix', async () => {
+  const dir = await folder({
+    'model.test.ts': [
+      "import test from 'node:test';",
+      "import assert from 'node:assert/strict';",
+      "test('letter', () => assert.deepEqual({bytes:1}, {bytes:2}, 'UTF-8'));",
+      "test('reorder', () => assert.deepEqual([1,9,10], [1,10,9]));",
+      "test('nested', () => assert.deepEqual({x:[false]}, {x:[true]}));",
+      "test('wrap', () => assert.deepEqual({x:'a\\nb'}, {x:'a\\nc'}));",
+      "test('prefix', () => assert.deepEqual({x:'x'.repeat(700)+'A'}, {x:'x'.repeat(700)+'B'}));",
+      "test('tail', () => assert.deepEqual(Array(40).fill(0), [...Array(39).fill(0), 42]));",
+      "test('emoji', () => assert.deepEqual('🌿'.repeat(99)+'X', '🌿'.repeat(99)+'Y'));",
+      "test('huge', () => assert.deepEqual('x'.repeat(20000)+'A', 'x'.repeat(20000)+'B'));",
+      "test('hidden', () => assert.deepEqual({s:'x'.repeat(20000)+'A'}, {s:'x'.repeat(20000)+'B'}));",
+      "test('ordinary', () => { throw new Error('reason\\n+ actual - expected\\n+ detail'); });",
+    ].join('\n'),
+  });
+  try {
+    const report = await runModelTest(join(dir, 'scene.ts'));
+    assert.equal(report!.failed.length, 10);
+    const [letter, reorder, nested, wrap, prefix, tail, emoji, huge, hidden, ordinary] = report!.failed;
+    assert.equal(letter, 'letter (UTF-8 · actual { bytes: 1 } · expected { bytes: 2 })');
+    assert.match(reorder!, /actual \[ 1, 9, 10 \] · expected \[ 1, 10, 9 \]/);
+    assert.match(nested!, /actual .*false.*expected .*true/);
+    assert.match(wrap!, /actual .*a\\nb.*expected .*a\\nc/);
+    assert.ok(prefix!.length < 400);
+    assert.match(prefix!, /actual …x+A.*expected …x+B.*node --test model\.test\.ts/);
+    assert.match(tail!, /actual .*0.*expected .*42.*node --test model\.test\.ts/);
+    assert.match(emoji!, /actual …🌿+X.*expected …🌿+Y.*node --test/u);
+    for (const message of [huge!, hidden!]) {
+      assert.ok(message.length < 400);
+      assert.match(message, /node --test model\.test\.ts/);
+      assert.doesNotMatch(message, /actual …x+.*expected …x+/);
+    }
+    assert.equal(ordinary, 'ordinary (reason + actual - expected + detail)');
   } finally {
     await rm(dir, { recursive: true, force: true });
   }
@@ -151,8 +213,9 @@ test('evidence resolves inside the canonical folder, including internal symlinks
   } finally { await rm(root, { recursive: true, force: true }); }
 });
 
+const dirs = [...TEST_SCENES.map((e) => `scenes/explainers/${e.id}`), 'scenes/tutorial/door', 'scenes/tutorial/hanoi', 'scenes/tutorial/lru-mru', 'scenes/tutorial/sort', 'scenes/tutorial/sort-as-text'];
+
 test('every explainer’s Checked against line names its evidence by files in its own folder, each there', async () => {
-  const dirs = [...EXPLAINERS.map((e) => `scenes/explainers/${e.id}`), 'scenes/tutorial/door', 'scenes/tutorial/hanoi', 'scenes/tutorial/lru-mru', 'scenes/tutorial/sort-as-text'];
   const named: string[] = [];
   for (const dir of dirs) {
     const file = join(dir, 'script.md');
@@ -165,16 +228,16 @@ test('every explainer’s Checked against line names its evidence by files in it
   assert.ok(named.length >= dirs.length, `${named.length} files named`);
 });
 
-test('every catalogued explainer grades its grounding, names what it checked unless the grade is none, and says nothing external only with none', () => {
+test('catalogue and tutorials grade their evidence and name what was checked, with all four grades in the catalogue', () => {
   const grades: Record<string, string[]> = {};
-  for (const { id } of EXPLAINERS) {
-    const file = join('scenes/explainers', id, 'script.md');
+  for (const dir of dirs) {
+    const file = join(dir, 'script.md');
     const { checkedAgainst, grounding } = intentMeta(parseIntent(readFileSync(file, 'utf8'), file)!);
     assert.ok(grounding, `${file}: add - **Grounding:** live | recorded | read | none, then a colon and what was checked`);
     if (grounding.grade !== 'none') assert.ok(grounding.subject && grounding.subject.length <= 120, `${file}: a ${grounding.grade} grade names the system it checked, in at most 120 characters`);
     if (/^nothing external/i.test(checkedAgainst)) assert.equal(grounding.grade, 'none', `${file}: Checked against says nothing external was checked`);
     if (grounding.grade === 'none') assert.match(checkedAgainst, /nothing external/i, `${file}: a none grade's Checked against line says nothing external was checked`);
-    (grades[grounding.grade] ??= []).push(id);
+    if (dir.startsWith('scenes/explainers/')) (grades[grounding.grade] ??= []).push(dir);
   }
   assert.ok(grades.live?.length && grades.recorded?.length && grades.read?.length && grades.none?.length, JSON.stringify(grades));
 });

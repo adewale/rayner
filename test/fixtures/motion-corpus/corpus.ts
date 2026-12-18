@@ -313,7 +313,7 @@ export const CORPUS: readonly CorpusEntry[] = [
     what: 'The agent’s road carried its name, “agent’s requests”, on the line, and every ticket ran over it; the fix draws the road without a name.',
     edits: [
       { file: 'poppy-browser/picture.ts', find: 'cookie, person, counter, key, seal,', replace: 'cookie, person, counter, key, lane, seal,' },
-      { file: 'poppy-browser/picture.ts', find: '  parts.add(new Line(ROAD_A_FROM, [COUNTER_X, ROAD_A], { stroke: agentRoad ? TONE.ink : TONE.steel, strokeWidth: agentRoad ? STROKE.bold : STROKE.line }), \'lane:agent:line\');\n  parts.add(stop(s, { at: [COUNTER_X, ROAD_A], active: agentReached }), \'lane:agent:stop\');', replace: '  addAll(parts, lane(s, { id: \'agent\', name: \'agent’s requests\', y: ROAD_A, from: ROAD_A_FROM, trunk: ROAD_A_FROM[0], to: COUNTER_X, nameX: -5.0, active: agentRoad, reached: agentReached, fan: 0 }));' },
+      { file: 'poppy-browser/picture.ts', find: '  parts.add(new Line(ROAD_A_FROM, [COUNTER_X, ROAD_A], { stroke: agentRoad ? TONE.ink : TONE.steel, strokeWidth: agentRoad ? STROKE.bold : STROKE.line }), \'lane:agent:line\');\n  parts.add(stop(s, { at: [COUNTER_X, ROAD_A], active: agentReached }), \'lane:agent:stop\');', replace: '  parts.add(lane(s, { id: \'agent\', name: \'agent’s requests\', y: ROAD_A, from: ROAD_A_FROM, trunk: ROAD_A_FROM[0], to: COUNTER_X, nameX: -5.0, active: agentRoad, reached: agentReached, fan: 0 }));' },
     ],
   },
   {

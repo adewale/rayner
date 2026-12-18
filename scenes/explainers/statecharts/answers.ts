@@ -1,21 +1,14 @@
 // The answers to the script's reader questions, computed from the model: rayner check holds script.md's to these.
-import { FROTHER, RUNS, chartCounts, coffee, coffeeWithFrother, flatCounts, flatten, run } from './model.ts';
+import { FROTHER, RUNS, region, chartCounts, coffee, coffeeWithFrother, flatCounts, flatten, run } from './model.ts';
 import type { StateNode } from './model.ts';
 
 // The reader questions' machines, as the scene built them: no step draws them.
-const atomic = (id: string, on?: Record<string, string>): StateNode => ({ id, type: 'atomic', ...(on ? { on } : {}) });
-const frotherRegion = (): StateNode => ({
-  id: FROTHER.region,
-  type: 'compound',
-  initial: FROTHER.states[0],
-  children: [atomic(FROTHER.states[0], { [FROTHER.events[0]]: FROTHER.states[1] }), atomic(FROTHER.states[1], { [FROTHER.events[1]]: FROTHER.states[0] })],
-});
 /** The frother as a region beside the whole machine, outside on. */
-export const frotherOutside = (): StateNode => ({ id: 'kit', type: 'parallel', children: [coffee(), frotherRegion()] });
+export const frotherOutside = (): StateNode => ({ id: 'kit', type: 'parallel', children: [coffee(), region(FROTHER)] });
 /** The frother as a box of two states inside brewing. */
 export const frotherInBrewing = (): StateNode => {
   const swap = (n: StateNode): StateNode =>
-    n.id === 'brewing' ? { ...frotherRegion(), id: 'brewing', on: n.on } : { ...n, ...(n.children ? { children: n.children.map(swap) } : {}) };
+    n.id === 'brewing' ? { ...region(FROTHER), id: 'brewing', on: n.on } : { ...n, ...(n.children ? { children: n.children.map(swap) } : {}) };
   return swap(coffee());
 };
 const CHECKS = {

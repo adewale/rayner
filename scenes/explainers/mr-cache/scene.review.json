@@ -1,6 +1,7 @@
 {
   "version": 2,
   "subjects": [
+    { "step": "cached-null", "opening": true, "targets": [{ "key": "lookups" }, { "text": "if (hit) return hit;" }, { "text": "null" }] },
     { "step": "after", "targets": [{ "text": "hit" }, { "text": "miss" }] },
     { "step": "request", "opening": true, "targets": [{ "text": "hit" }, { "text": "miss" }, { "text": "0 D1 reads" }, { "text": "1 D1 read" }, { "text": "300 s" }] },
     { "step": "reader-request", "opening": true, "targets": [{ "key": "reader-picture" }, { "text": "Request" }, { "text": "Database" }, { "text": "Response" }] },

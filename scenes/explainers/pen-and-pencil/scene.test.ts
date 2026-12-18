@@ -168,3 +168,23 @@ test('both actual plates keep all four marker polygons and the 69 clear rope twi
   }}).run();
   assert.deepEqual(checked, ['first', 'second']);
 });
+
+test('resetting at Midnight drops only the inherited error, on the actual outlines', async () => {
+  let checked = 0;
+  await loadProject(PenAndPencil, import.meta.dirname, { atRest(scene, step) {
+    if (step.name !== 'freehand') return;
+    for (const id of ['rail-chain', 'rail-reset']) {
+      const [marks, ink] = scene.find(id)!.children;
+      assert.ok(marks instanceof VMobject && ink instanceof VMobject);
+      // Rail, then period, string, ring and event per period.
+      const distances = [1, 5, 9, 13].map(i => {
+        const a = marks.subpaths[i]!, b = ink.subpaths[i]!;
+        return Math.hypot(a[0]! - b[0]!, a[1]! - b[1]!);
+      });
+      assert.ok(distances[0]! > 0.001);
+      for (const d of distances.slice(1)) assert.ok(Math.abs(d - (id === 'rail-reset' ? 0 : distances[0]!)) < 1e-5);
+    }
+    checked++;
+  } });
+  assert.equal(checked, 2);
+});

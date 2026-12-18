@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Animation, AnimationGroup, Circle, Group, Rectangle, Scene, Succession, Text, keyed, renderFrame, toSvgString } from '../src/index.ts';
-import { Machine, view } from '../explain/index.ts';
+import { Machine, carry, pass } from '../explain/drawing.ts';
+import { view } from '../explain/view.ts';
 import { liveSteps, runLive } from '../explain/internal.ts';
-import { carry, pass } from '../explain/drawing.ts';
 import { exploreMachines } from '../tools/lib/explain-check.ts';
 import { MachineMotionCheck } from '../tools/lib/explain-motion-rules.ts';
 import { rasterize } from '../tools/lib/explain-raster.ts';

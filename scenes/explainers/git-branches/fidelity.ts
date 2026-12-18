@@ -9,7 +9,7 @@ import {gitStory,currentFiles,moveMainToFeature} from './model.ts';
 export function check(trace:Trace,values:Record<string,string>) {
   // git-branches shows the label-only move (lost) only in the diverged history; in the linear one that move is the fast-forward.
   // The steps each check below reads, predictions included, in story order; other steps may come and go.
-  assertSteps(trace,values.history==='diverged'?['question','lost','merge','countercase']:['question','merge','countercase']);
+  assertSteps(trace,values.history==='diverged'?['question','lost','merge','countercase','empty']:['question','merge','countercase','empty']);
   for(const step of trace.steps) {
     // Which picture is showing is not part of the model.
     assert.equal((step.state ?? step.after).chapter,undefined,`git-branches/${step.step}: no chapter in the model`);
@@ -24,7 +24,16 @@ export function check(trace:Trace,values:Record<string,string>) {
     const moved=moveMainToFeature(frames[4]!);
     assertStepState(trace,'lost',{advanced,frame:moved,files:currentFiles(moved),lost:['C']});
   }
+  const prediction = (name: string) => trace.steps.find(s => s.step === name)!.meta.predict?.answer;
+  assert.equal(prediction('question'), advanced ? 'The Home edit' : 'No, nothing');
+  assert.equal(prediction('merge'), advanced ? 'Move main to B' : 'Create M');
   const other=gitStory(!advanced).at(-1)!;
   assertStepState(trace,'countercase',{advanced:!advanced,frame:other,files:currentFiles(other)});
-  
+  for (const step of ['ancestry', 'policy']) assertStepState(trace, step, { frame: gitStory(true, null).at(-2)! });
+  assert.equal(trace.steps.find(s=>s.step==='policy')!.meta.predict?.answer,'Refuse and stay at C');
+  const empty=gitStory(true,null).at(-1)!;
+  assertStepState(trace,'files',{files:[{colour:'green',title:null},{colour:'green',title:null}]});
+  assertStepState(trace,'empty',{frame:empty,files:currentFiles(gitStory(false).at(-1)!)});
+  assert.deepEqual(empty.commits.at(-1)!.parents,['C','B']);
+  assert.equal(trace.steps.find(s=>s.step==='countercase')!.meta.predict?.answer,'Create M');
 }

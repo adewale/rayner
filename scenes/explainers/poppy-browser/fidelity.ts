@@ -17,9 +17,10 @@ const SIGN_INS: Record<string, SignIn> = { 'signed-in': 'signed in', 'signed-out
 
 /** Each authored scenario's steps against the model of the draft: the story's worlds in order, and the answer the model computed in the picture's words. */
 export async function check(trace: Trace, values: Record<string, string>, { scenario, project }: FidelityRun): Promise<void> {
-  // The logins step draws the draft's table of joins and logins, not the last answer, so no answer is looked for there.
   const signIn = SIGN_INS[values.signin!]!;
-  assertFollowsStory(trace, worldsOf(start(signIn), next, storyOf(signIn)), (world, step) => (step === 'logins' ? [] : answersIn(world.last)).flatMap((answer) => [String(answer.status), ...(answer.error ? [answer.error] : [])]));
+  assertFollowsStory(trace, worldsOf(start(signIn), next, storyOf(signIn)), (world, step) =>
+    step === 'logins' ? [`Your join is row ${signIn === 'signed in' ? 2 : 1}.`]
+      : answersIn(world.last).flatMap((answer) => [String(answer.status), ...(answer.error ? [answer.error] : [])]));
 
   // A live load press makes room before the new record occupies its rack slot.
   assert.deepEqual(project.scenarios.map(s => s.values.signin).sort(), ['no-scope', 'signed-in', 'signed-out']);

@@ -1,13 +1,16 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Browser, Page } from 'playwright-core';
+import { run } from '../../tools/explain.ts';
+import { captureCommand } from '../lib/cli-contract.ts';
 import { collectProject } from '../../tools/lib/explain-project.ts';
 import { buildExplainer } from '../../tools/lib/explain-build.ts';
-import { serve } from '../../tools/lib/explain-serve.ts';
+import { serve, watchedPage } from '../../tools/lib/explain-serve.ts';
 import { launch } from '../../tools/lib/browser.ts';
+import { TYPED } from '../../scenes/explainers/latest-search/model.ts';
 import { encodeLog, SENT } from '../../app/embed-live.ts';
 
 const enabled = !!process.env.EXPLAIN_BROWSER;
@@ -21,9 +24,10 @@ before(async () => {
     await buildExplainer(project, join(folder, id + '.html'));
   }
   const file = join(folder, 'readout-live.ts');
-  await writeFile(file, `import {Scene} from 'rayner';import {stage,view,Machine,refuse} from 'rayner/explain';import {card} from 'rayner/drawing';
+  await writeFile(file, `import {Scene} from 'rayner';import { Machine } from 'rayner/drawing';
+import { refuse } from 'rayner/model';import { stage } from 'rayner/testing';import {card} from 'rayner/drawing';
 export default class Readouts extends Scene{state={n:0};shown={enabled:false};static meta={id:'readout-live',watch:[{source:'model',key:'n',label:'Count'},{source:'shown',key:'enabled',label:'Enabled'},{source:'derived',key:'doubled',label:'Double'}]};
-async construct(){const s=stage(this,{heading:false}),ctx=s.drawing;this.addJson(()=>({doubled:this.state.n*2}));await this.step('try',{title:'A counter',caption:'Each press adds one.'});const v=view(this,st=>card(ctx,[['Count',st.n]],{width:8,size:.65}));const m=new Machine(this,{start:{n:0},events:['up'],next:st=>st.n<2?{n:st.n+1}:refuse('At two'),views:[v],runTime:.08});await s.enter(v);m.offer();}}`);
+async construct(){const s=stage(this,{heading:false}),ctx=s.drawing;this.addJson(()=>({doubled:this.state.n*2}));await this.step('try',{title:'A counter',caption:'Each press adds one.'});const v=await s.present({add:st=>card(ctx,[['Count',st.n]],{width:8,size:.65}),runTime:0});const m=new Machine(this,{start:{n:0},events:['up'],next:st=>st.n<2?{n:st.n+1}:refuse('At two'),views:[v],runTime:.08});m.offer();}}`);
   await buildExplainer(await collectProject(file, { capture: false, write: false }), join(folder, 'readout-live.html'));
   server = await serve(folder, 0, 'latest-search.html');
   browser = await launch();
@@ -50,6 +54,34 @@ test('live readouts agree after presses, Undo, Reset and a fresh recorded-log li
     } finally { await page.close(); }
   }
 });
+test('a watched preview reloads the same live link while the file stays offline', options, async () => {
+  const source = join(folder, 'watch.ts'), out = join(folder, 'watch.html');
+  const original = await readFile(join(folder, 'readout-live.ts'), 'utf8');
+  async function build(caption: string) {
+    await writeFile(source, original.replace('Each press adds one.', caption));
+    return buildExplainer(await collectProject(source, { capture: false, write: false }), out);
+  }
+  const first = await build('First edition.');
+  const watched = watchedPage(first);
+  const host = await serve(folder, 0, 'watch.html', watched);
+  const page = await browser.newPage({ reducedMotion: 'reduce' });
+  try {
+    await page.goto(host.url + '/?step=try&sent=up');
+    await settled(page, ['up']);
+    assert.equal(await page.locator('.caption').innerText(), 'First edition.');
+    await page.click('.live-events button[data-event="up"]');
+    await settled(page, ['up', 'up']);
+    const url = page.url();
+    const second = await build('Second edition. Literal </body> in code.');
+    watched.update(second);
+    await page.locator('.caption').filter({ hasText: 'Second edition.' }).waitFor();
+    await settled(page, ['up', 'up']);
+    assert.equal(page.url(), url);
+    assert.equal((await readFile(out, 'utf8')).includes('.rayner-watch'), false);
+    assert.match(await readFile(out + '.headers.json', 'utf8'), /connect-src 'none'/);
+  } finally { await page.close(); host.close(); }
+});
+
 after(async () => {
   if (!enabled) return;
   await browser?.close(); await server?.close();
@@ -79,11 +111,19 @@ test('the published-page reader preserves hidden event distinctions on desktop a
       assert.equal(await svg(page), blank);
       await page.click('.live-events button[data-event="A lands"]'); await settled(page, ['start A','start B','A lands']);
       assert.equal(await svg(page), blank, 'the older response is suppressed when a newer request exists');
+      const reply = await captureCommand(run)(['see', 'scenes/explainers/latest-search', '--link', page.url(), '--json']);
+      assert.equal(reply.status, 0, reply.stderr);
+      const { live } = JSON.parse(reply.stdout);
+      assert.deepEqual(live.sent, ['start A', 'start B', 'A lands']);
+      assert.equal(live.state.page, null);
+      assert.deepEqual(live.choices.flatMap(({ kind, event }: { kind: string; event: string }) =>
+        kind === 'next' ? [event] : []), ['B lands']);
       await page.goto(url); await settled(page, []);
       await page.click('.live-events button[data-event="start A"]'); await settled(page, ['start A']);
       await page.click('.live-events button[data-event="A lands"]'); await settled(page, ['start A','A lands']);
       assert.notEqual(await svg(page), blank, 'the same response publishes when A remains latest');
-      assert.match(await page.locator('.described div').textContent() ?? '', /Result: ca/);
+      const result = /[.;:!?,…]$/.test(TYPED.A) ? TYPED.A : TYPED.A + '.';
+      assert.deepEqual(await page.locator('.described ul ul li').allTextContents(), [`Result: ${result}`]);
     } finally { await page.close(); }
   }
 });

@@ -1,0 +1,16 @@
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>How does the agent's browser join the Session without ever carrying the key?</title><style>
+*{box-sizing:border-box}body{margin:auto;max-width:42rem;padding:6vh 5% 3em;box-sizing:content-box;color:#182e32;background:#fffcf7;font:17px/1.52 system-ui}h1{font:600 clamp(32px,6vw,46px)/1.08 Georgia;letter-spacing:-.025em;margin:.35em 0}h2{font-size:1.16em;margin:1.4em 0 -.45em}small{font:bold 12px system-ui;text-transform:uppercase;letter-spacing:.14em}small,b{color:#04665d}figure{margin:1.45em 0;padding:5%;background:#eaf3ef;border-radius:15px}figcaption{margin-top:1em;font-size:.9em}code,pre{font: .93em/1.5 monospace;white-space:pre-wrap;overflow-wrap:anywhere}strong{color:#a63717}button{font:inherit;color:#fff;border:0;border-radius:8px;background:#09635c;padding:7px 12px;cursor:pointer}button[aria-pressed=true]{background:#a63717}figure div{border-left:3px solid #09635c;background:white;border-radius:0 8px 8px 0;margin-top:.75em;padding:.75em}</style><main><small>Agent sign-in  /  Browser handoff</small><h1>How does the agent's browser join the Session without ever carrying the key?</h1><p>The shop can link a browser cookie to the agent’s existing Session on the server. The agent backend uses its <b>seal and key</b> to arrange the handoff. The browser carries a one-use ticket to the shop and gets a cookie in return.
+<p>This is one possible design. The question gives the roles of the Session header and access token, but I can’t verify Poppy’s wire protocol.
+<figure>
+<small>Example · joining Session S7</small>
+<div><b>Agent backend → shop</b><br>Seal for S7 + access token<br>↳ Shop issues ticket <code>T9</code> for S7</div>
+<div><b>Browser → shop</b><br>Cross-site form POST with <code>T9</code><br>↳ Shop consumes T9 and sets cookie <code>C4</code></div>
+<div><b>Browser → shop, next page</b><br>Cookie C4 → shop looks up <b>S7</b></div>
+<figcaption>Only the first exchange contains the access token. The shop stores the link from C4 to S7. The browser never needs to set the Session header itself.</figcaption>
+</figure>
+<h2>How does the browser cross sites?</h2>
+<p>The agent service supplies a page with a form targeting the shop’s HTTPS handoff endpoint. It puts the ticket in a hidden field and submits it as a top-level navigation. A browser can submit a form across origins without letting the sending page read the shop’s response.
+<p>The shop validates the ticket, sets its own <code>Secure</code>, <code>HttpOnly</code> cookie and redirects to a clean page. On subsequent matching requests the browser sends that cookie automatically. The shop checks S7’s current permissions before serving order 42.
+<h2>What can leak?</h2>
+<p><strong>Both ticket and cookie are credentials.</strong> A hidden field is readable by the page. Keep tickets short-lived, single-use and bound to the intended shop, Session and browser flow. Reject unexpected origins to prevent an attacker signing a victim into the wrong account.
+<p>A cross-site POST may omit existing SameSite cookies. Design the handoff to verify the browser flow even in that case. Expire the cookie’s authority when the Session ends.</main></html>

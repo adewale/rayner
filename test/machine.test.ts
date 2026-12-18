@@ -1,20 +1,23 @@
 // Machines: a model driven by events as an ordinary schedule, and rayner check's exploration of
 // every state the events reach.
 import { test } from 'node:test';
-import type { Transition, View } from '../explain/index.ts';
+import type { Transition } from '../explain/drawing.ts';
+import type { View } from '../explain/testing.ts';
 import { ViewSync } from '../explain/view.ts';
 import assert from 'node:assert/strict';
 import { Scene, Text, Group, Rectangle, Transform, Animation, AnimationGroup, Succession, keyed } from '../src/index.ts';
-import type { Mobject } from '../src/index.ts';
+import type { KeyMatch, Mobject } from '../src/index.ts';
 import { NullSink, renderFrame } from '../src/timeline.ts';
 import { StringSink } from '../src/svg.ts';
 import { SnapshotSink } from '../src/svg.ts';
-import { TraceSink, traceScene, loadFonts } from '../explain/testing.ts';
+import { stage, exploreModel, TraceSink, traceScene, loadFonts } from '../explain/testing.ts';
 import { machinesOf } from '../explain/internal.ts';
-import { stage, having, Machine, refuse, isRefusal, view } from '../explain/index.ts';
+import { having, refuse, isRefusal } from '../explain/model.ts';
+import { Machine } from '../explain/drawing.ts';
+import { view } from '../explain/view.ts';
 import { SetState } from '../explain/state.ts';
 import { exploreMachines } from '../tools/lib/explain-check.ts';
-import { decodeLog, encodeLog } from '../app/embed-live.ts';
+import { acceptedLog, decodeLog, encodeLog } from '../app/embed-live.ts';
 import { liveBase, liveSteps, logStart, runLive } from '../explain/live.ts';
 import { whenReady, beginAnimation, interpolateAnimation, finishAnimation, matchRows } from '../src/animation.ts';
 import { describeScenario } from '../explain/describe.ts';
@@ -55,6 +58,106 @@ type Lamp = { level: number };
 class LampHost extends Scene { override state: Lamp = { level: 0 }; }
 const LEVELS = ['off', 'dim', 'bright'] as const;
 const next = (s: Lamp, e: 'UP' | 'OFF'): Lamp => ({ level: e === 'OFF' ? 0 : Math.min(2, s.level + 1) });
+
+test('an omitted start snapshots the scene at construction, while an explicit undefined is invalid', () => {
+  const scene = new LampHost(new NullSink());
+  const rules = { events: ['UP', 'OFF'] as const, next, views: [] };
+  assert.throws(() => new Machine(scene, { ...rules, start: undefined as never }), /^TypeError: new Machine\(\): start must /);
+  assert.deepEqual(machinesOf(scene), []);
+  const machine = new Machine(scene, rules);
+  scene.state.level = 2;
+  assert.deepEqual(machine.spec.start, { level: 0 });
+  assert.deepEqual(machine.explore().states[0], { state: { level: 0 }, path: [] });
+});
+
+type Counter = { n: number; omitted?: boolean };
+const count = (s: Counter): Counter | undefined =>
+  s.n >= 3 ? undefined : { n: 'omitted' in s ? 99 : s.n + 1, omitted: undefined };
+const ticks = ['tick', 'tick', 'tick'] as const;
+const counted = [{ n: 0 }, { n: 1 }, { n: 2 }, { n: 3 }];
+
+test('sendSequence follows the same JSON states as single sends even when next tests field presence', async () => {
+  for (const start of [{ n: 0 }, { n: 0, omitted: undefined }]) {
+    const plays = [];
+    for (const sequence of [false, true]) {
+      const scene = Object.assign(new Scene(new NullSink()), { state: start });
+      const states: object[] = [scene.stateJson()];
+      const machine = new Machine<Counter, 'tick'>(scene, {
+        start, events: ['tick'], views: [], next: count,
+        result: ({after}) => { states.push(after); return undefined; },
+      });
+      if (sequence) await machine.sendSequence(ticks);
+      else for (const tick of ticks) await machine.send(tick);
+      assert.deepEqual(scene.state, { n: 3 });
+      plays.push(states);
+    }
+    assert.deepEqual(plays, [counted, counted]);
+  }
+});
+
+test('the reader log and both explorations follow JSON successors with undefined fields omitted', () => {
+  const start = { n: 0, omitted: undefined };
+  const scene = Object.assign(new Scene(new NullSink()), { state: start });
+  const rules = { start, events: ['tick'] as const, views: [], next: count };
+  const machine = new Machine<Counter, 'tick'>(scene, rules);
+  const paths = counted.map((state, i) => ({ state, path: ticks.slice(0, i) }));
+  assert.deepEqual(exploreModel<Counter, 'tick'>(rules), paths);
+  const log = acceptedLog(machinesOf(scene)[0]!, start, ticks);
+  assert.deepEqual({ log, graph: machine.explore(start) }, {
+    log: { kept: ticks, states: counted }, graph: { states: paths, complete: true },
+  });
+});
+
+test('sendSequence computes next once per scheduled event', async () => {
+  const scene = new LampHost(new NullSink()), calls: number[] = [];
+  const machine = new Machine(scene, {
+    start: scene.state, events: ['UP'], views: [],
+    next: s => { calls.push(s.level); return next(s, 'UP'); },
+  });
+  await machine.sendSequence(['UP', 'UP']);
+  assert.deepEqual(calls, [0, 1]);
+});
+
+test('default sync schedules one runTime for both views and none without views', async () => {
+  const scene = new LampHost(new NullSink());
+  const draw = (s: Lamp) => keyed(new Rectangle({ width: 1 + s.level, height: 1 }), 'box');
+  const views = [view(scene, draw), view(scene, draw)];
+  scene.add(...views);
+  let calls = 0;
+  const rules = { start: scene.state, events: ['UP', 'OFF'] as const, next, runTime: () => { calls++; return 0.2; } };
+  await new Machine(scene, { ...rules, views: [] }).send('OFF');
+  assert.equal(calls, 0);
+  const action = new Machine(scene, { ...rules, views }).send('UP');
+  assert.equal(calls, 1);
+  await action;
+  assert.equal(calls, 1);
+});
+
+test('authored transitions receive one detached JSON result per event and never borrow unrelated shown.result', async () => {
+  const scene = new LampHost(new NullSink());
+  const response = { body: { status: 200 }, omitted: undefined };
+  const calls: string[] = [], seen: unknown[] = [];
+  const rules = {
+    start: scene.state, events: ['UP', 'OFF'] as const, next, views: [],
+    transition(t: Transition<Lamp, 'UP' | 'OFF'>) {
+      seen.push(t.result);
+      if (t.result) assert.notEqual(t.result, (scene.shown as { result?: object }).result);
+      return new Animation(new Group(), { runTime: 0.1 });
+    },
+  };
+  const machine = new Machine(scene, {
+    ...rules, result: ({event}) => { calls.push(event); return event === 'UP' ? response : undefined; },
+  });
+  await machine.send('UP');
+  assert.deepEqual(scene.shown, { result: { body: { status: 200 } } });
+  await machine.send('OFF');
+  assert.deepEqual(scene.shown, {});
+  scene.shown = { result: { other: true } };
+  await new Machine(scene, rules).send('UP');
+  assert.deepEqual(scene.shown, { result: { other: true } });
+  response.body.status = 500;
+  assert.deepEqual({ calls, seen }, { calls: ['UP', 'OFF'], seen: [{ body: { status: 200 } }, undefined, undefined] });
+});
 
 test('a machine refuses invalid JSON in start at construction, with its field path', () => {
   const scene = new Scene(new NullSink());
@@ -219,19 +322,30 @@ test('machine exploration distinguishes a closed graph exactly at its limit from
   const growing = new Machine(scene, { start: { level: 0 }, events: ['UP'], next: (s) => ({ level: s.level + 1 }), views: [], limit: 3 });
   assert.deepEqual(growing.reachable(), closed.reachable(), 'identical retained states do not imply identical coverage');
   assert.equal(growing.explore().complete, false);
+  assert.deepEqual(exploreModel(closed.spec), closed.reachable());
+  assert.throws(() => exploreModel(growing.spec), /more than 3 states/);
   const singleton = new Machine(scene, { start: { level: 0 }, events: ['STAY'], next: (s) => s, views: [], limit: 1 });
   assert.deepEqual(singleton.explore(), { states: [{ state: { level: 0 }, path: [] }], complete: true });
 });
 
-test('Machine rejects invalid exploration limits at JavaScript boundaries before registration', () => {
+test('Machine rejects invalid limits before registration, fills undefined defaults and snapshots key matching', () => {
   const scene = new LampHost(new NullSink());
   for (const limit of [0, -1, 1.5, Infinity, -Infinity, NaN, '3', new Number(3), null, {}]) {
     assert.throws(() => new Machine(scene, { start: { level: 0 }, events: ['UP', 'OFF'], next, views: [], limit: limit as number }),
       /^RangeError: new Machine\(\): limit must be a positive finite integer$/);
     assert.equal(machinesOf(scene).length, 0);
   }
-  const defaulted = new Machine(scene, { start: { level: 0 }, events: ['UP', 'OFF'], next, views: [], limit: undefined });
-  assert.equal(defaulted.spec.limit, 256);
+  const rules = { start: scene.state, events: ['UP', 'OFF'] as const, next, views: [] };
+  assert.throws(() => new Machine(scene, { ...rules, match: null as never }), /^TypeError: new Machine\(\): a match object/);
+  assert.deepEqual(new Machine(scene, { ...rules, match: { by: 'key' } }).spec.match, { by: 'key' });
+  const { limit, runTime, match } = new Machine(scene, { ...rules, limit: undefined, runTime: undefined, match: undefined }).spec;
+  const keys: KeyMatch = { by: 'key', text: 'by-place' };
+  const custom = new Machine(scene, { ...rules, match: keys });
+  keys.text = 'whole';
+  assert.deepEqual({ limit, runTime, match, custom: custom.spec.match }, {
+    limit: 256, runTime: 0.6, match: { by: 'key', text: 'whole' }, custom: { by: 'key', text: 'by-place' },
+  });
+  assert.ok(Object.isFrozen(match) && Object.isFrozen(custom.spec.match));
 });
 
 test('Machine rejects a same-shaped view of another scene before it can read the wrong state', () => {
@@ -417,11 +531,20 @@ test('a machine refuses an event name a link cannot carry: empty, or with a comm
 test('nothing changes a machine’s model once it is made: not the caller’s spec, nor its own', () => {
   const scene = new LampHost(new NullSink());
   const start = { level: 0 }, events: Array<'UP' | 'DOWN'> = ['UP'];
-  const machine = new Machine<Lamp, 'UP' | 'DOWN'>(scene, { start, events, next: (s) => (s.level < 3 ? { level: s.level + 1 } : undefined), views: [] });
+  const up = () => new Animation(new Group());
+  const transition = { UP: up }, labels = { UP: 'Raise' };
+  const machine = new Machine<Lamp, 'UP' | 'DOWN'>(scene, {
+    start, events, transition, labels, next: (s) => (s.level < 3 ? { level: s.level + 1 } : undefined), views: [],
+  });
   const explored = () => machine.reachable().map((r) => r.state.level);
   const identity = machine.identity;
   start.level = 2;
   events.push('DOWN');
+  transition.UP = () => new Animation(new Group());
+  labels.UP = 'Changed';
+  assert.equal(machine.spec.transition?.UP, up);
+  assert.equal(machine.spec.labels?.UP, 'Raise');
+  assert.ok(Object.isFrozen(machine.spec.transition) && Object.isFrozen(machine.spec.labels));
   machine.spec.start.level = 9;
   assert.throws(() => (machine.spec.events as Array<string>).push('DOWN'), TypeError);
   assert.throws(() => Object.assign(machine.spec, { limit: 1 }), TypeError);
@@ -651,7 +774,7 @@ test('exploration checks a machine on the stage where it last played, not the st
       // A later step clears the lamp away and shows something else.
       if (!within) await this.step('later', { caption: 'Something else.' });
       await s.clear();
-      await s.enter(new Text('the end', { fontSize: 0.5 }), { describe: 'The end' });
+      await s.present({ add: new Text('the end', { fontSize: 0.5 }), describe: 'The end' });
     }
   };
   // Cleared as the step where it played ends, the lamp is gone: exploration says so rather than checking nothing.
@@ -1020,4 +1143,154 @@ test('a kept reader run resets transient results when its first event starts fro
     assert.deepEqual(keptFrames, freshFrames);
     assert.ok(keptFrames.every(words => words.join() === 'Ready'));
   } finally {held.session!.close();}
+});
+
+test('exploreModel follows full states around cycles and joins, obeys story limits and keeps a shortest route', () => {
+  const start = { box: { n: 0 } };
+  const spec = {
+    start, events: ['up', 'jump', 'back', 'skip', 'refuse', 'blocked'],
+    bound: (_: typeof start, e: string) => e === 'blocked' ? 'out of scope' : undefined,
+    end: (s: typeof start) => s.box.n >= 3 ? 'done' : undefined,
+    next(s: typeof start, e: string) {
+      assert.notEqual(e, 'blocked');
+      if (e === 'skip') return;
+      if (e === 'refuse') return refuse('unavailable');
+      return { box: { n: e === 'back' ? 0 : s.box.n + (e === 'jump' ? 2 : 1) } };
+    },
+  };
+  const routes = exploreModel({ ...spec, limit: 5 });
+  assert.deepEqual(routes.map(r => [r.path, r.state.box.n]), [[[], 0], [['up'], 1], [['jump'], 2], [['up', 'jump'], 3], [['jump', 'jump'], 4]]);
+  assert.throws(() => exploreModel({ ...spec, next(s) { s.box.n++; return s; } }), TypeError);
+  assert.equal(start.box.n, 0);
+  assert.throws(() => exploreModel({ ...spec, limit: NaN }), /positive finite/);
+  assert.throws(() => exploreModel({ ...spec, events: ['up', 'up'] }), /twice/);
+  assert.throws(() => exploreModel({ ...spec, next: () => ({ box: { n: Infinity } }) }), /finite/);
+});
+
+test('one transition rule follows the declared events, including prototype names, at their turns', async () => {
+  const seen: [string, number, number][] = [];
+  const events = ['name', '__proto__', 'constructor', 'blocked'];
+  await new (class extends Scene {
+    override state = { level: 0 };
+    override async construct() {
+      await this.step('press');
+      const machine = new Machine<Lamp, string>(this, {
+        start: this.state, events, views: [],
+        next: (state, event) => event === 'blocked' ? refuse('blocked') : { level: state.level + 1 },
+        transition(t) {
+          seen.push([t.event, t.before.level, t.after.level]);
+          return new Animation(new Group(), { runTime: 0.2 });
+        },
+      });
+      const rules = machine.spec.transition!;
+      assert.ok(Object.isFrozen(rules));
+      assert.deepEqual(Object.keys(rules), events);
+      events.push('extra');
+      assert.equal(Object.hasOwn(rules, 'extra'), false);
+      assert.deepEqual(machine.outcome(this.state, 'blocked'), { refused: 'blocked' });
+      const sequence = machine.sendSequence(['__proto__', 'name', 'constructor']);
+      assert.deepEqual(seen, []);
+      await sequence;
+    }
+  })(new NullSink()).run();
+  assert.deepEqual(seen, [['__proto__', 0, 1], ['name', 1, 2], ['constructor', 2, 3]]);
+});
+
+test('preview predicts accepted JSON states without playing or preparing motion', async () => {
+  const scene = Object.assign(new Scene(new NullSink()), { state: { n: 0, omitted: undefined } });
+  let effects = 0;
+  const machine = new Machine<Counter, 'tick' | 'stop' | 'late'>(scene, {
+    start: { n: 2 }, events: ['tick', 'stop', 'late'], views: [],
+    next: (state, event) => event === 'stop' ? refuse('paused') : count(state),
+    bound: (_, event) => event === 'late' ? 'outside' : undefined,
+    end: state => state.n === 2 ? 'done' : undefined,
+    result: () => { effects++; return {}; },
+    runTime: () => { effects++; return 0.1; },
+  });
+  assert.deepEqual(machine.preview([]), [{ n: 0 }]);
+  const first = machine.preview(['tick', 'tick']);
+  assert.deepEqual(first, counted.slice(0, 3));
+  assert.deepEqual(machine.preview(['tick'], { n: 1 }), [{ n: 1 }, { n: 2 }]);
+  first[0].n = 8;
+  assert.equal(scene.state.n, 0);
+  for (const [events, message] of [
+    [ticks, /beyond the story.*done/],
+    [['stop'], /refused.*paused/],
+    [['late'], /beyond the story.*outside/],
+    [['bad' as never], /this machine takes/],
+  ] as const) {
+    assert.throws(() => machine.preview(events), message);
+    assert.throws(() => machine.sendSequence(events), message);
+  }
+  assert.deepEqual(scene.evidence, []);
+  assert.equal(effects, 0);
+  await scene.step('answer');
+  await machine.sendSequence(['tick', 'tick']);
+  assert.deepEqual(scene.state, first[2]);
+  assert.equal(effects, 2);
+});
+
+test('preview and playback read the same dense own events in index order, even with custom array methods', async () => {
+  const scene = Object.assign(new Scene(new NullSink()), { state: { tag: '' } });
+  const events = ['a', 'b'] as const;
+  const machine = new Machine<{ tag: string }, 'a' | 'b'>(scene, { events, views: [], next: (state, event) => ({ tag: state.tag + event }) });
+  const reordered = Object.assign([...events], {
+    *[Symbol.iterator]() { yield 'b'; yield 'a'; },
+    map() { throw new Error('do not dispatch to an input method'); },
+  });
+  await scene.step('sequence');
+  await machine.sendSequence([]);
+  assert.deepEqual(scene.state, { tag: '' });
+  assert.deepEqual(machine.preview(reordered), [{ tag: '' }, { tag: 'a' }, { tag: 'ab' }]);
+  const playback = machine.sendSequence(reordered);
+  reordered.reverse();
+  await playback;
+  assert.deepEqual(scene.state, { tag: 'ab' });
+});
+
+test('preview and playback reject malformed event lists before running any rule', () => {
+  const scene = Object.assign(new Scene(new NullSink()), { state: { n: 0 } });
+  let runs = 0;
+  const machine = new Machine<Counter, 'a' | 'b'>(scene, { events: ['a', 'b'], views: [], next: st => { runs++; return count(st); } });
+  const sparse = ['a', 'b'];
+  delete sparse[1];
+  const inherited = Object.setPrototypeOf(sparse.slice(), ['a', 'b']);
+  for (const invalid of ['ab', new Set(['a', 'b']), { length: 1, 0: 'a' }, sparse, inherited, [new String('a')]]) {
+    const malformed = invalid as never;
+    assert.throws(() => machine.preview(malformed), /machine.preview\(\): .*array of event names/);
+    assert.throws(() => machine.sendSequence(malformed), /machine.sendSequence\(\): .*array of event names/);
+  }
+  assert.equal(runs, 0);
+});
+
+test('preview results survive comparisons and split playback, but never substitute for a different move or an independent check', async () => {
+  const scene = Object.assign(new Scene(new NullSink()), { state: { n: 0 } });
+  const calls: string[] = [], played: number[] = [];
+  const machine = new Machine<Counter, 'tick' | 'reset'>(scene, {
+    events: ['tick', 'reset'], views: [],
+    next: ({ n }, e) => {
+      calls.push(`${e} ${n}`);
+      return { n: e === 'reset' ? 0 : n + 1 };
+    },
+    result: ({ after }) => { played.push(after.n); return {}; },
+  });
+  const path = machine.preview(['tick', 'tick', 'tick'], { n: 0 });
+  path[1]!.n = 88;
+  path[3]!.n = 99;
+  machine.preview(['tick'], { n: 10 });
+  assert.deepEqual(played, []);
+  await scene.step('begin');
+  await machine.send('tick');
+  await scene.step('finish');
+  await machine.sendSequence(['tick', 'tick']);
+  assert.deepEqual(scene.state, { n: 3 });
+  assert.deepEqual(played, [1, 2, 3]);
+  assert.deepEqual(calls, ['tick 0', 'tick 1', 'tick 2', 'tick 10']);
+  assert.deepEqual(machine.outcome({ n: 0 }, 'tick'), { next: { n: 1 } });
+  await machine.send('tick');
+  await machine.send('reset');
+  await machine.send('reset');
+  assert.deepEqual(calls.slice(4), ['tick 0', 'tick 3', 'reset 4', 'reset 0']);
+  assert.deepEqual(played, [1, 2, 3, 4, 0, 0]);
+  assert.throws(() => machine.send(new String('tick') as never), /this machine takes/);
 });

@@ -7,7 +7,7 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { build } from 'esbuild';
 import { traceScene } from '../explain/testing.ts';
 import { collectProject, defaultScenario, ROOT } from '../tools/lib/explain-project.ts';
-import { EXPLAINERS } from '../scenes/explainers/catalog.ts';
+import { TEST_SCENES } from './lib/scene-inventory.ts';
 import { seeStep, seeText } from '../tools/lib/explain-see.ts';
 import { describeExplainer } from '../explain/testing.ts';
 import { describeScenario } from '../explain/describe.ts';
@@ -61,7 +61,7 @@ test('a local explainer absent from its catalog warns before reporting individua
 test('external source and compiled ESM scenes share the CLI engine; source hashes ignore checkout paths', async () => {
   const folder = await mkdtemp(join(tmpdir(), 'rayner-command-'));
   try {
-    const source = `import{Scene,Text,FadeIn}from'rayner';import{stage}from'rayner/explain';export default class Author extends Scene{static meta={id:'author',title:'External author'};async construct(){const s=stage(this);await this.step('one',{caption:'A real native scene.'});await this.play(new FadeIn(new Text('hello',{color:s.look.ink})));this.state.answer=42;}}`;
+    const source = `import{Scene,Text,FadeIn}from'rayner';import{stage}from'rayner/testing';export default class Author extends Scene{static meta={id:'author',title:'External author'};async construct(){const s=stage(this);await this.step('one',{caption:'A real native scene.'});await this.play(new FadeIn(new Text('hello',{color:s.look.ink})));this.state.answer=42;}}`;
     const a = join(folder, 'a', 'scene.ts'),
       b = join(folder, 'b', 'scene.ts');
     await mkdir(join(folder, 'a'));
@@ -135,8 +135,8 @@ test('`rayner see` prints a step: its resting picture as text, title, caption, p
     const result = await sourceCommand(['see', scene, 'result', '--out', svg]);
     assert.equal(result.status, 0, result.stderr);
     const out = result.stdout;
-    assert.match(out, /^ring-buffer · step 5 of 9: result/m);
-    assert.match(out, /^Path: main · teaching step 5 of 5$/m);
+    assert.match(out, /^ring-buffer · step 5 of 10: result/m);
+    assert.match(out, /^Path: main · teaching step 5 of 6$/m);
     assert.match(out, /^Title: \S/m);
     assert.match(out, /^Caption: \S/m);
     // What the step changed, from the trace: the model's ring after the last pushes.
@@ -181,7 +181,7 @@ test(
   '`rayner see` prints what the whole description gives: each scenario\'s last step, and the first step by name in other scenarios, for every explainer',
   { skip: !process.env.FULL && 'set FULL=1 (npm run test:full): it describes every scenario of every explainer' },
   async () => {
-    for (const { id } of EXPLAINERS) {
+    for (const { id } of TEST_SCENES) {
       const project = await collectProject(join(ROOT, 'scenes/explainers', id), { write: false });
       for (const v of project.scenarios) {
         const c = await describeScenario(project.Scene, v.values, { snapshots: project.store });
@@ -227,6 +227,29 @@ test('two diagram resolutions in flight start one builder of each kind, and clos
   assert.equal(closed, 3);
 });
 
+test('preview --watch follows JSON data but ignores generated pages, sidecars and snapshots', async (t) => {
+  const folder = await mkdtemp(join(tmpdir(), 'rayner-watch-json-'));
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  let builds = 0;
+  const watching = watchAndRebuild(folder, join(folder, 'page.json'), async () => {
+    builds++;
+    return 'Rebuilt';
+  }, { stdout: () => {}, stderr: assert.fail });
+  try {
+    const save = (name: string) => watching.watcher.emit('change', 'change', name);
+    for (const name of ['page.json', 'page.json.receipt.json', 'page.json.headers.json', 'page.embed.json',
+      'scene.lettering.json', 'scene.review.json', 'scene.snapshots.json', join('scene.snapshots', 'index.json')]) save(name);
+    t.mock.timers.tick(500);
+    assert.equal(builds, 0);
+    save('calls.json');
+    t.mock.timers.tick(500);
+    assert.equal(builds, 1);
+  } finally {
+    watching.watcher.close();
+    await rm(folder, { recursive: true, force: true });
+  }
+});
+
 test('preview --watch adopts script.md afresh on every rebuild: a changed line, a removed question and a removed intent header all show', async () => {
   // A folder named as a page id is (lower case), since the scene declares none.
   const folder = join(await mkdtemp(join(tmpdir(), 'rayner-watch-intent-')), 'watched');
@@ -234,7 +257,7 @@ test('preview --watch adopts script.md afresh on every rebuild: a changed line, 
   const errors: string[] = [];
   const io = { stdout: (_text: string) => {}, stderr: (text: string) => { errors.push(text); } };
   // The scene's code never changes, so every rebuild loads the same module and the same class.
-  await writeFile(join(folder, 'scene.ts'), `import{Scene,Text}from'rayner';import{stage}from'rayner/explain';export default class Watched extends Scene{static meta={sources:[{label:'own',url:'https://example.org'}]};async construct(){const s=stage(this);await this.step('one',{caption:'A label.'});await s.enter(new Text('hi',{fontSize:.4}),{describe:'hi'});}}`);
+  await writeFile(join(folder, 'scene.ts'), `import{Scene,Text}from'rayner';import{stage}from'rayner/testing';export default class Watched extends Scene{static meta={sources:[{label:'own',url:'https://example.org'}]};async construct(){const s=stage(this);await this.step('one',{caption:'A label.'});await s.present({ add: new Text('hi',{fontSize:.4}), describe:'hi' });}}`);
   const script = (question: string, answer: string, check = '') => `# ${question}\n\n- **Answer:** ${answer}.\n- **Checked against:** a test.\n${check}`;
   await writeFile(join(folder, 'script.md'), script('Why?', 'because', '\n## Check yourself\n\n1. Really?\n   Yes.\n'));
   let seen: { meta: Record<string, unknown> | undefined; Scene: unknown }[] = [], built: (() => void) | undefined;
@@ -332,5 +355,52 @@ test('machine check offers explicit JSON and prints a concise verdict with its r
 
   } finally {
     await rm(directory, { recursive: true, force: true });
+  }
+});
+
+test('see replays a player link locally and keeps authored and reader state distinct in JSON and SVG', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'rayner-step-'));
+  const door = ['see', 'scenes/tutorial/door'];
+  try {
+    const path = join(dir, 'open.svg');
+    const result = await sourceCommand([...door, '--link', 'https://example.invalid/door.html?step=locked&sent=unlock,open', '--json', '--out', path]);
+    assert.equal(result.status, 0, result.stderr);
+    const { step, live } = JSON.parse(result.stdout);
+    assert.deepEqual(step.state, { door: 'locked' });
+    assert.deepEqual(live.sent, ['unlock', 'open']);
+    assert.deepEqual(live.state, { door: 'open' });
+    assert.match(live.drawing, /\bopen\b/);
+    assert.deepEqual(live.choices.map((x: { kind: string }) => x.kind), ['refused', 'next', 'refused', 'refused']);
+    const printed = await sourceCommand([...door, '--link', '?step=locked&sent=unlock,open']);
+    assert.ok(printed.stdout.includes(live.drawing));
+    const other = join(dir, 'locked.svg');
+    const initial = await sourceCommand([...door, '--link', 'https://example.invalid/projects/door/locked', '--json', '--out', other]);
+    assert.deepEqual(JSON.parse(initial.stdout).step, step);
+    assert.equal((await readFile(path)).equals(await readFile(other)), false);
+    for (const [link, message] of [
+      ['?step=locked&sent=unlock,unlock', /event 2 .*refused/],
+      ['?step=locked&sent=other', /event 1 .*unknown/],
+      ['?step=door&sent=close', /no reader events/],
+      ['?step=locked&step=door', /duplicate/],
+      ['https://example.invalid/else/locked', /expected a link for door/],
+    ] as const) {
+      const bad = await sourceCommand([...door, '--link', link, '--json']);
+      assert.equal(bad.status, 1, link);
+      assert.match(bad.stderr, message);
+      assert.equal(bad.stdout, '');
+    }
+  } finally { await rm(dir, { recursive: true, force: true }); }
+});
+
+test('the same reader events reveal stale publication under only one rule, from the reset origin', async () => {
+  for (const step of ['overwrite', 'reader-guard']) {
+    const reply = await sourceCommand(['see', 'scenes/explainers/latest-search', '--link',
+      '?order=old-first&step=' + step + '&sent=start+A,start+B,A+lands', '--json']);
+    assert.equal(reply.status, 0, reply.stderr);
+    const data = JSON.parse(reply.stdout);
+    assert.equal(data.values.order, 'old-first');
+    assert.equal(data.live.from, 'start');
+    assert.deepEqual(data.live.state.log, ['start A', 'start B', 'A lands']);
+    assert.equal(data.live.state.page, step === 'overwrite' ? 'A' : null);
   }
 });

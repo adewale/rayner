@@ -333,3 +333,8 @@ test('property: a Certbot draw always lands in the window, and the run it picks 
     params(300),
   );
 });
+
+test('exactly ten days uses the strict two-thirds threshold from validity start', () => {
+  assert.equal(dueByDefault(0, 240, 160), false);
+  assert.equal(dueByDefault(0, 240, 160 + 1 / 3600), true);
+});

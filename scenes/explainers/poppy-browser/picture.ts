@@ -1,10 +1,10 @@
 import { Circle, Group, Line, Polygon, Rectangle, Text } from '../../../src/index.ts';
 import type { Mobject, Vec } from '../../../src/index.ts';
-import type { DrawContext } from '../../../explain/index.ts';
+import type { DrawContext } from '../../../explain/drawing.ts';
 import { keyedParts, route } from '../../../explain/drawing.ts';
-import { MARGIN, PALETTE as KIT_PALETTE, RADIUS, STROKE, TICKET, TONE, TYPE, addAll, answer, barrier, browserWindow, codeSlip, cookie, person, counter, key, seal, station, stationExit, stationHolds, stop, ticket, label } from '../lib/poppy-kit.ts';
+import { MARGIN, RADIUS, STROKE, TICKET, TONE, TYPE, answer, barrier, browserWindow, codeSlip, cookie, person, counter, key, seal, station, stationExit, stationHolds, stop, ticket, label } from '../lib/poppy-kit.ts';
 import { AGENT, SID } from '../poppy/model.ts';
-import { ACCOUNT, ATTACKER, ATTACK_CODE, CODES, PHISH_CODE, joinEffect } from './model.ts';
+import { ACCOUNT, ATTACKER, ATTACK_CODE, CODES, PHISH_CODE, exampleJoin, joinEffect } from './model.ts';
 import type { CodeRecord, SignIn, Visit, World } from './model.ts';
 
 // One state as a picture, drawn with the series' kit. Three actors: your agent on the left (its
@@ -25,7 +25,6 @@ import type { CodeRecord, SignIn, Visit, World } from './model.ts';
 // Colour is the kit's and keeps its meanings: WAX is the agent's seal and stamp, PEWTER the attacker's,
 // BRASS a key, and nothing brass ever enters the browser. Every label is at least TYPE.small.
 
-export const PALETTE = KIT_PALETTE;
 /** What the scene shows apart from the state: the world or the table of logins, and whether the attacker is on stage. */
 export type Shown = { attacker: boolean };
 export const SHOWN_START: Shown = { attacker: false };
@@ -200,8 +199,11 @@ export function sayWorld(w: World, shown: Shown): string {
     : last.event === 'browse' ? `The browser opened /orders: ${last.status}, ${sayVisit(last.visit)}.`
     : last.event === 'forge' ? `A page on ${ATTACKER.site} made the agent’s browser post ${last.code}: 400, ${last.answer.status === 400 ? last.answer.failed.join('; ') : ''}.`
     : `A message gave the agent ${last.code}; it declined, since ${last.declined}. The attacker’s browser submitted it: 400, ${last.answer.status === 400 ? last.answer.failed.join('; ') : ''}.`;
+  const comparison = last?.event === 'submit' && last.fresh?.status === 400
+    ? ` A fresh browser trying the same unused code gets ${last.fresh.status} because ${last.fresh.failed.join(' and ')}.`
+    : last?.event === 'browse' ? ' Both joins return 303. With no previous login, a key with browser sign-in links account A. Joining without a key leaves the browser signed out.' : '';
   const yours = shown.attacker ? '' : ' Your own browser, lower right, is never joined.';
-  return `Your agent holds its seal and ${key}. ${page} ${shelf} ${rack}${evil}${yours} ${sent}`;
+  return `Your agent holds its seal and ${key}. ${page} ${shelf} ${rack}${evil}${yours} ${sent}${comparison}`;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -213,7 +215,7 @@ export function drawWorld(w: World, s: DrawContext, shown: Shown): Group {
 
   // Your agent: its station, with its seal and its key (or the empty slot for one).
   const agent = station(s, { at: STATION, r: STATION_R, keyTeeth: teeth });
-  addAll(parts, agent);
+  parts.add(agent);
   const browser = browserWindow(s, { at: WIN, width: WIN_W, height: WIN_H, lines: w.page || w.browser.session || last?.event === 'submit' ? 0 : 3 });
   const page = w.page ? stub(s, { at: PAGE_AT, code: w.page, width: 2.3 }) : undefined;
   const port = readingPort(browser, page, agent.find(part => part.key === 'agent:name')!, codeSlip(s, {code: shortCode(w.page ?? CODES[0])}));
@@ -221,7 +223,7 @@ export function drawWorld(w: World, s: DrawContext, shown: Shown): Group {
   parts.add(route(READ_FROM, [port[0], READ_FROM[1]], port).setStyle({ stroke: TONE.steel, strokeWidth: STROKE.line, dashArray: '0.16 0.12' }), 'reads');
 
   // The Company's counter, and the two roads that reach it.
-  addAll(parts, counter(s, { x: COUNTER_X, top: MARGIN.top, bottom: -1.75 }));
+  parts.add(counter(s, { x: COUNTER_X, top: MARGIN.top, bottom: -1.75 }));
   const agentRoad = last?.event === 'fetch' || last?.event === 'authorize';
   const agentReached = last?.event === 'fetch' || (last?.event === 'authorize' && last.answer.status === 204);
   // The agent's road carries no name on it: its tickets travel the whole of it, and a name there would be run over.
@@ -252,11 +254,11 @@ export function drawWorld(w: World, s: DrawContext, shown: Shown): Group {
 
   // Its cookie shelf: the join cookie half until a join clears it (a failed one leaves it), the Session's cookie once joined.
   parts.add(new Rectangle({ width: WIN_W - 0.3, height: 0.1, fill: TONE.steel, stroke: 'none', cornerRadius: 0.05 }).moveTo([WIN[0], SHELF_Y]), 'shelf');
-  parts.add(label(s, 'cookies', { at: [WIN[0] - WIN_W / 2 + 0.15, SHELF_Y + 0.42], color: TONE.soft, align: 'start' }), 'shelf:name');
+  parts.add(label(s, w.browser.join ? 'Join' : w.browser.session ? 'Session' : 'cookies', { at: [WIN[0] - WIN_W / 2 + 0.15, SHELF_Y + 0.42], color: TONE.soft, align: 'start' }), 'shelf:name');
   const open = w.company.codes.find((r) => r.cookie === w.browser.join);
   if (open) parts.add(cookieHalf(s, { left: JOIN_AT[0] - HALF_W / 2, y: JOIN_AT[1], code: open.code }), 'shelf:join');
   if (w.browser.session) {
-    parts.add(new Group(cookie(s, { at: SESSION_AT, r: 0.44 }), seal(s, { at: [SESSION_AT[0] - 0.04, SESSION_AT[1] - 0.04], r: 0.2 })), 'shelf:session');
+    parts.add(new Group(cookie(s, { at: SESSION_AT, r: 0.44 }), seal(s, { at: [SESSION_AT[0] + 0.26, SESSION_AT[1] + 0.24], r: 0.2 })), 'shelf:session');
   }
 
   // Behind the counter: the codes example.com issued, as the stubs it keeps.
@@ -292,8 +294,26 @@ export function drawWorld(w: World, s: DrawContext, shown: Shown): Group {
   }
 
   // Under the browser: what was asked, and what came back.
-  if (report)
-    addAll(parts, answer(s, {
+  if (last?.event === 'submit' && last.fresh) {
+    const rows = [
+      `First attempt with ${shortCode(last.code)}`,
+      `Original · cookie · ${last.answer.status}`,
+      `Fresh · no cookie · ${last.fresh.status}`,
+    ];
+    rows.forEach((line, i) => parts.add(label(s, line, {
+      at: [MARGIN.left, -2.05 - i * 0.87], bold: i === 0, align: 'start',
+    }), `answer:trial:${i}`));
+  } else if (last?.event === 'browse') {
+    parts.add(label(s, `/orders · ${last.status} · ${last.visit.account ? 'account ' + last.visit.account : 'signed out'}`,
+      { at: [MARGIN.left, -2.05], bold: true, align: 'start' }), 'answer:orders');
+    [null, ACCOUNT].forEach((account, i) => {
+      const { browser, answer } = exampleJoin(null, account);
+      const granted = browser.session?.grant.account;
+      const line = `${account ? 'With key' : 'No key'}  ·  ${answer.status}  ·  ${granted ? 'account ' + granted : 'signed out'}`;
+      parts.add(label(s, line, { at: [MARGIN.left, -2.98 - i * 0.83], align: 'start', bold: account === w.browser.session?.grant.account }), `answer:join:${i}`);
+    });
+  } else if (report)
+    parts.add(answer(s, {
       at: [MARGIN.left, -1.82], asked: report.asked, number: report.number, phrase: PHRASE[Number(report.number)]!, meaning: report.meaning,
       emphasis: `the answer: ${report.number} ${PHRASE[Number(report.number)]}, ${report.meaning}`,
     }));
@@ -327,24 +347,38 @@ function miniWindow(s: DrawContext, at: Vec, cell: Cell, name?: string): Group {
   return new Group(...items);
 }
 
+// The guided browser started with no login. A refused key and a missing key
+// both lead to the same visit, regardless of the agent's original sign-in.
+function loginRow(w: World): number {
+  if (w.last?.event !== 'browse') return -1;
+  const visit = w.last.visit;
+  return ROWS.findIndex(r => r.before === null && r.key === visit.account);
+}
+
 /** The spec's table as four rows of windows, computed from the model's joinEffect. */
-export function drawLogins(s: DrawContext): Group {
+export function drawLogins(w: World, s: DrawContext): Group {
+  const row = loginRow(w);
   const parts = keyedParts();
   ['before', 'join', 'while joined', 'sign-in ends'].forEach((head, i) => parts.add(label(s, head, { at: [COLUMN_X[i]!, 3.75], bold: true }), `logins:head:${i}`));
   ROWS.forEach((r, i) => {
     const y = TABLE_ROW_Y[i]!, effect = joinEffect(r.before, r.key);
+    if (i === row) parts.add(new Rectangle({
+      width: 14.4, height: 1.41, stroke: TONE.ink, strokeWidth: STROKE.fine, fill: 'none', cornerRadius: RADIUS.panel,
+    }).moveTo([0, y]), 'logins:current');
     parts.add(miniWindow(s, [COLUMN_X[0], y], { tag: r.before, scoped: false }, i === 3 ? 'A or B' : undefined), `logins:${i}:before`);
     parts.add(ticket(s, { at: [COLUMN_X[1], y], keyTeeth: r.key ? 3 : null }), `logins:${i}:join`);
     parts.add(miniWindow(s, [COLUMN_X[2], y], cellOf(effect.whileJoined)), `logins:${i}:while`);
     parts.add(miniWindow(s, [COLUMN_X[3], y], cellOf(effect.afterSignInEnds)), `logins:${i}:after`);
   });
-  parts.add(label(s, 'a key replaces the old login; no key leaves it', { at: [0, -3.55], color: TONE.soft }), 'logins:rule');
+  parts.add(label(s, row < 0 ? 'A key replaces the old login. No key leaves it alone.'
+    : `Your join is row ${row + 1}. A key replaces the old login.`, { at: [0, -3.55], color: TONE.soft }), 'logins:rule');
   return parts.group();
 }
 
-export function sayLogins(): string {
+export function sayLogins(w: World): string {
+  const row = loginRow(w);
   const say = (v: Visit) => (v.via === 'session' ? `signed in to ${v.account} with the token’s scopes` : v.account ? `logged in as ${v.account}` : 'not logged in');
-  return `What a join does to a login the browser already had, row by row. ${ROWS.map((r, i) => {
+  return `What a join does to a login the browser already had, row by row. ${row < 0 ? '' : `Your join is row ${row + 1}. `}${ROWS.map((r, i) => {
     const e = joinEffect(r.before, r.key);
     return `${i + 1}: before, ${i === 3 ? 'logged in as A or B' : r.before ? `logged in as ${r.before}` : 'not logged in'}; a join ${r.key ? `with a key for ${r.key}` : 'without a key'}; while joined, ${say(e.whileJoined)}; when the Session’s sign-in ends, ${say(e.afterSignInEnds)}.`;
   }).join(' ')}`;

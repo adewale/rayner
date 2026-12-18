@@ -1,6 +1,8 @@
 {
   "version": 2,
   "subjects": [
+    { "step": "two-colours", "opening": true, "targets": [{ "key": "reader-picture" }, { "text": "lime" }, { "text": "cyan" }] },
+    {"step": "ratios", "targets": [{"key": "request-lime", "paint": "stroke"}, {"key": "limit-lime", "paint": "stroke"}, {"key": "request-cyan", "paint": "stroke"}, {"key": "limit-cyan", "paint": "stroke"}]},
     { "step": "reader-display", "opening": true, "targets": [{ "key": "reader-picture" }, { "text": "As written" }, { "text": "On an sRGB screen" }] }
   ]
 }

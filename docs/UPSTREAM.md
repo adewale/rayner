@@ -4,6 +4,30 @@ This repository is a fork of [ivarvong/lantern](https://github.com/ivarvong/lant
 
 From Lantern, with the changes below: `src/` (the engine), `tools/repo/fonts.sh`, `tools/repo/vendor-glyph.ts`, `tools/oracle/` (from Lantern, only `manim_math.py`; the fork added `glyph-math.ts`) and `tools/lib/browser.ts` (now only Chromium discovery and launch). The rest is the fork's: `explain/`, `integrations/agentic-mermaid/`, `app/`, the other tools and `scenes/explainers/`. The MIT notice in `LICENSE` is Lantern's.
 
+## Directing a performance in Rayner and Lantern
+
+Where should an author spend their effort? Consider a rate limiter refusing a request while its gauge still shows tokens. The useful distinction is between **some credit** and **enough credit to spend one whole token**.
+
+[Lantern at d65fd1d](https://github.com/ivarvong/lantern/tree/d65fd1da5f11f8e902b43eaf2e1598decee9abcb) follows a call to [`allow(now)`](https://github.com/ivarvong/lantern/blob/d65fd1da5f11f8e902b43eaf2e1598decee9abcb/scenes/token-bucket.ts). The author can show each line executing and move the gauge at precisely that line. A burst exhausts ten tokens and the eleventh request fails. Its [reference test](https://github.com/ivarvong/lantern/blob/d65fd1da5f11f8e902b43eaf2e1598decee9abcb/test/fidelity.test.ts) executes the rule independently against trace inputs.
+
+[Rayner’s short version](WORKED-EXAMPLES.md#recorded-trace) loops over an external recording. Six requests arrive together at a bucket holding five tokens. Half a second later, request seven finds half a token at one token per second and a whole token at two per second. Only the second rate lets it through. The [full lesson](https://github.com/adewale/rayner/tree/main/scenes/explainers/token-bucket) shows the gauge and history together. It still has a custom renderer. The two systems use different schedules, so this comparison concerns the argument each story makes.
+
+| Decision | Lantern | Rayner’s explanation API |
+| --- | --- | --- |
+| Where does the author put the argument? | A TypeScript `Scene.construct()` directs individual animations. A [JSON document](https://github.com/ivarvong/lantern/blob/d65fd1da5f11f8e902b43eaf2e1598decee9abcb/docs/DOC-FORMAT.md) can also describe a scene. | `narrative(say, settings)` uses ordinary branches, functions and loops. Each call names a stop. The author can write the whole argument before playback. |
+| What keeps two pictures together? | The scene updates the objects it creates. The author can arrange any sequence of effects. | Select drawings that read the same state. Rayner handles their lifetime and samples them on one clock. Select another drawing to replace one. |
+| Where can a reader return? | The [player](https://github.com/ivarvong/lantern/blob/d65fd1da5f11f8e902b43eaf2e1598decee9abcb/app/player.ts) navigates by scene, step and time. | A step link restores its resting picture. Settings, sent events, a guided move or a frame within physical motion can be part of the link. |
+| What can be checked? | Reference replay, deterministic seeking and [visual checks](https://github.com/ivarvong/lantern/blob/d65fd1da5f11f8e902b43eaf2e1598decee9abcb/docs/VERIFY.md). | Independent model tests, state and presentation traces, redraws from recorded inputs, intermediate frames and reachable reader moves where defined. |
+| What gets distributed? | A player plus optional [Worker endpoints](https://github.com/ivarvong/lantern/blob/d65fd1da5f11f8e902b43eaf2e1598decee9abcb/app/worker.ts) for frames, text, indices and traces. | One offline HTML player with [embedding and host controls](PUBLISHING.md). Tests, traces and the build receipt can be inspected separately. |
+
+Choose Lantern when the sequence of drawing operations is itself the lesson, or a host needs its rendering service. Choose Rayner when a reader should be able to follow a claim, change one condition and inspect the result across representations.
+
+### A test for the distinction
+
+In [Hanoi](../scenes/tutorial/hanoi/scene.ts), change the disk count from three to four. The largest disk now waits for seven moves instead of three. The author supplies one legal move function, the plan and a picture. The player derives the intermediate positions for both guided and reader moves. The [independent breadth-first search](../scenes/tutorial/hanoi/model.test.ts) checks whether any solution uses fewer moves. A smooth, reproducible animation of a wasteful plan would fail that test.
+
+A useful measure is how many places an author must edit to change a rule, replace one picture or revise one sentence. Check that untouched pictures stay aligned, old links still select the intended point, and a deliberately wrong result fails independent evidence. These are testable properties. Whether a reader understands the argument is a further question.
+
 ## October 2026 backport
 
 The fork base remains `2c7bad533be25fbd56d26a9a2b6c5651743f011e`. The engine backport reviews Lantern through [`d65fd1d`](https://github.com/ivarvong/lantern/commit/d65fd1da5f11f8e902b43eaf2e1598decee9abcb), specifically [#3](https://github.com/ivarvong/lantern/pull/3) and [#4](https://github.com/ivarvong/lantern/pull/4). It does not merge the repositories or change that ancestry.

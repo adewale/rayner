@@ -1,8 +1,8 @@
 import { Circle, Group, Line, Polygon, Rectangle, keyed } from '../../../src/index.ts';
 import type { Mobject, Vec } from '../../../src/index.ts';
-import type { DrawContext } from '../../../explain/index.ts';
+import type { DrawContext } from '../../../explain/drawing.ts';
 import { emphasised, keyedParts } from '../../../explain/drawing.ts';
-import { MARGIN, PALETTE as KIT_PALETTE, PLATE_HEIGHT, SPACE, STROKE, TICKET, TONE, TYPE, addAll, barrier, certificate, clock, counter, key, lane, laneRoute, person, seal, sheet, station, stationExit, stationHolds, ticket, label } from '../lib/poppy-kit.ts';
+import { MARGIN, PLATE_HEIGHT, SPACE, STROKE, TICKET, TONE, TYPE, barrier, certificate, clock, counter, key, lane, laneRoute, person, seal, sheet, station, stationExit, stationHolds, ticket, label } from '../lib/poppy-kit.ts';
 import { SID } from '../poppy/model.ts';
 import { OPS, opFor, pending, sayReply, temptation } from './model.ts';
 import type { Fix, Reply, Trouble, World } from './model.ts';
@@ -22,8 +22,6 @@ import type { Fix, Reply, Trouble, World } from './model.ts';
 // use, STEEL what is idle. No red or green says how a request fared: position does (docked, or
 // stopped at a barrier), and the slip. Every word is at least TYPE.small (0.56 units).
 
-/** The stage's palette: the series' own. */
-export const PALETTE = KIT_PALETTE;
 /** What is shown apart from the model: whether the panel under the ledger shows the 401 counterfactual. */
 export type Shown = { whatIf?: boolean };
 
@@ -236,31 +234,31 @@ function knownBy(w: World): { label: string; value: string; quiet?: boolean; cha
 }
 
 /** The state as its picture. */
-export function drawWorld(w: World, shown: Shown, s: DrawContext): Group {
+export function drawWorld(w: World, s: DrawContext, shown: Shown): Group {
   const parts = keyedParts(), last = w.last, refused = pending(w), answered = !!last?.fix;
   const on = last ? laneOfTrouble(last.trouble) : null, docked = !!last && !refused, mcpShown = on === 'mcp';
   const teeth = refused && last!.trouble === 'read-only' ? 1 : 2;
 
   // The agent's station, with its seal and the key it holds; and, once cut, its key for the MCP server.
-  addAll(parts, station(s, { at: STATION, r: STATION_R, keyTeeth: teeth }));
+  parts.add(station(s, { at: STATION, r: STATION_R, keyTeeth: teeth }));
   if (w.mcpKey) {
     parts.add(serviceKey(s, { at: MCP_KEY_AT, size: 0.45, teeth: 2 }), 'agent:mcp-key');
     parts.add(label(s, 'for MCP', { at: [MCP_KEY_AT[0] + 0.75, MCP_KEY_AT[1]], color: TONE.soft, align: 'start' }), 'agent:mcp-key:name');
   }
 
   // The counter, and the lane to it: one lane, or for a call to the MCP server the MCP lane under the idle API lane.
-  addAll(parts, counter(s, { x: STOP_X, top: MARGIN.top, bottom: 1.95 }));
+  parts.add(counter(s, { x: STOP_X, top: MARGIN.top, bottom: 1.95 }));
   for (const id of (mcpShown ? ['api', 'mcp'] : ['api']) as Lane[]) {
     const [from, , , end] = routeOf(id, mcpShown);
     // Keyed apart in the two layouts, so the scene cross-fades the lanes when the MCP lane comes or goes.
-    addAll(parts, lane(s, { id: mcpShown ? `mcp-${id}` : id, name: id === 'api' ? 'API' : 'MCP', y: laneY(id, mcpShown), from: from!, trunk: STATION[0] + STATION_R + 0.1, to: end![0], nameX: NAME_X, active: on === id, reached: on === id && docked }));
+    parts.add(lane(s, { id: mcpShown ? `mcp-${id}` : id, name: id === 'api' ? 'API' : 'MCP', y: laneY(id, mcpShown), from: from!, trunk: STATION[0] + STATION_R + 0.1, to: end![0], nameX: NAME_X, active: on === id, reached: on === id && docked }));
   }
 
   // The request: the hero ticket on its lane, before a barrier when refused, docked when accepted.
   const at = last && on ? ticketAt(laneY(on, mcpShown), docked) : null;
   if (last && at) {
     if (refused) parts.add(barrier(s, { at: [BARRIER_X, at[1]], height: TH + 0.2 }), 'barrier');
-    addAll(parts, heroTicket(s, at, {
+    parts.add(heroTicket(s, at, {
       teeth, mcpKey: last.trouble === 'mcp' && docked, expired: refused && last.trouble === 'expire', cracked: refused && last.trouble === 'delegation',
       version: refused && last.trouble === 'old-copy' ? '0.4' : '1.0',
     }));
@@ -270,8 +268,8 @@ export function drawWorld(w: World, shown: Shown, s: DrawContext): Group {
   // Under the map: the slip the Company handed back, pointing at what was wrong, and what came of the send after it.
   if (!last) parts.add(label(s, 'nothing sent yet', { at: [MARGIN.left, -0.6], size: TYPE.label, color: TONE.soft, align: 'start' }), 'slip:none');
   else if (last.reply.status >= 400 && at) {
-    addAll(parts, slip(s, last.reply, PART[last.trouble]));
-    addAll(parts, pointer(at, PART[last.trouble]));
+    parts.add(slip(s, last.reply, PART[last.trouble]));
+    parts.add(pointer(at, PART[last.trouble]));
   } else {
     parts.add(label(s, String(last.reply.status), { at: [MARGIN.left - 0.06, -0.22], size: TYPE.display, mono: true, bold: true, align: 'start' }), 'slip:number');
     parts.add(label(s, 'OK', { at: [MARGIN.left + 3.3, -0.22], size: TYPE.title, bold: true, align: 'start' }), 'slip:about');
@@ -314,7 +312,9 @@ export function drawWorld(w: World, shown: Shown, s: DrawContext): Group {
     parts.add(label(s, '401', { at: [LEDGER_X, -0.5], size: TYPE.label, mono: true, bold: true, align: 'start' }), 'panel:401');
     parts.add(key(s, { at: [LEDGER_X + 1.85, -0.5], size: 0.45, teeth: 2, ghost: true }), 'panel:401:key');
     parts.add(emphasised(label(s, 'discards it', { at: [LEDGER_X + 2.7, -0.5], bold: true, align: 'start' }), 'a 401 would make an OAuth library discard a good token'), 'panel:401:says');
-  } else if (refused) focus('predict', 'Which remedy?', 'the slip says');
+  } else if (answered && last?.trouble === 'delegation') focus('Renew delegation', 'Then re-sign', 'Keep the Session');
+  else if (answered && last?.trouble === 'end') focus('After each retry', 'Seal · cart kept', `New Session · ${w.cart ? 'kept' : 'empty'}`);
+  else if (refused) focus('predict', 'Which remedy?', 'the slip says');
   else if (answered && tempting) focus('why not', `${FIX_NAME[tempting.fix]}?`, WHY_NOT[last!.trouble]);
   else if (last && !refused) focus('no refusal', 'The key fits', 'cut for this server');
 
@@ -344,7 +344,7 @@ export function sayWorld(w: World, shown: Shown): string {
     : last.fix ? `After this: ${troubleWords(last.trouble)}, the ${WHAT[last.trouble]} was refused with ${sayReply(last.reply)}; the slip still points at ${part}. The agent answered with ${FIX_NAME[last.fix]} and sent it again: ${sayReply(last.again!)}; the ticket rests docked at its stop.`
     : `The agent sent the ${WHAT[last.trouble]} with its key for the MCP server: ${sayReply(last.reply)}, no refusal; the ticket rests docked at its stop.`;
   const t = temptation(w);
-  const why = last?.fix && t ? ` On the remedy rail, ${FIX_NAME[last.fix]} is lit and ${FIX_NAME[t.fix]} is struck through: ${FIX_NAME[t.fix]} would fail, because ${t.reason}.` : refused ? ' The remedy rail is idle: which remedy fits is for you to predict.' : '';
+  const why = last?.fix && t ? ` On the remedy rail, ${FIX_NAME[last.fix]} is lit and ${FIX_NAME[t.fix]} is struck through: ${t.reason}.` : refused ? ' The remedy rail is idle: which remedy fits is for you to predict.' : '';
   const known = `The Company knows Session ${w.cart ? SID : 'a new one'}${refused && last!.trouble === 'end' ? ', which it has ended' : ''}, whose cart ${w.cart ? 'holds the medium' : 'is empty: the old cart stayed with the old Session'}.`;
   const whatIf = shown.whatIf ? ' Beside it: an OAuth library keeps the key on a 400, and would throw a good key away on a 401.' : '';
   return `${map} ${holds} ${sent}${why} ${known}${whatIf}`;

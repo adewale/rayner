@@ -1,7 +1,9 @@
 import { clearRoute } from '../lib/clear-route.ts';
 import { AnimationGroup, Group, Rectangle, Scene, Text } from '../../../src/index.ts';
 import type { Vec } from '../../../src/index.ts';
-import { answerOf, isRefusal, settingsOf, stage, Machine, view } from '../../../explain/index.ts';
+import { isRefusal, stage, Machine } from '../../../explain/index.ts';
+import { view } from '../../../explain/view.ts';
+import { settingsOf } from '../../../explain/testing.ts';
 import type { ExplainerMeta, Setting, DrawContext, Transition } from '../../../explain/index.ts';
 import { TONE, beats, carry, codeSlip, cookie, flight, pass } from '../lib/poppy-kit.ts';
 import type { Beat } from '../lib/poppy-kit.ts';
@@ -215,13 +217,13 @@ export default class PoppyBrowser extends Scene {
       caption:
         'Your agent fetches the size guide on example.com with its own HTTP client. The request carries its seal and never its key, so it is signed out even when the agent is signed in. A browser sends cookies, not the agent’s headers, so it needs its own way into the Session, and it must be one the agent controls, not yours. A shop can ask agents not to browse at all (web.disabled), but cannot enforce it.',
     });
-    await s.enter(world, { describe: () => sayWorld(this.state, this.shown) });
+    await s.present({ add: world, describe: () => sayWorld(this.state, this.shown) });
     await this.play(machine.sendSequence(story.slice(0, 1)));
 
     await this.step('load', {
       title: 'The Company tears a ticket in two',
       line: 'One half to read, one half to keep.',
-      caption: `The browser opens example.com’s join page. The page shows a one-time code, and the same answer leaves a cookie on the browser’s shelf that ties the code to this browser, like one ticket torn in two: the code to read, the cookie to keep. No page can read the cookie. ${answerOf(this)}.`,
+      caption: `The browser opens example.com’s join page. The page shows a one-time code, and the same answer leaves a cookie on the browser’s shelf that ties the code to this browser, like one ticket torn in two: the code to read, the cookie to keep. No page can read the cookie. ${s.answer}.`,
     });
     await this.play(machine.sendSequence(story.slice(1, 2)));
 
@@ -263,7 +265,7 @@ export default class PoppyBrowser extends Scene {
     });
     // The map fades out whole, then the table fades in whole: no part shrinks, since the two pictures share nothing.
     await this.play(s.clear({ runTime: 0.6 }));
-    await this.play(s.enter(drawLogins(s.drawing), { describe: sayLogins(), runTime: 0.7 }));
+    await this.play(s.present({ add: drawLogins(s.drawing), describe: sayLogins(), runTime: 0.7 }));
 
     await this.step('forge', {
       title: 'A stamped code without its cookie',
@@ -275,7 +277,7 @@ export default class PoppyBrowser extends Scene {
     await this.play(s.clear({ runTime: 0.6 }));
     this.shown = { attacker: true };
     world.rebuild();
-    await this.play(s.enter(world, { describe: () => sayWorld(this.state, this.shown), runTime: 0.7 }));
+    await this.play(s.present({ add: world, describe: () => sayWorld(this.state, this.shown), runTime: 0.7 }));
     await this.play(machine.sendSequence(story.slice(k + 2, k + 3)));
 
     await this.step('phish', {

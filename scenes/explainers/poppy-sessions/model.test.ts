@@ -1,11 +1,12 @@
+import { exploreModel } from '../../../explain/testing.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { isRefusal } from '../../../explain/index.ts';
+import { isRefusal } from '../../../explain/model.ts';
 import { OPERATIONS, answer as chapterOneAnswer } from '../poppy/model.ts';
 import {
   AGENT, AGENT_SIGNER, CHECKS, CLIENT_METADATA, COMPANY, FORGETFUL, MAX_DELEGATION, OTHER_COMPANY, OTHER_USER, PUBLISHED, SID, STORY, TAMPERS,
   THIEF, THIEF_SIGNER, TIME, TOKEN, USER_IDS, WINDOW,
-  anonymousUserId, attempt, clock, delegate, fetchClient, genuine, identifierOf, next, receive, remember, ruleOf, seal, sealRequest, start,
+  anonymousUserId, attempt, clock, delegate, fetchClient, genuine, identifierOf, next, receive, remember, renewedExchange, ruleOf, seal, sealRequest, start,
   type CheckId, type Policy, type Request, type SealWorld, type Tamper,
 } from './model.ts';
 
@@ -138,8 +139,32 @@ test('10.7: a leaked delegated key stops working when its delegation expires', (
   assert.ok(isRefusal(late) && late.reason === 'the delegation for key 9E421cSq expired at 06:00:00, so the agent gets a new one first');
 });
 
+test('5.2 and 5.3: with the Session still open, a new delegated key can sign for the same ID without granting account access', () => {
+  const { request, now: at } = renewedExchange(), fresh = request.session;
+  const expired = attempt('expired').request.session!, original = genuine().session!;
+  assert.equal(clock(at), '07:00:00');
+  assert.equal(fresh.iat, at);
+  assert.equal(fresh.sid, original.sid);
+  assert.equal(fresh.sub, original.sub);
+  assert.notEqual(fresh.jti, original.jti);
+  assert.notEqual(fresh.jti, expired.jti);
+  assert.notEqual(fresh.signedBy, expired.signedBy);
+  assert.equal(fresh.poppy_dlg!.signedBy, PUBLISHED.agent);
+  assert.equal(fresh.poppy_dlg!.cnf.jwk, fresh.signedBy);
+  for (const policy of ['required', 'remembers'] as const) {
+    const { memory } = play(policy, ['send', 'expired']);
+    const checked = receive(request, at, policy, memory);
+    assert.equal(checked.failed, null);
+    assert.deepEqual(checked.answer, { status: 401, needs: 'orders:write' });
+    const leaked = { ...fresh, signedBy: expired.signedBy, kid: expired.kid };
+    assert.equal(receive({ ...request, session: leaked }, at, policy, memory).failed, 'signature');
+  }
+});
+
 test('5.3: iat must be within the window: a copy sent two minutes later is refused, ten seconds later is not by that check', () => {
   assert.equal(WINDOW, 60);
+  const ages = [60, 61].map(age => receive(genuine(), TIME.signed + age, 'required').failed);
+  assert.deepEqual(ages, [null, 'time']);
   assert.equal(failure(genuine(), TIME.signed + 120), 'time: the header was signed at 00:13:20, 120 s before 00:15:20, outside the 60 s window');
   assert.equal(failure(genuine(), TIME.signed + 60), '200');
 });
@@ -216,14 +241,9 @@ test('5.3: the late copy is not a button, and the model still refuses it by iat'
 
 test('every state the tampers reach leaves a tamper to press, and there are few of them', () => {
   for (const policy of ['remembers', 'required'] as const) {
-    const seen = new Map<string, SealWorld>([[JSON.stringify(start(policy)), start(policy)]]);
-    for (const queue = [start(policy)]; queue.length; ) {
-      const w = queue.shift()!;
-      const taken = TAMPERS.map((t) => next(w, t)).filter((n): n is SealWorld => !isRefusal(n));
-      assert.ok(taken.length > 0);
-      for (const n of taken) if (!seen.has(JSON.stringify(n))) { seen.set(JSON.stringify(n), n); queue.push(n); }
-    }
-    assert.ok(seen.size < 80, `${policy}: ${seen.size} states`);
+    const seen = exploreModel({ start: start(policy), events: TAMPERS, next });
+    for (const { state: w } of seen) assert.ok(TAMPERS.some(e => !isRefusal(next(w, e))));
+    assert.ok(seen.length < 80, `${policy}: ${seen.length} states`);
   }
 });
 

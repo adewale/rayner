@@ -1,5 +1,6 @@
 import { AnimationGroup, Scene, Text, linear } from '../../../src/index.ts';
-import { answerOf, isRefusal, stage, Machine, view } from '../../../explain/index.ts';
+import { isRefusal, stage, Machine } from '../../../explain/index.ts';
+import { view } from '../../../explain/view.ts';
 import type { ExplainerMeta, Transition } from '../../../explain/index.ts';
 import { clearRoute } from '../lib/clear-route.ts';
 import { beats, flight, pass, seal } from '../lib/poppy-kit.ts';
@@ -161,13 +162,13 @@ export default class Refusals extends Scene {
       line: 'Predict: what should your agent do next?',
       caption: `Your agent sends the jacket exchange from chapter 1, with its seal and its key. This morning the Company turns the ticket back with a slip: ${expired.refused.status} ${expired.refused.error}, about the key. The key expired overnight. The agent could send it again, start a new Session, or ask you to sign in. Which would you do? The slip already says.`,
     });
-    await s.enter(world, { describe: () => sayWorld(this.state, this.shown) });
+    await s.present({ add: world, describe: () => sayWorld(this.state, this.shown) });
     await this.play(machine.sendSequence(STORY.slice(0, 1)));
 
     await this.step('slip', {
       title: 'The slip says what to bring',
       line: 'invalid_token: refresh the key, send it again.',
-      caption: `The agent trades its refresh token for a new access token, without asking you, and sends the same request: ${expired.answered.last!.again!.status}, the exchange is made. ${answerOf(this)}. Had you disconnected the agent from your account, the refresh would fail, and the agent would carry on signed out.`,
+      caption: `The agent trades its refresh token for a new access token, without asking you, and sends the same request: ${expired.answered.last!.again!.status}, the exchange is made. ${s.answer}. Had you disconnected the agent from your account, the refresh would fail, and the agent would carry on signed out.`,
     });
     await this.play(machine.sendSequence(STORY.slice(1, 2)));
 

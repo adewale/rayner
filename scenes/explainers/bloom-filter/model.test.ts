@@ -7,7 +7,7 @@ import { CLEARED, EEL } from './answers.ts';
 import { readFileSync } from 'node:fs';
 import { fc, params } from '../lib/pbt.ts';
 import { fnv1a, locations, makeFilter, membership, bloomStory, saturation, ROW_EVENTS, rowStart, rowNext, take, check, clearBits } from './model.ts';
-import { isRefusal } from '../../../explain/index.ts';
+import { isRefusal } from '../../../explain/model.ts';
 import { skipOracle } from '../lib/oracle.ts';
 
 test('the check answers’ words: eel’s bits are 23, 20 and 1, and clearing dog refuses cat at 16 bits only', () => {
@@ -150,6 +150,15 @@ test('the live row: taking sets a name’s three bits, checking says maybe only 
     const twice=rowNext(withEel,'take eel');
     assert.ok(isRefusal(twice));
     assert.equal(twice.reason,`eel is taken already, and its bits ${listed(locations('eel',size))} are set`);
+    // Both sizes share bit 1 between dog and eel. Clearing dog cannot free the name eel.
+    const damaged=clearBits(withEel,'dog');
+    assert.equal(check(damaged,'eel').check!.maybe,false);
+    const seen = rowNext(damaged, 'check eel');
+    assert.ok(!isRefusal(seen));
+    assert.partialDeepStrictEqual(seen.check, { word: 'eel', maybe: false, taken: true });
+    const retry=rowNext(damaged,'take eel');
+    assert.ok(isRefusal(retry));
+    assert.match(retry.reason,/eel is taken, but clearing dog/);
     const again=rowNext(cleared,'clear dog');
     assert.ok(isRefusal(again));
     assert.equal(again.reason,'dog’s bits are cleared already: dog has left');

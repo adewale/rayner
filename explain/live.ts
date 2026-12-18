@@ -12,7 +12,7 @@ import { stopAt, stepStateOf } from '../src/scene.ts';
 import { canonicalJson } from '../src/json.ts';
 import { machinesOf } from './machine.ts';
 import type { Machine } from './machine.ts';
-import { offeredMachine } from './machine-offers.ts';
+import { guidedOnly, offeredMachine } from './machine-offers.ts';
 import { watchedReadings } from './trace.ts';
 import type { WatchReading } from './trace.ts';
 import type { ExplainerClass } from './settings.ts';
@@ -46,7 +46,7 @@ export function liveSteps(scene: Scene): Map<string, Live> {
     const steps = offers.filter((o) => o.owner === machine);
     const place = { index, identity: machine.identity, machine };
     if (steps.length) for (const { path } of steps) explicit.set(path, { ...place, offered: true });
-    else if (machine.lastPlayedIn !== null) implicit.set(machine.lastPlayedIn, { ...place, offered: false });
+    else if (!guidedOnly.has(machine) && machine.lastPlayedIn !== null) implicit.set(machine.lastPlayedIn, { ...place, offered: false });
   }
   return new Map([...implicit, ...explicit]);
 }
@@ -54,7 +54,7 @@ export function liveSteps(scene: Scene): Map<string, Live> {
 /** Every stage that must be checked for a machine, including its original stage if its controls are shadowed. */
 export function machineSteps(machine: AnyMachine, controls: ReadonlyMap<string, Live>): (string | null)[] {
   const steps = [...controls].filter(([, live]) => live.machine === machine).map(([step]) => step);
-  return steps.length ? steps : [machine.lastPlayedIn];
+  return steps.length ? steps : [machine.lastPlayedIn ?? guidedOnly.get(machine) ?? null];
 }
 
 /**
@@ -73,7 +73,7 @@ export function liveMachine(scene: Scene, step: string | null, place: LivePlace)
       throw new Error(`runLive(): the run did not offer the same machine at step ${JSON.stringify(step)}; offer the same controls on every run`);
     // Another machine may play here and later move to a new step. The completed run chose the
     // implicit winner. At this boundary it must have played here and no explicit offer may supersede it.
-    if (!place.offered && (!here || owner || machine.lastPlayedIn !== step))
+    if (!place.offered && (guidedOnly.has(machine) || !here || owner || machine.lastPlayedIn !== step))
       throw new Error(`runLive(): step ${JSON.stringify(step)} no longer has the same inferred controls; keep the same machine active on every run`);
   }
   return machine;
@@ -89,7 +89,7 @@ export type LogStart = 'rest' | 'start';
 export function logStart(machine: AnyMachine, rest: object): { from: LogStart; state: object } | null {
   const moves = (state: object) => machine.spec.events.some((e) => 'next' in machine.outcome(state, e));
   if (machine.spec.liveStart !== 'start' && moves(rest)) return { from: 'rest', state: rest };
-  const start = JSON.parse(JSON.stringify(machine.spec.start)) as object;
+  const start = machine.spec.start;
   return moves(start) ? { from: 'start', state: start } : null;
 }
 
@@ -196,6 +196,7 @@ export async function runLive(
   log: readonly string[],
   { sink, animate, onStart, onRest, from = 'rest', keep = false, explore }: LiveDraw & { onRest?: (scene: Scene) => void; from?: LogStart; keep?: boolean; explore?: LiveExplore } = {},
 ): Promise<LiveRun> {
+  const events = [...log];
   let result: LiveRun | undefined;
   // A kept run waits in the step for the next event; `wake` hands it one, or null to stop.
   type Command = { event: string; draw: LiveDraw; done: (run: LiveRun) => void; failed: (error: unknown) => void };
@@ -207,17 +208,19 @@ export async function runLive(
   const scene = new Source(out) as Scene;
   stopAt(scene, step, async (at, draw) => {
     const machine = liveMachine(at, step, place);
-    if (!place.offered && machine.playedUnder && canonicalJson(machine.playedUnder) !== canonicalJson(at.shown)) at.shown = machine.playedUnder;
-    const rest = JSON.parse(JSON.stringify(at.state)) as object;
+    const played = !place.offered && machine.playedUnder;
+    if (played && canonicalJson(played) !== canonicalJson(at.shown)) at.shown = played;
+    const rest = at.stateJson();
     onRest?.(at);
     // An empty log displays the historic resting picture. A kept run resets exactly once when
     // its first event begins, just as a fresh run of that same nonempty log does.
-    let beganLog = false, origin = at.stateJson();
-    const beginLog = () => {
-      if (beganLog) return;
-      beganLog = true;
-      if (from === 'start') {
-        at.state = JSON.parse(JSON.stringify(machine.spec.start)) as object;
+    let reset = from === 'start', origin = at.stateJson();
+    const meta = (Source as ExplainerClass).meta;
+    // Links and later presses play the same way. Only the last event may animate.
+    const play = async (inputs: readonly string[], { animate, onStart, sink }: LiveDraw): Promise<LiveRun> => {
+      if (reset && inputs.length) {
+        reset = false;
+        at.state = machine.spec.start;
         if (machine.spec.result) {
           const {result: _previous, ...shown} = at.shownJson();
           at.shown = shown;
@@ -225,31 +228,28 @@ export async function runLive(
         for (const view of machine.spec.views) view.rebuild();
         origin = at.stateJson();
       }
-    };
-    if (log.length) beginLog();
-    const meta = (Source as ExplainerClass).meta;
-    const observations = () => {
+      for (const [i, event] of inputs.entries()) {
+        const frames = i === inputs.length - 1 ? animate : undefined;
+        out.draw(frames);
+        if (frames) {
+          await draw(frames);
+          onStart?.();
+        }
+        await at.play(machine.send(event));
+      }
+      const last = animate ?? sink;
+      if (last) await draw(last);
       const shown = at.shownJson(), derived = at.derivedJson();
-      return { shown, derived, ...(meta?.watch ? { watched: watchedReadings({ before: origin, after: at.stateJson(), shown, derived,
+      return { scene: at, machine, rest, shown, derived, ...(meta?.watch ? { watched: watchedReadings({ before: origin, after: at.stateJson(), shown, derived,
         ...(at.currentStep ? { state: stepStateOf(at.currentStep) } : {}) }, meta.watch, meta.lang) } : {}) };
     };
 
-    for (const [i, event] of log.entries()) {
-      if (animate && i === log.length - 1) {
-        out.draw(animate);
-        await draw(animate);
-        onStart?.();
-      }
-      await at.play(machine.send(event));
-    }
-    const drawn = animate ?? sink;
-    if (drawn) await draw(drawn);
-    result = { scene: at, machine, rest, ...observations() };
+    result = await play(events, { animate, onStart, sink });
     if (explore) {
       try { await explore(at, machine, (to) => out.draw(to)); } finally { out.draw(undefined); }
     }
     if (!keep) return;
-    const kept = (result.session = session(log));
+    const kept = (result.session = session(events));
     // A session closed while it played lets the run end once that play is done.
     while (kept.open) {
       const command = await new Promise<Command | null>((resolve) => {
@@ -257,19 +257,8 @@ export async function runLive(
         held();
       });
       if (!command) break;
-      const { event, draw: how } = command;
       try {
-        beginLog();
-        // As a fresh run plays a log's last event: animated from the picture now, or skipped, then drawn.
-        out.draw(how.animate);
-        if (how.animate) {
-          await draw(how.animate);
-          how.onStart?.();
-        }
-        await at.play(machine.send(event));
-        const last = how.animate ?? how.sink;
-        if (last) await draw(last);
-        command.done({ scene: at, machine, rest, ...observations() });
+        command.done(await play([command.event], command.draw));
       } catch (error) {
         command.failed(error);
         break;
@@ -278,7 +267,7 @@ export async function runLive(
   });
   function session(played: readonly string[]): LiveSession {
     const s = {
-      log: [...played] as readonly string[],
+      log: played,
       open: true,
       busy: false,
       send(event: string, draw: LiveDraw = {}): Promise<LiveRun> {

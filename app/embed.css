@@ -66,7 +66,8 @@ h2{font-size:1rem;line-height:1.4;margin:24px 0 8px;text-wrap:balance}
    and the caption's first lines leave the screen (--stage-narrow-max, which also leaves the 52 px
    view row a narrow stage adds under the stepper). Under the loader, which
    sizes the frame to its content, the cap is lifted (app/embed.ts) so height cannot feed back. */
-.stage.narrow{aspect-ratio:auto;height:clamp(calc(100cqw * 9 / 16),var(--stage-narrow-max),calc(100cqw * var(--stage-narrow-aspect,1.25)))}
+/* Keep fractional phone stages on one paint layer across initial load and scrubbing. */
+.stage.narrow{scroll-margin-block:2px;transform:translateZ(0);aspect-ratio:auto;height:clamp(calc(100cqw * 9 / 16),var(--stage-narrow-max),calc(100cqw * var(--stage-narrow-aspect,1.25)))}
 .stage{position:relative;min-width:0;aspect-ratio:16/9;overflow:hidden;background:var(--surface);touch-action:pan-y}
 .stage svg{width:100%;height:100%;display:block}
 .stage [data-reader-clipped]{visibility:hidden}
@@ -98,20 +99,21 @@ h2{font-size:1rem;line-height:1.4;margin:24px 0 8px;text-wrap:balance}
 /* A live step's events (docs/MACHINES.md, "The player"), beside or directly below the picture. A
    refused event stays focusable and dimmed, one past the story's end is dashed, and each says why
    on hover and on focus; the line under them says what the last event did. */
-.live{display:grid;gap:8px;padding:6px 0 4px}
-.live[hidden]{display:none}
+.live,.live-tools{display:flex;flex-wrap:wrap;gap:8px}
+.live{padding:6px 0 4px}
+.live[hidden],.live-said:empty{display:none}
+.live-lede,.live-tools,.live-said,.live .reason{flex-basis:100%;min-width:0}
 .live-lede,.live-said{margin:0;font-size:.875rem;color:var(--muted)}
 .live-lede{font-weight:500}
-.live-events,.live-tools{display:flex;flex-wrap:wrap;gap:8px}
+.live-events,.live-choice{display:contents}
 .live .button{min-height:44px}
-.live .event{position:relative}
 .live .event[aria-disabled=true]{opacity:.55;cursor:not-allowed}
 .live .event[data-outcome=beyond]{border-style:dashed}
-.live .event .reason{display:none;position:absolute;inset-block-start:calc(100% + 4px);inset-inline-start:0;z-index:2;width:max-content;max-width:min(32ch,80vw);padding:4px 8px;border-radius:6px;background:var(--fg);color:var(--bg);font-size:.8125rem;line-height:1.4;text-align:start;pointer-events:none}
-/* On hover only where hovering is real: a tap would leave a touch screen's tooltip over the row below. */
-.live .event:focus-visible .reason:not(:empty){display:block}
-@media(hover:hover){.live .event:hover .reason:not(:empty){display:block}}
-.live-said:empty{display:none}
+/* The refusal follows Undo and Reset in the layout, so revealing it never covers or moves them. */
+.live .reason{display:none;order:1;font-size:.875rem;overflow-wrap:anywhere}
+.live-said{order:2}
+.live .event:focus-visible+.reason:not(:empty){display:block}
+@media(hover:hover){.live-events:not(:has(.event:focus-visible[aria-disabled=true])) .event:hover+.reason:not(:empty){display:block}}
 .predict{display:grid;gap:8px;margin:8px 0;padding:10px 12px;max-width:68ch;border:1px solid var(--line);border-radius:var(--player-control-radius,8px);overflow-wrap:anywhere}
 .predict[hidden],.predict-ask[hidden]{display:none}
 .predict-ask{display:grid;gap:8px}
@@ -123,6 +125,7 @@ h2{font-size:1rem;line-height:1.4;margin:24px 0 8px;text-wrap:balance}
 .predict-said,.predict-reveal span{font-size:.9375rem}
 .predict-said{color:var(--muted)}
 .predict-reveal{display:grid;gap:6px}
+.compare-result{display:flex;align-items:center;min-height:44px;font-size:.9375rem;overflow-wrap:anywhere;text-underline-offset:.18em}
 .predict-reveal:empty{display:none}
 .predict-reveal p[data-outcome=right]::before{content:"\2713\00a0"}
 .predict-reveal p[data-outcome=wrong]::before{content:"\2717\00a0"}
@@ -131,7 +134,7 @@ h2{font-size:1rem;line-height:1.4;margin:24px 0 8px;text-wrap:balance}
 .player>.live{padding:12px var(--inset);border-block-end:1px solid var(--line)}
 .words{display:grid;gap:6px;padding:14px var(--inset) 16px}
 .player>.caption{padding:14px var(--inset)}
-.caption,.caption-ruler{margin:0;max-width:52ch;font-size:1.125rem;line-height:1.6;text-wrap:pretty}
+.caption,.caption-ruler{margin:0;white-space:pre-line;max-width:52ch;font-size:1.125rem;line-height:1.6;text-wrap:pretty}
 /* The caption keeps the tallest caption's height (--caption-h, measured by .caption-ruler at its
    own width), so what follows it, the picture's description and the tools, never moves as the
    reader steps; a short caption leaves room below it instead. */
@@ -164,10 +167,11 @@ h2{font-size:1rem;line-height:1.4;margin:24px 0 8px;text-wrap:balance}
 /* The step bar: one equal segment per step, between Next and the tools. The hit area is the row's
    height; the mark is a thin bar. Done segments are the accent, the current one is taller and fills
    with --progress (0 to 1, 1 at rest), the rest are quiet (at least 3:1 on the card in both themes). */
-.step-bar{list-style:none;margin:0;padding:0;flex:1 1 120px;min-width:0;display:flex;gap:3px;align-self:stretch}
+.step-bar{touch-action:pan-y pinch-zoom;user-select:none;list-style:none;margin:0;padding:0;flex:1 1 120px;min-width:0;display:flex;gap:3px;align-self:stretch}
+.stepper .scrub{flex:1 1 0;min-width:min(100%,96px);height:44px;margin:0;accent-color:var(--accent);cursor:ew-resize;touch-action:pan-y}
 .step-bar[hidden]{display:none}
 .step-bar li{flex:1 1 0;min-width:0;display:flex}
-.step-bar button{position:relative;flex:1 1 0;min-width:0;min-height:40px;margin:0;padding:0;border:0;border-radius:4px;background:none;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.step-bar button{position:relative;flex:1 1 0;min-width:0;min-height:40px;margin:0;padding:0;border:0;border-radius:4px;background:none;cursor:ew-resize;-webkit-tap-highlight-color:transparent}
 .step-bar button:focus-visible{outline-offset:-2px}
 .step-bar button::before,.step-bar .fill{content:"";position:absolute;inset-inline-start:0;top:50%;height:6px;translate:0 -50%;border-radius:3px}
 .step-bar button::before{inset-inline-end:0;background:color-mix(in srgb,var(--muted) 70%,var(--tile))}
@@ -192,7 +196,7 @@ h2{font-size:1rem;line-height:1.4;margin:24px 0 8px;text-wrap:balance}
 .reader-questions details p{margin:2px 0 0}
 .described{margin:2px 0 0;max-width:68ch;font-size:.9375rem;color:var(--muted)}
 .described summary{padding:6px 0;cursor:pointer}
-.described ul,.transcript li ul{margin:4px 0;padding-left:1.25rem;overflow-wrap:anywhere}
+.described ul{margin:4px 0;padding-left:1.25rem;overflow-wrap:anywhere}
 .notice{margin:0;padding:0 16px 14px;font-size:.875rem;color:var(--muted)}
 .notice:empty{display:none}
 
@@ -218,7 +222,7 @@ h2{font-size:1rem;line-height:1.4;margin:24px 0 8px;text-wrap:balance}
    current step is marked by colour and a filled number, done steps by an accent ring, never by weight. */
 .rail{min-width:0}
 .rail h2{margin:0;padding:8px 10px 4px}
-/* The card's rows under the words: the steps (narrow) and the transcript, each a closed disclosure. */
+/* The card's rows under the words: the steps (narrow) and sources, each a closed disclosure. */
 .player>details{padding:0 var(--inset);border-top:1px solid var(--line)}
 .player>details[open]{padding-bottom:12px}
 .player>details>summary{padding:11px 0;font-weight:600;cursor:pointer}
@@ -234,23 +238,18 @@ h2{font-size:1rem;line-height:1.4;margin:24px 0 8px;text-wrap:balance}
 .steps [aria-current=step]{background:color-mix(in srgb,var(--accent) 10%,transparent)}
 .steps [aria-current=step]::before{background:var(--accent);border-color:var(--accent);color:var(--accent-fg)}
 
-/* Transcript: the whole explanation as text. */
-.transcript{line-height:1.6}
-.transcript ol{padding-left:1.25rem;max-width:68ch}
-.transcript li{padding:6px 0}
-.transcript li li{padding:0}
-.transcript p{margin:4px 0 0;text-wrap:pretty}
-.transcript a{overflow-wrap:anywhere}
-.transcript .grounding,.transcript .grounding-details{max-width:68ch}
-.transcript .grounding-details{margin-top:4px}
-.transcript .grounding-details code{overflow-wrap:anywhere}
+.sources{line-height:1.6}
+.sources a{overflow-wrap:anywhere}
+.sources .grounding,.sources .grounding-details{max-width:68ch}
+.sources .grounding-details{margin-top:4px}
+.sources .grounding-details code{overflow-wrap:anywhere}
 
 /* The card's footer: the maker's mark at the start; inside a frame, the way out at the end. Each link
    is the row's height, so it is easy to hit. */
 .foot{display:flex;align-items:center;gap:12px;min-height:40px;padding:0 var(--inset);border-top:1px solid var(--line);font-size:.8125rem;color:var(--muted)}
 .foot a{flex:none;display:inline-flex;align-items:center;gap:6px;min-height:40px;color:inherit;text-decoration:none}
 .foot svg{width:16px;height:16px}
-.foot .open{margin-inline-start:auto}
+.foot .open,.head .essay-link{margin-inline-start:auto}
 .foot .hint{flex:0 1 auto;min-width:0;padding-block:8px;line-height:1.4}
 @media(max-width:360px){.foot .hint:not(.view-help){display:none}}
 .foot .open svg{width:14px;height:14px}
@@ -298,3 +297,44 @@ h2{font-size:1rem;line-height:1.4;margin:24px 0 8px;text-wrap:balance}
   .step-bar [data-state=current]::before{height:10px;border:3px solid Highlight;background:Canvas}
   .step-bar [data-state=current] .fill{display:none}
 }
+.player>.motion-control{margin:0 var(--inset) 8px;min-height:44px;font-size:.9375rem}
+
+/* The same scenario, read straight through. The main argument precedes reference material. */
+.essay{max-width:1100px;margin:0 auto;overflow-wrap:anywhere}
+.essay header,.essay figcaption,.essay-settings{display:flex;flex-wrap:wrap;align-items:baseline;gap:.55rem 1.25rem}
+.essay header{padding-block:1.5rem;border-bottom:1px solid var(--line);margin-bottom:1.25rem}
+.essay header h1{flex:1 1 22rem;font:600 clamp(2rem,4vw,3.4rem)/1.08 Georgia,serif;letter-spacing:-.035em}
+.essay-settings{margin:.6rem 0}
+.essay-settings span{font-weight:650;border-bottom:2px solid}
+.essay section{display:grid;grid-template-columns:minmax(0,4fr) minmax(0,5fr);gap:4%;margin:3.5rem auto;scroll-margin-block-start:2rem}
+.essay h2{margin:0;font:600 clamp(1.5rem,2.2vw,2rem)/1.18 Georgia,serif;letter-spacing:-.02em}
+.essay p{font:1.22rem/1.55 Georgia,serif;margin:.8rem 0 0}
+.essay figure{margin:0;min-width:0}
+.essay figure svg{width:100%;height:auto;display:block;border-radius:.45rem}
+.essay figcaption{margin-top:.55rem;font-size:.9rem;color:var(--muted)}
+.essay figcaption a{margin-inline-start:auto}
+.essay summary{cursor:pointer}
+.essay>details{margin:2rem 0}
+@media(max-width:850px){.essay{max-width:630px}.essay section{grid-template-columns:minmax(0,1fr);gap:1rem;margin:2.25rem auto}.essay header{padding-top:0}.essay p{font-size:1.13rem}}
+/* Leave the original picture visible alongside a local comparison. */
+.essay section{row-gap:.8rem;align-items:start}
+.essay .comparison{grid-column:2;min-width:0;border-block-start:1px solid var(--line);font-size:.94rem}
+.comparison>summary{font-weight:600;color:var(--accent);padding:.6rem 0}
+.comparison select,.experiments button{font:inherit;background:var(--surface);color:var(--fg);padding:.5rem;border:1px solid var(--line-strong);border-radius:.4rem;min-height:42px;max-width:100%;white-space:normal}
+.comparison select,.comparison input{width:100%;margin:0 0 .75rem}
+.experiments{display:flex;flex-wrap:wrap;gap:.4rem}
+.experiments span{flex-basis:100%}
+.experiments button{cursor:pointer}
+.experiments button:disabled,.experiments button[aria-disabled=true]{color:var(--muted);background:var(--bg);border-style:dashed}
+.alternative svg{display:block;width:100%;height:auto;border-radius:.45rem;margin:.75rem 0}
+.comparison [role=status]:not(:empty){margin-block:.6rem}
+.comparison-copy p{font-size:1.1rem;margin:.75rem 0}
+@media(min-width:851px){
+ .essay section:has(.comparison[open]){grid-template-columns:repeat(2,minmax(0,1fr))}
+ .essay section:has(.comparison[open])>div{grid-column:1/-1;max-width:68ch}
+ .essay section:has(.comparison[open])>figure{position:sticky;top:1rem}
+}
+@media(max-width:850px){.essay .comparison{grid-column:1}}
+.figure-history:not(:empty){flex-basis:100%;font-weight:600;font-variant-numeric:tabular-nums;margin-top:.5rem}
+.comparison [role=status]{line-height:1.55}
+.head .essay-link{font-size:.95rem;align-self:center;padding:.4rem 0}

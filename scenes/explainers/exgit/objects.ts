@@ -3,7 +3,7 @@
 import { Repo, AUTHOR, parseTree } from './model.ts';
 
 /** add and edit are the scene's scenarios; rename and copy are its check questions. */
-export type Change = 'add' | 'edit' | 'rename' | 'copy';
+export type Change = 'add' | 'edit' | 'rename' | 'copy' | 'mode';
 
 /** A commit's stored text, one line per row. */
 export const objectLines = (repo: Repo, id: string) => repo.text(id).replace(/\n$/, '').split('\n');
@@ -39,6 +39,7 @@ export function secondCommit(change: Change) {
   const nextBlob =
     change === 'add' ? repo.blob('world\n') : change === 'edit' ? repo.blob('hello again\n') : undefined;
   const t2 = repo.tree(
+    change === 'mode' ? [['100755', 'hello.txt', hello]] :
     change === 'add'
       ? [
           ['100644', 'hello.txt', hello],

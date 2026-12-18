@@ -80,7 +80,7 @@ test('served backing discovery protects callout ink and keeps explicit paper, he
   const browser = await launch();
   let server: Awaited<ReturnType<typeof serve>> | undefined;
   try {
-    await writeFile(join(dir, 'scene.ts'), `import{Scene,Rectangle,Text,keyed}from'rayner';import{stage,settingsOf}from'rayner/explain';import{callout}from'rayner/drawing';import{emphasises}from'${new URL('../../explain/look.ts', import.meta.url).pathname}';
+    await writeFile(join(dir, 'scene.ts'), `import{Scene,Rectangle,Text,keyed}from'rayner';import { stage, settingsOf } from 'rayner/testing';import{callout}from'rayner/drawing';import{emphasises}from'${new URL('../../explain/look.ts', import.meta.url).pathname}';
 export default class Reading extends Scene{static meta={id:'backing',title:'The annotation explains the data'};
 static settings=[{id:'mode',label:'Subject',default:'callout',options:['callout','rectangle','backing','whole','emphasis','occluder'].map(value=>({value,label:value}))}];
 async construct(){const s=stage(this,{style:'github-light',heading:false}),mode=settingsOf(this).mode;await this.step('read',{caption:'The annotation locates the data.'});

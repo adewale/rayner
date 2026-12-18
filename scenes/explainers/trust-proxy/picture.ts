@@ -1,6 +1,6 @@
 import { Text, Rectangle, Group, keyed } from '../../../src/index.ts';
-import { ADDR, TRUST_KEYS, TRUST_LABEL, REQUEST_KEYS } from './model.ts';
-import type { Outcome, Position, RequestKey, TrustKey } from './model.ts';
+import { SHARED_RANGE_ANSWER, SHARED_RANGE_SENDER, ADDR, TRUST_KEYS, TRUST_LABEL, REQUEST_KEYS } from './model.ts';
+import type { TABLE, Position, RequestKey, TrustKey } from './model.ts';
 
 /** The stage's colours these pictures are drawn in. */
 export type Ink = { ink: string; soft: string; good: string; bad: string; emphasis: string };
@@ -124,15 +124,12 @@ export function drawRoutesPanel(t: TrustKey, routes: Record<Route, Position[]>, 
   return { panel: new Group(...parts, subject), subject };
 }
 
-/** One of the twelve answers: req.ip, and whose address it is. */
-export type Cell = { ip: string; outcome: Outcome; whose: string };
-
 /**
  * The twelve answers as a table: a row per setting, a column per request, each address green for the
  * real sender and red otherwise, with whose it is under it; the scenario on show is outlined.
  */
 export function drawAnswerTable(
-  cellOf: (t: TrustKey, q: RequestKey) => Cell,
+  table: Partial<typeof TABLE>,
   setting: { trust: TrustKey; request: RequestKey },
   requestLabel: Record<RequestKey, string>,
   sizes: { head: number; body: number },
@@ -141,8 +138,8 @@ export function drawAnswerTable(
   const x0 = -7.3,
     col0 = 3.3,
     colW = (14.6 - col0) / 3,
-    top = 2.7,
-    rowH = 1.15;
+    top = 2.72,
+    rowH = 1.1;
   const cells: (Text | Rectangle)[] = [];
   const head = (text: string, x: number) =>
     cells.push(
@@ -151,12 +148,15 @@ export function drawAnswerTable(
   head('trust proxy', x0);
   REQUEST_KEYS.forEach((q, j) => head(requestLabel[q], x0 + col0 + j * colW));
   TRUST_KEYS.forEach((t, i) => {
-    const y = top - (i + 1) * rowH;
+    const y = top - (i + 1) * rowH - (t === 'list' ? 0.7 : 0);
+    if (t === 'list') cells.push(new Text('Assumption · only proxies occupy these ranges', {
+      fontSize: 0.29, color: c.ink, weight: 'bold', anchor: 'start',
+    }).moveTo([x0, y + 0.86], [-1, 0]));
     cells.push(
       new Text(TRUST_LABEL[t], { fontSize: sizes.body, color: c.ink, font: 'mono', anchor: 'start' }).moveTo([x0, y], [-1, 0]),
     );
     REQUEST_KEYS.forEach((q, j) => {
-      const cell = cellOf(t, q),
+      const cell = table[t]![q],
         x = x0 + col0 + j * colW;
       const color = cell.outcome === 'sender' ? c.good : c.bad;
       cells.push(
@@ -185,5 +185,11 @@ export function drawAnswerTable(
         );
     });
   });
+  // Each phrase fits a phone close-up, including the address it describes.
+  const note = (words: string) => new Text(words, {
+    fontSize: 0.32, color: c.bad, weight: 'bold', anchor: 'start',
+  });
+  const sender = note(`Model prediction · non-proxy sender ${SHARED_RANGE_SENDER}`).moveTo([x0, -3.72], [-1, 0]);
+  cells.push(sender, note(`→ claimed IP ${SHARED_RANGE_ANSWER}`).moveTo([x0 + sender.width() + 0.14, -3.72], [-1, 0]));
   return new Group(...cells);
 }

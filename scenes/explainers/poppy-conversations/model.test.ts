@@ -1,6 +1,7 @@
+import { exploreModel } from '../../../explain/testing.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { isRefusal } from '../../../explain/index.ts';
+import { isRefusal } from '../../../explain/model.ts';
 import { AGENT, POPPY_JSON, THIEF } from '../poppy/model.ts';
 import {
   ACCOUNT, CONVERSATION_ID, ENDPOINT, ERRORS, EVENT_TYPES, LINES, NEW_CONVERSATION, OWNER, STORY, TABLE_EVENTS, USER_ID,
@@ -25,16 +26,7 @@ const play = (events: readonly TableEvent[], from: World = start()) =>
 const reasonOf = (w: World, e: TableEvent) => { const n = next(w, e); return isRefusal(n) ? n.reason ?? '' : null; };
 /** Every state the events reach from the start, breadth first, stopping where the story's bound does. */
 function reachable(): World[] {
-  const seen = new Map<string, World>([[JSON.stringify(start()), start()]]);
-  for (const queue = [start()]; queue.length; ) {
-    const w = queue.shift()!;
-    for (const e of TABLE_EVENTS) {
-      if (bound(w, e)) continue;
-      const n = next(w, e);
-      if (!isRefusal(n) && !seen.has(JSON.stringify(n))) { seen.set(JSON.stringify(n), n); queue.push(n); }
-    }
-  }
-  return [...seen.values()];
+  return exploreModel({ start: start(), events: TABLE_EVENTS, next, bound }).map(r => r.state);
 }
 const caller = (o: Partial<Caller> = {}): Caller => ({ client: AGENT.clientId, userId: USER_ID, account: null, session: 'Yx2b7Q', ...o });
 
@@ -440,4 +432,13 @@ test('official event.schema.json (poppy-official.json): the state of every conve
   assert.deepEqual(authorizationEvent('evt_d3', ['orders:read', 'orders:write'], true), specAuthorization);
   const exampleTypes = [...SPEC_EVENT_LISTS.flatMap((list) => list.events.map((e: { type: string }) => e.type)), ex('8.10 Direct Conversations #2 event').type, ex('8.11 Sign-in during a conversation #1 event').type];
   for (const type of exampleTypes) assert.ok((EVENT_TYPES as readonly string[]).includes(type), type);
+});
+
+test('the draft gives two writers the same words, and switching shop writers preserves the role', () => {
+  for (const [speaker, id] of [['agent', '8.3 Sending messages #4'], ['you', '8.8 Human or AI #1']] as const) {
+    const message = ex(id + ' (Personal Agent)').message;
+    assert.deepEqual([message.text, message.author.type], [LINES.medium, authorOf(speaker)]);
+  }
+  assert.deepEqual([roleOf('company agent'), roleOf('person')], ['company', 'company']);
+  assert.deepEqual([authorOf('company agent'), authorOf('person')], ['agent', 'human']);
 });

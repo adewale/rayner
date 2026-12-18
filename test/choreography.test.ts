@@ -1,15 +1,15 @@
 import { test } from 'node:test';
-import { view, stage } from '../explain/index.ts';
+import { view } from '../explain/view.ts';
 import { SetState } from '../explain/state.ts';
 import { card } from '../explain/drawing.ts';
 import { isFurniture } from '../explain/stage.ts';
 import assert from 'node:assert/strict';
-import { Scene, MoveAlongPath, Group, Rectangle, Circle, Dot, Line, Text, FadeIn, AnimationGroup, LaggedStart, Succession, linear, keyed } from '../src/index.ts';
+import { Scene, MoveAlongPath, Group, Rectangle, Circle, Dot, Line, Text, FadeIn, AnimationGroup, Succession, linear, keyed } from '../src/index.ts';
 import { GrowFromEdge, PulseAlongPath } from '../extras/index.ts';
 import { StringSink, toSvgString } from '../src/svg.ts';
 import { NullSink, renderFrame } from '../src/timeline.ts';
 import { SnapshotSink } from '../src/svg.ts';
-import { TraceSink, traceScene, loadFonts } from '../explain/testing.ts';
+import { stage, TraceSink, traceScene, loadFonts } from '../explain/testing.ts';
 import type { Mobject, Vec } from '../src/index.ts';
 import { fc, params } from './lib/pbt.ts';
 import { beginAnimation, interpolateAnimation, finishAnimation, sampleAnimation } from '../src/animation.ts';
@@ -81,8 +81,9 @@ test('PulseAlongPath evaluates the route and opacity from alpha, keeps family op
   const group = new Group(a, b).setOpacity(0.3);
   a.setOpacity(0.4); b.setOpacity(0.7);
   const path = new Line([-3, 0], [3, 0]);
-  const pulse = new PulseAlongPath(group, path, { fromCurrent: false });
+  const pulse = new PulseAlongPath(group, path);
   path.shift([1, 2]);
+  group.moveTo(path.pointFromProportion(0));
   beginAnimation(pulse);
   path.shift([100, 100]); // the running effect reads its captured path
   const ids = group.family().map(m => mobjectId(m));
@@ -113,7 +114,7 @@ test('PulseAlongPath preserves the old message-token frames and restores authore
   };
   assert.deepEqual(await run(true), await run(false));
   const host = new Scene(new NullSink()), dot = new Dot().setOpacity(0.4), path = new Line([0, 0], [2, 0]);
-  const pulse = new PulseAlongPath(dot, path, { fromCurrent: false });
+  const pulse = new PulseAlongPath(dot, path);
   await host.play(pulse, { runTime: 0 });
   assert.ok(!host.familyMembers().includes(dot));
   close(dot.style.opacity, 0.4); close(dot.center()[0], 2);
@@ -201,10 +202,10 @@ test('extracted animations compose in nested schedules and preserve every seeked
       const bar = new Rectangle().shift([-3, 0]), token = new Dot(), route = new Line([0, 0], [3, 0]);
       const label = new Text('travel').shift([0, 2]);
       await this.step('effects');
-      await this.play(new LaggedStart([
+      await this.play(new AnimationGroup([
         new GrowFromEdge(bar, DOWN, { runTime: 0.4 }),
         new AnimationGroup([new PulseAlongPath(token, route, { runTime: 0.6 }), new FadeIn(label, { runTime: 0.6 })]),
-      ]));
+      ], { lagRatio: 0.2 }));
       await this.play(new SetState(this, { done: true }));
       await this.step('end'); await this.wait(0.1);
     }
@@ -227,7 +228,7 @@ test('growth and pulse can resample arbitrary alpha order without accumulating g
     (width, shift, alphas) => {
       const box = new Rectangle({ width, height: 1 }).moveTo([shift, 0]);
       const grow = new GrowFromEdge(box, LEFT); beginAnimation(grow);
-      const dot = new Dot(), pulse = new PulseAlongPath(dot, new Line([shift, 0], [shift + width, 0]), { fromCurrent: false }); beginAnimation(pulse);
+      const dot = new Dot().moveTo([shift, 0]), pulse = new PulseAlongPath(dot, new Line([shift, 0], [shift + width, 0])); beginAnimation(pulse);
       const scene = new Scene(new NullSink()).add(box, dot);
       interpolateAnimation(grow, 0.5); interpolateAnimation(pulse, 0.5); const middle = toSvgString(scene);
       for (const alpha of alphas) { interpolateAnimation(grow, alpha); interpolateAnimation(pulse, alpha); }

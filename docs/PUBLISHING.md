@@ -12,7 +12,7 @@ How to put a built page on a website. The contracts it relies on (URL parameters
 
    Review runs the checks and served-reader audit, then saves the reviewed HTML, receipt, header recipe and `loader.js`. Test the model and inspect the screenshots under `out/review/<id>/` too. A failed review removes the success receipt and leaves the previous published page alone.
 
-   The `rayner` command comes with the `rayner` package; in a checkout, use `npm run rayner -- review ...`. A host serving the page needs no package. The HTML contains every scenario, poster, transcript, sources and licence notices. It makes no network requests at runtime. Use `build` for an unreviewed draft.
+   The `rayner` command comes with the `rayner` package; in a checkout, use `npm run rayner -- review ...`. A host serving the page needs no package. The HTML contains every scenario, poster, sources and licence notices. It makes no network requests at runtime. Use `build` for an unreviewed draft.
 
 2. Upload `cache.html` to any static host, with `loader.js` if you will use the loader. The host loader is about 3.3 KB minified, with a 9 KB test budget. It loads each page's runtime and embedded fonts inside its iframe.
 
@@ -24,7 +24,7 @@ How to put a built page on a website. The contracts it relies on (URL parameters
 
 ## Export the collection
 
-Run `npm run demos:check` and `npm run demos:review` to build and review the complete collection. Each explainer in `scenes/explainers/catalog.ts` has a tier from its verdict under the [rubric](EXPLAINER-RUBRIC.md): the gallery leads with the `showcase` tier (selected exemplars), lists the `gallery` tier behind "More", and gives the `coverage` tier (kept as the only scene exercising some feature, or until it is rebuilt) no card and no `llms.txt` line, though its page is still built and checked. The exported catalog records each explainer's `tier`.
+Run `npm run demos:check` and `npm run demos:review` to build and review the complete collection in `scenes/explainers/catalog.ts`. The gallery leads with the `showcase` tier and lists the `gallery` tier behind “More”. Both tiers appear in `llms.txt`. The exported catalog records each lesson’s `tier`. Scenes retained solely as [test fixtures](TESTING.md#an-explainers-own-evidence) have no catalog entry. They cannot be selected with `--only`.
 
 Prepare all pages with `npm run site:export -- <site-root>`. To prepare only the showcase, use:
 
@@ -42,7 +42,7 @@ npm run demos:review -- --from out/showcase
 npm run site:export -- <site-root> --from out/showcase --only python-dict,bloom-filter --entry python-dict
 ```
 
-Each page is written as `<id>.html`, so the build and the export refuse two catalog ids that are equal ignoring case (on a case-insensitive host one page would replace the other), and a scene whose `meta.id` is not its catalog id. The exporter checks shared files and selected page bytes against their build pins. Unselected pages need not exist. Full catalog CI still requires every source lesson, scenario, resting step and reading width.
+Each page is written as `<id>.html`, so the build and the export refuse two catalog ids that are equal ignoring case (on a case-insensitive host one page would replace the other), and a scene whose `meta.id` is not its catalog id. The exporter checks shared files and selected page bytes against their build pins. Unselected pages need not exist. Full catalog CI still requires every catalog lesson, scenario, resting step and reading width.
 
 `--entry` must name a selected lesson. If omitted, export keeps the catalog entry when selected, otherwise it uses the first requested id. No particular subject is mandatory. The exported catalog, evidence and `llms.txt` report only the selected lessons; complete collection checks remain separate.
 
@@ -72,7 +72,7 @@ Its `facts` object holds what a project page's panel shows beside the explainers
   "install": "Rayner 0.2.0, which these guides describe, is not on npm yet: …",
   "installGuide": "https://github.com/adewale/rayner#quick-start",
   "requirements": "Node 24 or later to write, check and build. …",
-  "publishes": "One HTML page of steps and a transcript, with no runtime network requests.",
+  "publishes": "One interactive HTML page, with no runtime network requests.",
   "repository": "https://github.com/adewale/rayner",
   "license": "MIT"
 }
@@ -175,8 +175,8 @@ The loader needs the page on HTTP(S): for a `file:` URL it throws and mounts not
 The repository's tests run against local files, so check the deployed page too:
 
 - `curl -sI https://your.site/explainers/cache.html` shows the CSP and `Cache-Control` from the recipe.
-- The page opens at the step and scenario in its URL, Next plays, and the transcript opens.
-- With two embeds on one page, opening one transcript resizes only that iframe.
+- The page opens at the step and scenario in its URL, Next plays, and the current picture has a description.
+- With two embeds on one page, opening one picture description resizes only that iframe.
 - Inside a frame, your page's background shows at the tile's corners, and the tile's footer has "Open the explainer".
 - With `--origin`, `<id>.oembed.json` is served as JSON and the page's head links to it.
 - Record the `artifactHash` from the receipt beside the URL you published. For the collection, compare the served bytes with `deployment.json`; valid CSP hashes alone do not prove that the latest reviewed page was deployed.

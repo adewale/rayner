@@ -1,6 +1,6 @@
 import { Group, Arrow, Circle, Text, keyed } from '../../../src/index.ts';
 import type { Vec } from '../../../src/index.ts';
-import type { DrawContext } from '../../../explain/index.ts';
+import type { DrawContext } from '../../../explain/drawing.ts';
 import { currentFiles, unreachable } from './model.ts';
 import type { GitFrame } from './model.ts';
 import { label, tile, table } from '../../../explain/drawing.ts';
@@ -78,10 +78,7 @@ export function picture(s: DrawContext, frame: GitFrame, note: string) {
     new Arrow([tail, cy], [edge, cy], { stroke: s.look.ink, strokeWidth: 0.035, tipLength: 0.16, tipWidth: 0.16 }),
   );
   keyed(head, 'git-head');
-  // Without M the history is short, so centre what is drawn rather than leave the stage's right side empty.
-  const [x0, , x1] = new Group(graph.copy(), head.copy()).box()!;
-  graph.shift([-(x0 + x1) / 2, 0]);
-  head.shift([-(x0 + x1) / 2, 0]);
+  // Keep A, B and C fixed across checkouts. The space on the right is where M belongs.
   const files = currentFiles(frame);
   return new Group(
     graph,

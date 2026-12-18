@@ -1,5 +1,6 @@
+import { exploreModel } from '../../../explain/testing.ts';
 import { test } from 'node:test';
-import { isRefusal } from '../../../explain/index.ts';
+import { isRefusal } from '../../../explain/model.ts';
 import assert from 'node:assert/strict';
 import { monty, threeDoorWorlds, montyExample, threeDoorCells, oddsAfter, roundStart, roundNext, roundDoor, roundResult, ROUND_EVENTS } from './model.ts';
 import type { Round, RoundEvent } from './model.ts';
@@ -133,23 +134,18 @@ test('the host who knows always opens the only goat left when your pick is wrong
 // cell of the strip, and each cell is reached, with the same winner for staying and for switching.
 test('every round the round machine can play is a cell of the strip, with the strip’s winner',()=>{
   for(const host of ['informed','random'] as const) {
-    let states=0;
-    const seen=new Set<string>(),ended:Round[]=[];
-    const queue:Round[]=[roundStart(host)];
-    while(queue.length) {
-      const r=queue.shift()!,key=JSON.stringify(r);
-      if(seen.has(key)) continue;
-      seen.add(key);states++;
+    const states = exploreModel({ start: roundStart(host), events: ROUND_EVENTS, next: roundNext });
+    const ended: Round[] = [];
+    for (const { state: r } of states) {
       if(r.car!==null) ended.push(r);
       for(const e of ROUND_EVENTS) {
         const next=roundNext(r,e);
         if(isRefusal(next)) continue;
         // The rules' refusals: he never opens your door, and the host who knows never opens the car.
         if(e.startsWith('open')) { assert.notEqual(next.opened,r.pick); if(host==='informed') assert.equal(next.shows,'goat'); }
-        queue.push(next);
       }
     }
-    assert.equal(states,host==='informed'?46:52);
+    assert.equal(states.length,host==='informed'?46:52);
     assert.ok(ROUND_EVENTS.every(e=>isRefusal(roundNext(roundStart(host),e))||e.startsWith('pick')),'nothing but a pick starts a round');
     for(const choice of [0,1,2]) {
       const mine=ended.filter(r=>r.pick===choice);

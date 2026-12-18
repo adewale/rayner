@@ -3,9 +3,8 @@
 // which assertViewFollowsState (rayner/testing) compares the picture with (a render that
 // pairs a label with the wrong field agrees with itself).
 import { test } from 'node:test';
-import type { View } from '../explain/index.ts';
 import assert from 'node:assert/strict';
-import { Scene } from '../src/index.ts';
+import { type Scene, Text } from '../src/index.ts';
 import { TraceSink, loadFonts } from '../explain/testing.ts';
 import type { EndedStep, SceneClass, SceneState } from '../src/index.ts';
 import { withIntent, withSettings } from '../explain/testing.ts';
@@ -16,7 +15,6 @@ import { readFileSync } from 'node:fs';
 const RingBufferExplainer = withIntent(RingBufferScene, readFileSync('scenes/explainers/ring-buffer/script.md', 'utf8'), 'scenes/explainers/ring-buffer/script.md');
 
 await loadFonts();
-Scene.captionWpm = Infinity;
 
 /** At the end of every step: the step, its traced state, and the text the readout shows (null before it exists). */
 async function readoutAtSteps(S: SceneClass): Promise<Array<{ step: string; state: SceneState; shown: string[] | null; marks: string[] }>> {
@@ -24,7 +22,9 @@ async function readoutAtSteps(S: SceneClass): Promise<Array<{ step: string; stat
   class Sink extends TraceSink {
     override async stepEnd(scene: Scene, s: EndedStep): Promise<void> {
       await super.stepEnd(scene, s);
-      const v = (scene as unknown as { readout?: View | null }).readout;
+      const v = scene instanceof RingBufferScene
+        ? scene.find('ring:readout')
+        : scene.find('bucket:readout');
       if (scene instanceof TokenBucketExplainer) {
         assert.ok(!scene.familyMembers().some((m) => 'text' in m && m.text === 'scene.state'), 'author debug title must not reach the reader');
         if (v) {
@@ -36,7 +36,7 @@ async function readoutAtSteps(S: SceneClass): Promise<Array<{ step: string; stat
           }
         }
       }
-      out.push({ step: s.path, state: this.steps().at(-1)!.after, shown: v ? v.texts : null,
+      out.push({ step: s.path, state: this.steps().at(-1)!.after, shown: v ? v.family().filter(m => m instanceof Text).map(m => m.text) : null,
         marks: v ? v.family().map(m => m.key).filter((key): key is string => !!key?.startsWith('result:')) : [] });
     }
   }
@@ -77,10 +77,23 @@ test('token-bucket: reader labels and comparison marks pair balances, refill tim
         assert.deepEqual(marks.sort(), expected.sort(), 'all thirty pictured outcomes agree with the independently fixed schedule');
         continue;
       }
+      // R7 arrives at 0.5 s, R8 and R9 at 1 s. Compute from the empty bucket after R6.
+      const ledger: string[] = [];
+      const calls = state.calls as unknown[];
+      if (calls.length >= 7) {
+        ledger.push('Found', 'Spent', 'Left');
+        let left = 0;
+        for (let i = 7; i <= Math.min(calls.length, 9); i++) {
+          const found = left + (i === 9 ? 0 : Number(rate) / 2);
+          const spent = Number(found >= 1);
+          left = found - spent;
+          ledger.push('R' + i, tenths(found), String(spent), tenths(left));
+        }
+      }
       const { tokens, lastRefill, allowed, rejected } = state as { tokens: number; lastRefill: number; allowed: number; rejected: string[] };
       assert.deepEqual(
         shown,
-        ['Bucket balance', 'Tokens left', tenths(tokens), 'Last refill (s)', tenths(lastRefill), 'Accepted', String(allowed), 'Rejected', rejected.length ? rejected.join(', ') : 'none'],
+        ['Bucket balance', 'Tokens left', tenths(tokens), 'Last refill (s)', tenths(lastRefill), 'Accepted', String(allowed), 'Rejected', rejected.length ? rejected.join(', ') : 'none', ...ledger],
         `rate ${rate}, step "${step}"`,
       );
     }

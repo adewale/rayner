@@ -1,6 +1,8 @@
 {
   "version": 2,
   "subjects": [
+    { "step": "opposites", "opening": true, "targets": [{ "key": "north-hours" }, { "key": "south-hours" }] },
+    {"step": "june", "targets": [{"key": "day-clock"}, {"key": "june-place"}]},
     { "step": "noon", "targets": [{ "key": "june-horizon", "paint": "stroke" }, { "key": "june-place" }, { "key": "june-noon-ray", "paint": "stroke" }, { "key": "noon-notes" }] },
     { "step": "december", "targets": [{ "key": "june-daylight-latitude", "paint": "stroke" }, { "key": "december-latitude", "paint": "stroke" }, { "key": "june-north" }, { "key": "december-north" }, { "key": "solstice-months" }, { "key": "june-daylight-callout" }, { "key": "december-daylight-callout" }, { "key": "december-noon-ray", "paint": "stroke" }] },
     { "step": "spread", "opening": true, "targets": [{ "key": "spread-ground", "paint": "stroke" }, { "key": "spread-december" }, { "key": "spread-june" }] },

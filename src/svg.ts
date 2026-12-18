@@ -20,7 +20,7 @@ export const userBox = (b: Readonly<Box>): Box => [b[0] * UNITS, -b[3] * UNITS, 
 /** A world box as a user-unit rect [x, y, width, height]: model y is up, SVG y is down, so y flips here. */
 const userRect = (b: Readonly<Box>): string[] => [len(b[0]), len(-b[3]), len(b[2] - b[0]), len(b[3] - b[1])];
 /** Camera: the viewBox is the scene's frame box (16 × 9 at the origin unless the camera moved). */
-const viewBoxOf = (scene: Scene): string => userRect(scene.frame.box()!).join(' ');
+export const viewBoxOf = (scene: Pick<Scene, 'frame'>): string => userRect(scene.frame.box()!).join(' ');
 /** The camera's home viewBox: the whole stage, in user units. */
 export const VIEWBOX = userRect(STAGE_BOX).join(' ');
 /** Whether a camera box is the home box, to within float noise from an animated camera. */

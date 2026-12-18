@@ -1,13 +1,15 @@
+import { tweenState } from '../explain/view.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Scene, Dot, Rectangle, VMobject, Succession, AnimationGroup, keyed, linear } from '../src/index.ts';
 import type { Sink } from '../src/index.ts';
 import { StringSink, SnapshotSink } from '../src/svg.ts';
 import { NullSink, renderFrame } from '../src/timeline.ts';
-import { Machine, tweenState, view } from '../explain/index.ts';
+import { Machine } from '../explain/drawing.ts';
+import { view } from '../explain/view.ts';
 import { SetState } from '../explain/state.ts';
 import { thereAndBack } from '../extras/index.ts';
-import type { ViewPlace } from '../explain/index.ts';
+import type { ViewPlace } from '../explain/view.ts';
 
 type Pair = { x: number; y: number };
 class PairScene extends Scene { override state: Pair = { x: 0, y: 0 }; }
@@ -277,3 +279,22 @@ test('default placed and scaled sampled pictures seek to the same frames as a fu
     assert.equal(snap.svg, full.frames[k], `placed seek ${k}`);
   }
 });
+
+// Retain the private sampler's type checks even though authors sample through the narrative.
+export class TypedSamples extends Scene {
+  override state = { count: 1 };
+  override async construct() {
+    const bar = view(this, (st) => new Rectangle({ width: st.count }));
+    const square = view(this, (st) => new Rectangle({ width: st.count, height: st.count }));
+    await tweenState(this, (t) => ({ count: t }), { views: [bar, square] });
+    // @ts-expect-error a sampled state must satisfy the scene model
+    tweenState(this, (t) => ({ other: t }), { views: [bar] });
+    // @ts-expect-error a sampled picture has no independent parts to stagger
+    tweenState(this, (t) => ({ count: t }), { views: [bar], lagRatio: 0.5 });
+    class Words extends Scene { override state = { word: 'one' }; }
+    const incompatible = new Words({ async frame() {} });
+    const word = view(incompatible, (st) => new Rectangle({ width: st.word.length }));
+    // @ts-expect-error every selected view must draw this model type
+    tweenState(this, (t) => ({ count: t }), { views: [word] });
+  }
+}

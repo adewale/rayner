@@ -1,8 +1,7 @@
-import { Group, Rectangle, Text, Arrow, keyed } from '../../../src/index.ts';
+import { Group, Rectangle, Text, Arrow, Line, keyed } from '../../../src/index.ts';
 import type { Box, Vec } from '../../../src/index.ts';
 import { BLCKSZ, LINE_POINTER, PAGE_HEADER, TUPLE_HEADER } from './model.ts';
 import type { Column, Scenario, Tuple } from './model.ts';
-import { counted } from '../lib/format.ts';
 
 // Slice colours, in slice order, so the byte grid and the pie use the same ones.
 export const COLORS = {
@@ -27,6 +26,7 @@ export interface TupleState {
   label: string;
   bytes: Tuple['bytes'];
   stored: number;
+  lpLen: number;
   padding: number;
   data: number;
 }
@@ -35,6 +35,7 @@ export const tupleOf = (x: Scenario): TupleState => ({
   label: x.label,
   bytes: [...x.tuple.bytes],
   stored: x.tuple.stored,
+  lpLen: x.tuple.lpLen,
   padding: x.tuple.padding,
   data: x.tuple.data,
 });
@@ -78,7 +79,7 @@ export function gridWords(x: TupleState): string {
     i = j;
   }
   const offsets = Array.from({ length: x.stored / 8 }, (_, r) => `${r * 8}`);
-  return `The ${x.label} row’s ${x.stored}-byte tuple in lines of 8 bytes, starting at offsets ${offsets.join(', ')}: ${runs.join(', ')}.`;
+  return `The ${x.label} row’s ${x.lpLen}-byte tuple allocated ${x.stored} bytes in lines of 8 bytes, starting at offsets ${offsets.join(', ')}: ${runs.join(', ')}.`;
 }
 
 /** A colour key for one tuple's bytes, from (kx, ky) down: header, padding and value, each with its size. */
@@ -86,7 +87,7 @@ function drawKey(x: TupleState, kx: number, ky: number, { ink }: { ink: string }
   return (
     [
       [COLORS.headers, `header, ${TUPLE_HEADER} bytes`],
-      [COLORS.padding, `padding, ${counted(x.padding, 'byte')}`],
+      [COLORS.padding, `padding, 1 after header + ${x.stored - x.lpLen} at end`],
       [COLORS.data, `${textual(x.column) ? 'values' : 'value'}, ${x.data} bytes`],
     ] as const
   ).map(([color, words], row) => {
@@ -183,8 +184,10 @@ export function drawTupleGrid(x: TupleState, gx: number, gy: number, colours: { 
   const g = drawGrid(x, gx, gy, colours);
   return new Group(...g.cells, ...g.offsets);
 }
-/** A tuple's colour key as one picture. */
-export const drawKeyGroup = (x: TupleState, kx: number, ky: number, colours: { ink: string }) => new Group(...drawKey(x, kx, ky, colours));
+// Reserve a line under the grid for the byte callout before placing the legend.
+const keyTop = (top: number, stored: number) => top - (stored / 8) * CELL - 1.25;
+export const drawKeyGroup = (x: TupleState, gx: number, top: number, colours: { ink: string }) =>
+  new Group(...drawKey(x, gx + 0.15, keyTop(top, x.stored), colours));
 
 /**
  * The answer step's pair: both tuples' titles over their grids at `lx` and `rx` (the left grid drawn elsewhere),
@@ -192,10 +195,21 @@ export const drawKeyGroup = (x: TupleState, kx: number, ky: number, colours: { i
  */
 export function drawPair([x, y]: readonly [TupleState, TupleState], lx: number, rx: number, top: number, colours: Ink) {
   const { ink, soft } = colours;
-  const titleOf = (t: TupleState, gx: number) =>
-    text(`${t.label}: ${t.stored}-byte tuple`, ink, { bold: true }).moveTo([gx + 4 * CELL, top + 0.4]);
-  const below = (t: TupleState) => top - (t.stored / 8) * CELL - 1.25;
-  const keyY = Math.min(below(x), below(y));
+  const titleOf = (t: TupleState, gx: number) => {
+    const centre = gx + 4 * CELL;
+    const end = gx + ((t.lpLen - 1) % 8 + 1) * CELL;
+    const row = top - Math.floor((t.lpLen - 1) / 8) * CELL;
+    const style = { stroke: COLORS.pointers, strokeWidth: 0.04 };
+    return new Group(
+      keyed(text(`${t.label} ends at ${t.lpLen} bytes`, ink, { bold: true }).moveTo([centre, top + 0.57]), `pg-length:${t.column}`),
+      keyed(new Line([end, row], [end, row - CELL], { ...style, strokeWidth: 0.08 }), `pg-end:${t.column}`),
+      new Line([gx, top + 0.08], [gx, top + 0.25], style),
+      new Line([gx, top + 0.25], [gx + 8 * CELL, top + 0.25], style),
+      new Line([gx + 8 * CELL, top + 0.25], [gx + 8 * CELL, top + 0.08], style),
+      keyed(text(`${t.stored} allocated + ${LINE_POINTER} pointer = ${t.stored + LINE_POINTER} bytes`, ink, { bold: true }).moveTo([centre, -3.82]), `pg-charge:${t.column}`),
+    );
+  };
+  const keyY = keyTop(top, Math.max(x.stored, y.stored));
   const theirs = drawGrid(y, rx, top, { ink, soft });
   return new Group(titleOf(x, lx), titleOf(y, rx), ...drawKey(x, lx + 0.15, keyY, { ink }), ...theirs.cells, ...theirs.offsets, ...drawKey(y, rx + 0.15, keyY, { ink }));
 }

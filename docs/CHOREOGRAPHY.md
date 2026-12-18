@@ -2,7 +2,7 @@
 
 These animations were extracted from techniques the example collection repeated.
 They are ordinary animations on native mobjects: pass them to `play`,
-`AnimationGroup`, `LaggedStart` or `Succession`, with no stage or diagram controller.
+`AnimationGroup` or `Succession`, with no stage or diagram controller.
 `GrowFromEdge` and `PulseAlongPath` are in `rayner/extras`, built on `rayner`'s public
 animations alone, as an author's own would be ([extending Rayner](EXTENDING.md#write-an-animation-of-your-own)
 walks through `GrowFromEdge` line by line).
@@ -11,7 +11,7 @@ walks through `GrowFromEdge` line by line).
 | --- | --- | --- |
 | Stretch from a baseline while fading in | `GrowFromEdge` | Captured chart bars grow from the bottom; Gantt tasks from the left; the Galton board's bins fill from their floor |
 | Move a temporary token along a route while it fades in and out | `PulseAlongPath` | Captured sequence-message build-ins; the Galton board's 64 balls, one down each route |
-| Drive drawings from one sampled number | `view.tween`; `c.follow` in an authored transition | Great circle and henge: a globe and a sky redrawn from a turning viewpoint; token bucket: the gauge and the chart's climb from the same elapsed time; ring-buffer pointers turning round the ring |
+| Drive drawings from one sampled number | `change` with `runTime`; `c.follow` in an authored transition | Great circle and henge: a globe and a sky redrawn from a turning viewpoint; token bucket: the gauge and the chart's climb from the same elapsed time; ring-buffer pointers turning round the ring |
 
 The first two replaced private classes in `explain/diagrams.ts`, which now builds its
 bars and tokens in with them from `rayner/extras`; its diagram controller keeps the graph
@@ -25,14 +25,8 @@ npm run build:lib
 npm run recipes -- --scene choreography --frame 15 --out out/choreography
 ```
 
-After installation, use the compiled runner:
-
-```sh
-node node_modules/rayner/dist/recipes/render.js --scene choreography --out out/choreography
-```
-
-[The full recipe](../recipes/choreography.ts) shows parallel growth and route travel,
-then two state changes, each assigned and drawn by a sync of the readout. The runner also writes its state
+[The full recipe](https://github.com/adewale/rayner/blob/main/recipes/choreography.ts) shows parallel growth and route travel,
+then two state changes, each reflected in the readout. The runner also writes its state
 and trace; `--step result` gives the final readout. These are raw engine examples: a published explainer also needs a model,
 descriptions, a script and a reader review.
 
@@ -78,10 +72,10 @@ is strongest halfway along. Child opacity ratios are preserved; existing dimming
 is not overwritten with full strength. Applying an easing also changes that pulse's
 timing; the default is linear.
 
-Options are `MoveAlongPathOptions`, exported from `rayner` with `MoveAlongPath`, which `PulseAlongPath` extends. With the default `fromCurrent: true`, any initial
-offset from the route is blended away rather than snapping on the first frame.
-Use `fromCurrent: false` to start exactly on the route. A live route edited after
-the animation begins does not change this traversal.
+Both moves take `AnimationOptions`. A token starts where the previous picture left it.
+Rayner blends away any initial offset from the route. To follow the entire route,
+place the token at its start before revealing it. Editing the route after playback
+begins leaves the current traversal unchanged.
 
 The token is removed by default. Cleanup restores its authored opacity so it can
 be reused, retaining the position it reached. With `remover: false` it stays in the
@@ -111,44 +105,26 @@ The mechanical early-words check catches some causal mistakes; inspect the film 
 
 ## Following one number
 
-A sync morphs between two pictures; some values must be sampled along the way, so a
+A morph connects two pictures. Some values must be sampled along the way, so a
 dot evaluated from its angle stays on its circle where a morph between its ends would
 cut through the centre. There are two forms, one for a view and one for parts of an
 authored transition.
 
-A view tweens the state. At every frame, `view.tween(stateAt, opts)` clamps the
-eased progress to the interval from 0 to 1, sets the scene's state to `stateAt(t)`
-at that progress, and draws the state into the view.
+For a uniform half turn, change the angle and give the motion a duration. For a nonuniform turn, use `stateAt(t)` to give the angle at each fraction of the motion. All visible drawings sample the same model.
 
 ```ts
-import { linear } from 'rayner';
-this.state = { angle: 0 };
-const orbit = view(this, (st) => drawOrbit(st.angle as number), { place: false });
-await this.play(orbit.tween((t) => ({ angle: Math.PI * t }), { runTime: 1, rateFunc: linear }));
+say('turn', { title: 'Half a turn', change: { angle: Math.PI }, runTime: 1,
+    caption: 'The dot stays the same distance from the centre.', draw: st => drawOrbit(st.angle) });
 ```
 
-The play finishes on its last eased sample. With `linear` or `smooth` the model
-and picture end at `stateAt(1)`. With `thereAndBack` they return to `stateAt(0)`.
-`stateAt` must be a function of `t` alone and return JSON. `rayner check` holds the
-picture to its draw as it holds any view.
-The great-circle explainer turns its globe this way, and the henge explainer runs its
-year and lowers its camera.
-
-Several views can follow the same model without competing state writers:
+In the [orbit](https://github.com/adewale/rayner/blob/main/recipes/shared-orbit.ts), the radius and the dot use the same angle. Give both drawings to `draw` and change the angle once in the narrative.
 
 ```ts
-import { tweenState } from 'rayner/explain';
-await tweenState(this, (t) => ({ angle: Math.PI * t }), {
-  views: [orbit, angleReadout], runTime: 1, rateFunc: linear,
-});
+say('turn', { title: 'Half a turn', change: { angle: Math.PI }, runTime: 1,
+  caption: 'The dot stays on the tip because the same angle locates both.' });
 ```
 
-`tweenState` samples one state and redraws all listed views from it. Each view must
-read this scene's model, and appear once. It reserves the model write as well as the
-pictures, so a simultaneous tween or machine state adoption is refused. Its targets
-are the pictures on screen when its turn begins, including pictures swapped in by
-earlier syncs. The family-shape, easing, seeking and single-use contracts are the
-same as `view.tween`.
+Rayner samples the angle once per frame. For a path that needs a physical law, supply `stateAt(t)` on that step instead of a linear change.
 
 Parts of an authored transition follow with `c.follow(spec, opts)` on the
 transition's choreography, `spec` a `FollowSpec`, `{ from, to, draw }`:
@@ -198,11 +174,11 @@ keyed part cannot silently vanish. `other` is not changed.
 
 The stage's and a diagram's verbs compose as these do. Each returns an
 [action](REFERENCE.md#actions): an animation that plays itself when awaited, or
-plays in the `play`, `AnimationGroup`, `LaggedStart` or `Succession` it is handed to.
+plays in the `play`, `AnimationGroup` or `Succession` it is handed to.
 
 ```ts
 await this.play(s.focus(d.get('cache')), d.walk([['client', 'cache']]));
-await this.play(new Succession([d.reveal(['cache']), s.enter(callout(s.drawing, d.get('cache'), 'warm')), view.sync()]));
+await this.play(new Succession([d.reveal(['cache']), s.action({ add: callout(s.drawing, d.get('cache'), 'warm') }), s.action({ change: { cached: true } })]));
 ```
 
 An action is decided when it is called and does its side effects (keeping a panel,
@@ -211,7 +187,7 @@ beats run in turn inside the play, as a `Succession`'s members do. It plays once
 a step that ends with an action made in it and never played fails. `s.show` is decided
 once the diagram's layout is read: `play()` waits for that, through any `Succession` or
 group, and each group lays out its members' times when the play begins, so
-`new Succession([s.enter(title), s.show(spec)])` builds the diagram after the title.
+`new Succession([s.action({ add: title }), s.show(spec)])` builds the diagram after the title.
 
 ## Composition and verification
 

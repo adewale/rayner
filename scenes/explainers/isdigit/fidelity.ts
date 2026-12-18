@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import type { Trace } from '../../../explain/testing.ts';
-import { assertStepState } from '../../../explain/testing.ts';
+import { assertStepState, pictureWordsAt } from '../../../explain/testing.ts';
 import {
   CHARS,
   LINEUP,
@@ -30,7 +30,22 @@ export function check(trace: Trace, values: Record<string, string>): void {
   // The sets step merged into outcome, which now draws the nested sets with their counts.
   assertStepState(trace, 'outcome', { counts: COUNTS });
   assertStepState(trace, 'guard', { guard: { predicate: guard, passes: predicates(c)[guard] } });
-  assertStepState(trace, 'int', { int: intOf(c) });
+  if (values.char === 'super' && guard === 'isdigit') {
+    assertStepState(trace, 'guard', { control: { char: '2', passes: true } });
+    assert.equal(trace.steps.find((s) => s.step === 'guard')!.meta.predict?.answer, 'ASCII 2 only');
+    assert.match(String(trace.steps.find((s) => s.step === 'int')!.meta.title), /int\('2'\) returns 2\. int\('²'\) raises ValueError/);
+  }
+  const passes = predicates(c)[guard];
+  assertStepState(trace, 'int', { guard: { predicate: guard, passes }, int: intOf(c) });
+  const readout = pictureWordsAt(trace, 'int').full;
+  assert.ok(readout.includes(`${guard}() ${passes ? 'True' : 'False'}`), readout);
+  assert.equal(readout.includes('Direct call'), !passes, readout);
   assertStepState(trace, 'outcome', { outcome: guarded(c, guard).outcome });
   assertStepState(trace, 'match', { accepts: Object.fromEntries(PREDICATES.map((k) => [k, accepts(k)])) });
+  // The selected guard is the marked row. Counts come from the frozen Unicode 17 scan.
+  const extra = { isdecimal: '0', isdigit: '128', isnumeric: '1,253' };
+  const match = pictureWordsAt(trace, 'match').full;
+  assert.ok(match.includes(`${guard}() (Guard alone accepts): ${extra[guard]} (this scenario’s check)`), match);
+  assert.ok(match.includes(`${guard}() (int() alone accepts): 0`), match);
+  assert.ok(match.includes('int("-7") = -7'), match);
 }

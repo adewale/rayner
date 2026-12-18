@@ -1,8 +1,8 @@
-import { frames as readerFrames, colourKey, giveUpTable, heatMap, KEY_TOP, KEY_PITCH } from './picture.ts';
-import { Scene, Create, keyed } from '../../../src/index.ts';
+import { frames as readerFrames, trial, colourKey, giveUpTable, heatMap, KEY_TOP, KEY_PITCH } from './picture.ts';
+import { Create, keyed } from '../../../src/index.ts';
 import { callout } from '../../../explain/drawing.ts';
-import { stage, settingsOf, answerOf } from '../../../explain/index.ts';
-import type { ExplainerMeta } from '../../../explain/index.ts';
+import { production } from '../lib/production.ts';
+import { setting } from '../../../explain/index.ts';
 import {
   COLOURS,
   GROUPS,
@@ -10,7 +10,6 @@ import {
   PARTICIPANTS,
   SCORE,
   SESSION,
-  colourOf,
   gaveUp,
   giveUps,
   journey,
@@ -22,6 +21,7 @@ import {
 } from './model.ts';
 import type { Participant } from './model.ts';
 import { listed, numberWord } from '../lib/format.ts';
+import { checkedBy } from '../lib/claims.ts';
 
 // Sources and the transcription are described in model.ts.
 const REPORT = 'https://blogs.gnome.org/udoijiibike/files/2024/11/Detailed-Report-for-Files-Usability-Test-.pdf';
@@ -32,7 +32,7 @@ const STYLE = 'github-light';
 const SIZE = 0.56;
 
 /**
- * Why a give-up happened, from the report's findings for that task (printed page numbers; the PDF's
+ * Observations about abandoned tasks, from the report's findings for that task (printed page numbers; the PDF's
  * page is one more).
  * 1: page 11, Finding #2, "The icon size editors were very hard to notice in the “View Options” menu."
  * 3: page 21, those who gave up "typically used a keyboard shortcut (Ctrl + A) or “Click and Drag”";
@@ -72,43 +72,27 @@ type FilesState = {
   key?: Record<string, number | null>;
   giveUps?: { mine: number[]; others: Record<string, Participant[]>; total: number };
   /** Each task the journey shows, with this participant's score on it. */
-  journey?: [number, number | null][];
+  journey?: [number, number][];
 };
 
-export default class GnomeFilesExplainer extends Scene {
-  override state: FilesState = {};
-
-  static meta = {
+export default production({
+  meta: {
     sources: [REPORT, ARTICLE, 'https://technicallywewrite.com/images/2025/01/gnome3.png'],
-    claims: [
-      {
-        says: 'All six gave up at least once, each time on a menu command',
-        test: 'model.test.ts: every participant gave up at least once',
-      },
-      {
-        says: 'every one of the six gave up at least once',
-        test: 'model.test.ts: every participant gave up at least once',
-      },
-    ],
-  } satisfies ExplainerMeta;
-  static settings = [
-    {
-      id: 'participant',
-      label: 'Participant',
-      default: 'P1',
-      options: PARTICIPANTS.map((p) => ({ value: p, label: p })),
-    },
-  ] as const;
-
-  override async construct() {
-    const answer = answerOf(this);
-    const p = settingsOf(this, GnomeFilesExplainer).participant;
-    const s = stage(this, { style: STYLE, headingSize: 0.6 });
-    const ink = s.look.ink,
-      colours = s.look;
+    claims: checkedBy(
+      'model.test.ts: every participant gave up at least once',
+      'All six gave up at least once, each time on a menu command',
+      'every one of the six gave up at least once',
+    ),
+  },
+  settings: [setting('participant', 'Participant', PARTICIPANTS, 'P1')],
+  style: STYLE, headingSize: 0.6,
+  model: (): FilesState => ({}),
+  async *construct(s, options) {
+    const answer = s.answer;
+    const p = options.participant;
 
     // ------------------------------------------------------------------ who was studied, and how it was scored
-    await this.step('test', {
+    yield { id: 'test',
       kind: 'short',
       title: 'Six first-time users, eleven tasks, one colour per attempt',
       line: 'The report’s colours, and this page’s scores from green 5 to black 1.',
@@ -117,26 +101,25 @@ export default class GnomeFilesExplainer extends Scene {
       // §2.3: "development versions of Files, specifically, versions 47.rc-7925df1ba and 47.rc-3faeec25e".
       // Page 7: the key.
       caption:
-        'Researchers for GNOME’s design team watched six first-time GNOME users, aged 21 to 47, try eleven tasks in test builds of Files 47. Their report colours each attempt from green, no difficulty, to black, could not complete; gray marks an approach the study excluded. This page also scores green 5 down to black 1 for its charts; that spacing is its choice, not a measured interval.',
-    });
-    await s.clear();
-    const key = keyed(colourKey(ink, SIZE), 'colour-key');
-    await s.enter(key, {
+        'Suppose you could move one command out of a menu and into plain sight. Where would that help? Six people using GNOME for the first time tried eleven tasks in test builds of Files 47. Watch where they gave up.\n\nGreen meant no difficulty, black meant unable to finish. Gray marks an excluded approach. The numbers 5 to 1 space those colours out on a chart. They don’t measure how much harder a task felt.',
+    };
+    const key = keyed(colourKey(s.look.ink, SIZE), 'colour-key');
+    yield { add: key,
       describe: `The report’s colour key with this page’s scores: ${COLOURS.map((c) => `${c}, ${SCORE[c] ?? 'no score'}, ${MEANING[c]}`).join('; ')}`,
-    });
+    };
     s.opening(key);
     await s.note('Colours and meanings: the report, page 7.', {
-      at: [0, KEY_TOP - 6 * KEY_PITCH - 0.1],
+      at: [0, KEY_TOP - COLOURS.length * KEY_PITCH - 0.1],
       size: SIZE,
     });
     await s.note('Scores: this page’s, for its charts.', {
-      at: [0, KEY_TOP - 6 * KEY_PITCH - 0.75],
+      at: [0, KEY_TOP - COLOURS.length * KEY_PITCH - 0.75],
       size: SIZE,
     });
-    this.state.key = Object.fromEntries(COLOURS.map((c) => [c, SCORE[c]]));
+    this.state.key = { ...SCORE };
 
     // ------------------------------------------------------------------ one task, then all six people
-    await s.steps(readerFrames(p), { kind: 'short' });
+    yield s.steps(readerFrames(p), { kind: 'short' });
     // ------------------------------------------------------------------ every give-up, every person
     const mine = gaveUp(p),
       all = giveUps();
@@ -146,41 +129,42 @@ export default class GnomeFilesExplainer extends Scene {
     const lost = SESSION.filter((n) => quitters(n).length > 0),
       people = PARTICIPANTS.filter((q) => gaveUp(q).length > 0).length,
       once = PARTICIPANTS.filter((q) => gaveUp(q).length === 1);
-    await this.step('give-ups', {
-      title: answer,
-      line: `Black cells are give-ups: ${all.length}, in ${lost.length} tasks and ${people === 6 ? 'all six' : people} columns.`,
-      // The reasons are the WHY findings above.
-      caption: `No small group accounts for the give-ups: every one of the six gave up at least once, ${listed(once)} once each. All ${all.length} came on menu tasks, though nine of the eleven tasks used menus. The report’s reasons point at where the commands sat: those who quit Undo never opened the Main Menu, those who quit Select All reached for Ctrl+A or dragging, and those who quit Open Item Location had not checked the file’s right-click menu.`,
-    });
-    await s.clear();
     {
-      const { table, rest, outline } = giveUpTable(p, lost, all.length, colours);
-      s.opening(table, rest);
-      await s.enter(table, rest, outline, {
+      const { table, rest, outline } = giveUpTable(p, lost, all.length, s.look);
+      yield { id: 'give-ups', draw: [table, rest, outline],
+        title: answer,
+        line: `Black cells are give-ups: ${all.length}, in ${lost.length} tasks and ${people === 6 ? 'all six' : people} columns.`,
+        predict: {
+          prompt: 'Would putting Undo in plain sight reduce give-ups?',
+          options: ['Yes', 'No', 'Still unknown'],
+          answer: 'Still unknown',
+          reveal: 'trial',
+        },
+        caption: `In these sessions every one of the six gave up at least once, ${listed(once)} once each. All ${all.length} give-ups involved menus, but nine of eleven tasks used menus. Look at row 4. Three people completed Undo. The three who quit never opened its menu. That tells us where their search stopped. Can it tell us how the same task would go with a button?`,
         describe: `Give-ups by task and participant, ${p} outlined: ${lost
           .map((n) => `${n} ${name(n)}: ${listed(quitters(n))} gave up`)
           .join('; ')}. Give-ups per participant: ${PARTICIPANTS.map((q) => `${q} ${gaveUp(q).length}`).join(', ')}; ${all.length} in all. No one gave up on the other ${SESSION.length - lost.length} tasks.`,
-      });
+      };
+      s.opening(table, rest);
     }
     this.state.giveUps = { mine, others: Object.fromEntries(mine.map((n) => [n, others(n)])), total: all.length };
 
+    yield { ...trial(), kind: 'short' };
+
     // ------------------------------------------------------------------ the whole heat map
-    await this.step('heat-map', {
-      kind: 'detail',
-      title: 'The report’s heat map: eleven tasks by six people',
-      line: 'Numbers are this page’s scores; the note on a row names who gave up.',
-      // Ranking by black cells is this page's rule. ARTICLE §6.1 names icon size and Bookmarks the
-      // worst tasks without saying how it ranks them.
-      caption: `Rows are tasks in session order, columns participants, ${p} outlined; the note on a row names who gave up. Counting give-ups, ${listed(worst.map(said))} did worst, ${most} each. The article names changing the icon size and Add To Bookmarks the hardest, without saying how it ranks. Counting everyone graded moderate difficulty or worse puts those two first, with ${struggled(1).length} and ${struggled(9).length} people: the ranking depends on what is counted.`,
-    });
-    await s.clear();
     {
-      const { grid, outline, rowBox } = heatMap(p, colours);
-      await s.enter(grid, outline, {
+      const { grid, outline, rowBox } = heatMap(p, s.look);
+      yield { id: 'heat-map', draw: [grid, outline],
+        kind: 'detail',
+        title: 'The report’s heat map: eleven tasks by six people',
+        line: 'Numbers are this page’s scores; the note on a row names who gave up.',
+        // Ranking by black cells is this page's rule. ARTICLE §6.1 names icon size and Bookmarks the
+        // worst tasks without saying how it ranks them.
+        caption: `Rows are tasks in session order, columns participants, ${p} outlined; the note on a row names who gave up. Counting give-ups, ${listed(worst.map(said))} did worst, ${most} each. The article names changing the icon size and Add To Bookmarks the hardest, without saying how it ranks. Counting everyone graded moderate difficulty or worse puts those two first, with ${struggled(1).length} and ${struggled(9).length} people: the ranking depends on what is counted.`,
         describe: `The whole heat map as scores, rows in session order, ${p} outlined: ${SESSION.map(
           (n) => `${n} ${name(n)}: ${PARTICIPANTS.map((q) => `${q} ${scoreOf(n, q) ?? 'gray'}`).join(', ')}`,
         ).join('; ')}`,
-      });
+      };
       // Who gave up, said at the end of each task's row; rows where this participant gave up in the outline's colour.
       for (const [r, n] of SESSION.entries()) {
         const q = quitters(n);
@@ -201,29 +185,27 @@ export default class GnomeFilesExplainer extends Scene {
     const first = GROUPS.findIndex((group) => group.includes(mine[0]!)),
       j = journey(p, first),
       group = GROUPS[first]!,
-      shown = j.sections.flatMap((x) => x.tasks.map((t) => t.n)),
-      quit = group.filter((n) => colourOf(n, p) === 'black'),
-      calm = shown.filter((n) => !quit.includes(n) && scoreOf(n, p)! >= 4);
+      shown = j.sections.flatMap((section) => section.tasks),
+      quit = shown.filter((t) => t.score === SCORE.black).map((t) => t.n),
+      calm = shown.filter((t) => t.score >= 4).map((t) => t.n);
     const gray = shown.length < group.length ? ` ${p}’s Select All is outside the study’s scope, the report’s gray: no column.` : '';
-    await this.step('journey', {
+    yield { id: 'journey',
       kind: 'detail',
       title: `${p}’s first ${numberWord(group.length)} tasks: gave up on ${listed(quit.map(said))}`,
       line: 'Each marked task is a give-up, scored 1, the lowest.',
-      caption: `One column per task, in session order; the higher the face, the easier it went. Each marked task is a give-up: ${quit.map((n) => WHY[n]).join('; ')}.${
+      caption: `Read one person’s session from left to right. A high face marks an easy task. Each marked task is a give-up: ${quit.map((n) => WHY[n]).join('; ')}.${
         calm.length ? ` The same person had no or very little difficulty with ${listed(calm.map(said))}.` : ''
       }${gray}`,
-    });
-    await s.clear();
-    const d = await s.show({ source: source(j) }, { box: 'full' });
+    };
+    const d = await s.action({ draw: s.show({ source: source(j) }, { box: 'full' }) });
     // The journey's view marks each task the state scores as a give-up, the report's black.
-    const journeyView = s.diagramView(d, (st) => ({
+    s.diagramView(d, (st) => ({
       marks: Object.fromEntries(
         (st.journey ?? []).flatMap(([, score], i) =>
           score === SCORE.black ? [[`task:task-${i}`, { color: s.look.bad, as: 'gave up' }]] : [],
         ),
       ),
     }));
-    this.state.journey = shown.map((n) => [n, scoreOf(n, p)]);
-    await this.play(journeyView.sync({ runTime: 0.45 }));
-  }
-}
+    yield { state: { ...this.state, journey: shown.map(({ n, score }): [number, number] => [n, score]) }, runTime: 0.45 };
+  },
+});

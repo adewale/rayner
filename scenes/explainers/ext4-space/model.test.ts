@@ -252,3 +252,9 @@ test('on each of the scene’s disks the default 5% root reserve is at least all
     assert.equal((sp.root / sp.layout.metadata).toFixed(1), ratio);
   }
 });
+
+test('availability bottoms out without consuming the free blocks', async () => {
+  const { available } = await import('./model.ts');
+  assert.equal(available(6000, 13107, 4096), 0);
+  assert.equal(available(6000, 0, 4096), 1904);
+});

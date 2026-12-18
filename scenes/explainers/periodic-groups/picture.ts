@@ -6,7 +6,7 @@
 // identity alone; the opening's comparison of one column is drawn large, with the full table shrunk to
 // context beside it; and an element's cell and symbol keep their keys wherever they go, so the runs slide
 // from their rows into the table.
-import { Group, Text, Rectangle, Line, Arrow, lerpColor, keyed } from '../../../src/index.ts';
+import { Group, Text, Dot, Rectangle, Line, Arrow, lerpColor, keyed } from '../../../src/index.ts';
 import type { Mobject, Vec, Match } from '../../../src/index.ts';
 import { POSITIONS, NAMES, CAPACITY, predicted } from './model.ts';
 import type { Block, Symbol, Subshell, Position } from './model.ts';
@@ -153,6 +153,7 @@ export interface PeriodicState {
   element: Symbol;
   z: number;
   group: number;
+  relatives?: { Al: string; Ga: string };
   note: 'column' | 'fill' | 'stack' | 'names' | 'blocks' | 'family';
   /** The followed column's band. */
   band?: boolean;
@@ -162,6 +163,8 @@ export interface PeriodicState {
   layout?: 'rows';
   /** How many cells are lit, in filling order. */
   lit?: number;
+  /** During the fill, the current run fades in after the previous stop. */
+  revealing?: { after: number; opacity: number };
   filling?: string;
   runs?: number[];
   rows?: number[];
@@ -216,15 +219,16 @@ export function drawTable(state: PeriodicState, { z, group, members }: Followed)
     );
   }
   for (const p of POSITIONS) {
-    // In the family step, only the column stays; in the fill step, only the cells filled so far.
     if (onlyFamily && !memberZ.has(p.z)) continue;
-    if (packed && p.z > lit) continue;
+    // Preserve the same keyed cells while the reader scrubs through the runs.
+    const opacity = packed && p.z > lit ? 0
+      : state.revealing && p.z > state.revealing.after ? state.revealing.opacity : 1;
     const [x, originalY] = packed ? PACKED[p.z - 1]! : cellAt(p.z, heliumOverNeon);
     const y = schematic ? p.group != null || p.z === 2 ? 2.05 - (p.period - 1) * 0.5 : -2.7 - (p.period - 6) * 0.55 : originalY;
     const chosen = p.z === z;
     // Solid in its run's colour: every cell from the stack step on, the cells filled so far
     // in the fill step, and in the blocks step the chosen element's own electrons.
-    const solid = trail != null ? p.z <= trail : blocks || p.z <= lit;
+    const solid = trail != null ? p.z <= trail : packed || blocks || p.z <= lit;
     const fill = solid ? BLOCK[p.block] : trail != null ? tint(p.block, 0.22) : PAPER;
     const stroke = chosen ? INK : solid ? BLOCK[p.block] : RULE;
     const letter = solid ? PAPER : INK,
@@ -239,16 +243,20 @@ export function drawTable(state: PeriodicState, { z, group, members }: Followed)
       strokeWidth: compact ? (chosen ? 0.12 : 0.045) : chosen ? 0.05 : 0.015,
     }).moveTo([x, y]);
     if (!compact) keyed(cell, `periodic-cell:${p.z}`);
-    picture.add(cell);
-    if (compact || schematic) continue;
+    picture.add(cell.setOpacity(opacity));
+    if (schematic && [2, 4, 10].includes(p.z)) {
+      lettering.add(keyed(new Dot({ radius: 0.12, color: PAPER }).moveTo([x, y]), `periodic-candidate:${p.z}`));
+    }
+    // Keep the four opening cards attached to their cells as the ten-place gap opens.
+    if (compact || (schematic && !['Mg', 'Al', 'Ca', 'Ga'].includes(p.symbol))) continue;
     const letters = new Text(p.symbol, {
       fontSize: packed ? 0.23 : 0.3,
       color: letter,
       weight: chosen ? 'bold' : 'normal',
-    }).moveTo([x, packed ? y : y - 0.11]);
+    }).moveTo([x, packed || schematic ? y : y - 0.11]);
     keyed(letters, `periodic-symbol:${p.z}`);
-    lettering.add(letters);
-    if (!packed)
+    lettering.add(letters.setOpacity(opacity));
+    if (!packed && !schematic)
       lettering.add(
         new Text(String(p.z), { fontSize: 0.22, font: 'mono', color: number }).moveTo(
           [x - CELL_W / 2 + 0.05, y + 0.175],
@@ -393,8 +401,7 @@ export function drawNotes(state: PeriodicState, { z, group, members, jumps, fami
     say(`in the ${POSITIONS.length}-cell table`, [CONTEXT_LABEL_X, CONTEXT_Y - 0.42], { size: 0.68 });
   }
   if (note === 'fill') {
-    // The element's own runs, by length, in the space right of the short rows; the names
-    // s, p, d and f come two steps later.
+    // The element’s own runs, by length, in the space right of the short rows.
     const lengths = state.runs ?? [];
     const left = ROW_END[3]! + 1.5;
     say(`${Name}: ${z} electron${z > 1 ? 's' : ''}, one per cell`, [left, pkRowY(1)], { size: 0.32, color: SOFT });
@@ -404,6 +411,7 @@ export function drawNotes(state: PeriodicState, { z, group, members, jumps, fami
     ], { size: 0.5 });
     const rows = state.rows ?? null;
     if (rows) {
+      const first = picture.children.length;
       say('Every full run is 2, 6, 10 or 14 cells', [left, pkRowY(3) + 0.08], { size: 0.34 });
       // Each row's length, at its right end.
       rows.forEach((n, i) => say(`= ${n}`, [ROW_END[i + 1]! + 0.16, pkRowY(i + 1) - 0.02], { size: 0.34, bold: true }));
@@ -415,16 +423,23 @@ export function drawNotes(state: PeriodicState, { z, group, members, jumps, fami
         picture.add(new Line([x, legendY], [x + 0.6, legendY], { stroke: BLOCK[b], strokeWidth: 0.34 }));
         say(`run of ${CAPACITY[b]}`, [x + 1.0, legendY - 0.02], { size: 0.34 });
       });
+      for (const mark of picture.children.slice(first)) mark.setOpacity(state.revealing?.opacity ?? 1);
     }
   }
   if (note === 'stack') {
-    // The block relationship is the opening argument; individual labels return in the next step.
-    say(`${Name}: column ${state.landed}`, [-0.8, 2.05], { size: 0.68, edge: [0, 0], bold: true });
+    // The shared outer pattern sits in the space opened by aligning Al and Ga.
+    say(`${Name}: column ${state.landed}`, [-1.65, 2.05], { size: 0.68, edge: [0, 0], bold: true });
+    if (state.relatives)
+      say(`Al  ${state.relatives.Al}     Ga  ${state.relatives.Ga}`, [-1.65, 1.23], { size: 0.42, edge: [0, 0] });
   }
   if (note === 'blocks') {
     // The scenario's configuration and where its last electron lands, in the empty space above the d block.
     say('2 + 10 + 6 = 18 numbered columns', [NOTE_X, rowY(1)], { size: 0.3, bold: true });
-    (state.landing ?? []).forEach((line, i) => say(line, [NOTE_X, rowY(1) - 0.5 - i * 0.38], { size: 0.27 }));
+    const landing = keyed(new Group(), 'periodic-landing');
+    (state.landing ?? []).forEach((line, i) =>
+      landing.add(new Text(line, { fontSize: 0.27, color: INK }).moveTo([NOTE_X, rowY(1) - 0.5 - i * 0.38], [-1, 0])),
+    );
+    picture.add(landing);
   }
   if (note === 'family') {
     // Beside each member, NIST's configuration with the endings lined up: the core
@@ -496,7 +511,7 @@ export function sayPeriodic(st: PeriodicState, { z, group, name, Name, members, 
         : note === 'fill'
           ? `No table yet: one cell per element, ${name} (${z}) in bold.`
           : note === 'stack'
-            ? `An unlabelled 118-cell block schematic with widths 2, 10 and 6 across, and two runs of 14 below. The next step restores individual element labels.`
+            ? `A 118-cell block schematic with widths 2, 10 and 6 across, and two runs of 14 below. Mg sits over Ca. Al (${st.relatives!.Al}) sits over Ga (${st.relatives!.Ga}) across the ten-cell gap. Dots mark helium over beryllium on the left and neon at the far right.`
             : `Periodic table of 118 elements with group ${group} outlined and ${name} (${z}) in bold.`,
   );
   if (note === 'column')

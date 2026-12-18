@@ -5,28 +5,42 @@ import type { StagedStep } from '../../../explain/index.ts';
 const word = 'Hello, outlines',
   size = 0.9; // the size the fidelity test measures
 export { word as WORD, size as SIZE };
-const name = (f: FontName) => (f === 'sans' ? 'Inter' : 'JetBrains Mono');
-/** The glyph's advance in `f` at the size the rows use. */
-const advanceOf = (f: FontName, ch: string) => shaperFor(f)(ch, size).width;
+export const NAME: Record<FontName, string> = { sans: 'Inter', mono: 'JetBrains Mono' };
+
+/** The shaped run supplies the ruler ticks, including the space that has no ink. */
+export function measure(font: FontName) {
+  const { width, glyphs } = shaperFor(font)(word, size);
+  return {
+    width,
+    stops: glyphs.map(g => g.x),
+    advances: glyphs.map(g => g.ax),
+    chars: glyphs.map(g => word[g.cluster]!),
+  };
+}
+/** The Text box measures pen travel. Its only child's outline measures the ink of this l. */
+function measureL(font: FontName) {
+  const l = new Text('l', { font, fontSize: size });
+  return { advance: l.advance(), ink: l.children[0]!.width() };
+}
 
 /** The opening question's state: the words' width in each font. */
 type WidthState = { font: FontName; other: FontName; word: string; widths: number[] };
-/** The shape prediction's state: the l's advance in each font. */
-type ShapeState = { font: FontName; other: FontName; l: { sans: number; mono: number } };
+/** The same letter at the size of the original rows. */
+type ShapeState = { font: FontName; other: FontName; l: Record<FontName, number>; ink: Record<FontName, number> };
 
 /** The opening question, and the two l's that set up the shape-matching prediction. */
-export function frames(font: FontName): [StagedStep<WidthState>, StagedStep<ShapeState>] {
+export function frames(font: FontName, runs = { sans: measure('sans'), mono: measure('mono') }): [StagedStep<WidthState>, StagedStep<ShapeState>] {
   const other: FontName = font === 'sans' ? 'mono' : 'sans';
-  const widths = [font, other].map((f) => shaperFor(f)(word, size).width);
-  const w = Object.fromEntries([font, other].map((f, i) => [f, widths[i]!])) as Record<FontName, number>;
-  const l = { sans: advanceOf('sans', 'l'), mono: advanceOf('mono', 'l') };
+  const widths = [runs[font].width, runs[other].width];
+  const w = { sans: runs.sans.width, mono: runs.mono.width };
+  const sans = measureL('sans'), mono = measureL('mono');
   return [
     {
       id: 'reader-width',
-      title: `Same words, same size: ${w.sans.toFixed(2)} or ${w.mono.toFixed(2)} units wide`,
+      title: `Will “${word}” fit?`,
       line: `Which letters make up the ${Math.abs(w.mono - w.sans).toFixed(2)}-unit difference?`,
-      caption: `At size ${size}, “${word}” is ${widths[0]!.toFixed(2)} units wide in ${name(font)} and ${widths[1]!.toFixed(2)} in ${name(other)}. The same characters start from the same left edge at the same size. The rulers disagree because the fonts assign different spacing. Which letters account for most of the difference?`,
-      state: { font, other, word, widths },
+      caption: `You have seven units of room for a label. Set “${word}” in ${NAME[font]} and it takes ${widths[0]!.toFixed(2)} units. Change just the font to ${NAME[other]} and it takes ${widths[1]!.toFixed(2)}. One fits. The other runs off the edge.\n\nBoth use size ${size}. To find the missing room, imagine watching the pen write the words. After drawing a shape, called a glyph, it moves over to start the next one. That distance is the advance. Even the blank space gets one.`,
+      example: { font, other, word, widths },
       draw: (st, s) => {
         const g = new Group();
         [st.font, st.other].forEach((f, i) => {
@@ -36,7 +50,7 @@ export function frames(font: FontName): [StagedStep<WidthState>, StagedStep<Shap
           keyed(text, `word:${f}`);
           g.add(
             text,
-            label(s, name(f), { at: [-6.5, y + 1.1], size: 0.65 }).moveTo([-6.5, y + 1.1], [-1, 0]),
+            label(s, NAME[f], { at: [-6.5, y + 1.1], size: 0.65 }).moveTo([-6.5, y + 1.1], [-1, 0]),
             new Line([-6.5, y - 0.8], [-6.5 + w, y - 0.8], { stroke: s.look.emphasis, strokeWidth: 0.05 }),
             label(s, w.toFixed(2), { at: [5.5, y - 0.8], size: 0.7 }).moveTo([5.5, y - 0.8], [1, 0]),
           );
@@ -46,10 +60,10 @@ export function frames(font: FontName): [StagedStep<WidthState>, StagedStep<Shap
     },
     {
       id: 'reader-shape',
-      title: 'To fill its wider cell, JetBrains Mono draws a different l',
+      title: `What fills the space for a lowercase l?`,
       line: 'Will shape matching pair any Inter glyph with a JetBrains Mono one?',
-      caption: `The box round each l marks its advance, the width written under it. JetBrains Mono gives it more room and draws a flag and a foot; Inter uses a simpler stem. The character is the same, but its outline, the closed path that makes its ink, has changed. A shape matcher ignores position and size, so the outlines themselves must supply the correspondence.`,
-      state: { font, other, l },
+      caption: `In Inter, the pen advances ${sans.advance.toFixed(3)} units for the l. Its ink spans just ${sans.ink.toFixed(3)}. In JetBrains Mono the advance is ${mono.advance.toFixed(3)} and the ink spans ${mono.ink.toFixed(3)}.\n\nThe two fonts also disagree about what to draw. Mono’s l has a flag at the top and a foot at the bottom. Enlarge Inter’s plain stroke as much as you like. Where would the foot come from?`,
+      example: { font, other, l: { sans: sans.advance, mono: mono.advance }, ink: { sans: sans.ink, mono: mono.ink } },
       draw: (st, s) => {
         const big = 3.4,
           g = new Group();
@@ -58,6 +72,8 @@ export function frames(font: FontName): [StagedStep<WidthState>, StagedStep<Shap
           const t = new Text('l', { font: f, fontSize: big, color: s.look.ink }).moveTo([x, 0.75]);
           keyed(t, `l:${f}`);
           const [x0, y0, x1, y1] = t.box()!;
+          const [left, , right] = t.children[0]!.box()!;
+          const bar = new Rectangle({ width: right - left, height: 0.11, fill: s.look.ink, stroke: 'none' });
           const cell = new Rectangle({
             width: x1 - x0,
             height: y1 - y0 + 0.3,
@@ -69,11 +85,13 @@ export function frames(font: FontName): [StagedStep<WidthState>, StagedStep<Shap
           g.add(
             cell,
             t,
-            label(s, name(f), { at: [x, -2.3], size: 0.65 }),
-            label(s, `advance ${st.l[f].toFixed(3)}`, { at: [x, -3.1], color: s.look.emphasis, size: 0.6 }),
+            keyed(bar.moveTo([(left + right) / 2, -1]), `ink:${f}`),
+            label(s, NAME[f], { at: [x, -2.13], size: 0.62 }),
+            label(s, `ink ${st.ink[f].toFixed(3)}`, { at: [x, -2.9], size: 0.6 }),
+            label(s, `advance ${st.l[f].toFixed(3)}`, { at: [x, -3.66], color: s.look.emphasis, size: 0.6 }),
           );
         });
-        return g;
+        return keyed(g, 'reader-picture');
       },
     },
   ];
@@ -107,12 +125,14 @@ export function pairLines(pairs: Array<[Mobject, Mobject]>, ghostOf: (m: Mobject
 }
 
 /** The phrase in both fonts from one left edge: the measured row, stroked in ink, over the other font's row. */
-export function measuredRows(font: FontName, other: FontName, wide: number, ink: string, soft: string): { measured: Text; compare: Text } {
-  const measured = new Text(word, { font, fontSize: size, color: ink });
-  measured.setStroke(ink, 0.012);
-  measured.moveTo([-wide / 2, 2.4], [-1, 0]);
-  const compare = new Text(word, { font: other, fontSize: size, color: soft }).moveTo([-wide / 2, 0.1], [-1, 0]);
-  return { measured, compare };
+export function measuredRows(font: FontName, other: FontName, wide: number, ink: string, soft: string) {
+  const row = (f: FontName) => new Text(word, { font: f, fontSize: size, color: f === font ? ink : soft });
+  const rows = { sans: row('sans'), mono: row('mono') };
+  // Read the actual rows before moving them. Translation can round their float32 advance boxes again.
+  const advance = { sans: rows.sans.advance(), mono: rows.mono.advance() };
+  const measured = rows[font].setStroke(ink, 0.012).moveTo([-wide / 2, 2.4], [-1, 0]);
+  const compare = rows[other].moveTo([-wide / 2, 0.1], [-1, 0]);
+  return { measured, compare, advance };
 }
 
 /** The glyphs at `at` boxed by their advance cells, in each row's colour. */

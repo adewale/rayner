@@ -1,20 +1,16 @@
 // The answers to the script's reader questions, computed from the model: rayner check holds script.md's to these.
-import { isRefusal } from '../../../explain/index.ts';
+import { storyStates } from '../lib/poppy-kit.ts';
 import { EXAMPLE_COMPANY, MCP_URL, NEW_SID, libraryKeepsToken, next, pursue, remedy, respond, sayReply, start, troubled } from './model.ts';
 import type { Move, RefusalEvent, World } from './model.ts';
 
 const play = (events: readonly RefusalEvent[]): World =>
-  events.reduce<World>((w, e) => {
-    const after = next(w, e);
-    if (isRefusal(after)) throw new Error(`${e}: ${after.reason}`);
-    return after;
-  }, start());
+  storyStates(start(), events, next).at(-1)!;
 const expect = <K extends Move['kind']>(move: Move, kind: K): Extract<Move, { kind: K }> => {
   if (move.kind !== kind) throw new Error(`expected ${kind}, the model says ${move.kind}`);
   return move as Extract<Move, { kind: K }>;
 };
 
-export const answer = () => 'Each refusal’s code names its own remedy, and the agent applies that one: the wrong one loops, or throws away a good token';
+export const answer = () => 'The agent chooses a remedy using the HTTP status, any error code or requested scope, and the credentials it holds';
 
 export const questions = {
   1: () => {
@@ -28,7 +24,7 @@ export const questions = {
     const t = troubled('end'), reply = respond(t.request, t.company);
     const as401 = libraryKeepsToken({ ...reply, status: 401 }) ? 'keep' : 'throw away';
     const as400 = libraryKeepsToken(reply) ? 'keeps' : 'throws away';
-    return `An OAuth library treats a 401 as a bad access token, so it would ${as401} a valid token, and the agent would refresh or ask you again for nothing. With ${reply.status} the library ${as400} the token.`;
+    return `The example OAuth library treats a 401 as a bad access token, so it would ${as401} a valid token, and the agent would refresh or ask you again for nothing. With ${reply.status} the library ${as400} the token.`;
   },
   3: () => {
     const run = pursue('exchange', { company: { ...EXAMPLE_COMPANY, ended: 'all' } });

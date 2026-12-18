@@ -7,6 +7,6 @@
     { "step": "authorize", "targets": [{ "key": "message:C->S#0", "paint": "stroke" }, { "text": "challenge + S256; verifier not sent" }] },
     { "step": "exchange", "targets": [{ "key": "message:C->S#1", "paint": "stroke" }, { "key": "message:S->C#1", "paint": "stroke" }] },
     { "step": "channels", "opening": true, "targets": [{ "key": "pkce-lane-browser" }, { "key": "pkce-lane-tls" }, { "text": "code_challenge (S256)" }, { "text": "code_verifier" }] },
-    { "step": "any-order", "settings": { "attacker": "yes" }, "opening": true, "targets": [{ "key": "sign-in:label:app-request" }, { "key": "sign-in:label:app-answer" }, { "text": "S256(guess) ≠ challenge" }] }
+    { "step": "any-order", "settings": { "attacker": "yes" }, "opening": true, "targets": [{ "key": "sign-in:label:app-request" }, { "key": "sign-in:label:app-answer" }, { "text": "unused at arrival · hash mismatch" }] }
   ]
 }

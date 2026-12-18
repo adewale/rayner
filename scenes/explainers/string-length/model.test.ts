@@ -5,7 +5,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { fc, params } from '../lib/pbt.ts';
 import { skipOracle } from '../lib/oracle.ts';
-import { WORDS, apart, byteHex, bytes, clusters, codePoints, cut, cutStory, hex, kindOf, lengths, utf8, word } from './model.ts';
+import { WORDS, apart, byteHex, bytes, clusters, codePoints, cut, cutStory, fitClusters, hex, kindOf, lengths, utf8, word } from './model.ts';
 import { FIT, HELLO, SALAM } from './answers.ts';
 
 // ---- Node, asked now ----
@@ -61,6 +61,8 @@ test('the page’s words: the model’s bytes, code points and characters are th
     { bytes: 14, points: 7, characters: 4 },
     { bytes: 12, points: 6, characters: 4 },
     { bytes: 18, points: 6, characters: 3 },
+    { bytes: 5, points: 4, characters: 4 },
+    { bytes: 6, points: 5, characters: 4 },
   ]);
 });
 
@@ -126,7 +128,7 @@ test('bytes, code points and the characters a reader sees are three different co
     for (const c of clusters(s)) for (const cp of c.slice(1)) assert.ok(kindOf(cp) !== 'letter' || c.includes(0x094d));
   }), params(1000));
   const strict = WORDS.map((w) => lengths(w.text)).filter((n) => n.characters < n.points && n.points < n.bytes);
-  assert.equal(strict.length, 3, 'three of the page’s words have three different lengths');
+  assert.equal(strict.length, 4, 'four table rows have three different lengths');
 });
 
 test('cutting a text: whole characters survive a cut by characters, and a cut by code points can leave a joiner dangling', () => {
@@ -151,6 +153,20 @@ test('cutting a text: whole characters survive a cut by characters, and a cut by
   }), params(500));
 });
 
+test('a byte budget can split a code point and a cluster at different positions', () => {
+  const encoder = new TextEncoder(), decoder = new TextDecoder('utf-8', { fatal: true });
+  for (const [text, limit, valid, whole] of [['नमस्ते', 10, 9, 6], ['e\u0301', 2, 1, 0]] as const) {
+    const raw = encoder.encode(text).slice(0, limit);
+    assert.throws(() => decoder.decode(raw), TypeError);
+    assert.equal(cut(text, limit, 'bytes'), decoder.decode(raw.slice(0, valid)));
+    const kept = cut(text, fitClusters(text, limit), 'characters');
+    assert.equal(kept, decoder.decode(raw.slice(0, whole)));
+    const original = ask(text).clusters;
+    assert.ok(encoder.encode(original.slice(0, fitClusters(text, limit) + 1).join('')).length > limit);
+    assert.equal(fitClusters(text, whole), fitClusters(text, limit), 'an exact fit counts');
+  }
+});
+
 test('the page’s words taken apart: each code point’s bytes and kind, and the check answers’ cases', () => {
   const n = apart(word('namaste').text);
   assert.deepEqual(n.parts.map((p) => p.hex), ['U+0928', 'U+092E', 'U+0938', 'U+094D', 'U+0924', 'U+0947']);
@@ -169,4 +185,16 @@ test('the page’s words taken apart: each code point’s bytes and kind, and th
   assert.equal(SALAM.parts.filter((p) => p.kind === 'mark').length, 2);
   assert.deepEqual(FIT, { limit: 10, fit: 2, used: 6, read: ['न', 'म'], next: 'स्ते', nextPoints: 4, nextBytes: 12 });
   assert.deepEqual(HELLO, { bytes: 5, points: 5, characters: 5 });
+});
+
+test('hello hides a length bug that both spellings of café expose', () => {
+  assert.equal(word('composed').text, 'café');
+  assert.equal(word('decomposed').text, 'cafe\u0301');
+  for (const [text, bytes, points] of [['hello', 5, 5], ['café', 5, 4], ['cafe\u0301', 6, 5]] as const) {
+    const actual = ask(text);
+    assert.deepEqual(lengths(text), { bytes, points, characters: actual.clusters.length });
+    assert.equal(actual.bytes.length, bytes);
+    assert.equal(actual.points.length, points);
+    assert.equal(actual.clusters.length, text === 'hello' ? 5 : 4);
+  }
 });

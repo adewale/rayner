@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width, initial-scale=1">
+<title>Will this Tailwind colour fit the display?</title>
+<style>
+*{box-sizing:border-box}body{background:#f7f6f0;color:#202e38;font:clamp(17px,2.5vw,20px)/1.52 system-ui;margin:0 auto;padding:6vh 5% 10vh;max-width:44em}h1{font:600 clamp(33px,6vw,54px)/1.07 Georgia;letter-spacing:-.035em;margin:.4em 0}head.replaceAllp{margin:.55em 0}b,header{color:#006962}header{font:bold .74em monospace;text-transform:uppercase;letter-spacing:.12em;border-top:3px solid;padding-top:.8em}figure{background:#fff;margin:1.3em 0;border:1px solid #d7dfd9;border-radius:16px;padding:1em;text-align:center;font-size:.88em}svg{display:block;width:100%;max-width:490px;margin:auto;fill:currentColor;font:13px system-ui;text-anchor:middle}figcaption{margin:.7em auto 0}footer{border-left:4px solid #00786e;padding-left:1em;margin-top:1.3em}head.replaceAllbutton{font:600 1em system-ui;color:#006962;border:1px solid;border-radius:9px;background:white;padding:.65em;margin:.2em;cursor:pointer}button[aria-pressed=true],button:hover{color:white;background:#006962}output{display:block;margin:.7em 0}
+</style>
+<main><header>CSS colour / Tailwind 4</header><h1>Will this Tailwind colour fit the display?</h1>
+<p>It depends on the exact token and the screen. Tailwind’s <code>orange-500</code>, for example, asks for a stronger orange than sRGB can reproduce at this lightness and hue. It fits the wider Display P3 gamut.</p>
+<pre>--color-orange-500: oklch(70.5% 0.213 47.604);</pre>
+<p>Read the three numbers as lightness, chroma and hue angle. <b>Chroma</b> measures distance from neutral grey. A display’s <b>gamut</b> is the set of colours it can make.</p>
+<figure>
+<div id="sample" style="height:5em;border-radius:8px"></div>
+<output id="colorcode"></output>
+<label for="slider">Chroma · drag toward grey</label><br>
+<input type="range" id="slider" min="0" max="0.30" value="0.213" step="0.001" style="width:100%;accent-color:#006962">
+<div id="bands"></div>
+<button id="original">Reset to orange-500</button>
+<figcaption>Green marks the range that fits. The vertical line marks the requested colour. The swatch shows what this browser can render.</figcaption>
+</figure>
+<script>
+const get=id=>document.getElementById(id),slider=get('slider')
+function rgb(c,p3){
+let h=47.604*Math.PI/180,a=c*Math.cos(h),b=c*Math.sin(h)
+let l=(.705+.39633778*a+.21580376*b)**3,m=(.705-.10556135*a-.06385417*b)**3,s=(.705-.08948418*a-1.29148555*b)**3
+let r=4.07674166*l-3.30771159*m+.23096993*s,g=-1.268438*l+2.6097574*m-.3413194*s,z=-.00419609*l-.70341861*m+1.7076147*s
+return p3?[.822462*r+.177538*g,.033194*r+.966806*g,.017083*r+.072397*g+.91052*z]:[r,g,z]}
+function fits(c,p){return rgb(c,p).every(n=>n>=0&&n<=1)}
+function update(){
+let c=+slider.value,color='oklch(70.5% '+c+' 47.604)'
+get('sample').style.background=color;get('colorcode').textContent=color
+get('bands').innerHTML=['sRGB','Display P3'].map((name,p)=>{
+let lo=0,hi=.30
+for(let i=0;i<22;i++){let mid=(lo+hi)/2;if(fits(mid,p))lo=mid;else hi=mid}
+return '<p>'+name+' · '+(fits(c,p)?'fits':'outside')+' · limit ≈ '+lo.toFixed(3)+'</p><div style="background:#f6d7c4;height:1em;position:relative"><div style="height:100%;width:'+lo/.003+'%;background:#a0dfcd"></div><span style="position:absolute;top:-3px;bottom:-3px;border-left:3px solid;left:'+c/.003+'%"></span></div>'}).join('')}
+slider.oninput=update;get('original').onclick=()=>{slider.value=.213;update()};update()
+</script>
+<h2>How to tell</h2>
+<p>Convert the colour to the target’s linear red, green and blue values. If any channel needs less than zero or more than one, the colour is outside. The browser has to map it to a reproducible colour. Different requests can end up looking very similar.</p>
+<footer>To keep a colour across both targets, lower chroma until it fits sRGB. Check again if you change hue or lightness. <code>@media (color-gamut: p3)</code> checks broad display support, not whether a particular token fits.</footer></main></html>

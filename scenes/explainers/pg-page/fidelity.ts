@@ -1,5 +1,6 @@
+import assert from 'node:assert/strict';
 import type { Trace } from '../../../explain/testing.ts';
-import { assertStepState } from '../../../explain/testing.ts';
+import { assertStepState, pictureWordsAt } from '../../../explain/testing.ts';
 import { BLCKSZ, LINE_POINTER, PAGE_HEADER, SWAP, TEXT_CHARS, scenarioOf } from './model.ts';
 import type { Column } from './model.ts';
 
@@ -16,6 +17,7 @@ export function check(trace: Trace, values: Record<string, string>): void {
     label: x.label,
     bytes: x.tuple.bytes,
     stored: x.tuple.stored,
+    lpLen: x.tuple.lpLen,
     padding: x.tuple.padding,
     data: x.tuple.data,
   });
@@ -51,6 +53,10 @@ export function check(trace: Trace, values: Record<string, string>): void {
     // Both grids, titles and keys are views of the two tuples the step records, this scenario's first.
     tuples: [tupleOf(c), tupleOf(w)],
   });
+  const words = pictureWordsAt(trace, 'swap').full;
+  for (const x of [c, w]) assert.equal(words.split(`The ${x.label} row’s`).length - 1, 1, 'describe each tuple once');
+  if (column === 'int4-text') assert.match(words, /ends at 40 bytes; 8 more bytes/);
+  else assert.ok(words.includes('padding here') && words.includes('int8’s value here'));
   assertStepState(trace, 'compare', {
     compare: Object.fromEntries(
       (['int4', 'int8', 'int4-text', 'int8-text'] as Column[]).map((k) => {

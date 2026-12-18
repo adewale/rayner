@@ -1,10 +1,7 @@
 // node tools/repo/public-names.ts [--write] [--docs]
-// Prints each public name with its class (used, unused or tooling), its reason to be public
-// (used, tooling or kept) and the scenes, tutorial and recipes that use it, then counts the classes and
-// lists any problem with the ledger (docs/ENGINE.md, "What stays in the public API"). --write renders the reference's engine features table,
-// the skill's examples table, the engine map's kept names and the feature index (docs/FEATURE-TOUR.md) from the ledger (test/public-names.test.ts fails when they differ). --docs lists the
-// whole public surface instead (every exported value and type, every public member of an exported class, and the
-// stage's members) with whether docs/ documents each, and counts them (tools/repo/lib/public-docs.ts).
+// Print each exported value, its written purpose and its example users. --write refreshes
+// the usage tables in the reference, the explainer skill and docs/FEATURE-TOUR.md.
+// --docs reports documentation coverage for the whole public surface, including types and members.
 import { writeFileSync, readFileSync } from 'node:fs';
 import { relative } from 'node:path';
 import { ROOT, classOf, publicNames, problems, readLedger, reasonOf, rendered, usage, usersOf } from './lib/public-names.ts';
@@ -35,7 +32,7 @@ for (const [entry, names] of await publicNames()) {
   for (const name of names) {
     const who = usersOf(u, name, entry), cls = classOf(u, entry, name);
     counts[cls]++;
-    console.log(`  ${name.padEnd(26)} ${cls.padEnd(10)}${reasonOf(ledger, u, entry, name).padEnd(8)} ${who.length ? who.join(' ') : ''}`);
+    console.log(`  ${name.padEnd(26)} ${cls.padEnd(10)}${reasonOf(ledger, entry, name) ?? 'MISSING PURPOSE'}${who.length ? '  [' + who.join(', ') + ']' : ''}`);
   }
 }
 console.log(`\n${Object.entries(counts).map(([c, n]) => `${n} ${c}`).join(', ')}`);

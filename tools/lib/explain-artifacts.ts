@@ -38,7 +38,7 @@ export interface CatalogScene {
   step?: string; entry?: SceneEntry;
   /** Accepted when reading older catalogs; new catalogs use tier alone. */
   showcase?: boolean;
-  /** Where the gallery lists it (scenes/explainers/catalog.ts): showcase cards, the gallery behind "More", or no card for coverage. */
+  /** New catalogs use showcase and gallery. Older version 2 catalogs may include coverage. */
   tier?: 'showcase' | 'gallery' | 'coverage';
   /** How its model was checked, from its script's Grounding line: the grade and the gallery card's label ("Recorded: Postgres 18.6"). */
   grounding?: { grade: 'live' | 'recorded' | 'read' | 'none'; label: string };

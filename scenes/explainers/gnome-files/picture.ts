@@ -6,7 +6,7 @@ import { Group, Rectangle, Text, Line, keyed } from '../../../src/index.ts';
 import type { Box } from '../../../src/index.ts';
 import { gaveUp, task, PARTICIPANTS, colourOf, RGB, MEANING, COLOURS, SCORE, SESSION, quitters } from './model.ts';
 import type { Participant, Colour } from './model.ts';
-import { flow, label } from '../../../explain/drawing.ts';
+import { flow, label, table } from '../../../explain/drawing.ts';
 import type { StagedStep } from '../../../explain/index.ts';
 import { numberWord } from '../lib/format.ts';
 // Locations and observations: the report's task findings, pages 11, 21–22, 25–26, 34 and 40.
@@ -60,12 +60,17 @@ const phrase: Record<Colour, string> = {
 /** The first frame's state: who gave up, on which task, and where its command sat. */
 type TaskFrame = { participant: Participant; task: number; location: string[] };
 /** The second frame's state: the same task's outcome for each of the six. */
-type SampleFrame = { task: number; outcomes: { participant: Participant; colour: Colour; meaning: string }[] };
+type SampleFrame = { participant: Participant; task: number; outcomes: { participant: Participant; colour: Colour; meaning: string }[] };
 export function frames(p: Participant): [StagedStep<TaskFrame>, StagedStep<SampleFrame>] {
   const n = gaveUp(p)[0]!;
-  const row = PARTICIPANTS.map((q) => colourOf(n, q));
+  const outcomes = PARTICIPANTS.map(participant => {
+    const colour = colourOf(n, participant);
+    return { participant, colour, meaning: MEANING[colour] };
+  });
+  const peer = outcomes.find(o => o.colour === 'green')!.participant;
+  const row = outcomes.map(o => o.colour);
   const stuck = row.filter((c) => c === 'black').length;
-  const rest = (['green', 'yellow', 'orange', 'red', 'gray'] as const)
+  const rest = COLOURS.filter(c => c !== 'black')
     .map((c) => [c, row.filter((x) => x === c).length] as const)
     .filter(([, k]) => k > 0)
     .map(([c, k]) => `${people(k)} ${phrase[c]}`);
@@ -74,8 +79,13 @@ export function frames(p: Participant): [StagedStep<TaskFrame>, StagedStep<Sampl
       id: 'reader-task',
       title: `${p} gave up on ${named[n]}`,
       line: `The command was there: ${placed[n]}.`,
-      caption: `The task read: ${task(n).text}. This schematic shows where the command sat; it is not a screenshot of Files. ${observations[n]} The command existed, and ${p} still did not find it. Was ${p} unlucky, or did the same menu lose other people too?`,
-      state: { participant: p, task: n, location: locations[n]! },
+      predict: {
+        prompt: `Was ${p} the only person who gave up on this task?`,
+        options: ['Yes', 'No'],
+        answer: stuck === 1 ? 'Yes' : 'No',
+      },
+      caption: `The task read: ${task(n).text}. This schematic shows where the command sat; it is not a screenshot of Files. ${observations[n]} Would someone else find it in the same place?`,
+      example: { participant: p, task: n, location: locations[n]! },
       draw: (st, s) =>
         new Group(
           flow(s, st.location, { key: 'reader-flow' }),
@@ -87,14 +97,8 @@ export function frames(p: Participant): [StagedStep<TaskFrame>, StagedStep<Sampl
       id: 'reader-sample',
       title: `${people(stuck, true)} of the six gave up on ${named[n]}`,
       line: `The others: ${rest.join(', ')}.`,
-      caption: `The same task split the six people, graded with the report’s colours; an approach outside the study’s scope counts as neither a success nor a give-up. If a few weaker users caused the trouble, the same names would keep failing. The next step tests that across all eleven tasks.`,
-      state: {
-        task: n,
-        outcomes: PARTICIPANTS.map((q) => {
-          const colour = colourOf(n, q);
-          return { participant: q, colour, meaning: MEANING[colour] };
-        }),
-      },
+      caption: `${p} gave up on ${named[n]}. ${peer} completed it without difficulty. Both faced the same command in the same place. ${row.includes('gray') ? 'Set aside attempts the study excluded. ' : ''}Everyone also completed another menu task, changing the sort order. Across tasks, did the same few people keep giving up?`,
+      example: { task: n, participant: p, outcomes },
       draw: (st, s) =>
         new Group(
           ...st.outcomes.map(({ participant: q, colour: color }, i) => {
@@ -105,8 +109,8 @@ export function frames(p: Participant): [StagedStep<TaskFrame>, StagedStep<Sampl
                 width: 4.1,
                 height: 1.2,
                 fill: RGB[color],
-                stroke: s.look.ink,
-                strokeWidth: 0.03,
+                stroke: q === st.participant ? s.look.emphasis : s.look.ink,
+                strokeWidth: q === st.participant ? 0.1 : 0.03,
               }).moveTo([x, y]),
               label(s, q, { at: [x, y], color: color === 'black' ? '#ffffff' : '#151515', size: 0.8 }),
               ...outcomeLines[color].map((line, row) => label(s, line, { at: [x, y - 1 - row * 0.72], size: 0.65 })),
@@ -117,6 +121,20 @@ export function frames(p: Participant): [StagedStep<TaskFrame>, StagedStep<Sampl
         ),
     },
   ];
+}
+
+/** A proposed comparison. Neither group has run, so neither has an observed rate. */
+export function trial(): StagedStep<{ groups: string[][] }> {
+  return {
+    id: 'trial',
+    title: 'Would a visible Undo button help?',
+    line: 'Run the same task with two new groups. Neither outcome is known.',
+    caption: 'Give one group the menu and another the same menu plus a visible Undo button. Assign new users to these groups at random. Give identical instructions, then compare the fraction who abandon Undo. If only the button group gets training, a better result could come from training. The six sessions tell us where people struggled. We need the comparison to learn whether the button helps.',
+    example: { groups: [['A', 'Menu only', 'Unknown'], ['B', 'Menu + button', 'Unknown']] },
+    draw: (st, s) => table(s, ['Group', 'Undo', 'Gave up'], st.groups, {
+      key: 'trial', columns: [-5.3, 0, 5.3], at: [0, 2], gap: 1.6,
+    }),
+  };
 }
 
 /** The stage's colours the scene's pictures use. */

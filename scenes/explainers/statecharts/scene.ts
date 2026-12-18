@@ -1,15 +1,17 @@
-import { Scene, Group, Dot, FadeIn, AnimationGroup, Succession, CurvedArrow } from '../../../src/index.ts';
-import type { Transition, ExplainerMeta } from '../../../explain/index.ts';
+import { Dot, keyed, AnimationGroup, Succession, CurvedArrow } from '../../../src/index.ts';
 import type { Match, Box, Mobject, Arrow } from '../../../src/index.ts';
-import { stage, regionBox, view, having, Machine } from '../../../explain/index.ts';
-import { CONTROLS, RUNS, player, coffee, coffeeWithFrother, flatten, run, activeStates, chartCounts, flatCounts, send, drivenStart, drivenNext, events as chartEvents } from './model.ts';
+import type { DrawContext, Choreography, Transition } from '../../../explain/drawing.ts';
+import { regionBox } from '../../../explain/drawing.ts';
+import { having } from '../../../explain/model.ts';
+import { explain } from '../../../explain/index.ts';
+import { CONTROLS, RUNS, player, coffee, coffeeWithFrother, flatten, playerRun, activeStates, chartCounts, flatCounts, send, drivenStart, drivenNext, events as chartEvents } from './model.ts';
 import type { StateNode, Driven } from './model.ts';
-import { PLAYBACK, VOLUME, SUBTITLES, cellKey, cellOf, FLAT, CHART, TRACE, COFFEE, fit, scaleFor, coffeeLayout, coffeePicture, flatPicture, chartPicture, tracePicture } from './picture.ts';
+import { SUBTITLES, FLAT, CHART, TRACE, COFFEE, fit, scaleFor, coffeeLayout, coffeePicture, flatPicture, chartPicture, tracePicture } from './picture.ts';
 import type { Drawn } from './picture.ts';
 
 /** Morphs pair parts by key: shapes by their place in the keyed part, a keyed word only with the same word. */
 const byKey: Match = { by: 'key', text: 'whole' };
-type Chapter = 'machine' | 'copies' | 'parent' | 'multiply' | 'grid' | 'regions' | 'flatten' | 'question' | 'frother';
+type Chapter = 'machine' | 'copies' | 'parent' | 'multiply' | 'regions' | 'flatten' | 'question' | 'frother';
 // The picture is a function of the model and of which picture is shown. The model, for the two
 // charts a reader could drive, is their configuration (`config`) and the boxes it is in
 // (`current`); otherwise just the boxes followed, if any. Which picture is `shown.chapter`. So a View
@@ -17,11 +19,8 @@ type Chapter = 'machine' | 'copies' | 'parent' | 'multiply' | 'grid' | 'regions'
 type Model = Driven | { current: string[] | null };
 type Shown = { chapter: Chapter };
 
-export default class Statecharts extends Scene {
-  override state: Model = { current: null };
-  override shown: Shown = { chapter: 'machine' };
-
-  static meta = {
+export default explain({
+  meta: {
     sources: [
       'https://x.com/DavidKPiano/status/2116523008323981315',
       'https://www.state-machine.com/doc/Harel87.pdf',
@@ -32,24 +31,27 @@ export default class Statecharts extends Scene {
     // Sentences that reach past the charts on screen, and the test that holds each against the model and XState.
     claims: [
       { says: 'is always in exactly one of four boxes', test: 'model.test.ts: the coffee machine is always in exactly one state' },
-      { says: 'A POWER_OFF copied onto every state, and one copy missed', shown: true as const },
+      { says: 'The switch works during grinding but fails during brewing', test: 'model.test.ts: a flat coffee machine copied by hand without brewing’s POWER_OFF cannot be switched off while brewing' },
       { says: 'playback and volume never affect each other', test: 'model.test.ts: every arrow between them changes one word and keeps the other' },
       { says: 'Every name is two words, one per feature', test: 'model.test.ts: every flat state while on names one state per region' },
       { says: 'a further feature adds a region of two states where the flat machine doubles', test: 'model.test.ts: each on/off feature adds a region of two states' },
       { says: 'Only the drawing changes', test: 'model.test.ts: flattening each drawn chart reaches the configurations and transitions XState reaches' },
       { says: 'every state while on would pair one of the four brewing states with still or frothing', test: 'model.test.ts: every pair is reachable' },
     ],
-  } satisfies ExplainerMeta;
-
-  override async construct() {
-    const s = stage(this, { style: 'github-light', heading: false });
-    const playerChart = player(2),
-      coffeeFlat = flatCounts(flatten(coffee())),
-      coffeePlain = flatten(coffee()).transitions.filter((t) => t.from !== 'off' && t.to !== 'off').length,
-      coffeeChart = chartCounts(coffee()),
-      frotherFlat = flatCounts(flatten(coffeeWithFrother())),
-      frotherChart = chartCounts(coffeeWithFrother()),
-      playerFlat = flatCounts(flatten(playerChart)),
+  },
+  style: 'github-light', heading: false,
+  model: (): Model => ({ current: null }),
+  shown: { chapter: 'machine' } as Shown,
+  narrative(say) {
+    const comparison = playerRun(), playerChart = comparison.chart;
+    const brew = coffee(), frother = coffeeWithFrother(),
+      flatCoffee = flatten(brew),
+      coffeeFlat = flatCounts(flatCoffee),
+      coffeePlain = flatCoffee.transitions.filter((t) => t.from !== 'off' && t.to !== 'off').length,
+      coffeeChart = chartCounts(brew),
+      frotherFlat = flatCounts(flatten(frother)),
+      frotherChart = chartCounts(frother),
+      playerFlat = flatCounts(comparison.flat),
       // A third feature, as the regions step counts it: the flat machine's states while on, and the chart's states in its regions.
       threeFlat = flatCounts(flatten(player(3))).states - 1,
       threeChart = CONTROLS.slice(0, 3).reduce((n, c) => n + c.states.length, 0);
@@ -59,56 +61,47 @@ export default class Statecharts extends Scene {
     const liveFrame: Box = [-7.3, -3.9, 7.3, 3.9];
     const liveBig = (b: Box) => fit(b, liveFrame, scaleFor(b, liveFrame));
 
-    const [, playing] = PLAYBACK.states,
-      [, muted] = VOLUME.states;
-    const followCell = cellKey(cellOf([playing, muted]));
-    const ACTIVE = activeStates(playerChart, run(playerChart, RUNS.player)[2]!.config);
-    let drawn: Drawn = { group: new Group(), words: [] };
-    const picture = (st: Model, { chapter }: Shown): Drawn => {
+    // Keep the last combination before POWER turns both regions off.
+    const active = activeStates(playerChart, comparison.rows.findLast(row => !row.chart.includes('off'))!.chart);
+    let words: string[] = [];
+    const picture = (st: Model, drawing: DrawContext, { chapter }: Shown): Drawn => {
       switch (chapter) {
         case 'machine':
-          return coffeePicture(s.drawing, big(coffeeLayout('flat').bounds), 'plain', { follow: [], lit: [] });
+          return coffeePicture(drawing, big(coffeeLayout('flat').bounds), 'plain', { follow: [], lit: [] });
         case 'copies':
-          return coffeePicture(s.drawing, big(coffeeLayout('flat').bounds), 'flat', { follow: [], lit: Object.keys(COFFEE.ys).map((id) => `c:arrow:${id}:POWER_OFF:off`) });
+          return coffeePicture(drawing, big(coffeeLayout('flat').bounds), 'flat', { follow: [], lit: Object.keys(COFFEE.ys).map((id) => `c:arrow:${id}:POWER_OFF:off`) });
         case 'parent':
-          return coffeePicture(s.drawing, liveBig(coffeeLayout('flat').bounds), 'chart', { follow: 'config' in st ? st.config : [], lit: ['c:arrow:grinding:POWER_OFF:off'] }, true);
-        case 'multiply':
-          return flatPicture(s.drawing, playerChart, big(FLAT.bounds), { follow: [], lit: [] });
-        case 'grid':
-          return chartPicture(s.drawing, playerChart, 'boxed', big(CHART.bounds), { follow: [followCell], lit: [] }, false);
+          return coffeePicture(drawing, liveBig(coffeeLayout('flat').bounds), 'chart', { follow: 'config' in st ? st.config : [], lit: ['c:arrow:grinding:POWER_OFF:off'] }, true);
+        case 'multiply': {
+          const grid = flatPicture(drawing, playerChart, big(FLAT.bounds), { follow: [], lit: [] });
+          // Keep the four cells as the grid opens directly into regions.
+          // Their labels travel above the plates they cross.
+          const labels = grid.group.children.filter(p => p.key?.startsWith('word:'));
+          for (const part of grid.group.children) {
+            if (part.key?.match(/^(word|cell):/)) keyed(part, 'r:' + part.key);
+          }
+          grid.group.add(...labels);
+          return grid;
+        }
         case 'regions':
-          return chartPicture(s.drawing, playerChart, 'regions', big(CHART.bounds), { follow: ACTIVE, lit: ['r:arrow:0,0:PLAY:1,0', 'r:arrow:1,0:PAUSE:0,0', 'r:arrow:0,0:MUTE:0,1', 'r:arrow:0,1:UNMUTE:0,0'] });
+          return chartPicture(drawing, playerChart, 'regions', big(CHART.bounds), { follow: st.current ?? [], lit: ['r:arrow:0,0:PLAY:1,0', 'r:arrow:1,0:PAUSE:0,0', 'r:arrow:0,0:MUTE:0,1', 'r:arrow:0,1:UNMUTE:0,0'] });
         case 'flatten':
-          return tracePicture(s.drawing, big(TRACE));
+          return tracePicture(drawing, big(TRACE), comparison);
         case 'question':
-          return coffeePicture(s.drawing, big(coffeeLayout('question').bounds), 'question', { follow: [], lit: [] });
+          return coffeePicture(drawing, big(coffeeLayout('question').bounds), 'question', { follow: [], lit: [] });
         case 'frother':
-          return coffeePicture(s.drawing, liveBig(coffeeLayout('frother').bounds), 'frother', { follow: st.current ?? [], lit: [] });
+          return coffeePicture(drawing, liveBig(coffeeLayout('frother').bounds), 'frother', { follow: st.current ?? [], lit: [] });
       }
     };
-    this.state = { current: null } satisfies Model;
-    this.shown = { chapter: 'machine' } satisfies Shown;
-    const main = view(this, (st, sh) => (drawn = picture(st, sh)).group, { place: false });
-    const describe = { describe: () => drawn.words.join('; ') };
-    const show = (chapter: Chapter) => { this.shown = { chapter } satisfies Shown; };
-    /** A new picture: clear the stage and fade the next one in. */
-    const fresh = async (next: Chapter) => {
-      await s.clear({ runTime: 0.35 });
-      show(next);
-      main.rebuild();
-      s.keep(main, describe);
-      await this.play(new FadeIn(main, { runTime: 0.6 }));
+    const draw = (st: Model, drawing: DrawContext, sh: Shown) => {
+      const frame = picture(st, drawing, sh);
+      words = frame.words;
+      return frame.group;
     };
-    const morph = async (next: Chapter) => {
-      show(next);
-      await this.play(main.sync({ match: byKey, staged: false, runTime: 1.2 }));
-    };
+    const describe = () => words.join('; ');
     // The two charts a reader could drive, as Machines: each event is the model's send(), and
     // rayner check draws every configuration the events reach. The parent step replays a brew
     // that starts; the frother step the transfer answer's events.
-    /** The boxes the picture draws green for a state: the parent step follows the configuration, the frother step every box it is in. */
-    const followed = (st: Driven) => (this.shown.chapter === 'parent' ? st.config : st.current);
-    /** The arrow an event takes: the transition written on the state that handled it (its own, or its parent's), keyed as coffeePicture keys it. */
     /** The line an arrow of the chart is drawn along: a straight arrow's line, a curved one's arc. */
     const shaft = (arrow: Mobject) => (arrow instanceof CurvedArrow ? arrow.arc : (arrow as Arrow).line);
     const arrowFor = (chart: StateNode, from: string, event: string) => {
@@ -120,135 +113,111 @@ export default class Statecharts extends Scene {
     // disabled: the model refuses it, naming the boxes without its arrow. One that is handled travels: the boxes it leaves stop being
     // green, a token runs along the arrow of the state that took it (on's own POWER_OFF when the
     // current state has none), and the boxes it enters turn green.
-    const driven = (chart: StateNode) =>
-      new Machine<Model, string>(this, {
-        start: drivenStart(chart),
+    const replay = (chart: StateNode, chapter: 'parent' | 'frother', events: readonly string[]) => {
+      const followed = (st: Driven) => chapter === 'parent' ? st.config : st.current;
+      return {
+        draw, describe, shown: { chapter }, start: drivenStart(chart),
+        send: events, live: true,
         events: chartEvents(chart),
-        next: (state, event) => drivenNext(chart, having(state, 'config'), event),
-        views: [main],
-        match: byKey,
+        next: (state: Model, event: string) => drivenNext(chart, having(state, 'config'), event),
         // 0.35 s to leave, 0.8 s along the arrow, 0.5 s to arrive.
         runTime: 1.65,
-        transition: Object.fromEntries(
-          chartEvents(chart).map((event) => [
-            event,
-            (t: Transition<Model, string>) => {
-              const before = having(t.before, 'config'), after = having(t.after, 'config'), c = t.choreograph(main);
-              const was = followed(before), now = followed(after);
-              const leaving = was.filter((id) => !now.includes(id)), entering = now.filter((id) => !was.includes(id));
-              // One token per state that handled the event, travelling its arrow.
-              const walks = send(chart, before.config, event).sources.map((from, i) =>
-                c.travel(`walk:token:${i}`, new Dot({ radius: 0.11, color: s.look.emphasis }), shaft(c.from(arrowFor(chart, from, event))), { appear: 0.35, move: 0.8, leave: 0.25 }));
-              return new Succession([
-                new AnimationGroup([...leaving.map((id) => c.morph(`c:${id}`, { runTime: 0.35 })), ...walks.map((w) => w.appear)]),
-                new AnimationGroup(walks.map((w) => w.move)),
-                new AnimationGroup([
-                  ...walks.map((w) => w.leave),
-                  ...entering.map((id) => c.morph(`c:${id}`, { runTime: 0.5 })),
-                  c.rest({ runTime: 0.5 }),
-                ]),
-              ]);
-            },
-          ]),
-        ),
-      });
-    const brew = driven(coffee());
-    const frother = driven(coffeeWithFrother());
-    /** Start a chart in its picture, then replay its events through the model. */
-    const replay = async (machine: typeof brew, chapter: 'parent' | 'frother', events: readonly string[]) => {
-      show(chapter);
-      this.state = machine.spec.start;
-      await this.play(main.sync({ match: byKey, staged: chapter === 'frother', runTime: 1.2 }));
-      await this.play(machine.sendSequence(events));
+        transition: (c: Choreography, t: Pick<Transition<Model, string>, 'before' | 'after' | 'event'>, drawing: DrawContext) => {
+          const before = having(t.before, 'config'), after = having(t.after, 'config');
+          const was = followed(before), now = followed(after);
+          const leaving = was.filter((id) => !now.includes(id)), entering = now.filter((id) => !was.includes(id));
+          // One token per state that handled the event, travelling its arrow.
+          const walks = send(chart, before.config, t.event).sources.map((from, i) =>
+            c.travel(`walk:token:${i}`, new Dot({ radius: 0.11, color: drawing.look.emphasis }), shaft(c.from(arrowFor(chart, from, t.event))), { appear: 0.35, move: 0.8, leave: 0.25 }));
+          return new Succession([
+            new AnimationGroup([...leaving.map((id) => c.morph(`c:${id}`, { runTime: 0.35 })), ...walks.map((w) => w.appear)]),
+            new AnimationGroup(walks.map((w) => w.move)),
+            new AnimationGroup([
+              ...walks.map((w) => w.leave),
+              ...entering.map((id) => c.morph(`c:${id}`, { runTime: 0.5 })),
+              c.rest({ runTime: 0.5 }),
+            ]),
+          ]);
+        },
+      };
     };
 
     // 1. A concrete machine, and the change that will hurt it.
-    await this.step('machine', {
-      title: 'A coffee machine, one box at a time',
-      line: 'Predict: a power button must switch it off from any state. How many arrows does that add?',
+    say('machine', {
+      title: `A power switch for the coffee machine`,
+      line: 'Predict: how many arrows let you turn it off from any state and back on again?',
       // The flat machine's transitions beyond the plain cycle's, from the model.
       predict: { options: ['1', '2', '4', '5'], answer: String(coffeeFlat.transitions - coffeePlain) },
-      caption: `This coffee machine is always in exactly one of four boxes: idle, grinding, brewing or ready. Each event moves it along one of ${coffeePlain} arrows: START, GROUND, BREWED and TAKE. The boxes are called states, the arrows transitions, and the whole drawing a state machine. Now give it a power button: the event POWER_OFF switches it off from whichever state it is in, and POWER_ON switches it back on.`,
+      caption: `You start a coffee, then notice there’s no cup under the spout. You press the power switch. The coffee keeps coming.\n\nIn the first draft of the controller the coffee machine is always in exactly one of four boxes. It starts idle, grinds the beans, brews the coffee and signals ready. Each box is a state. Each arrow is a transition to another state. To leave brewing, the machine must finish the coffee.`,
+      draw, describe,
     });
-    main.rebuild();
-    s.keep(main, describe);
-    await this.play(new FadeIn(main, { runTime: 0.7 }));
 
     // 2. Shared behaviour is copied.
-    await this.step('copies', {
-      title: 'A POWER_OFF copied onto every state, and one copy missed',
+    say('copies', {
+      title: 'The switch works during grinding but fails during brewing',
       line: 'Predict: the marked arrows all do the same thing. How could one arrow do the job?',
-      caption: `In this hand-copied machine brewing’s POWER_OFF is missing, so the power button does nothing until the brew finishes. In a plain state machine an arrow leaves one state: idle, grinding, brewing and ready each need their own POWER_OFF and off a POWER_ON, ${coffeeFlat.transitions - coffeePlain} more arrows and ${coffeeFlat.transitions} in all. A state added later would need its own copy. One event leading from several states to the same place is the first of two signs in a flat machine.`,
+      caption: `You add an off state. From each stage of the cycle you need a POWER_OFF transition to off, and from off you need POWER_ON to get back to idle. That adds ${coffeeFlat.transitions - coffeePlain} arrows to the original ${coffeePlain}.\n\nIn this hand-written version someone missed a copy. Brewing still has no way out. Why write the same rule four times?`,
+      state: { current: null }, shown: { chapter: 'copies' }, match: byKey, staged: false, runTime: 1.2,
     });
-    await morph('copies');
 
     // 3. The box: a parent takes what its children don't. The name arrives here.
-    await this.step('parent', {
-      title: 'A box around the four states takes the one POWER_OFF',
-      line: 'In XState and SCXML, the current state is asked first, then the box around it.',
-      caption: `Put the four in a box called on and give the box the one POWER_OFF: the ${coffeeFlat.transitions} transitions a complete flat machine needs become ${coffeeChart.transitions}. Brewing has no POWER_OFF arrow, so the event goes to the box around it, its parent. The box is half of the answer: a statechart is a state machine whose states can contain other states, active one at a time or several at once. Inside on, one state is active at a time.`,
+    say('parent', {
+      title: `Brewing is one way of being on`,
+      line: 'Press POWER_OFF while brewing. Which box handles the event?',
+      caption: `Put idle, grinding, brewing and ready inside a larger state called on. Give on one exit for POWER_OFF. During brewing the controller is now in two states at once. It is brewing, and it is on.\n\nThe search for a transition starts inside. Brewing has no rule for POWER_OFF, so the search continues to its parent, on. That rule shuts the machine down. This is how XState and SCXML handle the event here. The controller needs ${coffeeChart.transitions} transitions instead of ${coffeeFlat.transitions}.`,
+      ...replay(brew, 'parent', RUNS.coffee.slice(0, 3)),
     });
-    // The machine starts off; switching it on and starting a brew takes it to brewing, where POWER_OFF arrives.
-    await replay(brew, 'parent', RUNS.coffee.slice(0, 3));
 
-    // 4. Independent features multiply.
-    await this.step('multiply', {
-      title: 'A media player: two on/off features make four flat states',
-      line: `Predict: add a third on/off feature, ${SUBTITLES.region}. How many combinations must the flat states name?`,
-      predict: { options: ['6', '8', '9', '12'], answer: String(threeFlat) },
-      caption: `A media player is playing or paused, and muted or unmuted, and playback and volume never affect each other. A plain state machine is in one state at a time, so each state must name both: four combinations, which with off make ${playerFlat.states} states and ${playerFlat.transitions} transitions. Every name is two words, one per feature, and every arrow between them changes one word and keeps the other. States named by two independent words are the second sign.`,
-    });
-    await fresh('multiply');
-    this.state = { current: null } satisfies Model; // the coffee machine's configuration ends with its pictures
-
-    // 5. Regions: the grid's own words move into two small machines.
-    await this.step('regions', {
-      title: 'Split the box on into two small machines, called regions',
-      line: 'Predict: can a statechart do anything a state machine can’t?',
-      // No, when the flattened player ends every event of the run in the chart's own configuration, as the next step's rows show.
-      predict: {
-        options: ['Yes', 'No'],
-        answer: ((flat) => {
-          let at = flat.initial;
-          return run(playerChart, RUNS.player).every((st) => {
-            at = flat.transitions.find((t) => t.from === at && t.event === st.event)?.to ?? at;
-            return JSON.stringify([...flat.configurations[at]!].sort()) === JSON.stringify([...st.config].sort());
-          });
-        })(flatten(playerChart)) ? 'No' : 'Yes',
-      },
-      caption: `Draw a line through on and give each side one feature: playing · muted becomes playing on one side, muted on the other. Each side is a region, a small machine in one state at a time, and both run at once. A region’s state names only its own feature, so a further feature adds a region of two states where the flat machine doubles: ${SUBTITLES.region} would make ${threeFlat} combinations, against ${threeChart} states in three regions.`,
-    });
-    await fresh('grid');
-    await morph('regions');
-    this.state = { current: ACTIVE } satisfies Model;
-
-    // 6. Same behaviour, smaller drawing.
-    await this.step('flatten', {
-      title: 'No: flattened, a statechart is an ordinary state machine',
-      line: 'Flatten the player and send the same events through both machines.',
-      caption:
-        'Each row sends the next event to the statechart and to its flat version, and both end in the same states. At run time the player is still in one combination of playback and volume. Only the drawing changes: the statechart describes each feature separately, while the flat machine repeats it for the combinations. The possible combinations still exist; writing their shared behaviour once is what saves space.',
-    });
-    await fresh('flatten');
-    this.state = { current: null } satisfies Model;
-
-    // 7. Transfer: the reader places a new feature.
-    await this.step('question', {
-      title: 'Your turn: add a milk frother',
+    // 4. the reader places a new feature.
+    say('question', {
+      title: `Meanwhile, the milk is frothing`,
       line: 'Predict: where does the frother go, and how big is the flat machine?',
       predict: { prompt: 'How many states would a flat machine need, off included?', options: ['6', '8', '9', '16'], answer: String(frotherFlat.states) },
       caption:
-        'The frother can be still or frothing at any time while the machine is on, whatever the brewing cycle is doing. Is it a new parent, a new region, or more states in the cycle? And how many states would a flat machine need?',
+        `For a cappuccino you want to start the frother while the grinder runs. Put frothing after grinding and the milk has to wait. Replace grinding with frothing and you lose track of what the grinder was doing.\n\nA statechart is a state machine whose states can contain other states, active one at a time or several at once. We can give on two parallel regions, one for the coffee and one for the milk.`,
+      state: { current: null }, shown: { chapter: 'question' }, runTime: 0.6,
     });
-    await fresh('question');
 
-    // 8. The transfer answer: a second region.
-    await this.step('frother', {
-      title: 'The frother is a second region, beside the brewing cycle',
+    // 5. a second region.
+    say('frother', {
+      title: `Stop the milk or stop the machine?`,
       line: `A flat machine would need ${frotherFlat.states} states and ${frotherFlat.transitions} transitions; the statechart draws ${frotherChart.transitions} arrows.`,
-      caption: `In a flat machine every state while on would pair one of the four brewing states with still or frothing, like grinding · frothing, all ${frotherFlat.states - 1} pairs reachable, and every arrow between them would change one word and keep the other: the second sign. So the frother goes in a second region inside on, and on’s one POWER_OFF covers both regions. The highlighted boxes are where the machine is after POWER_ON, START and FROTH: grinding and frothing, both at once.`,
+      caption: `Start with the beans grinding and the milk frothing. STOP changes the frother to still. The beans keep grinding. From that same starting point, POWER_OFF leaves on entirely. Both regions become inactive. Even the frother’s idle state, called still, is gone.\n\nIn a flat machine every state while on would pair one of the four brewing states with still or frothing. That gives ${frotherFlat.states - 1} pairs, plus off, or ${frotherFlat.states} possible configurations. The eight boxes in the chart describe them all.`,
+      ...replay(frother, 'frother', RUNS.frother.slice(0, 3)),
     });
-    // The machine starts off; the transfer answer's events take it to grinding and frothing.
-    await replay(frother, 'frother', RUNS.frother.slice(0, 3));
-  }
-}
+
+    // 6. Independent features multiply.
+    say('multiply', {
+      kind: 'detail',
+      title: `Pause a muted song`,
+      line: `Predict: add a third on/off feature, ${SUBTITLES.region}. How many combinations must the flat states name?`,
+      predict: { options: ['6', '8', '9', '12'], answer: String(threeFlat) },
+      caption: `A music player has the same problem. Pause a muted song, then resume it. You expect silence. In this model playback and volume never affect each other.\n\nWrite down the combinations while on. Playing and paused each come in muted and unmuted versions. Every name is two words, one per feature. Add off and the flat player needs ${playerFlat.states} states and ${playerFlat.transitions} transitions.`,
+      state: { current: null }, shown: { chapter: 'multiply' }, runTime: 0.6,
+    });
+
+    // 7. Regions: the grid's own words move into two small machines.
+    say('regions', {
+      kind: 'detail',
+      title: `What happens when you add subtitles?`,
+      line: `Send ${RUNS.player.join(', ')}. Will the flat player and the chart ever disagree?`,
+      // No, when the flattened player ends every event of the run in the chart's own configuration, as the next step's rows show.
+      predict: {
+        options: ['Yes', 'No'],
+        answer: comparison.rows.every(row => row.same) ? 'No' : 'Yes',
+      },
+      caption: `Take playing · muted. Subtitles could be shown or hidden. The same choice goes with paused · muted and with each unmuted state. Four combinations become ${threeFlat}.\n\nIn this example a further feature adds a region of two states where the flat machine doubles. Three regions need just ${threeChart} states between them. The possible combinations are all still there.`,
+      state: { current: active }, shown: { chapter: 'regions' }, match: byKey, staged: false, runTime: 1.2,
+    });
+
+    // 8. Same behaviour, smaller drawing.
+    say('flatten', {
+      kind: 'detail',
+      title: `Two controllers play the same song`,
+      line: 'Flatten the player and send the same events through both machines.',
+      caption:
+        `Try the original two features in two versions of the player, one flat and one with parallel regions. Switch both players on. PLAY starts the music. MUTE changes the volume while playback continues. POWER switches off both features. After each event both controllers reach the same configuration. Only the drawing changes.\n\nNesting lets a single switch govern the whole coffee machine. Parallel regions let you stop the milk without stopping the grinder. You save work by writing a shared rule once and keeping independent choices separate. When one choice really does depend on another, the controller still needs a rule for that dependency.`,
+      state: { current: null }, shown: { chapter: 'flatten' }, runTime: 0.6,
+    });
+  },
+});

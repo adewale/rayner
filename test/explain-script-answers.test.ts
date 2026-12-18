@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { EXPLAINERS } from '../scenes/explainers/catalog.ts';
+import { TEST_SCENES } from './lib/scene-inventory.ts';
 import { parseIntent, intentMeta } from '../explain/intent.ts';
 import { compareAnswers } from '../tools/lib/explain-evidence.ts';
 
@@ -13,7 +13,7 @@ import { compareAnswers } from '../tools/lib/explain-evidence.ts';
 // facts the answers' words take as given are in each folder's model.test.ts. A failure means the model and
 // the script disagree: fix whichever is wrong.
 
-const folders = [...EXPLAINERS.map((e) => `scenes/explainers/${e.id}`), 'scenes/tutorial/door', 'scenes/tutorial/hanoi', 'scenes/tutorial/lru-mru'];
+const folders = [...TEST_SCENES.map((e) => `scenes/explainers/${e.id}`), 'scenes/tutorial/door', 'scenes/tutorial/hanoi', 'scenes/tutorial/lru-mru', 'scenes/tutorial/sort'];
 /** Each explainer with answers.ts, and how many of its script's parts it computes: the answer counts as one. */
 const COMPARED: Record<string, number> = {
   '2password': 2, 'bloom-filter': 2, 'cert-renewal': 2, exgit: 3, 'ext4-space': 4, gtfs: 3, 'ical-recurrence': 2, isdigit: 3, 'just-bash': 3,

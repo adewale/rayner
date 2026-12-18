@@ -1,0 +1,72 @@
+[
+  {
+    "id": "2password",
+    "prose": "An agent can start a trusted app by giving 1Password a reference such as op://Personal/Cloud API/credential. The reference names a field in a vault and grants no access on its own. At launch, an authorized op session looks up that field and puts its current value in the app’s API_KEY environment variable. Rotate the key between launches and the same command delivers a new value. Anyone who can choose or edit the program can make it read that value, so keep control of the program outside the agent’s reach.",
+    "picture": "Launch       Into op        Into app\nBefore       same address   key A\nAfter        same address   key B",
+    "direction": "Hold both launches together. A rotation control adds a prediction only if it lets readers guess which column changes before revealing the second row.",
+    "revision": "To put both launches side by side in one view, bench/argument/method/2password.ts already maps launches into a comparison table. In Rayner, 2password/scene.ts passes a single launched result to readerFrames. Pass both desktop runs to picture.ts frames and replace the single value in reader-boundary with two labelled values."
+  },
+  {
+    "id": "cert-renewal",
+    "prose": "A 30-day renewal margin leaves a 90-day certificate in use for about 60 days. A 160-hour certificate already has fewer than 30 days left on arrival, so every replacement qualifies immediately too. With checks every 12 hours, that means a new attempt at hour 12 and again at each check. Without a saved override or issuer advice, Certbot 4.1 uses half the lifetime below ten days and two thirds otherwise. For 160 hours, halfway falls between checks at hours 72 and 84, so the first renewal runs at 84. Check the saved renew_before_expiry setting before counting on the new default.",
+    "picture": "160-hour life    Eligible      First run\n30 days left     on arrival    hour 12\nHalf elapsed     ~hour 80      hour 84\n\nChecks      72 ────┬── 84\n                  80",
+    "direction": "Hold the two rows. A movable check interval can show why the first eligible run moves while the eligibility threshold stays fixed.",
+    "revision": "To show exactly where the ten-day rule switches, add a 239, 240 and 241 hour comparison to bench/argument/method/cert-renewal.ts using defaultRenewalOffset on exact spans. Rayner’s cert-renewal/scene.ts already builds thresholds for new-rule. Move those results out of its caption into the comparison itself."
+  },
+  {
+    "id": "galton-board",
+    "prose": "After three bounces, LLR, LRL and RLL all land one bin from the left. Moving the right turn changes the route while leaving the destination alone. Six independent fair bounces give 64 equally likely routes. Only one goes all the way left, while 20 ways to place three right turns lead to the middle. Many drops tend toward these proportions, and more rows give the pile a smoother bell shape.",
+    "picture": "LLR ┐\nLRL ├─ one right → second bin\nRLL ┘\n\nRights   0  1   2   3   4  5  6\nRoutes   1  6  15  20  15  6  1",
+    "direction": "Reveal LLR first and ask for the remaining routes. Tracing LRL and RLL to their meeting point shows what a swap preserves. Hold the totals so readers can check the count.",
+    "revision": "To test a bias of three rights in four, bench/argument/method/galton-board.ts already computes bent and peak with chance. Put those odds below the fair counts. In Rayner’s galton-board/scene.ts, import chance and add a comparison after pile using rows and totals. Keep arrivals as an enumeration of routes because its equal counts cannot represent biased drops."
+  },
+  {
+    "id": "henge",
+    "prose": "Look down 42nd Street toward New Jersey and you face 29° north of west. Earth’s tilted axis makes the sunset point drift north along New York’s horizon until June, then south again. The northern limit lies beyond the street, so sunset crosses its line on the way out and on the way back. On a flat horizon in 2026 the closest half-set Suns fall on May 25 and July 16. A street pointing farther north than the June peak misses all year.",
+    "picture": "North of west\n36°  ─────────────────────  no match\n              June\n32°          ╭───╮\n29°  ───────●─────●───────  42nd St\n           ╱       ╲\n       May 25     Jul 16",
+    "direction": "Move just the street line upward while the annual curve stays fixed. The crossings converge and disappear, separating the street’s effect from a change in city or skyline.",
+    "revision": "To show a street beyond the northern limit, bench/argument/method/henge.ts can reuse path and draw a second line with y(maximum evening azimuth + 4). Rayner’s henge/scene.ts already feeds annual the same m.year with a higher bearing and empty crossings. Promote beyond from detail alongside crossings."
+  },
+  {
+    "id": "layout-direction",
+    "prose": "Rayner’s stage puts a card at start on the side where reading begins. Its field names follow the stage direction unless the card sets its own. Switch to RTL and Start moves right, with Field now to the right of 123. An End card set to ltr moves left but keeps Field to the left of 123. The digits stay in order in both cards.",
+    "picture": "Stage   Left half        Right half\nLTR     Start Field 123  End   Field 123\nRTL     End   Field 123  Start 123 Field",
+    "direction": "Hold the two stages together. A direction switch is useful if it hides the second arrangement until readers predict both the card’s side and its field order.",
+    "revision": "To replace 123 with 789, update the span in example and both printed calls and prose in bench/argument/method/layout-direction.ts, preferably from one constant. Rayner’s layout-direction/scene.ts already shares INITIAL across the rows and captions, and fidelity.ts imports it for verification."
+  },
+  {
+    "id": "periodic-groups",
+    "prose": "Each step in atomic number adds one electron to a neutral atom. Electrons fill sets of places called subshells, and similar outer arrangements often give elements similar chemistry. In a simple filling pattern, row 3 has two s places and six p places, while row 4 fits ten d places between them. Lining up the p columns leaves ten blanks in row 3, putting its seventh element, chlorine, in column 17. Helium sits above neon because both complete their outer shells. The two 14-place f runs belong in rows 6 and 7 and sit below to save width.",
+    "picture": "       s  d          p\nRow 3  ss .......... pppp★p\nRow 4  ss dddddddddd pppppp\n                         ↑\n                   ★ Cl in column 17",
+    "direction": "Slide the six p cells of row 3 to the right above the six in row 4. Keep chlorine marked through the move. The ten newly empty places explain the jump from seventh to seventeenth.",
+    "revision": "To open on chlorine, bench/argument/method/periodic-groups.ts can move its chlorine paragraph ahead of the figure and emphasize Cl in cells. In Rayner’s periodic-groups/scene.ts set the element default to 'cl' in place of ELEMENTS[0].toLowerCase(). The existing Cl branch supplies the landing and family explanation."
+  },
+  {
+    "id": "poppy-discovery",
+    "prose": "Anyone can name a shop’s sign-in server, called its issuer. Poppy first follows HTTPS redirects and requires the final path to be exactly /.well-known/poppy.json with no query. The document’s organization.domain must match the host that served it. Both example.com and evil.example can pass these checks and name auth.example.com in their own metadata. The agent checks the issuer’s identity and asks which origins its protected_resources lists. Only the issuer can supply that confirmation, and here the claimant is missing.",
+    "picture": "Both name auth.example.com\nOrigin                    Listed back?\nhttps://example.com       yes → accept\nhttps://evil.example      no  → stop",
+    "direction": "Reveal the issuer’s list after both claims are visible. Readers can then see why editing either shop’s file alone cannot change the list. Hold the verdicts side by side.",
+    "revision": "To put the false claim immediately after the real shop, reorder the IDs in rows in bench/argument/method/poppy-discovery.ts. In Rayner, move claim ahead of copy in poppy-discovery/model.ts STEPS and move the matching yield and play block in scene.ts. Update the expected order in scene.test.ts."
+  },
+  {
+    "id": "ring-buffer",
+    "prose": "A simple array queue shifts the four remaining values when you remove the first of five. A ring leaves each survivor in its slot and moves the head to the next value. Pop 1 and 2, and 3 becomes first without leaving slot 2. The write position has wrapped from slot 4 to slot 0, so 6 and 7 reuse the freed slots. Read from the head and wrap to get 3, 4, 5, 6, 7. The length tells full from empty when the two markers meet.",
+    "picture": "Slot       0 1 2 3 4   Head Tail Length\nEmpty      · · · · ·     0    0    0\nFill       1 2 3 4 5     0    0    5\nPop twice  · · 3 4 5     2    0    3\nPush 6,7   6 7 3 4 5     2    2    5",
+    "direction": "Move the head and tail while keeping 3, 4 and 5 stationary. Let readers try a push before the pops to see a full ring refuse it. The table alone suffices to recover queue order.",
+    "revision": "To display length beside both markers, add a Length header and r.length cell to rows.map in bench/argument/method/ring-buffer.ts. Rayner’s ring-buffer/picture.ts already emits st.length in drawOverview and sayOverview for revealed states. Preserve the initial hidden count for the prediction."
+  },
+  {
+    "id": "tailwind-gamut",
+    "prose": "Chroma measures a colour’s distance from grey. A display’s gamut is the set of colours it can show, and its chroma limit varies with lightness and hue. At shade 500, Tailwind asks for 0.233 for lime and 0.143 for cyan. Divide each by its own sRGB limit and cyan uses the larger share because its limit is lower. Both exceed 100%, so an sRGB screen needs a mapped colour. The same requests fit Display P3.",
+    "picture": "Shade 500   Chroma   Share of each limit\n                      sRGB      P3\nLime        0.233    111.3%    95.1%\nCyan        0.143    113.1%    85.1%",
+    "direction": "Hold the two rows and reveal the percentages after asking which colour uses the larger share. A swatch on an sRGB screen cannot show the original out-of-gamut colours, so keep the numbers visible.",
+    "revision": "To show both gamuts in the opening comparison, bench/argument/method/tailwind-gamut.ts already loops over srgb and p3 with row.ofSrgb and row.ofP3. In Rayner’s tailwind-gamut/picture.ts add both shares to the reveal in frames using pair and displayShares. Adjust the label layout to fit the extra figures and keep the answer hidden until the reveal."
+  },
+  {
+    "id": "door",
+    "prose": "Try to open a locked door and the bolt catches in the frame. Turn the key and the bolt slides back, leaving the panel shut. The machine calls this state closed. Try open again and the panel swings. The same action can fail or succeed because the machine remembers its state, and a refusal leaves that state unchanged.",
+    "picture": "Before   Action   After    Result\nLocked   open     Locked   refused\nLocked   unlock   Closed   bolt clear\nClosed   open     Open     panel swings",
+    "direction": "Keep the panel stationary through both the refusal and the unlock. Show the bolt withdrawing only on unlock. Let the reader repeat open and see the swing.",
+    "revision": "To show the state after a refusal, append state to the result.reason branch of the button handler in bench/argument/method/door.ts. Rayner’s tutorial/door/picture.ts already labels the drawing with st.door in drawDoor. Add a cue to watch that word in the live locked caption in scene.ts."
+  }
+]

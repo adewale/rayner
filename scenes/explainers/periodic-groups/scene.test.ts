@@ -1,5 +1,5 @@
 import { test } from 'node:test';
-import type { View } from '../../../explain/index.ts';
+import type { View } from '../../../explain/testing.ts';
 import assert from 'node:assert/strict';
 import { Rectangle, Text } from '../../../src/index.ts';
 import { loadFonts, loadProject, pictureWordsAt, withIntent, withSettings, assertViewFollowsState } from '../../../explain/testing.ts';
@@ -12,7 +12,9 @@ import { Resvg } from '@resvg/resvg-js';
 import { toSvgString } from '../../../src/index.ts';
 
 const PeriodicGroupsExplainer = withIntent(PeriodicGroupsScene, readFileSync('scenes/explainers/periodic-groups/script.md', 'utf8'), 'scenes/explainers/periodic-groups/script.md');
-type PeriodicGroupsExplainer = PeriodicGroupsScene;
+type PeriodicGroupsExplainer = InstanceType<typeof PeriodicGroupsScene>;
+const part = (scene: import('../../../src/index.ts').Scene, key: 'table' | 'notes') =>
+  scene.mobjects.find(m => m.key === 'periodic:' + key) as View | undefined;
 const project = loadProject(PeriodicGroupsExplainer, 'scenes/explainers/periodic-groups');
 
 test('retiring symbols remain above crossing cell papers while the rows stack', async () => {
@@ -38,7 +40,7 @@ test('retiring symbols remain above crossing cell papers while the rows stack', 
       assert.ok(scene instanceof PeriodicGroupsExplainer);
       if (scene.currentStep?.name === 'stack') {
         if (began < 0) began = scene.time;
-        const table = scene.table!.current;
+        const table = part(scene, 'table')!.current;
         if (poison) {
           // Restore the former chapter paint order, without changing any geometry,
           // alpha, keys or routes: each paper follows the previous symbol.
@@ -102,8 +104,8 @@ test('the table and note text follow the recorded state at every resting step', 
   await loadFonts();
   for (const element of ['na', 'cl', 'fe', 'cu', 'he']) {
     const Scene = withSettings(PeriodicGroupsExplainer, { element });
-    assert.equal(await assertViewFollowsState(Scene, (scene) => (scene as PeriodicGroupsExplainer).table as View | null), 6, `${element}: table`);
-    assert.equal(await assertViewFollowsState(Scene, (scene) => (scene as PeriodicGroupsExplainer).notes as View | null), 6, `${element}: notes`);
+    assert.equal(await assertViewFollowsState(Scene, (scene) => part(scene, 'table')), 6, `${element}: table`);
+    assert.equal(await assertViewFollowsState(Scene, (scene) => part(scene, 'notes')), 6, `${element}: notes`);
   }
 });
 
@@ -155,7 +157,7 @@ test('reader descriptions match the run fills and complete block fills in every 
         assert.equal(Boolean(scene.state.blocks), blocks, label);
         const colours = step.name === 'column' ? { '#f7f2e8': 118 } : step.name === 'family' ? expected.family
           : step.name === 'blocks' ? trailColours(expected.trail) : allBlocks;
-        const table = (scene as PeriodicGroupsExplainer).table!.current.family();
+        const table = part(scene, 'table')!.current.family();
         const cells = table.filter((m): m is Rectangle => m instanceof Rectangle && m.style.fill !== 'none');
         assert.equal(cells.length, Object.values(colours).reduce((sum, n) => sum + n, 0), `${label}: complete cell inventory`);
         const fills: Record<string, number> = {};
@@ -170,7 +172,7 @@ test('reader descriptions match the run fills and complete block fills in every 
         const words = table.filter((m): m is Text => m instanceof Text).map((t) => t.text);
         if (step.name === 'fill') {
           assert.ok(!words.some((w) => /columns/.test(w)), `${label}: no column strip before the table exists`);
-          const said = (scene as PeriodicGroupsExplainer).notes!.current.family()
+          const said = part(scene, 'notes')!.current.family()
             .filter((m): m is Text => m instanceof Text).map((t) => t.text);
           assert.deepEqual(said.filter((w) => w.startsWith('= ')), ['= 2', '= 8', '= 8', '= 18', '= 18', '= 32', '= 32'], `${label}: row lengths`);
           for (const w of ['run of 2', 'run of 6', 'run of 10', 'run of 14']) assert.ok(said.includes(w), `${label}: legend ${w}`);
@@ -186,7 +188,8 @@ test('reader descriptions match the run fills and complete block fills in every 
         for (const description of [pictured.summary, pictured.full]) {
           assert.ok(description.length > 0, `${label}: reader description exists`);
           if (step.name === 'stack') {
-            assert.match(description, /unlabelled 118-cell block schematic/i, label);
+            assert.match(description, /118-cell block schematic/i, label);
+            assert.match(description, /Mg sits over Ca. Al \(3s² 3p¹\) sits over Ga \(4s² 4p¹\)/, label);
             assert.doesNotMatch(description, /dashed outline/i, label);
           }
           if (step.name === 'stack' || step.name === 'names') {
@@ -228,8 +231,8 @@ test('the opening comparison and the answer note show the independently expected
   const landings: Record<string, readonly string[]> = {
     na: ['Sodium: 1s² 2s² 2p⁶ 3s¹', '3s¹ starts a run of 2: s column 1, group 1.'],
     cl: ['Chlorine: 1s² 2s² 2p⁶ 3s² 3p⁵', '5th p column, after 2 s and 10 d: 2 + 10 + 5 = 17.', 'Its 7 after neon alone would say 7: 10 short.'],
-    fe: ['Iron: 1s² 2s² 2p⁶ 3s² 3p⁶ 4s² 3d⁶', '6th d column, after 2 s: 2 + 6 = 8.'],
-    cu: ['Filling rule: [Ar] 4s² 3d⁹, so 2 + 9 = 11.', 'NIST lists [Ar] 3d¹⁰ 4s¹: still 11 after [Ar].'],
+    fe: ['[Ar] = 1s² 2s² 2p⁶ 3s² 3p⁶', 'Iron: [Ar] 4s² 3d⁶', '6th d column, after 2 s: 2 + 6 = 8.'],
+    cu: ['Filling rule: [Ar] 4s² 3d⁹, so 2 + 9 = 11.', 'NIST lists [Ar] 3d¹⁰ 4s¹, so 10 + 1 = 11.', 'One fewer in 4s, one more in 3d. Still group 11.'],
     he: ['Helium: 1s², column 2 by its run (He?),', 'but 1s² fills shell 1, as 2s² 2p⁶ fills neon’s shell 2.'],
   };
   // The stack step's note: where the last electron lands, counted in unnamed run widths.
@@ -240,6 +243,8 @@ test('the opening comparison and the answer note show the independently expected
     cu: 'Copper: column 11',
     he: 'Helium: column 2',
   };
+  assert.deepEqual(PeriodicGroupsScene.settings[0].options.map(o => o.value).sort(), Object.keys(landings).sort());
+  assert.deepEqual(Object.keys(families).sort(), Object.keys(landings).sort());
   let steps = 0, members = 0, jumps = 0, lines = 0, ghosts = 0, stacks = 0;
   for (const [element, expected] of Object.entries(families)) {
     const Source = withSettings(PeriodicGroupsExplainer, { element });
@@ -249,7 +254,7 @@ test('the opening comparison and the answer note show the independently expected
       async frame() {},
       async stepEnd(scene, step) {
         if (!['column', 'stack', 'blocks'].includes(step.name)) return;
-        const picture = (scene as PeriodicGroupsExplainer).notes!.current;
+        const picture = part(scene, 'notes')!.current;
         const parts = picture.family();
         const one = (key: string): Mobject => {
           const found = parts.filter((m) => m.key === key);
@@ -272,12 +277,27 @@ test('the opening comparison and the answer note show the independently expected
         if (step.name === 'stack') {
           words(stacked[element]!);
           // Stacking puts helium's run of 2 at the left, so helium sits over beryllium until blocks moves it.
-          const table = (scene as PeriodicGroupsExplainer).table!.current.family();
+          const table = part(scene, 'table')!.current.family();
           const cell = (z: number) => {
             const found = table.find(m => m.key === `periodic-cell:${z}`);
             assert.ok(found instanceof Rectangle, `schematic retains cell ${z}`);
             return found;
           };
+          for (const z of [2, 4, 10]) {
+            const dots = table.filter(m => m.key === `periodic-candidate:${z}`);
+            assert.equal(dots.length, 1);
+            const [x, y] = dots[0]!.center(), [cx, cy] = cell(z).center();
+            assert.ok(Math.hypot(x - cx, y - cy) < 1e-5);
+          }
+          for (const [z, symbol] of [[12, 'Mg'], [13, 'Al'], [20, 'Ca'], [31, 'Ga']] as const) {
+            const glyph = words(symbol, table);
+            assert.equal(glyph.key, `periodic-symbol:${z}`);
+            const [x, y] = glyph.center(), [cx, cy] = cell(z).center();
+            assert.ok(Math.hypot(x - cx, y - cy) < 1e-5, `${symbol} stays on its card`);
+          }
+          for (const [upper, lower] of [[12, 20], [13, 31]] as const)
+            assert.equal(cell(upper).center()[0], cell(lower).center()[0]);
+          words('Al  3s² 3p¹     Ga  4s² 4p¹');
           const he = cell(2), be = cell(4), ne = cell(10);
           assert.ok(Math.abs(he.center()[0] - be.center()[0]) < 0.05 && he.center()[1] > be.center()[1], `${element}: helium over beryllium`);
           assert.ok(Math.abs(he.center()[0] - ne.center()[0]) > 1, `${element}: helium not yet over neon`);
@@ -304,13 +324,17 @@ test('the opening comparison and the answer note show the independently expected
           });
         } else {
           let previousY = words('2 + 10 + 6 = 18 numbered columns').center()[1];
+          // The review follows this whole note. Check exactly which lines it owns,
+          // even when a missing or misplaced row would leave the group visible.
+          const rows = one('periodic-landing').family().filter(m => m instanceof Text);
+          assert.deepEqual(rows.map(row => row.text), landings[element], `${element}: landing lines`);
           for (const line of landings[element]!) {
             const said = words(line);
             assert.ok(said.center()[1] < previousY, `${element}: ${line} reads below the line before it`);
             previousY = said.center()[1]; lines++;
           }
           // Helium's run alone would put it in column 2: the dashed He? cell sits over beryllium.
-          const table = (scene as PeriodicGroupsExplainer).table!.current.family();
+          const table = part(scene, 'table')!.current.family();
           const ghost = table.filter((m) => m instanceof Text && m.text === 'He?');
           assert.equal(ghost.length, element === 'he' ? 1 : 0, `${element}: He? only in helium's case`);
           if (ghost.length) {
@@ -329,5 +353,5 @@ test('the opening comparison and the answer note show the independently expected
     assert.deepEqual(visited, ['column', 'stack', 'blocks']);
   }
   assert.equal(steps, 15); assert.equal(members, 28); assert.equal(jumps, 23);
-  assert.equal(lines, 11); assert.equal(ghosts, 1); assert.equal(stacks, 5);
+  assert.equal(lines, Object.values(landings).flat().length); assert.equal(ghosts, 1); assert.equal(stacks, 5);
 });

@@ -1,0 +1,29 @@
+<!doctype html><html lang="en"><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Why can an older search replace the latest result?</title><style>*{box-sizing:border-box}body{max-width:36rem;margin:0 auto;padding:4vw 5% 4rem;box-sizing:content-box;background:#fffcf5;color:#1c302e;font:1.08rem/1.52 system-ui}h1{font: bold clamp(2rem,6vw,2.75rem)/1.08 Georgia;letter-spacing:-.03em}h2{font:bold 1.38rem Georgia;margin:1.5em 0 .3em}p{margin:.8em 0}aside{border-left:4px solid #007069;padding-left:1em;margin:1.4em 0;color:#075851}figure,pre{margin:1.3em 0;background:#f0efe7;border-radius:12px;padding:4%}figcaption,small{display:block;font-size:.92rem;line-height:1.4;margin-top:.7em}svg{display:block;width:100%;fill:currentColor;text-anchor:middle}table{width:100%;border-collapse:collapse;font-size:.93rem;text-align:left}th,td{padding:.45em .15em;border-bottom:1px solid #c7cdc6}b,th{color:#00645d}em{color:#a0391d}code,pre{font-size:.91em;white-space:pre-wrap;overflow-wrap:anywhere}button{font:inherit;color:#00645d;background:transparent;border:1px solid;padding:.35em .7em;border-radius:.5em;cursor:pointer}button[aria-pressed=true]{background:#00645d;color:white}</style><body><h1>Why can an older search replace the latest result?</h1><p>You type <b>ca</b>, then <b>cat</b>. Each response updates the same list. The second request finishes first, so you briefly see cats. Then “ca” finishes and replaces them with cars.</p>
+<figure>
+<svg viewBox="0 0 340 122" role="img" aria-label="ca starts at 0 milliseconds and finishes at 480. cat starts at 100 and finishes at 220.">
+<path stroke="#89918a" d="M43 27H319M43 24v6M100 24v6M169 24v6M319 24v6"/>
+<g font-size="14"><text x="43" y="17">0</text><text x="100" y="17">100</text><text x="169" y="17">220</text><text x="309" y="17">480 ms</text></g>
+<text x="18" y="61">ca</text><text x="18" y="105">cat</text>
+<path stroke="#b04a2d" stroke-width="9" d="M43 55H319"/><path stroke="#007069" stroke-width="9" d="M100 99H169"/>
+<text x="264" y="81">② Cars</text><text x="213" y="106">① Cats</text></svg>
+<figcaption>Time runs to the right. Each bar ends when its result is ready to paint. Without a check, the last writer wins.</figcaption></figure>
+<h2>Give each search a turn number</h2>
+<p>Increment a counter on every input change. Save its value locally before waiting. Only the search whose number still matches may change the display.</p>
+<pre>let latest = 0
+
+async function onQuery(q) {
+  const turn = ++latest
+  if (!q) return clearResults()
+  setLoading(true)
+  try {
+    const data = await search(q)
+    if (turn === latest) show(data)
+  } catch (error) {
+    if (turn === latest) showError(error)
+  } finally {
+    if (turn === latest) setLoading(false)
+  }
+}</pre>
+<p>Here <code>clearResults()</code> also clears errors and the spinner. Keep a separate counter per search box.</p>
+<aside>At 220 ms, turn 2 matches 2. Show cats. At 480 ms, turn 1 no longer matches 2. Ignore its data, its errors and its cleanup.</aside>
+<p>Comparing text alone fails for “ca → cat → ca” because the first and third queries look identical. Turn numbers distinguish them. Cancellation can save work too.</p></body></html>

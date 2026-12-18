@@ -5,7 +5,7 @@
 import { Scene, Rectangle, Text, Labeled, Arrow, FadeIn, Create, Transform } from 'rayner';
 import type { AudioClip, ScoreNote, StepAudio } from 'rayner/explain';
 import { StringSink, renderFrame } from 'rayner';
-import { traceScene } from 'rayner/testing';
+import { exploreModel, traceScene } from 'rayner/testing';
 import { Line, Dot } from 'rayner';
 import { GrowFromEdge, PulseAlongPath, rushInto, rushFrom, thereAndBack, ArcBetweenPoints } from 'rayner/extras';
 import type { GrowFromEdgeOptions } from 'rayner/extras';
@@ -13,7 +13,7 @@ import type { GrowFromEdgeOptions } from 'rayner/extras';
 export function choreography(scene: Scene & { state: { count: number } }) {
   const opts: GrowFromEdgeOptions = { initialScale: 0.01, runTime: 0.5 };
   const grow = new GrowFromEdge(new Rectangle(), [1, 0], opts);
-  const pulse = new PulseAlongPath(new Dot(), new Line([0, 0], [2, 0]), { remover: false, fromCurrent: false });
+  const pulse = new PulseAlongPath(new Dot(), new Line([0, 0], [2, 0]), { remover: false });
   scene.state = { count: 3 };
   // @ts-expect-error A typed scene's count is a number.
   scene.state = { count: 'three' };
@@ -29,7 +29,6 @@ import type { SvgOptions } from 'rayner';
 import type { StepRecord } from 'rayner/testing';
 import { Axes, NumberLine, Brace, Circumscribe, SurroundingRectangle, AnimationGroup, Succession } from 'rayner';
 import type { AxesOptions, NumberLineOptions, PlotOptions, BraceOptions, CircumscribeOptions } from 'rayner';
-import type { SyncOptions } from 'rayner/explain';
 const middleC: ScoreNote = {midi: 60, at: 0, duration: 1};
 const scoreClip: AudioClip = {id: 'a', label: 'Middle C', bpm: 96, beats: 4, notes: [middleC]};
 const stepScore: StepAudio = {clips: [scoreClip]};
@@ -98,10 +97,11 @@ export class Tour extends Scene {
     await this.play(this.frame.animate.fit(code, fit));
     const frame = this.frame;
     const s = stage(this, { style: 'github-dark', heading: false });
-    const readout: View<Card> = view(this, (st, _shown, drawing) => card(drawing, [['n', st.n]], { panel: false, key: 'n' }), { drawing: s.drawing, place: false });
-    const sync: SyncOptions = { runTime: 0.5 };
-    this.state = { n: 2 };
-    const syncing: Action = readout.sync(sync);
+    const readout: View<Card> = await s.present({ add: (st, drawing) => card(drawing, [['n', st.n]], { panel: false, key: 'n' }) });
+    void readout.current;
+    // @ts-expect-error presenting a change updates every visible drawing
+    void (() => readout.sync());
+    const syncing: Action = s.present({ change: { n: 2 }, runTime: 0.5 });
     await syncing;
     const axesOpts: AxesOptions = { xRange: [0, 4, 1], yRange: [0, 2, 1] };
     const axes = new Axes(axesOpts);
@@ -135,9 +135,11 @@ import type { LetteringRequest as OutlineRequest } from 'rayner';
 export const outlineRequest = { scripts: ['Arab'], math: true, faces: { sans: 'inter' } } satisfies OutlineRequest;
 export const formula = () => new MathTex('x^2');
 
-import { stage, view } from 'rayner/explain';
-import type { View } from 'rayner/explain';
-import type {LayoutDirection, StageRegion, DiagramSpec} from 'rayner/explain';
+import { stage, type Stage } from 'rayner/testing';
+// @ts-expect-error Only the testing entry point exposes the low-level harness type.
+import type { Stage as AuthorStage } from 'rayner/explain';
+import type { View } from 'rayner/testing';
+import type {LayoutDirection, StageRegion, DiagramSpec} from 'rayner/drawing';
 export async function authorLayout(scene: Scene): Promise<void> {
   const direction: LayoutDirection = 'rtl', at: StageRegion = 'start';
   const s = stage(scene, {direction});
@@ -164,12 +166,12 @@ function authorContracts() {
     }
   }
   const counter = new Counter(new StringSink());
-  view(counter, state => new Text(String(state.count)));
-  // @ts-expect-error view callbacks retain their scene's state keys
-  view(counter, state => new Text(String(state.misspelled)));
-  view(counter, (state, shown) => new Text(`${state.count} ${shown.lit ?? false}`));
-  // @ts-expect-error view callbacks retain their scene's shown keys
-  view(counter, (_state, shown) => new Text(String(shown.misspelled)));
+  stage(counter).present({ add: state => new Text(String(state.count)) });
+  // @ts-expect-error drawing callbacks retain their scene's state keys
+  stage(counter).present({ add: state => new Text(String(state.misspelled)) });
+  stage(counter).present({ add: (state, _, shown) => new Text(`${state.count} ${shown.lit ?? false}`) });
+  // @ts-expect-error drawing callbacks retain their scene's shown keys
+  stage(counter).present({ add: (_state, _, shown) => new Text(String(shown.misspelled)) });
   const schedule = new AnimationGroup([]);
   // @ts-expect-error a group schedules animations, it owns no drawable target
   schedule.mobject;
@@ -185,7 +187,7 @@ export function drawingKit(scene: Scene) {
   // @ts-expect-error pictures cannot change the scene through their drawing context
   void s.scene;
   // @ts-expect-error stage actions belong to the scene constructing the lesson
-  void s.enter;
+  void s.present;
   // @ts-expect-error a captured palette is read-only
   s.palette.accent = '#fff';
   const spread: TableColumns = { left: -6, right: 6 };
@@ -205,18 +207,17 @@ export function drawingKit(scene: Scene) {
 
 // What the collection writes, an outside author can write: emphasis a scene draws itself, a card
 // and code rebuilt inside a view, a diagram laid out before it is drawn, and colours mixed from the palette.
-import { Diagram } from 'rayner/explain';
-import type { Look } from 'rayner/explain';
-import { described, emphasised, card, code } from 'rayner/drawing';
+import { Diagram, described, emphasised, card, code } from 'rayner/drawing';
+import type { Look } from 'rayner/drawing';
 import { lerpColor } from 'rayner';
 export async function publicCollection(scene: Scene & { state: { status?: string } }): Promise<void> {
   const s = stage(scene);
   const slot: Text = described(new Text('full'), (self) => ({ what: 'Slot', parts: [{ name: self.text }] }));
   s.keep(slot, emphasised(new SurroundingRectangle(slot), 'outlined: the full slot'));
   const panel = new Rectangle({ fill: s.look.raised, stroke: s.look.rule }).setFill(lerpColor(s.look.paper, s.look.emphasis, 0.36));
-  view(scene, (state, _shown, drawing) => card(drawing, [['State', String(state.status ?? 'idle')]], { width: 4, at: 'start', lit: { row: 'State', as: 'now' } }), { drawing: s.drawing, place: false });
+  await s.present({ add: (state, drawing) => card(drawing, [['State', String(state.status ?? 'idle')]], { width: 4, at: 'start', lit: { row: 'State', as: 'now' } }) });
   const lit: CodeBlockOptions['lit'] = { lines: [0, 1], as: 'run' };
-  const listing: View<CodeBlock> = view(scene, (_state, _shown, drawing) => code(drawing, ['let a = 1;', 'a += 1;'], { at: 'end', lit }), { drawing: s.drawing, place: false });
+  const listing: View<CodeBlock> = await s.present({ add: (_state, drawing) => code(drawing, ['let a = 1;', 'a += 1;'], { at: 'end', lit }) });
   const direction: LayoutDirection = s.direction;
   // The panels are built by the kit, never constructed: Card and CodeBlock are types only.
   // @ts-expect-error Card is exported as a type, so a scene cannot construct one
@@ -232,11 +233,14 @@ export async function publicCollection(scene: Scene & { state: { status?: string
 
 // The rest of what the collection's scenes import, and the members they use, written as an outside
 // author writes them. Every view draws from its state.
-import { Group, Mobject, VMobject, Circle, Polygon, Arc, Cross, CurvedArrow, BraceLabel, DecimalNumber, FadeOut, LaggedStart, Animation, linear, smooth, shaperFor, keyed } from 'rayner';
+import { Group, Mobject, VMobject, Circle, Polygon, Arc, Cross, CurvedArrow, BraceLabel, DecimalNumber, FadeOut, Animation, linear, smooth, shaperFor, keyed } from 'rayner';
 import type { Box, Vec, SceneState, ScheduledAnimation, MatchKey, FadeOptions, FontName, SceneClass, Sink, Style, Palette } from 'rayner';
-import { callout, dimension, pin, legend, keyedParts } from 'rayner/drawing';
-import { Machine, refuse, isRefusal, answerOf, settingsOf, regionBox, mermaid } from 'rayner/explain';
-import type { Refusal, Transition, Choreography, Side, PictureNote, DiagramPicture, Stage, ExplainerClass, ExplainerMeta, Setting, StepKind, Description } from 'rayner/explain';
+import { callout, dimension, pin, legend, keyedParts, Machine, regionBox, mermaid } from 'rayner/drawing';
+import { refuse, isRefusal } from 'rayner/model';
+import { settingsOf } from 'rayner/testing';
+import type { Refusal } from 'rayner/model';
+import type { Transition, MachineSpec, Choreography, Side, PictureNote, DiagramPicture, Description } from 'rayner/drawing';
+import type { ExplainerClass, ExplainerMeta, Setting, StepKind } from 'rayner/explain';
 import { MoveAlongPath } from 'rayner';
 import { seenFrom, seenPictures, depthOrder, latLon, toLatLon, greatArc, circleOn, between, project } from 'rayner/geo';
 import type { Model3D, Part, SeenPiece, SeenOptions, SeenPicture, Vec3, Viewpoint } from 'rayner/geo';
@@ -271,7 +275,7 @@ export class Collection extends Scene {
   override async construct() {
     const s: Stage = stage(this);
     const values = settingsOf(this);
-    const answer: string = answerOf(this);
+    const answer: string = s.answer;
     await this.step('shapes', { title: 'Shapes', caption: `${answer} ${values.case}` });
     const box: Box = regionBox('main', { top: 3 });
     const at: Vec = [box[0], box[3]];
@@ -290,34 +294,52 @@ export class Collection extends Scene {
     const style: Style = { stroke: s.look.emphasis };
     path.setStyle(style);
     const fade: FadeOptions = { shift: [0, 0.2], rateFunc: smooth };
-    await s.enter(keyed(picture, 'shapes'));
+    await s.present({ add: keyed(picture, 'shapes') });
     // @ts-expect-error a key is read-only: keyed() sets it
     picture.key = 'other';
-    const all: ScheduledAnimation[] = [new LaggedStart(shapes.map((m) => new Pulse(m, { rateFunc: linear }))), new MoveAlongPath(new Dot(), path, { rateFunc: rushInto })];
+    const all: ScheduledAnimation[] = [new AnimationGroup(shapes.map((m) => new Pulse(m, { rateFunc: linear })), { lagRatio: 0.2 }), new MoveAlongPath(new Dot(), path, { rateFunc: rushInto })];
     await this.play(...all);
     await this.play(new FadeOut(picture, fade), new Transform(new Text('done'), new Text('done!'), { fromCopy: true }), new ArcBetweenPoints(at, [0, 0]).animate.shift([0, 1]));
     await s.clear();
 
     await this.step('kit', { title: 'The kit', caption: 'A callout, a dimension, a pin and a legend.' });
     const square = new Rectangle({ width: 1, height: 1 });
-    await s.enter(
-      square,
-      callout(s.drawing, square, 'a unit square', { side: 'right', key: 'note' }),
-      dimension(s.drawing, [-0.5, -0.8], [0.5, -0.8], '1', { key: 'width' }),
-      pin(s.drawing, [0, 0], { label: 'centre', key: 'centre' }),
-      legend(s.drawing, [{ label: 'square', fill: s.look.ink }], { at: [3, 2], stack: 'row', key: 'legend' }),
-    );
+    await s.present({ add: [square, callout(s.drawing, square, 'a unit square', { side: 'right', key: 'note' }), dimension(s.drawing, [-0.5, -0.8], [0.5, -0.8], '1', { key: 'width' }), pin(s.drawing, [0, 0], { label: 'centre', key: 'centre' }), legend(s.drawing, [{ label: 'square', fill: s.look.ink }], { at: [3, 2], stack: 'row', key: 'legend' })] });
     await s.focus(square, { margin: 0.6 });
     await s.focus('all');
     await s.clear();
 
     await this.step('door', { title: 'A machine', caption: 'Open and close the door.' });
-    const door = view(this, (st) => keyed(new Text(st.door === 'open' ? 'Open' : 'Closed', { color: s.look.ink }), 'door'));
-    const machine = new Machine<CollectionModel, DoorEvent>(this, {
+    const door = await s.present({ add: (st) => keyed(new Text(st.door === 'open' ? 'Open' : 'Closed', { color: s.look.ink }), 'door') });
+    const move = (t: Transition<CollectionModel, DoorEvent>) => {
+      const c: Choreography = t.choreograph(door);
+      return c.morph('door', { rateFunc: rushFrom });
+    };
+    const spec: MachineSpec<CollectionModel, DoorEvent> = {
       start: { door: 'open', status: 'start', count: 0 }, events: ['open', 'close'], next: doorNext, views: [door],
-      transition: { close: (t: Transition<CollectionModel, DoorEvent>) => { const c: Choreography = t.choreograph(door); return c.morph('door', { rateFunc: rushFrom }); } },
+      transition: { close: move },
+    };
+    const machine = new Machine<CollectionModel, DoorEvent>(this, spec);
+    const fromScene = new Machine(this, {
+      events: ['open', 'close'], views: [door], next: (state, event) => doorNext(state, event),
     });
-    await s.enter(door);
+    const resolved: MachineSpec<CollectionModel, DoorEvent> = fromScene.spec;
+    exploreModel(resolved);
+    // @ts-expect-error Omitting start still infers only the declared events.
+    fromScene.send('opened');
+    const { start, ...rules } = resolved;
+    // @ts-expect-error A resolved spec always includes its start.
+    rules satisfies MachineSpec<CollectionModel, DoorEvent>;
+    // @ts-expect-error Exploration without a scene needs an explicit start.
+    exploreModel<CollectionModel, DoorEvent>(rules);
+    // A consumer can choose one rule or a partial map without rebuilding the rest of the spec.
+    const custom = new Machine(this, { ...spec, transition: this.state.count ? move : spec.transition });
+    void [spec.transition?.close, custom.spec.transition?.open];
+    // @ts-expect-error The motion choice cannot widen the event list.
+    custom.send('opened');
+    // @ts-expect-error A shared rule still sees a door event, never an arbitrary event.
+    new Machine(this, { ...spec, transition: (_: Transition<CollectionModel, 'unknown'>) => new Pulse(door.current) });
+    await s.present({ add: door });
     machine.offer();
     await this.play(machine.send('close'));
     await this.play(machine.sendSequence(['open', 'close']));
@@ -329,19 +351,16 @@ export class Collection extends Scene {
     await this.step('code', { title: 'Code', caption: 'A code panel and a card, drawn from the state.' });
     const panel: CodeBlock = await s.code(['let n = 0;', 'n += 1;'], { lit: { lines: 1 } });
     const rows: CardRow[] = [['Count', 0]], opts: CardOptions = { width: 3 };
-    const count = view(this, (st, _shown, drawing) => card(drawing, [['Count', st.count]], opts), { drawing: s.drawing, place: false });
-    await s.enter(count);
-    this.state.count = rows.length;
-    await this.play(count.sync(), new Transform(new Text('n'), new Text('n + 1'), { match: 'shapes', runTime: 0.5 }));
+    await s.present({ add: (st, drawing) => card(drawing, [['Count', st.count]], opts) });
+    await this.play(s.present({ change: { count: rows.length } }), new Transform(new Text('n'), new Text('n + 1'), { match: 'shapes', runTime: 0.5 }));
     void panel.marks;
 
     await this.step('diagram', { title: 'A diagram', caption: 'A diagram drawn from the state.' });
     const d = await s.show({ source: mermaid.frontMatter({ theme: 'base' }) + 'graph LR\nA --> B' }, { box: 'main' });
     const side: Side = 'above';
     const notes: PictureNote[] = [{ id: 'A', text: 'start', side }];
-    const shown = s.diagramView(d, (st): DiagramPicture => ({ marks: st.status === 'moved' ? { A: s.look.emphasis } : {}, notes }));
-    this.state.status = 'moved';
-    await this.play(shown.sync());
+    s.diagramView(d, (st): DiagramPicture => ({ marks: st.status === 'moved' ? { A: s.look.emphasis } : {}, notes }));
+    await s.present({ change: { status: 'moved' } });
     const marked: Mobject = d.picture({ A: { color: s.look.emphasis, as: 'the start' } });
     void [marked, d.order, d.visible.size, d.snapshot.parts.length];
     s.liveDiagram(d);
@@ -393,17 +412,17 @@ export function colours(palette: Palette): string {
 
 import { loadProject, loadSnapshots, pictureWordsAt, diagramFindings } from 'rayner/testing';
 import type { LoadedProject, LoadedScenario, PictureWords } from 'rayner/testing';
-import type { Finding } from 'rayner/explain';
+import type { Finding } from 'rayner/drawing';
 
 export async function authorTest(Explainer: SceneClass, folder: string): Promise<string> {
   const project: LoadedProject = await loadProject(Explainer, folder);
   const first: LoadedScenario = project.scenario();
   const words: PictureWords = pictureWordsAt(first.trace, first.trace.steps[0]!.step);
   const findings: Finding[] = Object.values(await loadSnapshots(folder)).flatMap((s) => diagramFindings(s));
-  return `${project.scenarios.length} ${Object.keys(project.snapshots).length} ${words.summary} ${words.full} ${words.transcript} ${findings.length}`;
+  return `${project.scenarios.length} ${Object.keys(project.snapshots).length} ${words.summary} ${words.full} ${findings.length}`;
 }
 
-import type { Action } from 'rayner/explain';
+import type { Action } from 'rayner/testing';
 
 /** Stage and diagram actions: awaited one by one, or composed into one play or a Succession, with what each gives typed. */
 export class Composed extends Scene {
@@ -417,23 +436,38 @@ export class Composed extends Scene {
     await this.play(new Succession([d.walk([['A', 'B']]), new Create(s.keep(callout(s.drawing, card, 'one')), { runTime: 0.6 }), s.focus('all')]));
     const panel: CodeBlock = code(s.drawing, ['x = 1']);
     const walked: Action = d.walk([['A', 'B']]);
-    await this.play(new AnimationGroup([walked, s.enter(panel)]));
+    await this.play(new AnimationGroup([walked, s.present({ add: panel })]));
   }
 }
 
-import { TYPE, SPACE, addAll, beats, connector, flight, plate, tones } from 'rayner/drawing';
-import type { Tones, LabelOptions, Beat, Parts } from 'rayner/drawing';
+import { TYPE, SPACE, beats, connector, flight, plate } from 'rayner/drawing';
+import type { LabelOptions, Beat, Parts } from 'rayner/drawing';
 
 /** A picture drawn with the drawing kit's measures and parts, and a transition between two of them in beats. */
 export function kitPicture(s: DrawContext, used: string) {
-  const t: Tones = tones(s), parts: Parts = keyedParts();
-  const options: LabelOptions = { size: TYPE.title, bold: true, color: t.soft };
+  const parts: Parts = keyedParts();
+  const options: LabelOptions = { size: TYPE.title, bold: true, color: s.look.soft };
   parts.add(label(s, used, { align: 'start', ...options }), 'used');
-  addAll(parts, tile(s, 'cache', { key: 'cache', at: [0, SPACE.l], raised: true, active: true }));
-  addAll(parts, plate(s, 'lane', { key: 'lane', at: [-2, 0] }));
+  parts.add(tile(s, 'cache', { key: 'cache', at: [0, SPACE.l], raised: true, active: true }).children);
+  parts.add(plate(s, 'lane', { key: 'lane', at: [-2, 0] }));
   parts.add(connector(s, [[-3, 0], [3, 0]]), 'line');
+  // @ts-expect-error A single object needs an explicit key.
+  parts.add(label(s, 'unkeyed'));
+  // @ts-expect-error A list already supplies its keys.
+  parts.add(plate(s, 'lane', { key: 'other', at: [0, 0] }), 'second-key');
   // @ts-expect-error plate needs the key its parts are keyed under.
   plate(s, 'unkeyed', { at: [0, 0] });
   return { picture: parts.group(), floor: TYPE.small };
 }
 export const kitTransition = (c: Choreography): Beat => beats(c, flight(c, 'token', [[-6, 0]]), { fresh: ['token'] });
+
+import type { Model } from 'rayner/model';
+
+const counter = {
+  events: ['down'],
+  next: ({ count }, event) => count ? { count: count - 1 } : refuse('already empty'),
+} satisfies Model<{ count: number }, 'down'>;
+// @ts-expect-error Only the declared event can be attempted.
+counter.next({ count: 1 }, 'left');
+// @ts-expect-error A state containing a reason is not a branded refusal.
+const refusal: Refusal = { reason: 'pending' };

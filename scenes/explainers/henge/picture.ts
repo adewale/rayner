@@ -6,7 +6,7 @@
 // blocks; its sunrise direction is the idealised day's path reached at the opposite hour angle.
 import { Group, Circle, Dot, Line, Arrow, VMobject, keyed } from '../../../src/index.ts';
 import type { Vec } from '../../../src/index.ts';
-import type { DrawContext } from '../../../explain/index.ts';
+import type { DrawContext } from '../../../explain/drawing.ts';
 import { label } from '../../../explain/drawing.ts';
 import type { Henge } from './model.ts';
 import { INK, SUN, SUMMER, MUTED } from './sky.ts';
@@ -37,7 +37,7 @@ export function annual(st: AnnualState, s: DrawContext): Group {
   const g = new Group(line([-6, 0], [6, 0], MUTED),
     path(st.year.map((p, i) => [x(i), y(p.azimuth)]), SUN),
     line([-6, streetY], [6, streetY], SUMMER, 0.045),
-    words('Gold: the half Sun’s direction, 2026', 0, -3.5, SUN));
+    words('2026 model · flat horizon · half Sun', 0, -3.5, SUN));
   if (north) g.add(words('due west', 5.0, 0.42, MUTED));
   [['Jan', '2026-01-01'], ['Apr', '2026-04-01'], ['Jul', '2026-07-01'], ['Oct', '2026-10-01'], ['Dec', '2026-12-31']].forEach(([name, date]) => g.add(words(name!, x(day(date!)), -2.8)));
   // The street's name under its line where the curve leaves room: early in the year for a street far north

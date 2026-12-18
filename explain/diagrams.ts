@@ -436,6 +436,21 @@ function labelBackground(previous: Part | undefined, info: SnapshotPart, capture
   return paperCovers(background, glyphInk, paper, root) ? background : undefined;
 }
 
+// Destructuring a bare node name such as "AB" silently turns it into a hop from A to B.
+function mapHops<T>(api: 'd.walk()' | 'd.trail()', hops: readonly (readonly [string, string])[], visit: (from: string, to: string) => T): T[] {
+  const invalid = () => new TypeError(`${api}: pass a list of [from, to] pairs, even for one hop, e.g. [['A', 'B']]`);
+  if (!Array.isArray(hops)) throw invalid();
+  const result: T[] = [];
+  for (let i = 0; i < hops.length; i++) {
+    const pair = hops[i];
+    if (!Array.isArray(pair) || pair.length !== 2) throw invalid();
+    const from = pair[0], to = pair[1];
+    if (typeof from !== 'string' || typeof to !== 'string') throw invalid();
+    result.push(visit(from, to));
+  }
+  return result;
+}
+
 export class Diagram {
   readonly scene: Scene;
   /** The spec it was drawn from (after a morph, the morph's). */
@@ -489,11 +504,11 @@ export class Diagram {
 
   /**
    * The diagram `s.show` would build for `spec`, laid out from the scene's diagram snapshots but not
-   * on the stage: read its parts' geometry (`d.get`, `d.shapes`, `d.snapshot`) to plan a picture
-   * before anything is drawn. `box` is where it fits, a region name or a box, as for `s.show`.
+   * on the stage. Read its geometry (`d.get`, `d.shapes`, `d.snapshot`) or draw a complete
+   * copy with `d.picture()`. `box` is where it fits, a region name or a box, as for `s.show`.
    */
   static async measure(scene: Scene, spec: DiagramSpec, { box }: Pick<ShowOptions, 'box'> = {}): Promise<Diagram> {
-    return new Diagram(scene, spec, await resolverOf(scene, 'Diagram.measure()').diagram(spec), { box });
+    return new Diagram(scene, spec, await resolverOf(scene, 'Diagram.measure()').diagram(spec), { box }, true);
   }
 
   constructor(
@@ -1067,7 +1082,7 @@ export class Diagram {
    * and stage.diagramView): each link travelled, in `color` (the diagram's emphasis colour), said as travelled.
    */
   trail(hops: readonly (readonly [string, string])[], color: string = this.#emphasis): Record<string, { color: string; as: string }> {
-    return Object.fromEntries(hops.map(([from, to]) => [this.link(from, to).id, { color, as: wordsOf(this.scene).travelled }]));
+    return Object.fromEntries(mapHops('d.trail()', hops, (from, to) => [this.link(from, to).id, { color, as: wordsOf(this.scene).travelled }] as const));
   }
   /** The link from `from` to `to`, its endpoints resolved as walk resolves them: its id, its part and its route. */
   link(from: string, to: string): { id: string; mob: Group; route: VMobject } {
@@ -1251,7 +1266,7 @@ export class Diagram {
   private walkPlan(hops: readonly (readonly [string, string])[], runTime: number, color: string, parallel: boolean): BeatPlan<void> {
     // A token travels the live diagram's routes, where a picture of it draws them too.
     // Endpoints resolve as `get` resolves ids (so 'actor:A' and 'A' name the same participant).
-    const path = hops.map(([from, to]) => {
+    const path = mapHops('d.walk()', hops, (from, to) => {
       const [a, b] = [this.end(from), this.end(to)];
       const edge = [...this.#parts.values()].find(
         (p) => p.info.from != null && p.info.to != null && this.end(p.info.from) === a && this.end(p.info.to) === b,
@@ -1515,4 +1530,12 @@ export class Diagram {
     this.scene.remove(this.#root);
     this.presented = DETACHED;
   }
+}
+
+/** What a diagram's view draws from the state (see diagramView): its marks, notes and the parts left undimmed, as `d.picture` takes them. */
+export interface DiagramPicture {
+  marks?: Readonly<Record<string, string | { color: string; as?: string }>>;
+  notes?: readonly PictureNote[];
+  dim?: readonly string[] | null;
+  prefix?: string;
 }
