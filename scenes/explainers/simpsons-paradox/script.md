@@ -4,7 +4,7 @@
 - **Answer:** The overall rates give different weights to short and long shots
 - **Changed condition:** Give A four short blocks and B six instead of two and eight. B’s lead falls from 26 baskets to two. With a shared split A leads by ten.
 - **Reader's own work:** Predict the winner, add the baskets by block and use the fixed halfway tick to try a matched mix.
-- **Checked against:** Hand totals and a shot-by-shot count across 121 pairs of mixes in model.test.ts. These are invented records.
+- **Checked against:** Nothing external. Hand totals and a shot-by-shot count across 121 pairs of mixes in `model.test.ts`. These are invented records.
 - **Grounding:** none
 - **Leaves out:** Random variation, defence, differences in point value and any causal inference about changing shot selection. The comparison assumes the recorded rates carry over.
 

@@ -4,7 +4,7 @@
 - **Answer:** A late bus picks up more people and loses time while the bus behind picks up fewer and catches up
 - **Changed condition:** At three seconds per rider the sixth gap is 45 seconds. Cut boarding to one second and it grows to 193 seconds.
 - **Reader's own work:** Compare both waits to the five-minute ticks, count riders, subtract boarding times and carry the gap to the next stop.
-- **Checked against:** Hand calculations and an independent clock that assigns individual arrivals to buses for delays from zero through sixty seconds. See model.test.ts.
+- **Checked against:** Nothing external. Hand calculations and an independent clock that assigns individual arrivals to buses for delays from zero through sixty seconds. See `model.test.ts`.
 - **Grounding:** none
 - **Leaves out:** Real traffic observations, variable demand, riders joining during boarding, alighting, overtaking, holding and capacity limits. The calculation ends at the sixth arrival before another boarding could put two buses in one berth.
 
