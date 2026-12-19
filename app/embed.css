@@ -78,14 +78,20 @@ h2{font-size:1rem;line-height:1.4;margin:24px 0 8px;text-wrap:balance}
 /* A narrow stage opens each step on a close-up. A vertical swipe still scrolls the page, as
    on a map embedded with cooperative gestures; a sideways drag, a tap or a pinch moves the view. */
 .stage.narrow.zoomed{touch-action:pan-y}
-.view-controls{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px var(--inset) 0}
+.view-controls{display:flex;flex-wrap:wrap;align-items:center;gap:8px 4px;padding:8px var(--inset) 0}
 .view-controls .button{min-height:44px}
+.fit-slot{display:grid;flex:none;width:44px}
+.fit-slot .button{grid-area:1/1;width:44px}
 .view-controls[hidden]{display:none}
 /* Next's word sits on top of its other word, hidden, so Next and Start again are one width
    and the step bar beside them never resizes at the end. */
 .button.primary>span{display:inline-flex;flex-direction:column}
 .button.primary>span::after{content:attr(data-other);height:0;overflow:hidden;visibility:hidden}
-.view-controls>span{margin-inline-end:auto}
+.view-controls>span{flex:1 1 4ch}
+@media(max-width:360px){
+  .view-controls{padding-inline:10px 4px;column-gap:2px}
+  .view-controls>.button{padding-inline:6px;font-size:.875rem}
+}
 .overview{flex:none;display:block;width:44px;height:44px;padding:6px;border:0;background:none;cursor:pointer;-webkit-tap-highlight-color:transparent}
 .overview[hidden]{display:none}
 /* A tour row kept in place for another step's tour holds the next close-up's 44 px slot. */

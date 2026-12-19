@@ -192,6 +192,7 @@ const INTERNAL_USES: Record<string, { files: string[]; why: string }> = {
   onCodeReplacement: { files: ['explain/stage.ts'], why: 'a stage follows a code diff to describe and clear the replacement block' },
   keepOnTop: { files: ['explain/stage.ts'], why: 'the stage keeps its heading drawn last' },
   knownTransform: { files: ['explain/view.ts'], why: 'a view morphs a picture of the same structure without aligning it' },
+  unstageFades: { files: ['explain/view.ts'], why: 'a one-sided change does not need a separate exit and entrance' },
   playsOn: { files: ['explain/state.ts'], why: "a machine's state change belongs to the scene whose state it sets, and a play on another scene refuses it" },
   setDrawn: { files: ['explain/stage.ts'], why: 'the checks and close-ups draw a step without its heading, then put the list back' },
   setStepState: { files: ['explain/stage.ts'], why: 'staged steps bind local input without replacing the persistent model' },

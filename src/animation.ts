@@ -547,8 +547,15 @@ export let knownTransform: (mobject: Mobject, target: Mobject, k: Partial<KnownT
 /** Take a fromCopy Transform's copy of its mobject now, for its next begin; a second call before it keeps the first copy. Nothing for any other Transform. */
 let takeCopyOf: (t: Transform) => void;
 
-/** @internal How a matched Transform pairs parts, fixed when it is made; null for a morph by index. */
+/** @internal How a Transform pairs parts and stages unmatched fades. Null for a morph by index. */
 interface Matching { kind: Match; key: MatchKey; ordered: boolean; staged: boolean; fadeMismatches: boolean }
+
+/** @internal Once the pictures are paired, a one-sided change can use the full
+ * fade instead of reserving half the time for an empty entrance or exit. */
+export function unstageFades(t: Transform): void {
+  const match = t[matching];
+  if (match) match.staged = false;
+}
 
 /**
  * Blend `mobject` into `target`: by default the two families pair leaf for leaf and each pair

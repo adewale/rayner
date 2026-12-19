@@ -1,3 +1,4 @@
+import { Text } from '../../../src/index.ts';
 import { test } from 'node:test';
 import type { View as StateView } from '../../../explain/testing.ts';
 import assert from 'node:assert/strict';
@@ -43,4 +44,18 @@ test('an OPEN send queues before any evidence of receipt', () => {
   assert.ok('branch' in queued);
   assert.deepEqual([queued.branch, queued.result, queued.delivered], ['queue', 'queues the message', 0]);
   assert.equal(socketReplay(['server accepts', 'send()']).delivered, 1);
+});
+
+test('the queued result is visible beside zero deliveries before the server count changes', async () => {
+  const project = await loadProject(StateMachine, import.meta.dirname);
+  const connecting = project.scenarios.find(scenario => scenario.values.when === 'connecting')!;
+  const counts = new Set<string>();
+  await new connecting.Scene({ async frame(scene) {
+    if (scene.currentStep?.name !== 'send') return;
+    // A replacement joins the picture at zero opacity before its predecessor leaves.
+    const visible = (key: string) => scene.findAll(k => k === key).find(m => m.style.opacity === 1);
+    const status = visible('socket:result'), count = visible('socket:delivered');
+    if (status instanceof Text && status.text === 'queues the message' && count instanceof Text) counts.add(count.text);
+  }}).run();
+  assert.deepEqual([...counts], ['0 messages', '1 message']);
 });

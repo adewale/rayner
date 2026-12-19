@@ -9,7 +9,7 @@ import { fc, params } from './lib/pbt.ts';
 import { Group, Rectangle, Scene, Text } from '../src/index.ts';
 import { stage } from '../explain/testing.ts';
 import { view } from '../explain/view.ts';
-import { card as cardPicture, code as codePicture } from '../explain/drawing.ts';
+import { card as cardPicture, code as codePicture, emphasised } from '../explain/drawing.ts';
 import type { View } from '../explain/testing.ts';
 import { explainer, labelsSaying, restingBox, wordsOutsideCards } from './lib/scenes.ts';
 import type { Box } from '../src/index.ts';
@@ -23,6 +23,7 @@ import {
   closeUps,
   focusOf,
   labelsToRead,
+  narrowAspect,
   stageScale,
   stepLayouts,
   stressStarts,
@@ -89,6 +90,76 @@ test('a wider opening cannot replace the detail stop that makes smaller text rea
     opening: { box: [-1, 0, 1, 1], labels: [{ box: [-1, 0, 1, 1], size: 0.7 }] },
   }, 320, 400);
   assert.deepEqual(stops.map(z => z.k), [1, 1.2]);
+});
+
+test('a phone skips a change already visible in the opening and keeps a whole context label across the seam', () => {
+  const w = 320, h = 400;
+  const subject: Box = [-5, 0, -3, 1];
+  const layout: StepLayout = {
+    parts: [[-3, 1.5, -1, 2.5], [3, -2, 6, -1]], lead: 0,
+    labels: [{ box: [-2, 1.5, -1, 2], size: 0.3 }],
+    opening: { box: subject, labels: [{ box: subject, size: 0.3 }] },
+  };
+  const stops = closeUps(layout, w, h);
+  assert.deepEqual(stops.map(z => z.k), [2, 2]);
+  const [opening, detail] = stops.map(z => viewBox(z, w, h));
+  assert.deepEqual(opening, [-8, -4.5, 0, 5.5], 'the authored opening already shows the left change');
+  assert.ok(detail![0] >= 0 && detail![2] >= 6);
+
+  // A label spanning x=0 is outside the changed parts. The old middle stop
+  // showed it whole. Dropping that stop without reframing would hide it.
+  layout.labels.push({ box: [-0.3, 1, 0.5, 2], size: 0.35 });
+  assert.equal(labelsToRead(layout).length, 1, 'the added label is context');
+  const reframed = closeUps(layout, w, h);
+  assert.deepEqual(reframed.map(z => z.k), [2, 2]);
+  assert.deepEqual(reframed[0], stops[0]);
+  const box = viewBox(reframed[1]!, w, h);
+  assert.ok(box[0] <= -0.3 && box[2] >= 6 && box[1] <= -2 && box[3] >= 2,
+    'the second view holds the whole context label and the right change');
+});
+
+test('a marked outline inside a large panel stays together even when adjacent views cover the same area', async () => {
+  // A detail is 6 2/3 units wide. The second outline fits only to its centre line.
+  for (const [width, expected] of [[6, 3.05], [6.6, 3.3]] as const) {
+    class Panel extends Scene {
+      override async construct() {
+        const s = stage(this, { heading: false });
+        await this.step('mark');
+        const subject = new Rectangle({ width: 1, height: 1 }).moveTo([-1.6, 0]);
+        const mark = new Rectangle({ width, height: 1, strokeWidth: 0.1 });
+        this.add(new Rectangle({ width: 16, height: 4 }), subject, emphasised(mark, 'outlined range'));
+        s.opening(subject, { zoom: 2.4 });
+      }
+    }
+    const layout = (await stepLayouts(Panel)).get('mark')!;
+    assert.equal(layout.parts.length, 1, 'the outline belongs to the larger panel');
+    const views = closeUps(layout, 320, 400).map(z => viewBox(z, 320, 400));
+    assert.ok(views[0]![2] < expected, 'the opening cuts the outline');
+    assert.ok(views.some(([left, bottom, right, top]) =>
+      left <= -expected && bottom <= -0.55 && right >= expected && top >= 0.55), 'keep the entire stroke where it fits');
+  }
+});
+
+test('two rows share one detail view only when the complete painted targets fit at reading scale', () => {
+  const w = 320, h = 400;
+  const parts: Box[] = [[-8, 1, -7.8, 2], [-0.95, 1, 0.05, 2], [6.7, -2, 6.95, -1]];
+  const layout: StepLayout = { parts, lead: 0, labels: parts.slice(1).map(box => ({ box, size: 0.3 })) };
+  const stops = closeUps(layout, w, h);
+  assert.deepEqual(stops.map(z => z.k), [2, 2], '12 px labels in eight-unit views');
+  const detail = viewBox(stops[1]!, w, h);
+  assert.ok(detail[0] <= -0.95 && detail[2] >= 6.95 && detail[1] <= -2 && detail[3] >= 2);
+
+  // Just the right stroke takes the span over eight units.
+  const painted: Box[] = [parts[0]!, parts[1]!, [6.59, -2.11, 7.06, -0.89]];
+  const separate = closeUps({ ...layout, painted }, w, h);
+  assert.deepEqual(separate.map(z => z.k), [2, 2, 2]);
+  assert.deepEqual(separate[0], stops[0]);
+  for (const [left, bottom, right, top] of painted) {
+    assert.ok(separate.some(z => {
+      const box = viewBox(z, w, h);
+      return box[0] <= left && box[1] <= bottom && box[2] >= right && box[3] >= top;
+    }), 'the full ink of each part fits in one view');
+  }
 });
 
 test('an opening includes readable sibling labels inside its named box', async () => {
@@ -209,6 +280,19 @@ const stageArb = fc.oneof(
   fc.integer({ min: 120, max: 1600 }).map((w) => ({ w, h: Math.round((w * 9) / 16) })),
   fc.record({ w: fc.integer({ min: 120, max: 1600 }), h: fc.integer({ min: 60, max: 1200 }) }),
 );
+
+test('the scenario height matches the largest zoom in its tours, including authored openings and capped detail', () => {
+  fc.assert(fc.property(
+    fc.array(layoutArb, { maxLength: 4 }), fc.integer({ min: 120, max: 700 }),
+    fc.double({ min: 1, max: ZOOM_MAX, noNaN: true }), fc.boolean(),
+    (steps, w, max, request) => {
+      const layouts = request ? steps.map(l => ({ ...l, opening: { box: l.parts[l.lead]!, labels: l.labels, zoom: 2 } })) : steps;
+      const flat = 9 / 16;
+      const k = Math.max(1, ...layouts.flatMap(l => closeUps(l, w, w * flat, max).map(z => z.k)));
+      const expected = k <= 1 + 1e-9 ? flat : Math.min(NARROW_ASPECT, k * flat + 2 / w);
+      assert.equal(narrowAspect(layouts, w, max), expected);
+    }), params(300));
+});
 
 test('a stage NARROW_PX wide or wider keeps the whole picture: one close-up, the identity', () => {
   fc.assert(

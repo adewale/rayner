@@ -125,10 +125,15 @@ test('shipped explainers describe their steps: chart values, marks, focus, walks
   assert.match(summary('trace'), /1 \/ s: R6, R7 and R9 get 429/);
   assert.match(summary('trace'), /2 \/ s: R6 and R9 get 429/);
   assert.match(summary('trace'), /4 \/ s: R6 gets 429/);
-  assert.match(summary('balance'), /Refill: 2: tokens = min\(5/);
+  for (const step of ['balance', 'burst']) {
+    assert.match(summary(step), /Six requests share a clock fixed at 0 s/);
+    assert.doesNotMatch(bucket.get(step)!.full, /tokens = min\(5/);
+  }
   assert.match(summary('burst'), /R6 at 0\.0 is under the one-token line and got 429/);
   // Each step describes its picture even on a direct link.
   const refill = bucket.get('refill')!;
+  assert.match(refill.full, /2:   tokens = min\(5/);
+  assert.match(refill.full, /3:     saved \+ \(now - lastSpend\) \* rate\)/);
   assert.doesNotMatch(refill.full, /the rest as in the previous step/);
 
   const machine = await steps('state-machine');

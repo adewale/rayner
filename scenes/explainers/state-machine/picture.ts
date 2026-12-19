@@ -1,5 +1,5 @@
 import { Group, Dot, SurroundingRectangle, keyed } from '../../../src/index.ts';
-import type { Mobject, Code, CodeSpan, Box } from '../../../src/index.ts';
+import type { CodeSpan, Box } from '../../../src/index.ts';
 import { SEND_CODE, BRANCH_LINES } from './model.ts';
 import type { SocketState, Branch } from './model.ts';
 import { label, emphasised, card, code } from '../../../explain/drawing.ts';
@@ -46,7 +46,7 @@ export function drawSocketCard(s: DrawContext, st: SocketState, at: CardOptions[
       ['Result', st.result ?? '–'],
       ['Test server got', messages(st.delivered)],
     ],
-    { at, size: 0.28, width: 5.2, lit: { row } },
+    { at, size: 0.36, width: 6.9, lit: { row } },
   );
   for (const [field, key] of [['readyState', 'ready'], ['Event', 'event'], ['Result', 'result'], ['Test server got', 'delivered']] as const)
     keyed(drawn.values.get(field)!, `socket:${key}`);
@@ -54,17 +54,13 @@ export function drawSocketCard(s: DrawContext, st: SocketState, at: CardOptions[
   return drawn;
 }
 
-/** The lines of send() as the panel shows them. */
-export const SEND_LINES = SEND_CODE.map((l) => l.text);
-
-/** Where each branch of send() sits in the drawn code: its lines, from their first word to their end. */
-export function branchSpans(drawn: Code) {
-  return (branch: Branch): CodeSpan[] =>
-    BRANCH_LINES[branch].map((line) => {
-      const text = SEND_LINES[line]!;
-      return drawn.span(line, text.length - text.trimStart().length, text.length);
-    });
-}
+// Use indices into the source verified against Node. Each excerpt keeps the method
+// header and the omission mark, then only the guard and body relevant to this send.
+const excerpts: Record<Branch, readonly number[]> = {
+  throw: [0, 1, 2, 3, ...BRANCH_LINES.throw, 7],
+  return: [0, 1, 8, 9, 10, 11, ...BRANCH_LINES.return, 13],
+  queue: [0, 1, ...BRANCH_LINES.queue],
+};
 
 /** The box around every span: from the leftmost glyph to the rightmost, the top line to the bottom. */
 const around = (spans: CodeSpan[]): Box => {
@@ -83,14 +79,37 @@ export const drawTrails = (d: Diagram, st: SocketState) =>
 /** The ring on the readyState the socket is in. */
 export const drawRing = (d: Diagram, st: SocketState) =>
   new Group(keyed(emphasised(new SurroundingRectangle(d.get(st.ready), { buff: RING.buff, cornerRadius: RING.cornerRadius, stroke: NOW, strokeWidth: RING.strokeWidth }), `ring: ${st.ready}`), `socket:ring:${st.ready}`));
-/** The branch of send() the last event ran, boxed: the throw in red, the return or the queue in the ring's colour. */
-export const drawBranch = (st: SocketState, spans: ReturnType<typeof branchSpans>) => {
-  const parts: Mobject[] = [];
-  if (st.branch) {
-    const color = st.branch === 'throw' ? REJECT : NOW, b = spans(st.branch);
-    parts.push(keyed(emphasised(boxOf(b, color), `${st.branch}: ${st.result}`), `send:box:${st.branch}`));
+const nextSend = ({ ready }: SocketState) =>
+  ready === 'OPEN' ? 'send() would queue' : ready === 'CONNECTING' ? 'send() would throw' : 'send() would send nothing';
+
+/** Keep the source and its outline in the same view so both use the fitted line positions. */
+export function drawBranch(st: SocketState, s: DrawContext, at: Box) {
+  const { ready } = st;
+  // After the handshake, leave the same return in view for the next send().
+  // Only an actual send lights the executed lines or gets a result box.
+  const branch = st.branch ?? (ready === 'CLOSED' ? 'return' : null);
+  if (!branch) {
+    return new Group(keyed(label(s, nextSend(st), {
+      at: [(at[0] + at[2]) / 2, (at[1] + at[3]) / 2], size: 0.56,
+    }), `send:next:${ready}`));
   }
-  return new Group(...parts);
-};
+  const rows = excerpts[branch], lines = rows.map(i => {
+    const line = SEND_CODE[i]!.text;
+    // The single queue statement has no surrounding condition in this excerpt.
+    return branch === 'queue' && i === BRANCH_LINES.queue[0] ? line.slice(3) : line;
+  });
+  const ran = BRANCH_LINES[branch].map(i => rows.indexOf(i));
+  const source = code(s, lines, {
+    at, size: 0.36, fitHeight: true, key: 'send:source',
+    lit: st.branch ? { lines: [ran[0]!, ran.at(-1)!], as: 'run' } : null,
+  });
+  if (!st.branch) return new Group(source);
+  const spans = ran.map(i => {
+    const line = lines[i]!;
+    return source.code.span(i, line.length - line.trimStart().length, line.length);
+  });
+  const outline = boxOf(spans, branch === 'throw' ? REJECT : NOW);
+  return new Group(source, keyed(emphasised(outline, `${branch}: ${st.result}`), `send:box:${branch}`));
+}
 /** The token that walks a link. */
 export const walkToken = (d: Diagram) => new Dot({ radius: 0.08, color: d.emphasis });

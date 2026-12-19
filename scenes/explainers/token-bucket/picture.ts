@@ -1,4 +1,4 @@
-import { Axes, Circle, Cross, Group, Rectangle, Text, keyed } from '../../../src/index.ts';
+import { Axes, Circle, Cross, Group, Line, Rectangle, Text, keyed } from '../../../src/index.ts';
 import type { Mobject, Vec } from '../../../src/index.ts';
 import type { DrawContext, Look, CodeBlock } from '../../../explain/drawing.ts';
 import { keyedParts, card } from '../../../explain/drawing.ts';
@@ -71,7 +71,7 @@ export function drawRequest(i: number, result: boolean | null, { ink, soft, mute
 export function drawArrivals(times: readonly number[], { soft }: Pick<Ink, 'soft'>) {
   const arrivals = times.map((t, i) => new Text('t = ' + t, { fontSize: 0.2, color: soft }).moveTo([chipX(i), CHIP_Y + 0.72]));
   arrivals.forEach((time, i) => { keyed(time, `arrival:${name(i)}`); });
-  const names = times.map((_, i) => keyed(new Text(name(i), { fontSize: 0.2, color: soft }).moveTo([chipX(i), CHIP_Y - 0.66]), `name:${name(i)}`));
+  const names = times.map((_, i) => keyed(new Text(name(i), { fontSize: i < 6 ? 0.55 : 0.2, color: soft }).moveTo([chipX(i), CHIP_Y - (i < 6 ? 0.87 : 0.66)]), `name:${name(i)}`));
   return { times: arrivals, names };
 }
 
@@ -187,6 +187,22 @@ export function drawAxes(end: number, capacity: number, { soft, muted }: Pick<In
   return { axes, need, needLabel };
 }
 
+/** Share one timestamp across the burst. The five intervals stay put as the fill drops. */
+export function drawBurst(state: BucketState, { ink, emphasis, soft, paper }: Ink) {
+  const clock = new Text(`t = ${state.lastRefill} s`, { fontSize: 0.56, font: 'mono', color: emphasis })
+    .moveTo([3.85, CHIP_Y + 0.15]);
+  const marks = new Group();
+  for (let i = 1; i < state.capacity; i++) {
+    const y = levelY(i, state.capacity);
+    marks.add(new Line([SHELL_X - 0.47, y], [SHELL_X + 0.47, y], { stroke: paper, strokeWidth: 0.05 }));
+    marks.add(new Line([SHELL_X + 0.55, y], [SHELL_X + 0.96, y], {
+      stroke: i === 1 ? emphasis : soft, strokeWidth: 0.035, ...(i === 1 ? { dashArray: '0.08 0.05' } : {}),
+    }));
+  }
+  marks.add(new Text('1 token', { fontSize: 0.55, color: ink }).moveTo([SHELL_X + 1.1, levelY(1, state.capacity)], [-1, 0]));
+  return [keyed(clock, 'burst:clock'), keyed(marks, 'burst:scale')];
+}
+
 /** The bucket's outline. */
 export function drawShell({ muted, paper }: Pick<Ink, 'muted' | 'paper'>) {
   const shell = new Rectangle({
@@ -217,7 +233,8 @@ export const drawGauge = (st: BucketState, colours: Pick<Ink, 'emphasis'>) => ne
 /** The height of `n` tokens in the bucket. */
 export const levelY = (n: number, capacity: number) => Y0 + ((Y5 - Y0) * n) / capacity;
 /** The word under the bucket. */
-export const drawBucketLabel = ({ soft }: Pick<Ink, 'soft'>) => new Text('bucket', { fontSize: 0.2, color: soft }).moveTo([SHELL_X, Y0 - 0.33]);
+export const drawBucketLabel = ({ soft }: Pick<Ink, 'soft'>, burst: boolean) =>
+  keyed(new Text('bucket', { fontSize: burst ? 0.55 : 0.2, color: soft }).moveTo(burst ? [SHELL_X + 2, Y5 - 0.14] : [SHELL_X, Y0 - 0.33]), 'bucket:label');
 
 /** A climb drawn up to time t: the share of the line's length at or before t, as Create reveals a stroke. */
 export function climbTo(axes: Axes, points: [number, number][], t: number, color: string) {
@@ -255,7 +272,9 @@ export function drawReadout(s: DrawContext, state: BucketState) {
       ['Accepted', String(state.allowed)],
       ['Rejected', state.rejected.join(', ') || 'none'],
     ],
-    { title: 'Bucket balance', size: 0.22, at: [4.98, -4.45, 7.78, -2.3], align: 'top', panel: false },
+    state.lastRefill === 0
+      ? { title: 'Bucket balance', size: 0.54, width: 6, at: [-1.6, -4.45, 4.4, 0.73], align: 'top', panel: false }
+      : { title: 'Bucket balance', size: 0.22, width: 2.8, at: [4.98, -4.45, 7.78, -2.3], align: 'top', panel: false },
   );
   // scene.review.json and the embed tests target the balance row by these keys.
   keyed(balance.labels.get('Tokens left')!, 'balance:label');

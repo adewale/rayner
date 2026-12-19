@@ -258,7 +258,7 @@ export class StageZoom {
   private readonly paint: Painter;
 
   /** `paint` puts the zoom on the picture; the player supplies ReaderView.paint. */
-  constructor(stage: HTMLElement, changed: () => void, paint: Painter) {
+  constructor(stage: HTMLElement, changed: () => void, paint: Painter, inspect?: (x: number, y: number) => void) {
     this.stage = stage;
     this.changed = changed;
     this.paint = paint;
@@ -285,7 +285,11 @@ export class StageZoom {
       // How far the pointer has moved since it went down: a click after a drag is the drag's end.
       travel = 0;
     stage.addEventListener('click', (e) => {
-      if (this.k <= 1 || travel > 4) return;
+      if (travel > 4) return;
+      if (this.k <= 1) {
+        if (e.detail === 1) inspect?.(...local(e));
+        return;
+      }
       const [px, py] = local(e);
       const [w, h] = stageSize(stage);
       this.pan(w / 2 - px, h / 2 - py, true);

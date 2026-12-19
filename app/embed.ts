@@ -485,7 +485,9 @@ export async function mountEmbed(root: HTMLElement, Source: ExplainerClass, snap
   nextView.setAttribute('aria-describedby', 'view-help');
   viewCount.setAttribute('aria-live', 'polite');
   views.hidden = true;
-  views.append(viewCount, nextView, overview);
+  // Keep the way back to the whole frame beside the detail it controls.
+  const fitSlot = el('div', undefined, 'fit-slot');
+  views.append(viewCount, fitSlot, nextView, overview);
   stepper.after(views);
   // A live step's controls (docs/MACHINES.md, "The player"): one button per event of the machine
   // the step last played, then Undo and Reset, and a polite line that says what each event did.
@@ -642,6 +644,13 @@ export async function mountEmbed(root: HTMLElement, Source: ExplainerClass, snap
     // Next is above this row. A single-view step needs no controls; it keeps the row's place,
     // hidden, when another step of the scenario tours, so stepping between them moves nothing.
     const activeTour = narrow() && multiple;
+    if (activeTour !== (wholePicture.parentNode === fitSlot)) {
+      const focused = document.activeElement;
+      if (activeTour) fitSlot.append(wholePicture, closer);
+      else copy.before(wholePicture, closer);
+      if (focused instanceof HTMLElement && (focused === wholePicture || focused === closer)) focused.focus({ preventScroll: true });
+    }
+    closer.hidden = follow || !narrow() || (activeTour && zoom.k > 1);
     views.hidden = !reserved;
     views.style.visibility = activeTour ? '' : 'hidden';
     // A row kept in place for another step's tour still says how many views this step has, so the
@@ -708,10 +717,25 @@ export async function mountEmbed(root: HTMLElement, Source: ExplainerClass, snap
       // Unseen until zoomed, but it keeps its place, so a step that opens on a close-up
       // does not wrap the controls onto a second row and push the page down.
       wholePicture.style.visibility = zoom.k <= 1 ? 'hidden' : '';
-      closer.hidden = follow || !narrow();
       drawOverview();
     },
     reader.paint,
+    (px, py) => {
+      if (!narrow() || tour.length < 2 || isPlaying()) return;
+      // Choose the closest readable view that actually contains the tapped point.
+      const [w, h] = stageSize(stage);
+      let nearest = -1, distance = Infinity;
+      tour.forEach(({ k, x, y }, i) => {
+        const u = px * k + x, v = py * k + y;
+        if (k <= 1 || u < 0 || u > w || v < 0 || v > h) return;
+        const d = Math.hypot(u - w / 2, v - h / 2) / k;
+        if (d < distance) { nearest = i; distance = d; }
+      });
+      if (nearest === -1) return;
+      follow = true;
+      stop = nearest;
+      zoom.to(tour[stop]!, true);
+    },
   );
   for (const [control, factor] of [[zoomIn, 1.6], [zoomOut, 1 / 1.6]] as const) {
     control.onclick = () => { revealStage(); zoom.zoomAt(factor, undefined, undefined, true); };
@@ -721,7 +745,10 @@ export async function mountEmbed(root: HTMLElement, Source: ExplainerClass, snap
     if (narrow()) follow = false;
     zoom.reset(glide);
   };
-  wholePicture.onclick = () => whole(true);
+  wholePicture.onclick = () => {
+    whole(true);
+    if (wholePicture.parentNode === fitSlot) stage.focus({ preventScroll: true });
+  };
   closer.onclick = async () => {
     if (scenarioLoad.kind !== 'ready') return;
     const scope = playback.scope, at = scenarioLoad.entry;

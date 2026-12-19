@@ -135,15 +135,26 @@ export function lineBar(code: Code, rect: Rectangle, i: number, color: string): 
   }).moveTo([rect.center()[0], lines[i]!.anchorPoint()[1]]);
 }
 
+/** A close-up of the same return used by the lookup example and the diff. */
+export function decision(s: DrawContext) {
+  return new Group(
+    keyed(label(s, AFTER_CODE[3]!.trim(), { at: [0, -0.65], size: 0.8, color: s.look.emphasis }), 'cache:guard'),
+    label(s, 'Ada’s row takes the hit path to Reply', { at: [0, -2], size: 0.64 }),
+    label(s, 'null takes the miss path through D1', { at: [0, -3.1], size: 0.64 }),
+  );
+}
+
 /**
  * The two request paths side by side, one row each, the followed one (`which`) outlined and bold: a hit
  * goes from KV to Reply with 0 D1 reads; a miss goes through D1 and caches the row for 300 seconds.
  */
 export function drawRequestPaths(which: Request, { emphasis, ink, soft }: { emphasis: string; ink: string; soft: string }): Group {
-  const result = new Group();
+  const result = new Group(
+    keyed(new Text(AFTER_CODE[3]!.trim(), { fontSize: 0.7, font: 'mono', color: ink }).moveTo([0, 2.66]), 'cache:guard'),
+  );
   for (const [kind, y] of [
-    ['hit', 1.5],
-    ['miss', -1.8],
+    ['hit', 0.57],
+    ['miss', -2.56],
   ] as const) {
     const selected = kind === which;
     const reads = readCount(kind);
@@ -165,17 +176,21 @@ export function drawRequestPaths(which: Request, { emphasis, ink, soft }: { emph
       );
     };
     node('KV', -3.3, 2.0);
-    node('Reply', 4.6, 2.6);
-    if (reads) node('D1', 0.4, 1.8);
+    node('Reply', 4.95, 2.6);
+    if (reads) {
+      node('D1', -0.52, 1.45);
+      node('KV put', 2.0, 2.38);
+    }
     const arrow = (from: number, to: number) =>
       row.add(new Arrow([from, y], [to, y], { stroke: color, strokeWidth: 0.04, tipLength: 0.16, tipWidth: 0.16 }));
-    if (!reads) arrow(-2.3, 3.3);
+    if (!reads) arrow(-2.3, 3.65);
     else {
-      arrow(-2.3, -0.5);
-      arrow(1.3, 3.3);
+      arrow(-2.3, -1.245);
+      arrow(0.205, 0.81);
+      arrow(3.19, 3.65);
     }
-    row.add(new Text(counted(reads, 'D1 read'), { fontSize: 0.7, color }).moveTo([0.4, y - 0.95]));
-    if (reads) row.add(new Text('300 s', { fontSize: 0.7, color }).moveTo([-3.3, y - 0.95]));
+    row.add(new Text(counted(reads, 'D1 read'), { fontSize: 0.7, color }).moveTo([reads ? -0.7 : 0.4, y - 0.95]));
+    if (reads) row.add(new Text('300 s', { fontSize: 0.7, color }).moveTo([2.0, y - 0.95]));
     keyed(row, `result:${kind}`);
     result.add(row);
   }

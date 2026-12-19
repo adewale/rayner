@@ -1,7 +1,21 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { describeExplainer, loadFonts } from '../../../explain/testing.ts';
+import { describeExplainer, loadFonts, loadProject } from '../../../explain/testing.ts';
 import LruMru from './scene.ts';
+
+test('LRU and MRU stay over the same columns as the hit lists grow on both paths', async () => {
+  const { scenarios } = await loadProject(LruMru, import.meta.dirname);
+  assert.equal(scenarios.length, 2);
+  for (const { Scene } of scenarios) {
+    const positions: number[][] = [];
+    await new Scene({ skipUntil: Infinity, async frame() {}, async stepEnd(scene) {
+      positions.push([0, 1].flatMap(i => scene.find('cache:column:' + i)!.center()));
+    } }).run();
+    assert.equal(positions.length, 5);
+    assert.ok(positions[0]![0]! < positions[0]![2]!);
+    for (const row of positions) row.forEach((v, i) => assert.ok(Math.abs(v - positions[0]![i]!) < 1e-5));
+  }
+});
 
 test('each path contrasts the other continuation and returns to its own cache for request nine', async () => {
   await loadFonts();

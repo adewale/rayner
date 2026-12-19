@@ -23,6 +23,7 @@ import type { StepLayout } from '../../app/embed-closeup.ts';
 import { labelOf } from '../../explain/labels.ts';
 import { labelsSaying, restingBox, wordsOutsideCards } from '../lib/scenes.ts';
 import type { Box } from '../../src/index.ts';
+import { contains } from '../../src/box.ts';
 import { chromeFor } from '../../app/embed-strings.ts';
 import { Text, VMobject } from '../../src/index.ts';
 
@@ -185,6 +186,21 @@ await s.present({ add: [subject, detail] });s.opening(subject);}}`);
     assert.equal(await count.textContent(), `View 2 of ${tour.length}`);
     const detailZoom = await settledZoom(page);
     assert.ok(detailZoom && Math.abs(detailZoom.k - tour[1]!.k) < 1e-6);
+    // A reader can go from the whole frame directly to the tiny label without advancing.
+    const fit = page.locator('.view-controls').getByRole('button', {name: 'Whole picture', exact: true});
+    await fit.click();
+    assert.equal(await painted(), opening);
+    const url = page.url();
+    await page.locator('.stage').click({position: { x: w! * .75, y: h! / 2 + w! * 3 / 16 }});
+    const inspected = await settledZoom(page);
+    assert.ok(inspected && inspected.k > 1);
+    const [left, bottom, right, top] = viewBox(inspected, w!, h!);
+    assert.ok(left < 4 && right > 4 && bottom < -3 && top > -3, 'the tapped label must be in view');
+    const index = tour.findIndex(z => Math.abs(z.k - inspected.k) < 1e-4 &&
+      Math.abs(z.x - inspected.x) < .1 && Math.abs(z.y - inspected.y) < .1);
+    assert.ok(index > 0);
+    assert.equal(page.url(), url);
+    assert.equal(await count.textContent(), `View ${index + 1} of ${tour.length}`);
     // Whole picture explicitly opts out, even though its pixels match the authored opening.
     await page.getByRole('button', {name: 'Whole picture', exact: true}).click();
     assert.equal(await count.textContent(), 'Whole picture');
@@ -1564,20 +1580,43 @@ test(
         assert.ok(Number(rect.width) > 0 && Number(rect.height) > 0, JSON.stringify(rect));
       }
       assert.equal(viewport.references, true);
-      // A phone opens the step on its close-up: the labels near what the step changed read at
-      // 12 px or more, and the overview over the stage's corner steps through the rest of the change.
+      // The guard now fits alongside both routes. Details remain one press away.
       const project = projects.get('mr-cache')!,
         values = resolveSettings(project.Scene, { request: 'miss' });
+      const layouts = await stepLayouts(project.scenarios.find(v => v.values.request === values.request)!.Scene);
+      const readable = async (layout: StepLayout) => {
+        const labels = layout.opening!.labels;
+        assert.ok(labels.length > 0);
+        const scale = await page.locator('.stage svg:not(.leaving)').evaluate(svg => {
+          const m = (svg as SVGSVGElement).getScreenCTM()!;
+          return Math.hypot(m.a, m.b) * 1000;
+        });
+        for (const l of labels) assert.ok(l.size * scale >= READ_PX - 1e-5, 'opening labels read at 12 px');
+      };
+      assert.equal(await settledZoom(page), null, 'the decision opens on the whole picture');
+      await readable(layouts.get('after')!);
+      await page.getByRole('button', { name: 'Next view' }).click();
+      await until(async () => zoomOf(await paintedView(page)) !== null, 'the route can still be inspected');
+      await page.getByRole('button', { name: 'Whole picture' }).click();
+      await until(async () => zoomOf(await paintedView(page)) === null, 'the guard is back in context');
+      // The preceding diff still requires a magnified opening. Use a fresh link so Whole picture
+      // does not override the automatic framing.
+      await visitReader(page, embed + '/mr-cache.html?request=miss&step=diff');
+      // The guard line is readable immediately. Inspect all smaller changes via the overview.
       const size = await page.locator('.stage').evaluate((s) => { const r = s.getBoundingClientRect(); return { w: r.width, h: r.height }; });
-      const layout = (await stepLayouts(project.scenarios.find((v) => v.values.request === values.request)!.Scene)).get('after')!;
+      const layout = layouts.get('diff')!;
       const tour = closeUps(layout, size.w, size.h);
       const painted = () => settledZoom(page);
       const near = (a: ReturnType<typeof zoomOf>, b: { k: number; x: number; y: number }) =>
         !!a && Math.abs(a.k - b.k) < 1e-4 * b.k && Math.abs(a.x - b.x) < 0.01 && Math.abs(a.y - b.y) < 0.01;
       assert.ok(tour[0]!.k > 1 && tour.length > 1, `mr-cache's detailed edit step needs a close-up tour: ${JSON.stringify(tour)}`);
       assert.ok(near(await painted(), tour[0]!), `opens on the first close-up ${JSON.stringify(tour[0])}`);
-      const smallest = Math.min(...labelsToRead(layout).map((l) => l.size));
-      assert.ok(smallest * stageScale(size.w, size.h).s * tour[0]!.k >= READ_PX - 1e-6, 'labels near the change read at 12 px');
+      await readable(layout);
+      const labels = labelsToRead(layout);
+      assert.ok(labels.length > 0);
+      for (const l of labels)
+        assert.ok(tour.some(z => l.size * stageScale(size.w, size.h).s * z.k >= READ_PX - 1e-6 &&
+          contains(viewBox(z, size.w, size.h), l.box, 1e-6)), 'the tour shows each changed label whole at 12 px');
       // The map's part spans are drawn once for the step at this size: a zoom moves only the view.
       const parts = page.locator('.overview .part');
       assert.equal(await parts.count(), layout.parts.length, 'one span per changed part');
@@ -1638,6 +1677,10 @@ test(
       assert.equal(await page.getByRole('button', { name: 'Close-up of each step' }).isHidden(), true);
       await page.getByRole('button', { name: 'Whole picture' }).click();
       await until(async () => zoomOf(await paintedView(page)) === null, 'Whole picture');
+      await page.locator('.stepper').getByRole('button', { name: 'Next step' }).click();
+      await quiet(page);
+      assert.equal(await page.locator('.caption').innerText(), after.caption);
+      assert.equal(await settledZoom(page), null, 'Whole picture holds across the step');
       await page.locator('.sources > summary').click();
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
       await page.locator('#content').focus();

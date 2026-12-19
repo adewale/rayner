@@ -1,0 +1,11 @@
+{
+  "version": 2,
+  "subjects": [
+    {"step":"wait","opening":true,"targets":[{"key":"stop"},{"key":"gap-A"},{"key":"gap-B"},{"key":"clock-A"},{"key":"clock-B"}]},
+    {"step":"delay","opening":true,"targets":[{"key":"stop"},{"key":"gap-A"},{"key":"gap-B"},{"key":"clock-A"},{"key":"clock-B"}]},
+    {"step":"queues","opening":true,"targets":[{"key":"stop"},{"key":"gap-A"},{"key":"gap-B"},{"key":"clock-A"},{"key":"clock-B"},{"key":"queue-A"},{"key":"queue-B"},{"key":"count-A"},{"key":"count-B"}]},
+    {"step":"boarding","opening":true,"targets":[{"key":"stop"},{"key":"gap-A"},{"key":"gap-B"},{"key":"clock-A"},{"key":"clock-B"},{"key":"queue-A"},{"key":"queue-B"},{"key":"count-A"},{"key":"count-B"},{"key":"dwell-A"},{"key":"dwell-B"},{"key":"note"}]},
+    {"step":"repeat","opening":true,"targets":[{"key":"stop"},{"key":"gap-A"},{"key":"gap-B"},{"key":"clock-A"},{"key":"clock-B"},{"key":"queue-A"},{"key":"queue-B"},{"key":"count-A"},{"key":"count-B"},{"key":"dwell-A"},{"key":"dwell-B"},{"key":"note"}]},
+    {"step":"return","opening":true,"targets":[{"key":"stop"},{"key":"gap-A"},{"key":"gap-B"},{"key":"clock-A"},{"key":"clock-B"},{"key":"note"}]}
+  ]
+}

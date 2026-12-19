@@ -383,13 +383,16 @@ display a separately keyed empty outline during the trip.
 
 ## The default transition
 
-An event with no authored transition morphs each view to the picture of the state it reaches, by
-key and staged: parts only the old picture has shrink and fade out over the first half, parts
-only the new picture has grow and fade in over the second, and parts both have morph throughout.
-A keyed Text whose words change counts as gone and come (`text: 'whole'`), so it is replaced,
-not morphed glyph by glyph. A new machine therefore reads at every frame without authored motion:
-a word never sits on top of the word replacing it. Parts without a key under no keyed part fade
-the same way. The finish is the sync's own, so it ends exactly on the state's picture.
+An event with no authored transition matches parts by key. The default event lasts 0.6 seconds.
+A paint change or a departing mark settles quickly, leaving the landing in view. A new mark
+starts appearing immediately when nothing leaves. A longer trip uses more of the event.
+All pictures share the pace of the largest visible change, even a miniature of the same move.
+
+When parts both leave and enter, the old parts shrink and fade out over the first half and
+the new parts grow and fade in over the second. A keyed Text whose words change counts as a
+replacement (`text: 'whole'`), so the old word clears before the new one appears. Parts without a
+key under no keyed part fade the same way. An explicit `runTime` or `match` keeps the staged
+halves even for one-sided changes. Each view ends exactly on the state's picture.
 
 **Why staged.** Drawn frame by frame (`runLive` with an animating sink), for python-dict, which
 authors no transitions, and for ring-buffer with its transitions taken out, the other defaults

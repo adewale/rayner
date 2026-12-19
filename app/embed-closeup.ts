@@ -60,6 +60,8 @@ export interface StepLayout {
   parts: Box[];
   /** Painted extents of those parts, including stroke and authored clips. */
   painted?: Box[];
+  /** Geometry and stroke bounds of each marked object before nearby changes are joined. */
+  markedParts?: Box[];
   /** The part the step opens on: the one whose lettering changed most (new words, new values), else the first. */
   lead: number;
   labels: LayoutLabel[];
@@ -345,7 +347,7 @@ export function layoutSink(): { sink: LayoutSink; layouts: Map<string, StepLayou
         ...partsOf([...changes, ...intent]),
         labels,
         ...(box ? { opening: { box: toView(box, view), labels: subjectLabels, ...(openingOf(scene).zoom === undefined ? {} : {zoom: openingOf(scene).zoom}) } } : {}),
-        ...(stress.length ? { stress } : {}),
+        ...(stress.length ? { stress, markedParts: intent.flatMap(c => [c.box, c.painted]) } : {}),
       });
       before = leaves;
     },
@@ -438,6 +440,66 @@ export function stressStarts(layout: StepLayout): [number, number][] {
     layout.parts.filter((p) => within(s, p)).map((p): [number, number] => [Math.max(s[0], p[0]), Math.min(s[3], p[3])]),
   );
 }
+
+/** Pieces of a painted region still to visit. Lines and points count too. */
+function outside(region: Box, seen: Box): Box[] {
+  const overlap = meet(region, seen);
+  if (!overlap) return [region];
+  const [x, y, right, top] = overlap;
+  const pieces: Box[] = [];
+  if (region[0] < x) pieces.push([region[0], region[1], x, region[3]]);
+  if (right < region[2]) pieces.push([right, region[1], region[2], region[3]]);
+  if (region[1] < y) pieces.push([x, region[1], right, y]);
+  if (top < region[3]) pieces.push([x, top, right, region[3]]);
+  return pieces;
+}
+
+interface Stop { zoom: Zoom; box: Box }
+
+/**
+ * What would be lost by dropping one stop, or combining two at the same scale?
+ * Only other stops at least as detailed can stand in. A large panel can span
+ * several views, but a label, mark or part once shown whole must stay whole.
+ */
+function needed(tour: Stop[], painted: Box[], intact: Box[], a: Stop, b = a): Box | null {
+  const others = tour.filter(t => t !== a && t !== b && t.zoom.k >= a.zoom.k).map(t => pad(t.box, 1e-9));
+  const together = (box: Box, slack: number) => contains(a.box, box, slack) || contains(b.box, box, slack);
+  const targets: Box[] = [];
+  for (const box of intact)
+    if (together(box, 1e-6) && !others.some(view => contains(view, box))) targets.push(box);
+  for (const part of painted) {
+    if (together(part, 1e-9)) {
+      if (!others.some(view => contains(view, part))) targets.push(part);
+      continue;
+    }
+    for (const stop of a === b ? [a] : [a, b]) {
+      const visible = meet(part, stop.box);
+      if (!visible) continue;
+      let pieces = [visible];
+      for (const view of others) {
+        pieces = pieces.flatMap(piece => outside(piece, view));
+        if (!pieces.length) break;
+      }
+      targets.push(...pieces);
+    }
+  }
+  return unionBoxes(targets);
+}
+
+/** Find the detail scale before choosing the stage height or planning any pans. */
+function detailScale(layout: StepLayout | undefined, w: number, h: number, max: number) {
+  if (!layout || (!layout.parts.length && !layout.opening) || !(w > 0) || !(h > 0) || w >= NARROW_PX) return;
+  if (!layout.parts.length && layout.opening) layout = { ...layout, parts: [layout.opening.box], lead: 0 };
+  // Declared subjects can stay unchanged while another part of the picture changes.
+  // Their smaller labels still determine whether the opening needs enlargement.
+  const read = [...labelsToRead(layout), ...(layout.opening?.labels ?? [])];
+  if (!read.length && !layout.opening?.zoom) return;
+  const { s, ox, oy } = stageScale(w, h);
+  const smallest = Math.min(...read.map(l => l.size));
+  const k = Math.min(max, Math.max(1, layout.opening?.zoom ?? 1, READ_PX / (smallest * s)));
+  if (k >= 1 + 1e-9) return { layout, read, k, s, ox, oy };
+}
+
 /**
  * The close-ups of a step on a `w`×`h` stage, in the order the overview visits them. The
  * first is where the step opens, on its lead part. Next come the close-ups that show the
@@ -453,21 +515,12 @@ export function stressStarts(layout: StepLayout): [number, number][] {
  * A narrow ReaderSink leaves the stage heading out, so the whole authored frame is
  * available to the picture; no close-up reserves space for the undrawn heading.
  */
-export function closeUps(layout: StepLayout | undefined, w: number, h: number, max = ZOOM_MAX): Zoom[] {
-  const whole = [clampZoom(IDENTITY, w, h, max)];
-  if (!layout || (!layout.parts.length && !layout.opening) || !(w > 0) || !(h > 0) || w >= NARROW_PX) return whole;
-  if (!layout.parts.length && layout.opening) layout = { ...layout, parts: [layout.opening.box], lead: 0 };
-  // Declared subjects can stay unchanged while another part of the picture changes.
-  // Their smaller labels still determine whether the opening needs enlargement.
-  const read = [...labelsToRead(layout), ...(layout.opening?.labels ?? [])];
-  if (!read.length && !layout.opening?.zoom) return whole;
-  const { s, ox, oy } = stageScale(w, h);
-  const smallest = Math.min(...read.map((l) => l.size));
-  const reading = Math.min(max, Math.max(1, layout.opening?.zoom ?? 1, READ_PX / (smallest * s)));
-  if (reading < 1 + 1e-9) return whole;
+export function closeUps(step: StepLayout | undefined, w: number, h: number, max = ZOOM_MAX): Zoom[] {
+  const detail = detailScale(step, w, h, max);
+  if (!detail) return [clampZoom(IDENTITY, w, h, max)];
+  const { layout, read, k, s, ox, oy } = detail;
   const bounds = STAGE_BOX,
-    painted = layout.painted ?? layout.parts,
-    k = reading;
+    painted = layout.painted ?? layout.parts;
   const vw = w / (k * s),
     vh = h / (k * s);
   // Centre the full picture in any dimension where it fits; otherwise put the
@@ -553,13 +606,31 @@ export function closeUps(layout: StepLayout | undefined, w: number, h: number, m
     }
   }
 
-  // Keep the opening. A pan that only moves the letterbox reveals nothing new.
-  // Compare the authored frame at reading scale before emphasis reorders the stops.
-  const tour: typeof views = [];
-  for (const v of [...opening, ...views.slice(open), ...views.slice(0, open), ...extra]) {
-    const visible = meet(v.box, bounds);
-    if (visible && tour.some(t => t.zoom.k >= v.zoom.k && contains(t.box, visible, 1e-9))) continue;
-    tour.push(v);
+  // Leave the opening fixed. Work backwards so an earlier view wins a tie.
+  // Preserve a whole mark even if its outer stroke cannot fit at reading scale.
+  // Protect context labels too: the reader hides any label cut by a view edge.
+  const tour = [...opening, ...views.slice(open), ...views.slice(0, open), ...extra];
+  const intact = [...layout.labels, ...(layout.opening?.labels ?? [])].map(l => l.box);
+  if (layout.markedParts) intact.push(...layout.markedParts);
+  for (let i = tour.length - 1; i > 0; i--)
+    if (!needed(tour, painted, intact, tour[i]!)) tour.splice(i, 1);
+  // Two neighbouring crops may have been planned for separate rows or labels
+  // across a grid seam. Centre one stop on their remaining targets if they fit.
+  for (let i = tour.length - 1; i > 1; i--) {
+    const a = tour[i]!;
+    for (let j = 1; j < i; j++) {
+      const b = tour[j]!, scale = b.zoom.k;
+      if (scale !== a.zoom.k || !overlaps(a.box, b.box)) continue;
+      const target = needed(tour, painted, intact, a, b);
+      const width = w / (s * scale), height = h / (s * scale);
+      if (!target || target[2] - target[0] > width || target[3] - target[1] > height) continue;
+      const zoom = zoomOn(tourRegions([target], width, height)[0]!, scale), box = viewBox(zoom, w, h);
+      if (!contains(box, target, 1e-9)) continue;
+      b.zoom = zoom;
+      b.box = box;
+      tour.splice(i, 1);
+      break;
+    }
   }
   const starts = stressStarts(layout), first: Zoom[] = [], rest: Zoom[] = [];
   for (const v of tour)
@@ -574,7 +645,7 @@ export function closeUps(layout: StepLayout | undefined, w: number, h: number, m
  * any step (every label already reads at READ_PX on the whole picture) that is 16:9, so the
  * whole picture fills the stage; never more than NARROW_ASPECT. The scale a close-up needs
  * depends only on the width once the stage is at least 16:9 (the picture fills its width), so
- * the tours are planned at 16:9 here and the answer does not change with the height it sets.
+ * we can measure the scale at 16:9 without planning a second tour at that height.
  * Two px over the exact height, so a stage rounded to whole layout units still holds the full
  * picture height and its tour keeps one row of views.
  */
@@ -582,7 +653,7 @@ export function narrowAspect(layouts: Iterable<StepLayout>, w: number, max = ZOO
   if (!(w > 0)) return NARROW_ASPECT;
   const flat = FRAME.h / FRAME.w;
   let k = 1;
-  for (const layout of layouts) for (const z of closeUps(layout, w, w * flat, max)) k = Math.max(k, z.k);
+  for (const layout of layouts) k = Math.max(k, detailScale(layout, w, w * flat, max)?.k ?? 1);
   return k <= 1 + 1e-9 ? flat : Math.min(NARROW_ASPECT, k * flat + 2 / w);
 }
 /** Where a step opens on a `w`×`h` stage: the first of its close-ups. */
