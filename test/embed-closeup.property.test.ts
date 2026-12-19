@@ -7,7 +7,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { fc, params } from './lib/pbt.ts';
 import { Group, Rectangle, Scene, Text } from '../src/index.ts';
-import { stage } from '../explain/testing.ts';
+import { stage, loadProject } from '../explain/testing.ts';
+import TokenBucketExplainer from '../scenes/explainers/token-bucket/scene.ts';
+import { join } from 'node:path';
 import { view } from '../explain/view.ts';
 import { card as cardPicture, code as codePicture, emphasised } from '../explain/drawing.ts';
 import type { View } from '../explain/testing.ts';
@@ -760,5 +762,21 @@ test('a block of text carried aside is a moved part, and the step opens on what 
     assert.equal(layout.parts.length, 2, JSON.stringify(layout.parts));
     const lead = layout.parts[layout.lead]!;
     assert.ok(lead[0] > 2 && lead[3] < -2, `scale ${scale}: opens on the new label, not the carried block: ${JSON.stringify(lead)}`);
+  }
+});
+
+test('the token bucket opens and spends its burst in one phone view at every refill rate', async () => {
+  const project = await loadProject(TokenBucketExplainer, join(import.meta.dirname, '../scenes/explainers/token-bucket'));
+  assert.equal(project.scenarios.length, 3);
+  for (const { Scene } of project.scenarios) {
+    const layouts = await stepLayouts(Scene);
+    for (const width of [288, 358]) {
+      const height = width * narrowAspect([...layouts.values()], width);
+      for (const step of ['balance', 'burst']) {
+        const layout = layouts.get(step);
+        assert.ok(layout);
+        assert.equal(closeUps(layout, width, height).length, 1, `${step} fits one view at ${width}px`);
+      }
+    }
   }
 });

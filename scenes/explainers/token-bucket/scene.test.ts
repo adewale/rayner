@@ -12,7 +12,6 @@ import type { ExplainerMeta } from '../../../explain/index.ts';
 import {Scene, Text, Rectangle, Transform, linear} from '../../../src/index.ts';
 import {drawAxes, drawLevel, drawShell, SHELL_X} from './picture.ts';
 import {paintedPixels} from '../lib/native-ink.ts';
-import { closeUps, narrowAspect, stepLayouts } from '../../../app/embed-closeup.ts';
 
 // The scene's metadata with its script's intent adopted, as the command adopts it.
 const Bound = withIntent(TokenBucketExplainer, readFileSync('scenes/explainers/token-bucket/script.md', 'utf8'), 'scenes/explainers/token-bucket/script.md');
@@ -191,15 +190,6 @@ test('one fixed clock covers six requests as the bucket drains, before the histo
   for (const { Scene } of scenarios.scenarios) {
     const seen = new Set<number>();
     const early: string[] = [];
-    const layouts = await stepLayouts(Scene);
-    for (const width of [288, 358]) {
-      const height = width * narrowAspect([...layouts.values()], width);
-      for (const step of ['balance', 'burst']) {
-        const layout = layouts.get(step);
-        assert.ok(layout);
-        assert.equal(closeUps(layout, width, height).length, 1, `${step} fits one view at ${width}px`);
-      }
-    }
     let chart = false;
     await new Scene({ async frame(scene) {
       if (scene.currentStep?.name !== 'burst') return;
