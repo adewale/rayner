@@ -100,8 +100,8 @@ export default explain({
       title: wrap ? 'Job 6 goes into slot 0. Who comes first?' : 'Push 7 is refused too',
       line: wrap ? 'Follow 3 from head. Which value comes after 5?' : 'Follow 1 from head. Did either push replace it?',
       caption: wrap
-        ? `Job 7 takes slot 1. In slot order the jobs are now 6, 7, 3, 4, 5. Start at head instead. You get 3, 4, 5 and then, around the bend, 6 and 7.\n\nUse the pop button five times. Head meets tail again at slot 2. This time length is zero.`
-        : `Job 7 finds the same full queue. Use the pop button once. Job 1 leaves, head advances to slot 1 and length falls to four.\n\nNow tail can safely write a new job in slot 0. That new job will wait behind 2, 3, 4 and 5, even though it occupies the lowest slot.`,
+        ? `Job 7 takes slot 1. In slot order the jobs are now 6, 7, 3, 4, 5. Start at head instead. You get 3, 4, 5 and then, around the bend, 6 and 7.\n\nRemove those five jobs in that order and head would meet tail again at slot 2. This time length would be zero.`
+        : `Job 7 finds the same full queue. What would free a slot? Removing job 1 would advance head to slot 1 and reduce length to four.\n\nNow tail can safely write a new job in slot 0. That new job will wait behind 2, 3, 4 and 5, even though it occupies the lowest slot.`,
     });
 
     const four = preview(slots, fill.slice(0, -1));

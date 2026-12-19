@@ -1,15 +1,16 @@
 import { openReviewReader } from './review-reader.ts';
-// Served review of the live states: the pictures a reader reaches by pressing a machine's event
-// buttons at its live step (docs/MACHINES.md, "The player"). Each is opened as a link opens it,
-// `?step=…&sent=…`, at 390 and 1180 px, and held to the rules a resting step is held to where they
-// apply. Node works out what each picture must be (its painted records, what the events changed,
-// its labels and its buttons); Chromium says what the served page actually paints.
+// Offline model probes, separate from the served story inventory. The model runs in Node.
+// Playwright renders the resulting drawing with the same sink at the actual stage size.
+// This test harness is never included in the player or counted as reader navigation.
+import { build } from 'esbuild';
+import { restingDrawing } from '../../app/embed-zoom.ts';
+import { stepLayouts } from '../../app/embed-closeup.ts';
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
 import type { Frame, Page } from 'playwright-core';
 import { machinesOf, logStart, runLive, stepWords, stepQuery } from '../../explain/internal.ts';
 import type { Scene, Sink } from '../../src/index.ts';
-import { SENT, acceptedLog, encodeLog, outcomes } from '../../app/embed-live.ts';
+import { SENT, acceptedLog, outcomes } from '../../app/embed-live.ts';
 import type { LogStart } from '../../explain/internal.ts';
 import { chromeFor } from '../../app/embed-strings.ts';
 import { READ_PX } from '../../app/embed-closeup.ts';
@@ -101,19 +102,30 @@ function labelPixels(labels: StoryFrame['labels'], views: StoryView[], required 
   });
 }
 
-/**
- * Open each live state of `subjects` by its link (`?step=…&sent=…`) at 390 and 1180 px,
- * and check what a resting step is checked for, where it applies: the caption is the step's, no
- * notice, the URL keeps the events, the page does not overflow, the stage paints exactly the
- * records Node drew for the state, and the reader's views (the whole picture, then on a phone the
- * step's close-ups) show what the events changed whole and unclipped. Three checks are the live
- * state's own: the buttons are the ones `outcome` gives from the state; every label the whole
- * picture paints reads at least MIN_PX as at a 1280 px stage, measured from the served page's own
- * transform (the rule `rayner check` applies to explored states in Node); and at 390 px every label
- * of what the events changed reads at least READ_PX, the phone's floor, in some reader view (the
- * whole picture or one of the step's close-ups), since a reader who presses must be able to read
- * what the press did. Console errors and outside connections are the caller's, as for resting steps.
- */
+
+// Only static source is evaluated in the browser. Pass records as structured arguments.
+let renderer: Promise<string> | undefined;
+function probeRenderer() {
+  return renderer ??= build({
+    stdin: { resolveDir: import.meta.dirname, contents: `
+      import { ReaderSink, ReaderView, stageSize } from '../../app/embed-zoom.ts';
+      import { NARROW_PX, closeUps } from '../../app/embed-closeup.ts';
+      export function paint({drawing, layout}) {
+        const stage=document.querySelector('.stage');
+        const view=new ReaderView(stage);
+        const small=stage.clientWidth<NARROW_PX;
+        const container=document.createElement('div');
+        const sink=new ReaderSink(container,{realtime:false},box=>view.view(box),new AbortController().signal,()=>small);
+        sink.rest({...drawing,labels:new Map(drawing.labels)});
+        stage.querySelector('svg').replaceWith(container.querySelector('svg'));
+        const tour=small?closeUps(layout,...stageSize(stage)):[];
+        document.dispatchEvent(new CustomEvent('rayner:step',{detail:{step:'probe'}}));
+        return {length:tour.length, show:i=>view.paint(tour[i],false)};
+      }` },
+    bundle:true, format:'iife', globalName:'probe', write:false, minify:true,
+  }).then(r => '(() => {'+r.outputFiles[0]!.text+';return probe.paint})()');
+}
+
 export async function reviewLiveStates(
   page: Page,
   url: string,
@@ -123,6 +135,7 @@ export async function reviewLiveStates(
   framed = false,
 ): Promise<LiveStateReview[]> {
   let reader: Frame = page.mainFrame();
+  const layouts = await stepLayouts(scenario.Scene);
   const results: LiveStateReview[] = [];
   await page.emulateMedia({ reducedMotion: 'reduce' });
   const settle = () => reader.evaluate(() => new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r()))));
@@ -130,52 +143,41 @@ export async function reviewLiveStates(
     await page.setViewportSize(viewport);
     for (const [n, subject] of subjects.entries()) {
       const name = `${subject.step} after [${subject.sent.join(', ')}]`, where = `${name} at ${viewport.width}px`;
-      const log = encodeLog(subject.sent), link = `${url}?${stepQuery(scenario.values, subject.step)}&${SENT}=${log}`;
-      // The first state at each width opens as a fresh load of its link; the rest are reached
-      // through the history, as Back and Forward reach them, which draws the same picture
-      // (explain-live.test.ts compares a fresh load with presses) at a third of the time.
-      if (n === 0) reader = await openReviewReader(page, link, framed);
-      else await reader.evaluate((to) => { const next = new URL(to); const parent = new URL(location.href).searchParams.get('parentOrigin'); if (parent) next.searchParams.set('parentOrigin', parent); history.pushState(null, '', next); dispatchEvent(new PopStateEvent('popstate')); }, link);
+      const link = `${url}?${stepQuery(scenario.values, subject.step)}`;
+      reader = await openReviewReader(page, link, framed);
       await reader.waitForSelector('[data-ready=true]');
-      await reader.waitForFunction((value) => {
-        const row = document.querySelector<HTMLElement>('.live');
-        return !!row && !row.hidden && row.dataset.drawn === value && !document.querySelector('.stage[aria-busy]') &&
-          !document.querySelector('svg.leaving') && !document.querySelector('#content.loading');
-      }, log, { timeout: 60_000 });
       await settle();
       assert.equal(await reader.evaluate(() => innerWidth), viewport.width, 'review must use the declared viewport');
       const step = scenario.trace.steps.find((s) => s.step === subject.step)!;
       assert.equal(await reader.locator('.caption').innerText(), stepWords(step).caption, `${where}: caption`);
-      assert.equal((await reader.locator('.notice').textContent())?.trim() ?? '', '', `${where}: a notice says the link's events were not all taken`);
-      assert.deepEqual(new URL(reader.url()).searchParams.get(SENT)?.split(','), subject.sent, `${where}: the URL keeps the events`);
+      assert.equal(new URL(reader.url()).searchParams.has(SENT),false);
+      assert.equal(await reader.locator('[data-event]').count(),0);
       assert.equal(await reader.evaluate(() => document.documentElement.scrollWidth > innerWidth), false, `${where}: page overflows`);
-      const buttons: LiveButton[] = await reader.$$eval('.live-events button', (all) => all.map((b) => ({
-        event: (b as HTMLElement).dataset.event!,
-        kind: (b as HTMLElement).dataset.outcome!,
-        disabled: b.getAttribute('aria-disabled') === 'true',
-        reason: b.getAttribute('aria-describedby') ? document.getElementById(b.getAttribute('aria-describedby')!)?.textContent ?? '' : '',
-        name: b.getAttribute('aria-label') ?? '',
-      })));
-      assert.deepEqual(buttons, subject.buttons, `${where}: the buttons differ from what outcome gives`);
+      const live = scenario.live!.get(subject.step)!;
+      const {scene} = await runLive(scenario.Scene,subject.step,live,subject.sent,{from:subject.from});
+      const drawing = restingDrawing(scene);
+      const paint = await reader.evaluateHandle(await probeRenderer());
+      const tour = await paint.evaluateHandle((draw, args) => {
+        if (typeof draw !== 'function') throw new Error('Invalid probe renderer');
+        return draw(args) as { length: number; show(index: number): void };
+      }, {
+        drawing:{...drawing,labels:[...drawing.labels]}, layout:layouts.get(subject.step),
+      });
+      await settle();
       // Inspect context label geometry without adding narrative paint obligations.
       const frame = subject.frame,
         measured = { ...frame, measure: [...(frame.measure ?? []), ...frame.labels.flatMap(label => label.indices)] };
       const whole = await inspectStoryFrame(reader, measured), views = [whole];
       if (directory)
         await reader.locator('.stage').screenshot({ path: join(directory, `${encodeURIComponent(subject.step)}.live${n}.${viewport.width}.png`), animations: 'disabled' });
-      // The player shows the whole picture while the reader explores; on a phone, Next view tours the step's close-ups.
-      const next = reader.locator('.view-controls > button').first();
-      const visited = new Set([whole.viewBox]);
-      if ((await next.isVisible()) && (await next.isEnabled()))
-        for (let k = 0; k < frame.records.length + 1; k++) {
-          await next.click();
-          await settle();
-          const view = await inspectStoryFrame(reader, measured);
-          if (visited.has(view.viewBox)) break;
-          visited.add(view.viewBox);
-          views.push(view);
-          assert.ok(k < frame.records.length, `${where}: close-up tour did not terminate`);
-        }
+      const count = await tour.evaluate(t=>t.length);
+      for (let i=0;i<count;i++) {
+        await tour.evaluate((t,index)=>t.show(index),i);
+        await settle();
+        views.push(await inspectStoryFrame(reader,measured));
+      }
+      await tour.dispose();
+      await paint.dispose();
       const verified = verifyStoryTargets(frame, views, name, viewport.width);
       assert.ok(verified.size, `${where}: nothing the events changed is painted in a reader view`);
       // The check's legibility rule, on the served page: each label in the whole picture, as at a 1280 px stage.

@@ -89,14 +89,14 @@ export default explain({
       say('send', {
         render: paintSend,
         title: `One line makes the difference`,
-        line: 'Press close(), then send(): what happens now?',
-        caption: `The state stays OPEN. This time send() puts “bye” in the queue. Watch for a second change. The test server’s count rises from zero to one when the message arrives.\n\nTry close() and then send() again. In CLOSING, send() returns without queueing another message. The count stays at one.\n\nTo send a farewell, wait for open and put send("bye") before close(). Even then the network can fail after queueing. If you need to know the server got that particular message, have it send back an acknowledgement.`,
+        line: 'Only the call made while OPEN reaches the queue.',
+        caption: `The state stays OPEN. This time send() puts “bye” in the queue. Watch for a second change. The test server’s count rises from zero to one when the message arrives.\n\nWhat if the order were reversed? In CLOSING, send() returns without queueing another message. The count stays at one.\n\nTo send a farewell, wait for open and put send("bye") before close(). Even then the network can fail after queueing. If you need to know the server got that particular message, have it send back an acknowledgement.`,
       });
     } else {
       say('closed', {
         render: paintClosed,
         title: `The last chance was before close()`,
-        line: 'Try send() or close(). Watch readyState and the message count.',
+        line: 'The connection closes. The message count stays at one.',
         caption: `The closing handshake finishes. The socket is CLOSED. A send here takes the same early return as in CLOSING. The test server’s entire conversation was “hi”.\n\nMove send("bye") up one line, before close(), and both words enter the queue. A network failure could still lose a queued message. If you need evidence of receipt, ask the server to acknowledge that message before you close.`,
       });
     }

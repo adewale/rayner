@@ -18,9 +18,9 @@ If you only need to show named values, start with the [two-step example](../READ
 
 We want someone who expects a numeric sort to be able to predict a surprising result and explain it. The reader presses Next, the picture changes, and it then holds still while they read the caption. The page this guide builds has three steps:
 
-1. **ask.** The picture shows the array `[10, 9, 1]`. The page asks where 10 ends up after `sort()` and offers three buttons: First, Between 1 and 9, Last. A reader can pick one or continue straight to the explanation.
+1. **ask.** Look at the array `[10, 9, 1]`. Where will 10 end up after `sort()`?
 2. **answer.** A second row appears under the array, holding what `sort()` made of it, each element in quotes: `"1"`, `"10"`, `"9"`. The page tells the reader what they predicted and what the answer is, and the caption gives the reason: `sort()` compares the elements as strings.
-3. **add.** The page puts 100 on the end of the array, and its box lands between 10 and 9. The reader can then press **add 2** and **add 25**, guess where each lands, and watch.
+3. **add.** Append 100. Its box lands between 10 and 9. Switch the comparison function and see where it goes.
 
 Above the picture is a setting, **Compare function**, with two options: `none` and `(a, b) => a - b`. With the second, the same three steps show the numeric sort: 10 goes last, the second row has no quotes, and 100 lands last. Under the page's Sources, one sentence says what the explanation was checked against and how.
 
@@ -32,7 +32,7 @@ The rest of the guide uses five words for the parts of that page:
 - A **scenario** is the explainer under one choice of its settings. This explainer has two, one for each compare function.
 - The **model** is the system being explained, rewritten as a small program that draws nothing. Every value on the page comes from it.
 - The **oracle** is the real thing the model is tested against. Here it is Node's own `sort()`.
-- A **live step** is a step where the reader presses buttons and the model works out what happens. Here it is the last step.
+- A **model test** can try events outside the story. On the page, the reader can replay the moves the author selected.
 
 This explainer uses five files.
 
@@ -129,11 +129,11 @@ The finished script, with the two lines that section 4 adds:
 
 - **Reader:** a JavaScript developer who expects sort() with no arguments to order numbers by size.
 - **Answer:** sort() compares the elements as strings
-- **Changed condition:** the compare function: none, or (a, b) => a - b. With none, [10, 9, 1] sorts to [1, 10, 9]; with a - b, to [1, 9, 10]. The array and the numbers the reader can add are the same in both.
-- **Reader's own work:** Predict where 10 and then 100 land. Choose a gap for 25, add 25 and 2, and repeat with the other compare function.
-- **Checked against:** Node's own Array.prototype.sort, with no compare function and with (a, b) => a - b, run in `model.test.ts` on six arrays and on every array the live step reaches, each time it runs.
+- **Changed condition:** the compare function: none, or (a, b) => a - b. With none, [10, 9, 1] sorts to [1, 10, 9]; with a - b, to [1, 9, 10]. The array and the extra number are the same in both.
+- **Reader's own work:** Predict where 10 and then 100 land. Compare the two orders and work out where 25 would land.
+- **Checked against:** Node's own Array.prototype.sort, with no compare function and with (a, b) => a - b, run in `model.test.ts` on six arrays and on every array the model reaches, each time it runs.
 - **Grounding:** live: Array.prototype.sort in the Node that runs the model's tests (Node 24 when written)
-- **Leaves out:** other compare functions, strings, undefined and holes in arrays, how fast the sort runs and whether it is stable; the live step adds 2, 25 and 100, each once.
+- **Leaves out:** other compare functions, strings, undefined and holes in arrays, how fast the sort runs and whether it is stable; the model tests add 2, 25 and 100, each once.
 
 ## Check yourself
 
@@ -148,7 +148,7 @@ The finished script, with the two lines that section 4 adds:
 
 ## Why this explainer
 
-The first sort puts 10 between 1 and 9 by default. Inserting 100 tests whether the same prefix rule works with a longer key. Adding 25 and 2 gives the reader two comparisons to check under both rules.
+The first sort puts 10 between 1 and 9 by default. Inserting 100 tests whether the same prefix rule works with a longer key. The tests also check 25 and 2 under both rules.
 ```
 
 [The reference](REFERENCE.md#scene) gives the header's rules. Run `check` again. With every line but Checked against and Grounding written, item 1 has gone:
@@ -196,7 +196,7 @@ For `sort()`, question 1 settles it. `Array.prototype.sort` is built into the No
 This explainer's lines:
 
 ```md
-- **Checked against:** Node's own Array.prototype.sort, with no compare function and with (a, b) => a - b, run in `model.test.ts` on six arrays and on every array the live step reaches, each time it runs.
+- **Checked against:** Node's own Array.prototype.sort, with no compare function and with (a, b) => a - b, run in `model.test.ts` on six arrays and on every array the model reaches, each time it runs.
 - **Grounding:** live: Array.prototype.sort in the Node that runs the model's tests (Node 24 when written)
 ```
 
@@ -227,7 +227,7 @@ The script already says what the page will show, so read the model's parts off i
 - The **Changed condition** has two values. They are the type `Compare`: `'none'` or `'numbers'`.
 - The **Answer** is a rule about order. It is the function `sorted(values, compare)`, which returns the values in the order `sort()` gives them. The rule itself is one line, `before`: as strings with no compare function, as numbers with `a - b`.
 - The **question** supplies the array. `State` keeps that array and the comparison rule. The reader can predict the result and then see it without changing either input.
-- **Reader's own work** promises buttons that add 2, 25 or 100. Each button press is an **event**. `EVENTS` lists them, and `next(state, event)` gives the state after one: the same array with the number on its end.
+- The narrative appends 100. The model accepts additional events so tests can check generality.
 - **Leaves out** says each number is added once. `bound(state, event)` enforces it. It returns `undefined` when the event may go ahead, and otherwise the reason it may not, in words the page can show.
 
 Replace the stub in `sort-as-text/model.ts` with this:
@@ -297,13 +297,13 @@ test('the model sorts as Node sorts, with no compare function and with (a, b) =>
     for (const compare of ['none', 'numbers'] as const) assert.deepEqual(sorted(values, compare), real(values, compare), `[${values}] with ${compare}`);
 });
 
-test('every array the live step reaches sorts as Node sorts it', () => {
+test('every array the model reaches sorts as Node sorts it', () => {
   const seen = exploreModel({ start: start('none'), events: EVENTS, next, bound }).map(r => r.state);
   assert.equal(seen.length, 1 + 3 + 6 + 6, 'each order of adding 2, 25 and 100, or some of them');
   for (const { values } of seen) for (const compare of ['none', 'numbers'] as const) assert.deepEqual(sorted(values, compare), real(values, compare));
 });
 
-test('the live step adds each number once, at the end of the array', () => {
+test('the model adds each number once, at the end of the array', () => {
   const first = start('none');
   const second = next(first, 'add 100');
   const third = next(second, 'add 2');
@@ -327,7 +327,7 @@ test('only the snapshot keeps the old order after the native call', () => {
 `real` is the oracle: it calls Node's `sort()` on a copy of the array. The four tests check different claims.
 
 1. The first compares `sorted` with `real` on six fixed arrays, under both compare functions. The arrays are the reader's own array, a second input, numbers of different lengths, negatives and zero, a fraction with a repeated number, and `1e21`, whose string is `"1e+21"`.
-2. The second uses [`exploreModel`](MACHINES.md#test-the-model-before-drawing) to walk every array the reader can reach with the buttons, using `next` and `bound` as the page will, and compares each with `real`. Its count, `1 + 3 + 6 + 6`, is the start, then each number alone, then each ordered pair, then each order of all three: 16 states. This is the "every array the live step reaches" of the Checked against line.
+2. The second uses [`exploreModel`](MACHINES.md#test-the-model-before-drawing) to walk every array the model can reach, using `next` and `bound` as the page will, and compares each with `real`. Its count, `1 + 3 + 6 + 6`, is the start, then each number alone, then each ordered pair, then each order of all three: 16 states. This is the "every array the model reaches" of the Checked against line.
 3. The third pins what `next` and `bound` do, including the exact words of the refusal.
 4. The fourth uses Node to show why the first row needs a saved copy. The call mutates its input and returns the same array.
 
@@ -350,7 +350,7 @@ Run `check`. The scene still has its placeholders, so the failing test joins the
 <!-- check: model -->
 ```text
 rayner: This explainer still has placeholders, each marked TODO:. To do, in order:
-1. model.test.ts fails: the model sorts as Node sorts, with no compare function and with (a, b) => a - b ([10,9,1] with none · actual [ 1, 9, 10 ] · expected [ 1, 10, 9 ]); every array the live step reaches sorts as Node sorts it (Expected values to be strictly deep-equal · actual [ 1, 9, 10 ] · expected [ 1, 10, 9 ]); the live step adds each number once, at the end of the array (Expected values to be strictly deep-equal · actual [ 1, 2, 9, 10, 100 ] · expected [ 1, 10, 100, 2, 9 ])
+1. model.test.ts fails: the model sorts as Node sorts, with no compare function and with (a, b) => a - b ([10,9,1] with none · actual [ 1, 9, 10 ] · expected [ 1, 10, 9 ]); every array the model reaches sorts as Node sorts it (Expected values to be strictly deep-equal · actual [ 1, 9, 10 ] · expected [ 1, 10, 9 ]); the model adds each number once, at the end of the array (Expected values to be strictly deep-equal · actual [ 1, 2, 9, 10, 100 ] · expected [ 1, 10, 100, 2, 9 ])
 2. scene.ts: step "start" still says TODO in its title and caption: draw the model's state and say what the picture shows
 ```
 
@@ -507,10 +507,10 @@ export default explain({
     say('add', {
       send: ['add 100'],
       title: 'A fresh list for each print run',
-      line: 'Press add: where will each number land?',
+      line: 'Where does 100 land?',
       caption: `Start again with ${values.join(', ')} and add 100. Make a new saved copy before sorting. The earlier copy still has ${values.length} pages.\n\n`
         + (asText ? `The printer gets ${sorted([...values, 100], compare).join(', ')}. “100” starts with “10”, so it follows “10” but still beats “9”. For page order, use sort((a, b) => a - b).` : `The printer gets ${sorted([...values, 100], compare).join(', ')}. Leave out the comparison function and “100” follows “10” but still beats “9”.`)
-        + '\n\nTry adding 25 and 2. Each addition starts a fresh run. The boxes show final positions. The browser may take a different route.',
+        + '\n\nWhere would 25 land? Compare the two orders before deciding. The boxes show final positions. The browser may take a different route.',
     });
   },
 });
@@ -522,13 +522,13 @@ Read it from the top.
 
 **Drawing the array.** `drawSort` and `describe` both read the model and the flag `shown.sorted`. The flag starts at `false`, so both the picture and its text description leave the answer for later.
 
-**Reader controls.** Give `explain` the model’s `EVENTS`, `next` and `bound`. Rayner uses the same rules for moves in the story and moves the reader tries. One `transition` handles every addition. For `add 100`, the keys `array:100` and `sorted:100` locate the two new boxes. The existing boxes make room first. Then the new sorted box travels along the gap between the rows and drops into place. The drawing kit’s `beats` and `flight` plan that trip. Section 8 shows why it needs `runTime: 2.2`.
+**Model rules.** Give `explain` the model’s `EVENTS`, `next` and `bound`. Use `send` to choose which operation to illustrate.
 
 **The three steps.** In `narrative(say, options)`, each call to `say` gives one step an ID and its words. Rayner collects the steps before playing them. Here `this.state` supplies the starting array and `options.compare` tells us which comparison the reader selected.
 
-- **`ask`** gives the reader three choices. The prediction’s answer is the zero-based position `sorted(values, compare).indexOf(10)`. That picks “Between 1 and 9” with no compare function and “Last” with `a - b`. The next step reveals it. `check` fails if an answer falls outside the options or no later step reveals it.
+- **`ask`** records three possible outcomes. The prediction’s answer is the zero-based position `sorted(values, compare).indexOf(10)`. That picks “Between 1 and 9” with no compare function and “Last” with `a - b`. The next step reveals it. `check` fails if an answer falls outside the options or no later step reveals it.
 - **`answer`** sets `shown: { sorted: true }` to reveal the second row. Its caption reads the script’s Answer with `this.answer`, so both scenarios include that sentence. The next prediction asks where 100 will go.
-- **`add`** plays `send: ['add 100']`. The reader sees one number land before trying 2 or 25. By default, the last step that sends a move gets the reader controls. Starting from the original array, `check` explores all 16 states the three events can reach.
+- **`add`** plays `send: ['add 100']`. Starting from the original array, `check` explores all 16 states the three events can reach.
 
 Save the file. To watch the page while you work on it, run `npx rayner preview sort-as-text/scene.ts --watch` in a second terminal and open http://127.0.0.1:5174/. It rebuilds when you save.
 
@@ -552,11 +552,11 @@ rayner: Machines in Compare function: none: a state the events reach fails (each
 + actual - expected
 
 + [
-+   `at the start: "Before the call     saved = [...a]" runs into the heading's "Press add: where will each number land?"`,
-+   `after add 2: "Before the call     saved = [...a]" runs into the heading's "Press add: where will each number land?"`,
-+   `after add 25: "Before the call     saved = [...a]" runs into the heading's "Press add: where will each number land?"`,
-+   `after add 100: "Before the call     saved = [...a]" runs into the heading's "Press add: where will each number land?"`,
-+   `after add 2, add 25: "Before the call     saved = [...a]" runs into the heading's "Press add: where will each number land?"`
++   `at the start: "Before the call     saved = [...a]" runs into the heading's "Where does 100 land?"`,
++   `after add 2: "Before the call     saved = [...a]" runs into the heading's "Where does 100 land?"`,
++   `after add 25: "Before the call     saved = [...a]" runs into the heading's "Where does 100 land?"`,
++   `after add 100: "Before the call     saved = [...a]" runs into the heading's "Where does 100 land?"`,
++   `after add 2, add 25: "Before the call     saved = [...a]" runs into the heading's "Where does 100 land?"`
 + ]
 - []
 ```
@@ -723,18 +723,18 @@ npx rayner see sort-as-text/scene.ts answer --scenario compare=numbers
 npx rayner review sort-as-text/scene.ts --out public/sort-as-text.html --json
 ```
 
-`review` is the last gate. It runs the checks again and builds the page. It then opens the page in Chromium at two widths, 390 px for a phone and 1180 px for a desktop, and visits every step of every scenario and the states the live step's buttons reach. On success it prints a receipt as JSON, and because of `--out` it keeps the exact page it reviewed at `public/sort-as-text.html`, with its receipt, the response headers a host must send, and a loader for embedding ([Publishing](PUBLISHING.md)). Its counts for this explainer:
+`review` runs the checks and opens the authored story in Chromium at two widths and in the phone frame.
 
 <!-- review -->
 ```json
 {
   "scenarios": 2,
   "stepWidths": 12,
-  "liveStateWidths": 16
+  "liveStateWidths": 0
 }
 ```
 
-Work the counts out for your own explainer and compare. Here there are two scenarios. Their three steps at two widths make 12. The live step's buttons reach four states from where the reader starts (add 2, add 25, and both in either order), and four states at two widths in two scenarios make 16.
+Two scenarios times three steps at two widths gives twelve step checks. Additional event orders belong in model tests.
 
 `review` saves screenshots in `out/review/sort-as-text/`. Look at them. A passing review shows that the pictures render and that the things the captions name are painted. It does not show that they explain.
 

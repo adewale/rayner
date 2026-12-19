@@ -261,7 +261,7 @@ test('story receipts expire when caption claims, served runtime or review depend
     await writeFile(reviewer, reviewerBytes);
     const liveReviewer = join(root, 'tools/lib/explain-live-review.ts'), liveBytes = await readFile(liveReviewer);
     await writeFile(liveReviewer, Buffer.concat([liveBytes, Buffer.from('\n// changed live-state review\n')]));
-    await assert.rejects(merge(), /stale review implementation/, 'the live-state reviewer is part of the fingerprint');
+    assert.equal(await reviewCodeHash(root), current, 'isolated model probes do not alter the served story inventory');
     await writeFile(liveReviewer, liveBytes);
     const loader = join(root, 'tools/lib/explain-review-scene.ts');
     const loaderBytes = await readFile(loader);

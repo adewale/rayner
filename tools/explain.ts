@@ -113,7 +113,7 @@ export async function main(args: string[], io: CommandIO): Promise<void> {
     const clipped = phone.reduce((n, s) => n + s.partiallyVisibleLabels.reduce((m, v) => m + v.labels.length, 0), 0);
     const omitted=phone.reduce((n,s)=>n+s.omittedContextLabels.reduce((m,v)=>m+v.labels.length,0),0);
     warn(`Phone: whole-picture minimum ${smallest}; ${clipped} partly visible labels; ${omitted} context-label omissions across views; up to ${maximumViews} views per step; greatest tour-view overlap ${Math.round(maximumOverlap * 100)}%. Screenshots: ${resolve(directory)}`);
-    (flags.json ? (text: string) => io.stderr(text + '\n') : print)(`Review passed: ${report.scenarios} scenarios, ${report.stepWidths} step/width checks, ${report.liveStateWidths} live-state/width checks, ${report.framedStepWidths} framed phone steps and ${report.framedLiveStateWidths} framed live states. Report: ${resolve(directory, 'review.json')}`);
+    (flags.json ? (text: string) => io.stderr(text + '\n') : print)(`Review passed: ${report.scenarios} scenarios, ${report.stepWidths} step/width checks and ${report.framedStepWidths} framed phone steps. Report: ${resolve(directory, 'review.json')}`);
     return;
   }
   if (command === 'snapshots') {

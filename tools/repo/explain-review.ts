@@ -26,7 +26,6 @@ import {
 import { reviewStoryScenario} from '../lib/explain-story-review.ts';
 import { checkBuilt } from './lib/explain-site-describe.ts';
 import { reviewSubjects } from '../lib/explain-review-scene.ts';
-import { liveSubjects, reviewLiveStates } from '../lib/explain-live-review.ts';
 import { DESKTOP_VIEWPORT } from '../lib/review-sizes.ts';
 
 let server: Awaited<ReturnType<typeof serve>> | undefined;
@@ -53,7 +52,7 @@ try {
   const openPage = async () => {
     assert.equal(page, undefined, 'close the previous review context before opening another');
     // Browser.newPage owns a context: closing its page releases that mode's
-    // document/image lifetime, while story and live navigation remain together.
+    // document/image lifetime, while story navigation remain together.
     page = await browser!.newPage({ viewport: DESKTOP_VIEWPORT });
     page.on('pageerror', (error) => errors.push(error.message));
     page.on('crash', () => errors.push('review page crashed'));
@@ -93,7 +92,6 @@ try {
   const selectedScenes = new Set(planned.map(c => c.scene));
   const selectedCases = new Set(planned.map(reviewScenarioKey));
   const scenarios = [];
-  let liveSeconds = 0;
   for (const entry of EXPLAINERS.filter(entry => selectedScenes.has(entry.id))) {
     const project = await collectProject(join(ROOT, 'scenes/explainers', entry.id), { write: false });
     const subjects = await reviewSubjects(project);
@@ -123,20 +121,15 @@ try {
             kicker: t.stepOf(1, teaching.length), segments: teaching.length, scenarios: project.Scene.settings?.length ?? 0,
             madeWith: t.madeWith, home: PRODUCT.home, open: null } },
       );
-      // The pictures a reader reaches by pressing a live step's events (docs/MACHINES.md, "The player").
-      const liveStarted = performance.now();
-      const live = await reviewLiveStates(standalone, `${base}/${entry.id}.html`, scenario, await liveSubjects(scenario, project.Scene.meta?.lang), directory);
-      liveSeconds += (performance.now() - liveStarted) / 1000;
       await closePage();
       const framedDirectory = join(directory, 'framed');
       await mkdir(framedDirectory, { recursive: true });
       const framed = await openPage();
       const framedSteps = await reviewStoryScenario(framed, `${base}/${entry.id}.html`, scenario, subjects, framedDirectory, undefined, true);
-      const framedLive = await reviewLiveStates(framed, `${base}/${entry.id}.html`, scenario, await liveSubjects(scenario, project.Scene.meta?.lang), framedDirectory, true);
       await closePage();
-      scenarios.push({ scene: entry.id, settings: scenario.values, steps, ...(live.length ? { live } : {}), framedSteps, framedLive });
+      scenarios.push({ scene: entry.id, settings: scenario.values, steps, framedSteps, framedLive: [] });
     }
-    if (selected) console.log(`${entry.id}: ${selected} selected scenarios, every resting step and visited live state passed both widths`);
+    if (selected) console.log(`${entry.id}: ${selected} selected scenarios, every resting step passed both widths`);
   }
 
   validateReviewedScenarios(scenarios, planned);
@@ -196,8 +189,8 @@ try {
         scenarios: scenarios.length,
         stepWidths: scenarios.reduce((n, c) => n + c.steps.length, 0),
         framedStepWidths: scenarios.reduce((n, c) => n + c.framedSteps.length, 0),
-        framedLiveStateWidths: scenarios.reduce((n, c) => n + c.framedLive.length, 0),
-        liveStateWidths: scenarios.reduce((n, c) => n + (c.live?.length ?? 0), 0),
+        framedLiveStateWidths: 0,
+        liveStateWidths: 0,
         results: scenarios,
         consoleErrors: errors,
         runtimeConnections: connections,
@@ -208,7 +201,7 @@ try {
     ) + '\n',
   );
   console.log(
-    `${scenarios.length} served scenarios, every resting step and ${scenarios.reduce((n, c) => n + (c.live?.length ?? 0), 0) / 2} live states at both widths (live states ${Math.round(liveSeconds)} s), passed caption, actual paint, story-target, no-error and no-external-connection checks. Shared collection checks run once in shard 1. Screenshots: ${review}`,
+    `${scenarios.length} served scenarios, every resting step at both widths passed caption, actual paint, story-target, no-error and no-external-connection checks. Screenshots: ${review}`,
   );
 } catch (error) {
   await mkdir(review, { recursive: true });

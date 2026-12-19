@@ -166,7 +166,7 @@ export async function readStoryPlan(directory: string, expectedScenes?: readonly
     scenarios.push(
       ...description.scenarios.map((c, index) => {
         const live = new Set<string>();
-        for (const machine of c.machines ?? []) {
+        for (const machine of scene.playback === 'authored' ? [] : c.machines ?? []) {
           // Before descriptions recorded completeness and reader origins, step alone named the live site.
           const legacy = !Object.hasOwn(machine, 'complete');
           for (const site of machine.offers ?? [machine]) {

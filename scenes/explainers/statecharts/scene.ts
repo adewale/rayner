@@ -163,7 +163,7 @@ export default explain({
     // 3. The box: a parent takes what its children don't. The name arrives here.
     say('parent', {
       title: `Brewing is one way of being on`,
-      line: 'Press POWER_OFF while brewing. Which box handles the event?',
+      line: 'Which box handles POWER_OFF during brewing?',
       caption: `Put idle, grinding, brewing and ready inside a larger state called on. Give on one exit for POWER_OFF. During brewing the controller is now in two states at once. It is brewing, and it is on.\n\nThe search for a transition starts inside. Brewing has no rule for POWER_OFF, so the search continues to its parent, on. That rule shuts the machine down. This is how XState and SCXML handle the event here. The controller needs ${coffeeChart.transitions} transitions instead of ${coffeeFlat.transitions}.`,
       ...replay(brew, 'parent', RUNS.coffee.slice(0, 3)),
     });

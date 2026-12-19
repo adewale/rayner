@@ -1,6 +1,6 @@
 # Machines: a model driven by events
 
-What happens if a reader tries to put a big disk on a smaller one? In [Hanoi](WORKED-EXAMPLES.md#explore-a-puzzle), the same rule that guides the solution refuses the move and says why. For a single picture, give `explain` the drawing, legal event names and `next`, the rule that returns the new state or a refusal. Add `live: true` to any steps where readers should take over. Use a separate `Machine` for multiple drawings or bounded exploration.
+The [Hanoi](WORKED-EXAMPLES.md#explore-a-puzzle) model rejects a large disk placed on a smaller one. A test can exercise that refusal even if the story only shows legal moves.
 
 A `Machine` is a scene's model driven by events. The scene replays events through it as one
 schedule, `rayner check` draws and checks states up to the machine's exploration limit (256 per origin by default), and the
@@ -33,7 +33,7 @@ Run `rayner init --machine <directory>`. The [starter](../scenes/tutorial/door) 
 
 Give `explain` the starting model `doorStart`, the events, the rule `doorNext` and a drawing. The opening step asks what turning the key will do. The next two steps give the reader a way to find out.
 
-- `say('locked', { live: true, … })` leaves the picture still and lets the reader experiment. A refusal explains why the door stayed put.
+- `say` names a moment. Use `send` for the sequence of events that takes the model there.
 - `say('rule', { send: ['unlock'], … })` plays the author's move from the original locked state. The answer is the same even for someone who opened the door during the experiment.
 
 Where does the answer come from? The starter names the move once, in `rule`. In `words: ({ rule }) => …`, `rule.door` is the position of the door **after** that move. The opening prediction and the later explanation both read it. Rayner uses the same result to move the bolt when the reader reaches `rule`. The keys in `drawDoor` let Rayner follow the panel and bolt as they move.
@@ -73,7 +73,7 @@ Rayner prepares the moves in order, then gives `words` the read-only state after
 
 The walkthrough then shows the same operations with code visible. Both calls share the empty `start`, rules and groups of moves. Rayner reuses the last matching run on this stage, even when the step IDs, drawings and timing change. Omit `start` to continue where the preceding story left off. Ring Buffer’s `bound` explains why the demonstration stops at nine values even though the queue can accept more.
 
-[Poppy](https://github.com/adewale/rayner/blob/main/scenes/explainers/poppy/scene.ts) gives readers a fresh start with `liveStart: 'start'`. That choice affects reader moves only. For a custom trip in a single drawing, `transition(c, change)` gets the keyed parts and `motion(change)` says what should stay visible or clear during the trip. Rayner attaches the checks to that drawing.
+A model test can begin from the initial state or from the state reached by the story.
 
 ### When the model needs its own machine
 
@@ -490,151 +490,16 @@ which is the shrinking a generated-sequence check would otherwise need. `statech
 
 ## The player
 
-At a live step, the reader can drive it: one button per event beside the
-picture on a wide page, or directly below its navigation on a narrow page, then **Undo** and **Reset**. [Controls and accessibility](REFERENCE.md#controls-and-accessibility)
-gives the reader-facing contract: what the buttons say, how a refused event explains itself, what
-Undo, Reset and the keyboard do, and what a screen reader hears. Each of these explainers offers
-live controls in the scenarios that play its machines (oauth-pkce without the attacker plays none).
-This section says how it works and why.
+Readers can step, replay, scrub through recorded changes and compare authored settings. Each stop in the narrative has a reproducible position. Following a link never runs an additional sequence of reader-supplied events.
 
-**Offering controls.** Call `machine.offer()` inside a step to let readers choose the next event.
-The offer leaves the model, picture and event history as they are. The cache comparison offers
-both caches at eight requests, so the reader chooses the ninth request.
+Keep the larger space of possible events in the model. Use tests to try illegal moves, explore other orders and check refusals. The machine checker and developer probes can still inspect alternatives. The `live` and `liveStart` metadata on older scenes apply to those probes only. Neither the player nor the essay offers a machine console.
 
-```ts
-await this.step('try', { caption: 'Which request will hit?' });
-machine.offer();
-```
-
-Offer the same `Machine` in several steps to let a reader branch from each step's own model,
-presentation and stage. Each step accepts one machine. Calling the same machine's `offer()`
-again in that step keeps the same controls. An explicit offer takes priority over another
-machine's guided sends there. A machine with no offers keeps its last played step by default.
-When two such machines end at the same step, the later one made supplies its controls.
-`describeExplainer` reports a single location as `step` and multiple offers in `offers`,
-with the reader's origin and exploration counts at each.
-
-**Where the reader starts.** Where the step leaves the machine: its state as the step ends, which the trace records as the step's `after`.
-Three explainers' live steps leave their machine finished: token-bucket's client has sent all ten
-requests, both of latest-search's responses have landed, and oauth-pkce's sign-in has run to its
-end. When no event goes anywhere from the step's state, the reader's events start from the
-machine's `start` instead, and the line over the buttons says "Try it yourself, from the beginning".
-A story that ends in a finished state (a tower carried to its last peg) says so with `end(state)`:
-the model's moves from that state are then past the story, so the reader starts again from `start`. The first event redraws the views at the start, in place, as exploration draws a state,
-and plays from there. Which of the two applies is a function of the step, so the URL does not say
-it (`logStart` in `explain/live.ts`). The player, the served review and the
-cost measurement all find it one way, `liveBase`: the scene run to the step's end, then `logStart`
-of the run's machine there.
-
-**The events are the reader's state, and sit in the URL.** A press appends the event to a log,
-written beside the step as `sent=push,push,pop` (commas between events, a space as `+`, a colon
-kept: `sent=open+B:+goat,stay`; `sent` is a reserved setting id). The picture of a log is the scene
-run again to the step's end, then the log played through `machine.send` with every
-frame skipped (`runLive` in `explain/live.ts`); a press plays its last event frame by frame from the picture of the log
-before it, from a run held there when there is one ([what a press costs](#the-player)). A fresh
-load of the URL runs the same, all skipped, so a link reopens the same picture, and seeking keeps
-its guarantee: a frame is a function of time and of the log. The run stops as the live step ends
-(the scene module's `stopAt`): after its end listeners, its caption hold and any code the scene runs after the
-step's last play, and before the next step begins. So the reader starts from the state the trace
-records as the step's `after`, on the step's resting picture, the one a link shows (check fails a
-picture that changes during the hold or after the step's last frame). An offered machine keeps
-the presentation at that step's end. The run checks its place among the scene's machines, its
-events in order, its start, its views' keys and the explicit offer at that same step. `rayner check`
-explores a machine at its live step on the same run (`runLive` with no events), so it starts from
-the state the reader starts from and is held to the same rule: neither drives another machine that
-happens to sit at the same place.
-
-A link's events are checked against the machine before anything is drawn: the longest prefix it
-takes is replayed, and a notice names the first event it refused or that is past where the story
-stops. Each press, Undo and Reset adds a history entry, as a step does, so Back takes an event
-back. Copy link keeps the events; a share page, which shows a step's own picture, is used only
-when none were sent.
-
-**How it is checked.** `test/browser/explain-live.test.ts` builds eleven pages and checks an
-independent list of eighteen live steps in their default scenarios. Ring buffer, statecharts and
-cache-policies each supply two steps. Latest-search and python-dict each supply three. The test presses available events in real
-time, two events deep and up to six states per step. At every state it checks that each button's kind, `aria-disabled`,
-reason and name agree with `outcome`, that the URL holds the events, that a press changed the
-picture when it changed the state, and that a fresh load of the URL draws the same SVG and the
-same buttons. A button set to refused where the model takes the event fails the check (the
-deliberate defect). It also checks the keyboard, a refused press, a link with a refused event,
-Back, Reset, and leaving the step. `test/embed-live.test.ts` checks the logic in Node: the live
-step, the kept prefix, the URL round trip, where the log starts, and that a log's picture is the
-same however it is reached, animated or not.
-
-`rayner review` and the catalog review (`npm run demos:review`, six shards in CI) also open the
-live states by their links, at 390 and 1180 px, and check each as they check a resting step;
-[reader review](REFERENCE.md#reader-review) says which states they visit and what they check. The
-pictures one press away are the ones every reader who touches a button sees; breadth first keeps
-each link the shortest that reaches its state, so a failure names the fewest events; and the
-farthest state is where a story's machine ends up (a full ring, the tenth request, both responses
-landed), the picture most likely to crowd. Node exploration is itself bounded by the machine's limit; served-page review includes every distinct legal first-press picture before adding a bounded deeper sample. An earlier nine-machine campaign recorded 107 states over 21 live steps and every scenario, 214
-visits: that catalog review took 7 min 13 s, 181 s of it the live states
-(about a minute for each of its three shards), and ring-buffer's `rayner review` went from 44 s
-to 75 s. Those timings predate the stronger composited-paint review and are not current performance budgets. The first state at each width opens as a fresh load of its link and the rest through the
-history, as Back reaches them, which draws the same picture at a third of the time. A label drawn tiny only in a
-state an event reaches fails it (`test/browser/explain-live-review.test.ts`, the deliberate
-defect); `rayner check` fails the same label first, in Node.
-
-**What a press costs.** The player carries one validated model endpoint for its current live
-origin and event log. An accepted append validates the new event against that endpoint without
-replaying earlier reducer transitions; the event row still recomputes each offered outcome.
-Links and nonappend actions validate their histories afresh. This is separate from animation
-reuse: the player holds the run at the picture of the reader's last log (`runLive` with `keep`,
-its `session`), and an append plays only the new event from that held picture, exactly as a
-fresh run of the longer log plays its last event. The first press at a step, Undo, Reset, Back and a link run afresh, and the
-run they make is held in its turn. A held run whose play was cut short (a press during a play) is
-dropped, since its scene may have stopped part-way; so is the run held when the reader presses
-Undo or Reset, even mid-play, since its picture is past the log they go back to. Leaving the step
-(another step, Next, another scenario) closes the held run, so its scene, paused in the step, is
-freed. The player keeps the eight resting pictures it drew most recently, steps and live states
-together, so Back and a repeated log draw nothing and a long exploration holds a bounded number of
-pictures. This bounds picture count, not history bytes or model size. Encoding and copying logs, browser history, cache keys and rendering-session prefix comparisons still take work proportional to history length. Arbitrary reducers and models have no universal per-press latency or memory bound. The [reader-history benchmark](https://github.com/adewale/rayner/tree/main/bench/live-history) records identical-input Node and Chromium measurements: reduced reducer work, mixed total latency and similar retained browser heap, with commands and limits. One value holds the exploration (`Exploration` in `app/embed-live.ts`: none, or live at
-a step with its log and held run), and one transition (`explore`) changes it for a press, Undo,
-Reset, a link, a held run and leaving. A held run names the step it ran to, and one that arrives
-for another step than the one live, or for a log not on show, is closed, not held. `test/embed-live.test.ts` checks that a held
-run's every frame is the fresh run's, and `test/browser/explain-live.test.ts` that pictures
-reached by pressing, through held runs, are the ones a fresh load of the link draws.
-
-`node tools/repo/live-cost.ts [--cpu 4]` builds its own pages, including the `just-bash` test fixture. For each live step of the
-default scenario it presses six events in Chromium at 1280 × 900 (after one unmeasured press),
-each press extending the log, with Reset where no event goes on, and times each from the click to
-the first new picture on the stage (the animation starting), to the end picture, and to the end
-picture with motion reduced; in Node it times `runLive` of the same logs, no frame drawn. Median / worst
-in milliseconds, on a shared 4-core container (load about 3), before and after holding the run;
-4× is Chromium's CPU throttling, a stand-in for a phone:
-
-| Live step | Node: run to the step and the log | First frame, before: 1× / 4× | First frame, held: 1× / 4× | Reduced motion, end picture, held: 4× |
-| --- | --- | --- | --- | --- |
-| `ring-buffer` `result` | 139 / 194 | 127 / 144 · 579 / 625 | 10 / 37 · 31 / 53 | 93 / 112 |
-| `state-machine` `terminal` (its earlier reducer page) | 110 / 127 | 102 / 128 · 521 / 629 | 7 / 16 · 22 / 43 | 50 / 79 |
-| `statecharts` `parent` | 103 / 183 | 95 / 114 · 403 / 651 | 6 / 17 · 20 / 25 | 57 / 67 |
-| `statecharts` `frother` | 166 / 213 | 170 / 196 · 600 / 947 | 14 / 17 · 25 / 45 | 54 / 107 |
-| `token-bucket` `later` | 190 / 220 | 124 / 194 · 647 / 668 | 5 / 9 · 18 / 29 | 46 / 83 |
-| `monty-hall` `choice` | 23 / 30 | 27 / 35 · 151 / 292 | 12 / 22 · 41 / 79 | 19 / 57 |
-| `latest-search` `overwrite` | 29 / 41 | 31 / 35 · 137 / 197 | 8 / 40 · 21 / 110 | 38 / 59 |
-| `latest-search` `reader-guard` | 89 / 167 | 78 / 93 · 327 / 515 | 7 / 89 · 17 / 267 | 19 / 52 |
-| `oauth-pkce` `any-order` | 147 / 168 | 139 / 173 · 509 / 657 | 12 / 159 · 27 / 479 | 76 / 555 |
-| `just-bash` `lesson` | 138 / 157 | 117 / 168 · 519 / 822 | 13 / 18 · 29 / 40 | 59 / 95 |
-| `python-dict` `broken` | 42 / 49 | 49 / 70 · 249 / 289 | 11 / 16 · 19 / 28 | 55 / 100 |
-| `python-dict` `missing` | 84 / 91 | 74 / 106 · 347 / 401 | 13 / 16 · 26 / 39 | 42 / 54 |
-
-Before, every press ran the scene again, and at 4× six of the twelve steps took over half a second
-to start moving (ring-buffer, state-machine, frother, token-bucket, oauth-pkce, just-bash). Held,
-a press starts in tens of milliseconds; the worsts left are the presses after a Reset, which run
-afresh (oauth-pkce's sign-in runs to its end first). The finish takes the event's own motion on top:
-0.8 to 2.1 s, which is authored, not overhead.
-
-**Not done.**
-- The [benchmark](https://github.com/adewale/rayner/blob/main/bench/explainers/README.md) has not been re-run with the buttons.
-
-<a id="ten-machines"></a>
 
 ## Explainers with machines
 
 Ten catalog lessons outside the Poppy series use machines.
 
-| Explainer | Live at | State | Events | What is drawn from state | Explored |
+| Explainer | Probe at | State | Events | What is drawn from state | Explored |
 | --- | --- | --- | --- | --- | --- |
 | `statecharts` | `parent`, `frother` | A chart's configuration and the boxes it is in | The chart's events, through the model's `send` (`drivenNext`); an event the configuration does not handle is refused, as SCXML discards it, naming the boxes without its arrow | The chart, its active boxes and the arrows they light | 5 and 9 configurations; every event authored: a token runs along the arrow of the state that handled it |
 | `ring-buffer` | `result`, `implementation-result` | `RingState` holds the slots, markers, last operation and next value | `push` and `pop`. An empty ring refuses a pop, a full one reports Full on a push, and the story stops pushing after 9 | Fixed slots, markers and queue order on the reading path. Details adds the code, pointer motion and operation readouts | Each machine samples 256 states from an empty ring and reaches all 98 states from its live result in either scenario |

@@ -52,10 +52,10 @@ export default explain({
     say('add', {
       send: ['add 100'],
       title: 'A fresh list for each print run',
-      line: 'Press add: where will each number land?',
+      line: 'Where does 100 land?',
       caption: `Start again with ${values.join(', ')} and add 100. Make a new saved copy before sorting. The earlier copy still has ${values.length} pages.\n\n`
         + (asText ? `The printer gets ${sorted([...values, 100], compare).join(', ')}. “100” starts with “10”, so it follows “10” but still beats “9”. For page order, use sort((a, b) => a - b).` : `The printer gets ${sorted([...values, 100], compare).join(', ')}. Leave out the comparison function and “100” follows “10” but still beats “9”.`)
-        + '\n\nTry adding 25 and 2. Each addition starts a fresh run. The boxes show final positions. The browser may take a different route.',
+        + '\n\nWhere would 25 land? Compare the two orders before deciding. The boxes show final positions. The browser may take a different route.',
     });
   },
 });

@@ -1,6 +1,6 @@
 # Rayner
 
-Rayner turns a tested model and a story into an illustrated essay and an embeddable player. Readers can compare two moments on the page or step through the story, replay a change and try a different move in the player.
+Rayner turns a tested model and a story into an illustrated essay and an embeddable player. Readers can compare two moments on the page or step through the story, replay a change and compare selected cases in the player.
 
 Write a model and test it against the system it describes. Tell the story in TypeScript and choose what each picture reveals. Rayner animates the changes and records the state at each stop. A test can compare that trace with an independent prediction, even when the animation looks convincing. The result is one interactive HTML page, with no runtime network requests.
 
@@ -12,7 +12,7 @@ A step is a point in the argument. In the [token bucket](scenes/explainers/token
 
 Drag through the story in either direction or share the moment you stopped on. Readers can use the keyboard, reduce motion or read a description of the current picture. [Browse the explainers](https://oshineye.dev/projects/rayner/).
 
-Choose **Read as essay** beside the title, or append `?mode=essay` to a standalone page. Try this in [Hanoi](scenes/tutorial/hanoi/scene.ts). When the small tower is waiting on B, open **Try it here**. Move the top disk from B to C. The large disk is still free. Try moving it from A to C. Now you can see why both smaller disks had to wait on B.
+Choose **Read as essay** beside the title, or append `?mode=essay` to a standalone page. Try this in [Hanoi](scenes/tutorial/hanoi/scene.ts). When the small tower is waiting on B, open **Try it here**. Select **Between stops**. Look at move 2 of the three-disk solution. The largest disk is already uncovered, but the smallest disk still occupies C. Both smaller disks have to wait on B to make the crossing possible.
 
 The original board stays beside your experiment on a wide screen. Choose **Open player** under the new picture to continue from your move. **Compare** also lets you keep the story still while changing one setting or looking back at an earlier picture. The same narrative supplies both readings.
 
@@ -111,7 +111,7 @@ say('result', { title: 'Read the new order',
   example: { Input, Result: result.join(', ') } });
 ```
 
-Rayner draws and describes the rows and updates the card between steps. The full starter adds the comparison keys and prediction buttons. Keep both IDs so existing step links still work.
+Rayner draws and describes the rows and updates the card between steps. The full starter adds the comparison keys. Keep both IDs so existing step links still work.
 
 Does the answer depend on a later move? [Door](scenes/tutorial/door/scene.ts) asks whether turning the key opens the door. It names the unlock step `rule` and reads `rule.door` in the question’s [`words` function](docs/MACHINES.md#comparing-two-moments). Rayner uses that same result to move the door when the reader reaches the step.
 
@@ -128,9 +128,9 @@ Use `example` for a self-contained illustration. When one moment affects the nex
 
 In [Latest Search](https://oshineye.dev/projects/rayner/latest-search), can a page show a stale answer and still finish on the right one? Predict the result, inspect the tickets and change the order of replies. [Construct a counterexample](docs/DOMAIN-MODEL.md#a-difference-you-can-investigate) and send someone the moment the two rules first disagree.
 
-**How do you move a tower when you can only move one disk at a time?** In [Hanoi](docs/WORKED-EXAMPLES.md#explore-a-puzzle), start with the biggest disk. It needs an empty landing spot on C. To uncover it on A, where must the other disks go? Follow the smaller tower on its two trips, then try your own route.
+**How do you move a tower when you can only move one disk at a time?** In [Hanoi](docs/WORKED-EXAMPLES.md#explore-a-puzzle), start with the biggest disk. It needs an empty landing spot on C. To uncover it on A, where must the other disks go? Follow the smaller tower on its two trips, then compare three disks with four.
 
-The [scene](scenes/tutorial/hanoi/scene.ts) gives Rayner one [drawing](scenes/tutorial/hanoi/picture.ts) and the moves to play. The same [rules](scenes/tutorial/hanoi/model.ts) decide what happens when you take over. Drag the slider through the seven moves of the three-disk puzzle. Previous and Next take you between the four main stops. [See how Rayner chooses what a reader can stop on](docs/VIEWS.md#what-should-a-reader-be-able-to-stop-on). [From a card to an animated model](docs/DOMAIN-MODEL.md)
+The [scene](scenes/tutorial/hanoi/scene.ts) gives Rayner one [drawing](scenes/tutorial/hanoi/picture.ts) and the moves to play. The same [rules](scenes/tutorial/hanoi/model.ts) govern every move. Drag the slider through the seven moves of the three-disk puzzle. Previous and Next take you between the four main stops. [See how Rayner chooses what a reader can stop on](docs/VIEWS.md#what-should-a-reader-be-able-to-stop-on). [From a card to an animated model](docs/DOMAIN-MODEL.md)
 
 ## How are you working?
 

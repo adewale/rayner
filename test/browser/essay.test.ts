@@ -56,16 +56,16 @@ test('essay reads the selected story in order and links back to the pictured ste
           await page.getByText('alpha in all',{exact:true}).waitFor();
           assert.deepEqual(await page.locator('article>section h2').allTextContents(), ['alpha','note','omega','source']);
           assert.equal(await page.locator('article>details').count(), 0);
-          // A fresh URL supplies its events before the player's live machine exists.
+          // An old event URL must not alter either presentation.
           await page.goto(server.url + '/door.html?step=locked&sent=unlock,open');
           await page.locator('#content[data-ready=true] .essay-link').click();
           const back = page.locator('section[data-step=locked] figcaption>a');
-          assert.equal(new URL((await back.getAttribute('href'))!).searchParams.get('sent'), 'unlock,open');
+          assert.equal(new URL((await back.getAttribute('href'))!).searchParams.has('sent'),false);
           const next = page.locator('section[data-step=rule] figcaption>a');
           assert.equal(new URL((await next.getAttribute('href'))!).searchParams.has('sent'), false);
           await back.click();
           await page.locator('#content[data-ready=true]').waitFor();
-          assert.equal(new URL(page.url()).searchParams.get('sent'), 'unlock,open');
+          assert.equal(new URL(page.url()).searchParams.has('sent'),false);
           await page.goto(server.url + '?case=two&mode=essay&step=appendix');
           const absent = page.locator('section[data-step=appendix] .comparison');
           await absent.locator('summary').click();
@@ -78,13 +78,13 @@ test('essay reads the selected story in order and links back to the pictured ste
           const local = clear.locator('.comparison');
           const original = await clear.locator('figure svg').innerHTML();
           await local.locator('summary').click();
-          await local.locator('[data-event="B→C"]').press('Enter');
+          assert.equal(await local.locator('[data-event]').count(),0);
+          await local.locator('select').selectOption({label:'Between stops'});
           await local.locator('svg').waitFor();
           const link = new URL((await local.locator('a').getAttribute('href'))!);
-          assert.equal(link.searchParams.get('sent'),'B→C');
+          assert.equal(link.searchParams.has('sent'),false);
           assert.equal(link.searchParams.get('step'),'clear');
-          await local.locator('[data-event="A→C"]').press('Enter');
-          await local.getByText(/disk 3 cannot sit on the smaller disk 1/).waitFor();
+          assert.equal(link.searchParams.get('rayner.move'),'2');
           assert.equal(await clear.locator('figure svg').innerHTML(),original);
           const first = page.locator('section[data-step=start] .comparison');
           await first.locator('summary').click();
@@ -95,15 +95,13 @@ test('essay reads the selected story in order and links back to the pictured ste
           assert.equal(await local.locator('a').getAttribute('href'),link.href);
           assert.equal(new URL(page.url()).searchParams.get('disks'),'3');
           assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
-          await local.getByRole('button',{name:'Undo'}).click();
-          assert.equal(await local.locator('svg').count(),0);
-          await local.locator('select').selectOption({label:'Between stops'});
           await local.locator('a[href*="rayner.move=2"]:visible').waitFor();
           await local.locator('input').press('Home');
           await local.locator('a[href*="rayner.move=1"]:visible').waitFor();
           assert.equal(await clear.locator('figure svg').innerHTML(),original);
           await page.goto(link.href);
-          await page.locator('.live[data-drawn="B%E2%86%92C"]').waitFor();
+          await page.locator('#content[data-ready=true]').waitFor();
+          assert.match(page.url(), /rayner.move=2/);
           await page.close();
         }
       } finally { await browser.close(); }

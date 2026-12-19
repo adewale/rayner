@@ -3,14 +3,13 @@ import { StateScope, wait } from './embed-scope.ts';
 import { traceRun, isHex, canonicalJson, STAGE_BOX } from '../src/internal.ts';
 import type { Palette } from '../src/index.ts';
 import { withSettings } from '../explain/testing.ts';
-import { bindSnapshots, settingsProblem, stepQuery, PAGE_QUERY, pictureChange, pictureHtml, pictureSummary, stepWords, paletteOf, paperOf, offPath, liveBase, liveSteps, runLive, predictionsOf } from '../explain/internal.ts';
-import type { Live, Prediction, LiveDraw, LivePlace, LiveRun, LogStart } from '../explain/internal.ts';
+import { bindSnapshots, liveSteps, settingsProblem, stepQuery, PAGE_QUERY, pictureHtml, pictureSummary, stepWords, paletteOf, paperOf, offPath } from '../explain/internal.ts';
 import { StopScene } from '../src/internal.ts';
 import { sampler } from './embed-sample.ts';
 import { resolveSettings } from '../explain/internal.ts';
 import type { ExplainerClass, Settings } from '../explain/index.ts';
 import type { SnapshotStore } from '../explain/testing.ts';
-import { livePlaces, playerTrace, playerDerived } from './embed-trace.ts';
+import { playerTrace, playerDerived } from './embed-trace.ts';
 import type { PlayerStep, PlayerTrace } from './embed-trace.ts';
 import { playerProperties } from './embed-style.ts';
 import { STEP_TYPE, connectHost, reportHeight } from './embed-protocol.ts';
@@ -21,12 +20,10 @@ import type { Zoom } from './embed-zoom.ts';
 import { NARROW_PX, closeUps, includeLiveReadings, layoutSink, narrowAspect, stageScale } from './embed-closeup.ts';
 import type { StepLayout } from './embed-closeup.ts';
 import { Lru } from './embed-lru.ts';
-import type { WatchReading } from '../explain/internal.ts';
+
 import { watchText, watchHeading, chromeFor, descriptionsLang } from './embed-strings.ts';
 import { HOME, SHARE_META, SHARE_STEPS_META, shareable } from './embed-share.ts';
 import { storyIndices, adjacentStep, playsNext } from './embed-steps.ts';
-import { SENT, acceptedLogEnd, eventLabel, decodeLog, encodeLog, exploreAndClose, outcomes } from './embed-live.ts';
-import type { Exploration, ExploreAction } from './embed-live.ts';
 
 /** How many recent DOM pictures the player keeps, the most recent first. */
 export const KEPT_PICTURES = 8;
@@ -92,11 +89,7 @@ export async function mountEmbed(root: HTMLElement, Source: ExplainerClass, snap
     selected = 0,
     // On a narrow stage, whether each step opens on its close-up; Whole picture turns it off, Close-up on.
     follow = true;
-  type Base = { from: LogStart; state: object };
-  /** A live step: the step, its machine, and where its log starts. */
-  type LiveNow = { step: PlayerStep; live: Live; base: Base };
   type Entry = { key: string; Scene: ExplainerClass; trace: PlayerTrace; palette?: Palette; paper?: string;
-    live: Map<string, LivePlace>; bases: Map<string, Promise<LiveNow | null>>;
     layouts: Map<string, StepLayout>; drawings: Map<string, ReturnType<typeof restingDrawing>> };
   type SceneStateLike = Record<string, unknown>;
   type ScenarioHistory = {kind:'keep-step' | 'step'; name:string | undefined} | {kind:'first'};
@@ -110,20 +103,9 @@ export async function mountEmbed(root: HTMLElement, Source: ExplainerClass, snap
   const interactive = () => started && scenarioLoad.kind !== 'loading';
   // Bound the cost of keeping the layouts and vector pictures for a comparison.
   const cache = new Lru<string, Entry>(2);
-  /** DOM copies, by scenario, step and the reader's events there: the SVG and what the scene then shows. */
-  const pictures = new Lru<string, { nodes?: Node[]; derived?: SceneStateLike; watched?: WatchReading[] }>(KEPT_PICTURES);
-  // As JSON, so no step name or event can make two keys one.
-  const pictureKey = (at: Entry, step: PlayerStep, log: readonly string[]) => JSON.stringify([at.key, step.step, log]);
-  // The reader's exploration of the step on show: the events sent there (the log the URL's `sent`
-  // holds), that step's machine, and the run held at their picture. Only `explored` changes it.
-  let live: Exploration<LiveNow> = { kind: 'none' };
-  // One validated endpoint, never the sequence of model states behind a growing log.
-  let liveStateCache: { now: LiveNow; log: readonly string[]; state: object } | null = null;
-  const explored = (action: ExploreAction<LiveNow>) => {
-    live = exploreAndClose(live, action);
-    if (action.kind !== 'held') liveStateCache = null;
-  };
-  const sentLog = (): readonly string[] => (live.kind === 'live' ? live.log : []);
+  // Cache drawings only by the story and stop that produced them.
+  const pictures = new Lru<string, Node[]>(KEPT_PICTURES);
+  const pictureKey = (at: Entry, step: PlayerStep) => JSON.stringify([at.key, step.step]);
   const currentStep = () => trace.steps[selected]!;
   const stepCount = () => trace.steps.length;
 
@@ -298,26 +280,9 @@ export async function mountEmbed(root: HTMLElement, Source: ExplainerClass, snap
     // Spaces between the items keep them apart for assistive technology; flex layout drops them.
     row.replaceChildren(...(said.length ? [el('span', watchHeading(t, rows)), ...said.flatMap((c) => [' ', el('span', c, 'change')])] : []));
   };
-  // The scene's reader questions (meta.questions), asked after its last teaching step: each question
-  // in view, its answer behind a disclosure, so the reader answers before looking.
-  const questions = Source.meta?.questions?.length ? el('section', undefined, 'reader-questions') : undefined;
-  if (questions) {
-    const heading = el('h2', t.checkYourself);
-    heading.id = 'check-yourself';
-    questions.setAttribute('aria-labelledby', heading.id);
-    const list = el('ol');
-    for (const c of Source.meta!.questions!) {
-      const item = el('li'), answer = el('details');
-      answer.append(el('summary', t.showAnswer), el('p', c.answer));
-      item.append(el('p', c.question, 'question'), answer);
-      list.append(item);
-    }
-    questions.append(heading, el('p', t.questionsHint, 'hint'), list);
-    questions.hidden = true;
-  }
   // The step's words, under the controls, so a long caption never moves Next.
   const words = el('div', undefined, 'words');
-  words.append(lede, caption, ...(changes ? [changes] : []), ...(questions ? [questions] : []), described);
+  words.append(lede, caption, ...(changes ? [changes] : []), described);
   // Measure the tallest heading and title: the stage cap budgets them and the heading keeps their height.
   const ledeRuler = el('p', undefined, 'lede-ruler');
   ledeRuler.setAttribute('aria-hidden', 'true');
@@ -489,74 +454,8 @@ export async function mountEmbed(root: HTMLElement, Source: ExplainerClass, snap
   const fitSlot = el('div', undefined, 'fit-slot');
   views.append(viewCount, fitSlot, nextView, overview);
   stepper.after(views);
-  // A live step's controls (docs/MACHINES.md, "The player"): one button per event of the machine
-  // the step last played, then Undo and Reset, and a polite line that says what each event did.
-  // Beside the picture on wide pages, directly after its navigation on narrow pages, so the
-  // reader can press an event and see its effect without first scrolling through the caption.
-  const liveRow = el('div', undefined, 'live'),
-    liveLede = el('p', undefined, 'live-lede'),
-    liveEvents = el('div', undefined, 'live-events'),
-    liveTools = el('div', undefined, 'live-tools'),
-    undo = el('button', t.undo, 'button'),
-    reset = el('button', t.reset, 'button'),
-    liveSaid = el('p', undefined, 'live-said');
-  liveRow.setAttribute('role', 'group');
-  liveRow.setAttribute('aria-label', t.liveControls);
-  liveLede.id = 'live-lede';
-  liveRow.setAttribute('aria-describedby', liveLede.id);
-  undo.type = reset.type = 'button';
-  reset.setAttribute('aria-label', t.resetLabel);
-  reset.title = t.resetLabel;
-  liveSaid.setAttribute('role', 'status');
-  liveSaid.setAttribute('aria-live', 'polite');
-  liveTools.append(undo, reset);
-  liveRow.append(liveLede, liveEvents, liveTools, liveSaid);
-  liveRow.hidden = true;
-  (changes ?? caption).after(liveRow);
-  // A step's prediction (meta.predict, explain/script.ts): on the asking step one button per option,
-  // so the reader commits before the answer, and on the revealing step what they chose and the
-  // answer. The choice is kept for this page load, by scenario and step. Moving on never waits for
-  // a choice. Where it sits is placeLive's: beside the picture on a wide page, at the top of the rail,
-  // else under the caption (and its changes).
-  const predictRow = el('section', undefined, 'predict'),
-    predictReveal = el('div', undefined, 'predict-reveal'),
-    predictAsk = el('div', undefined, 'predict-ask'),
-    predictPrompt = el('p', undefined, 'predict-prompt'),
-    predictOptions = el('div', undefined, 'predict-options'),
-    predictSaid = el('p', undefined, 'predict-said');
-  predictPrompt.id = 'predict-prompt';
-  predictOptions.setAttribute('role', 'group');
-  predictOptions.setAttribute('aria-labelledby', predictPrompt.id);
-  predictSaid.setAttribute('role', 'status');
-  predictReveal.setAttribute('role', 'status');
-  predictAsk.append(predictPrompt, predictOptions, predictSaid);
-  predictRow.append(predictReveal, predictAsk);
-  predictRow.hidden = true;
-  (changes ?? caption).after(predictRow);
-  // On a wide page the steps list is a rail beside the picture (placeRail), and the live row joins
-  // it, at its top: the reader presses an event and watches the picture change without scrolling,
-  // which under the caption at 1280 × 800 put the buttons below the fold. On a narrow page the
-  // events follow the picture's navigation; predictions still follow the caption's question.
-  const placeLive = () => {
-    const beside = steps.parentElement === railBody;
-    if (liveRow.parentElement === (beside ? railBody : player) && predictRow.parentElement === (beside ? railBody : words)) return;
-    const active = document.activeElement,
-      focused = liveRow.contains(active) || predictRow.contains(active) ? (active as HTMLElement) : undefined;
-    if (beside) railBody.prepend(predictRow, liveRow);
-    else {
-      views.after(liveRow);
-      (changes ?? caption).after(predictRow);
-    }
-    focused?.focus({preventScroll:true});
-  };
-  placeLive();
-  // One listener and one observer place both panes, the rail first: the live row follows it.
-  const placePanes = () => {
-    placeRail();
-    placeLive();
-  };
-  wide.addEventListener('change', placePanes);
-  if (floor) new ResizeObserver(() => requestAnimationFrame(placePanes)).observe(root);
+  wide.addEventListener('change', placeRail);
+  if (floor) new ResizeObserver(() => requestAnimationFrame(placeRail)).observe(root);
   const narrow = () => stage.clientWidth > 0 && stage.clientWidth < NARROW_PX;
   // A narrow stage draws its pictures without the stage's heading (ReaderSink), so pictures
   // kept from the other width are stale when the stage crosses NARROW_PX (a phone turning):
@@ -580,7 +479,7 @@ export async function mountEmbed(root: HTMLElement, Source: ExplainerClass, snap
     // redraw quietly, rather than rejecting a promise no one holds (the sink refuses to draw once
     // aborted; issue #96's property found it with a resize across NARROW_PX and a scenario switch).
     return scope.run(function* () {
-      yield* wait(restingPicture(at, step, live.kind === 'live' && live.now.step === step ? live.now : null, sentLog(), container, scope));
+      yield* wait(restingPicture(at, step, container, scope));
       // Superseded while drawing: a step, scenario or playback change owns the stage now.
       if (playback.scope !== scope || scenarioLoad.kind !== 'ready' || scenarioLoad.entry !== at || selected !== index) return;
       stage.replaceChildren(...container.childNodes);
@@ -763,24 +662,20 @@ export async function mountEmbed(root: HTMLElement, Source: ExplainerClass, snap
   };
   reportHeight(root);
 
-  /** This step and scenario as a URL, with the events the reader sent (`log`), written as `sent=push,pop` (commas and colons kept). */
-  function urlFor(withoutParent = false, log = sentLog()): URL {
+  function urlFor(withoutParent = false): URL {
     const url = new URL(location.href);
     for (const [key, value] of Object.entries(values)) url.searchParams.set(key, value);
     url.searchParams.set(PAGE_QUERY.step, currentStep().step);
-    url.searchParams.delete(SENT);
+    url.searchParams.delete(PAGE_QUERY.sent);
     url.searchParams.delete(PAGE_QUERY.frame);
     url.searchParams.delete(PAGE_QUERY.move);
     if (offset) url.searchParams.set(currentStep().meta.raynerMoveCount ? PAGE_QUERY.move : PAGE_QUERY.frame, String(offset));
     if (withoutParent) url.searchParams.delete(PAGE_QUERY.parentOrigin);
-    if (log.length) url.search = `${url.search ? `${url.search}&` : '?'}${SENT}=${encodeLog(log)}`;
     return url;
   }
-  function link(push: boolean, log = sentLog()) {
-    // A deep link can arrive before the live machine has replayed its events.
-    // Use the requested log for both destinations, then correct it if replay refuses a move.
-    const url = urlFor(false, log);
-    const reading = urlFor(true, log);
+  function link(push: boolean) {
+    const url = urlFor();
+    const reading = urlFor(true);
     if (!push && url.href === location.href && wayOut.href === reading.href) return;
     // Re-showing the step already in the address bar adds no history entry Back would have to skip.
     (push && url.href !== location.href ? history.pushState : history.replaceState).call(history, null, '', url);
@@ -839,7 +734,7 @@ export async function mountEmbed(root: HTMLElement, Source: ExplainerClass, snap
     const part = path.find(p => value <= p.end);
     if (!part) return;
     if (!part.size && part.index === selected && !isPlaying()) { position(); return; }
-    void show(part.index, false, [], value - part.start);
+    void show(part.index, false, value - part.start);
   };
   // Commit a drag once. Updating history at pointer frequency can cause
   // browsers to discard even the final address.
@@ -868,8 +763,6 @@ export async function mountEmbed(root: HTMLElement, Source: ExplainerClass, snap
     }
     else lastStory = selected;
     endControls(atEnd(), atEnd() ? tryLabel() : '');
-    if (questions) questions.hidden = !!offset || selected !== mainIndices().at(-1);
-    drawPredict();
     if (!offset) reached.add(step.step);
     nameSteps();
     // Done, current, to do, in the rail and on the step bar. Only the current segment is a Tab
@@ -892,95 +785,8 @@ export async function mountEmbed(root: HTMLElement, Source: ExplainerClass, snap
     else stage.removeAttribute('aria-busy');
     describePicture(offset ? { ...step, derived: undefined } : step);
   }
-  /** The reader's predictions this page load, by scenario and asking step: the option's index. */
-  const predicted = new Map<string, number>(),
-    predictionsFor = new WeakMap<PlayerTrace, Prediction[]>();
-  const predictKey = (p: Prediction) => JSON.stringify([shownScenario, p.step]);
-  /** The scenario's predictions that can work; check fails the rest, and the player leaves them out. */
-  const predictions = () => {
-    let found = predictionsFor.get(trace);
-    if (!found) predictionsFor.set(trace, (found = predictionsOf(trace.steps).predictions));
-    return found;
-  };
-  // Hold the two latest distinct visits to each reveal. The same named step may
-  // ask several questions. Compare like with like, and only one changed setting.
-  type Seen = { settings: Settings; answer: string; prompt: string; href: string };
-  const seen = new Map<string, Seen[]>();
-  function comparison(p: Prediction) {
-    if (!choices.size) return;
-    const key = JSON.stringify([p.step, p.reveal]);
-    const now = { settings: values, answer: p.options[p.answer]!,
-      prompt: p.prompt ?? stepWords(trace.steps[p.at]!).title, href: urlFor(false, []).href };
-    const prior = seen.get(key)?.find(x => x.settings !== values && canonicalJson(x.settings) !== canonicalJson(values));
-    seen.set(key, prior ? [now, prior] : [now]);
-    if (!prior) return;
-    const changed = Source.settings!.filter(s => prior.settings[s.id] !== values[s.id]);
-    if (changed.length !== 1) return;
-    const setting = changed[0]!;
-    const option = setting.options.find(o => o.value === prior.settings[setting.id])!;
-    return { href: prior.href, label: t.compareResult(setting.label, option.label,
-      prior.prompt === now.prompt ? '' : prior.prompt, prior.answer) };
-  }
-  /** Text set only when it changes, so a status line is not announced again for the same words. */
-  const say = (node: HTMLElement, text: string) => { if (node.textContent !== text) node.textContent = text; };
-  /** The prediction row for the step on show: the answers it reveals, then the prediction it asks. */
-  let predictAsked = '';
-  function drawPredict() {
-    const all = offset ? [] : predictions(),
-      asks = all.find((p) => p.at === selected),
-      reveals = all.filter((p) => p.revealAt === selected);
-    predictRow.hidden = !asks && !reveals.length;
-    const revealed = reveals.map((p) => {
-      const chosen = predicted.get(predictKey(p)), choice = chosen === undefined ? undefined : p.options[chosen];
-      return { p, previous: comparison(p), text: t.predictRevealed(choice, p.options[p.answer]!), outcome: chosen === undefined ? 'none' : chosen === p.answer ? 'right' : 'wrong' };
-    });
-    const said = JSON.stringify(revealed.map(({ p, text, previous }) => [p.prompt, text, previous]));
-    if (said !== predictReveal.dataset.said) {
-      predictReveal.dataset.said = said;
-      predictReveal.replaceChildren(...revealed.map(({ p, text, outcome, previous }) => {
-        const line = el('p');
-        line.dataset.outcome = outcome;
-        if (p.prompt) line.append(el('strong', p.prompt), ' ');
-        line.append(el('span', text));
-        if (previous) {
-          const link = el('a', previous.label, 'compare-result');
-          link.href = previous.href;
-          line.append(link);
-        }
-        return line;
-      }));
-    }
-    predictAsk.hidden = !asks;
-    if (!asks) {
-      predictAsked = '';
-      predictOptions.replaceChildren();
-      return;
-    }
-    const key = predictKey(asks), chosen = predicted.get(key);
-    // Buttons are kept while the same prediction is on show, so focus stays on the one pressed.
-    if (predictAsked !== key) {
-      predictAsked = key;
-      say(predictPrompt, asks.prompt ?? t.predictHeading);
-      predictOptions.replaceChildren(...asks.options.map((option, i) => {
-        const b = el('button', option, 'button option');
-        b.type = 'button';
-        b.dataset.option = String(i);
-        b.addEventListener('click', () => {
-          if (!interactive()) return;
-          predicted.set(key, i);
-          drawPredict();
-          document.dispatchEvent(new CustomEvent('rayner:predict', { detail: { step: asks.step, choice: option, settings: values } }));
-        });
-        return b;
-      }));
-    }
-    for (const b of predictOptions.querySelectorAll<HTMLButtonElement>('button')) b.setAttribute('aria-pressed', String(Number(b.dataset.option) === chosen));
-    say(predictSaid, chosen === undefined ? t.predictHint : t.predictChosen(asks.options[chosen]!, asks.revealAt === adjacentStep(trace.steps, asks.at, 1)));
-  }
-  /** The resting picture in words: the step's, or what the scene shows after the reader's events (`derived`). */
-  let describedDerived: unknown;
   function describePicture(step: PlayerStep, derived?: SceneStateLike) {
-    const said = describedDerived = derived ?? step.derived;
+    const said = derived ?? step.derived;
     summary.textContent = pictureSummary(said);
     picture.innerHTML = pictureHtml(said);
     described.hidden = !picture.innerHTML;
@@ -1015,12 +821,6 @@ export async function mountEmbed(root: HTMLElement, Source: ExplainerClass, snap
   function keepInRail() {
     const item = steps.querySelector<HTMLElement>('[aria-current=step]');
     if (!item || !railBeside.isConnected || railBody.scrollHeight <= railBody.clientHeight) return;
-    // A step's own controls at the rail's top (a live row, a prediction) stay in view before its name does:
-    // scrolled to the current step, the last step's buttons would be out of sight.
-    if ([liveRow, predictRow].some((row) => !row.hidden && row.parentElement === railBody)) {
-      railBody.scrollTop = 0;
-      return;
-    }
     // The sticky rail body is the item's offset parent, so these are in its scrolled content.
     const top = item.offsetTop,
       bottom = top + item.offsetHeight;
@@ -1145,12 +945,7 @@ export async function mountEmbed(root: HTMLElement, Source: ExplainerClass, snap
     toHost({ step: step.step, index: selected, total: stepCount(), settings: { ...values } });
     if (!offset && !drag?.active) primeNext(at);
   }
-  /**
-   * Show step `index` at rest. `log` is a link's events for the step's machine: the longest prefix
-   * the machine takes is replayed onto the resting picture, and a notice says where the rest
-   * stopped, as an unknown step falls back to the first. Any other show starts with no events.
-   */
-  async function show(index: number, push = true, log: readonly string[] = [], frame = 0) {
+  async function show(index: number, push = true, frame = 0) {
     if (scenarioLoad.kind !== 'ready') return;
     if (push) revealStage();
     const at=scenarioLoad.entry;
@@ -1160,90 +955,37 @@ export async function mountEmbed(root: HTMLElement, Source: ExplainerClass, snap
       select(Math.max(0, Math.min(stepCount() - 1, index)));
       const part = path.find(p => p.index === selected);
       const lastOffset = offset;
-      offset = !log.length && part && Number.isInteger(frame) && frame > 0 && frame < part.size ? frame : 0;
+      offset = part && Number.isInteger(frame) && frame > 0 && frame < part.size ? frame : 0;
       const sameInterval = !!(offset && !part?.moves && lastOffset && interval?.step === currentStep() && !push);
       if (sameInterval) position();
       else {
-        explored({ kind: 'leave' });
-        drawLive();
         chrome();
         reserve();
       }
-      if (push || (!drag?.active && !scrub.matches(':active'))) link(push, log);
+      if (push || (!drag?.active && !scrub.matches(':active'))) link(push);
       const step = currentStep();
       const container = el('div');
-      let now: LiveNow | null = null,
-        kept: readonly string[] = [];
-      // A link's events are checked against the machine before anything is drawn; with none, the
-      // step's own picture is drawn while the machine's starting point is worked out.
-      if (log.length) {
-        now = yield* wait(liveAt(at, step));
-        const accepted = now ? acceptedLogEnd(now.live.machine, now.base.state, log) : undefined;
-        kept = accepted?.kept ?? [];
-        // Live now, so the run that draws the kept events is held at their picture.
-        if (now) {
-          explored({ kind: 'link', now, log: kept });
-          liveStateCache = { now, log: sentLog(), state: accepted!.state };
-        }
-        const problem = !now ? t.notLive : accepted!.stopped ? t.sentFallback(accepted!.stopped.event, reasonText(accepted!.stopped)) : '';
-        if (problem) notice.textContent = [notice.textContent, problem].filter(Boolean).join(' ');
-        if (kept.length !== log.length) link(false);
-      }
-      const [derived, target, found] = yield* wait(Promise.all([
-        restingPicture(at, step, now, kept, container, scope),
-        sameInterval ? null : framing(step, at),
-        log.length || offset ? Promise.resolve(now) : liveAt(at, step),
-      ]));
-      if (found && !log.length) explored({ kind: 'link', now: found, log: [] });
-      drawLive();
-      if (found) liveRow.dataset.drawn = encodeLog(kept);
+      const target = sameInterval ? null : framing(step, at);
+      const derived = yield* wait(restingPicture(at, step, container, scope));
       if (derived) {
         describePicture(step, derived);
         if (offset) caption.textContent = summary.textContent;
         if (offset) scrub.setAttribute('aria-valuetext', scrub.getAttribute('aria-valuetext') + ' · ' + summary.textContent);
       }
-      if (changes && !offset) fillChanges(changes, { ...step, watched: pictures.get(pictureKey(at, step, kept))?.watched ?? step.watched });
       // Reduced motion: no animation, but the old picture fades out over the new one, so the change is still seen.
       // The poster belongs to the default step. Never lay it over a direct link.
       const incoming = container.querySelector('svg');
-      if (target && incoming && !kept.length) reader.frame(incoming, target);
+      if (target && incoming) reader.frame(incoming, target);
       const old = started && !offset && !drag?.active && reduced() ? stage.querySelector('svg') : null;
       old?.classList.add('leaving');
       old?.addEventListener('animationend', () => old.remove());
       stage.replaceChildren(...container.childNodes, ...(old ? [old] : []));
-      // On a phone the picture is shown whole while the reader explores.
-      if (kept.length && narrow()) zoom.reset();
       if (sameInterval) { root.classList.remove('loading'); zoom.apply(); }
-      else yield* settle(step, kept.length && narrow() ? null : target ?? null, at, scope);
+      else yield* settle(step, target ?? null, at, scope);
     });
   }
-  /**
-   * The machine live at `step` and where its log starts, or null: a step with no machine, or one no
-   * event moves. Worked out once per step, by running the scene to it: the machine is that run's.
-   */
-  function liveAt(at: Entry, step: PlayerStep): Promise<LiveNow | null> {
-    const place = at.live.get(step.step);
-    if (place === undefined) return Promise.resolve(null);
-    let found = at.bases.get(step.step);
-    if (!found) {
-      found = liveBase(at.Scene, step.step, place).then(
-        ({ machine, base }) => (base ? { step, live: { ...place, machine }, base } : null),
-        (error: unknown) => {
-          console.error(error);
-          return null;
-        },
-      );
-      at.bases.set(step.step, found);
-    }
-    return found;
-  }
   let interval: { step: PlayerStep; sample: ReturnType<typeof sampler> } | undefined;
-  /**
-   * `step`'s resting picture with `log` sent to its machine, drawn into `container` (the most recent
-   * `KEPT_PICTURES` DOM copies are kept). With no log the recorded drawing is enough.
-   * A live log needs its machine and supplies its own description.
-   */
-  function restingPicture(at: Entry, step: PlayerStep, now: LiveNow | null, log: readonly string[], container: HTMLElement, scope: StateScope): Promise<SceneStateLike | undefined> {
+  function restingPicture(at: Entry, step: PlayerStep, container: HTMLElement, scope: StateScope): Promise<SceneStateLike | undefined> {
     if (offset) {
       if (interval?.step !== step) interval = { step, sample: sampler(at.Scene, step) };
       return interval.sample(offset).then(async scene => {
@@ -1254,202 +996,15 @@ export async function mountEmbed(root: HTMLElement, Source: ExplainerClass, snap
         return playerDerived(scene.derivedJson());
       });
     }
-    const key = pictureKey(at, step, log),
-      kept = pictures.get(key);
-    // Narrow SVG clipping records belong to the original nodes. Keep live
-    // readings, but render the picture again on Undo or a return visit.
-    if (kept?.nodes && !narrow()) {
-      container.append(...clones(kept.nodes));
-      return Promise.resolve(kept.derived);
+    const key = pictureKey(at, step);
+    // The narrow reader stores clipping information against actual SVG nodes.
+    const kept = !narrow() && pictures.get(key);
+    if (kept) container.append(...clones(kept));
+    else {
+      new ReaderSink(container, sinkOptions(at, false), readerView, scope.signal, narrow).rest(at.drawings.get(step.step)!);
+      if (!narrow()) pictures.set(key, clones(container.childNodes));
     }
-    const sink = new ReaderSink(container, sinkOptions(at, false), readerView, scope.signal, narrow);
-    if (!log.length || !now) {
-      sink.rest(at.drawings.get(step.step)!);
-      // Narrow drawings carry clipping information tied to their DOM nodes.
-      if (!narrow()) pictures.set(key, { nodes: clones(container.childNodes) });
-      return Promise.resolve(undefined);
-    }
-    return liveRun(at, now, log, { sink }, scope).then(run => {
-      const observed = { derived: playerDerived(run.derived), watched: run.watched };
-      pictures.set(key, { nodes: narrow() ? undefined : clones(container.childNodes), ...observed });
-      return observed.derived;
-    });
-  }
-  /**
-   * `log` at `now`'s step, drawn by `draw`. The exploration holds the run at the picture of the
-   * reader's last log (runLive with `keep`), so a press that extends it by one event plays only
-   * that event instead of running the scene to the step again. Any other log (Undo, Reset, a
-   * link, a press while a press still plays) runs afresh, and the exploration holds that run in
-   * its place, unless `scope` was aborted meanwhile: the reader has moved on, and a newer run may
-   * be held already, so the stale one is closed instead.
-   */
-  function liveRun(at: Entry, now: LiveNow, log: readonly string[], draw: LiveDraw, scope: StateScope): Promise<LiveRun> {
-    const s = live.kind === 'live' && live.now === now ? live.session : null;
-    if (s && s.open && !s.busy && log.length === s.log.length + 1 && s.log.every((e, i) => e === log[i]))
-      return s.send(log.at(-1)!, draw);
-    return runLive(at.Scene, now.step.step, now.live, log, { ...draw, from: now.base.from, keep: true }).then((run) => {
-      if (run.session) {
-        if (scope.signal.aborted) run.session.close();
-        else explored({ kind: 'held', now, session: run.session });
-      }
-      return run;
-    });
-  }
-  /** Why an event is not sent: the story's bound, the model's reason, or that it is not possible here. */
-  const reasonText = (o: { kind: string; reason: string | null }) =>
-    o.kind === 'beyond' ? t.storyStops(o.reason!) : o.reason ?? t.notPossible;
-  /** The state the reader's events have reached at `now`'s step. */
-  const liveState = (now: LiveNow) => {
-    const log = sentLog();
-    if (!liveStateCache || liveStateCache.now !== now || liveStateCache.log !== log)
-      liveStateCache = { now, log, state: acceptedLogEnd(now.live.machine, now.base.state, log).state };
-    return liveStateCache.state;
-  };
-  /**
-   * The live row for the step on show: one button per event, in the machine's order, each as
-   * `outcome` says from the state reached. An event that goes somewhere is a plain button; one the
-   * model refuses, or one past where the story stops, stays focusable (aria-disabled) and says why
-   * in its description, on hover and on focus. Buttons are kept by event, so focus stays put.
-   */
-  function drawLive() {
-    const now = live.kind === 'live' ? live.now : null;
-    liveRow.hidden = !now;
-    if (!now) {
-      liveEvents.replaceChildren();
-      liveSaid.textContent = '';
-      delete liveRow.dataset.drawn;
-      return;
-    }
-    liveLede.textContent = now.base.from === 'start' ? t.liveFromStart : t.liveFromRest;
-    const kept = new Map([...liveEvents.querySelectorAll<HTMLButtonElement>('button')].map((b) => [b.dataset.event!, b] as const));
-    const focused = document.activeElement;
-    const controls = outcomes(now.live.machine, liveState(now)).map((o, i) => {
-      let b = kept.get(o.event);
-      if (!b) {
-        b = el('button', undefined, 'button event');
-        b.type = 'button';
-        b.dataset.event = o.event;
-        // The description belongs to the button but should not inherit its dimming.
-        el('div', undefined, 'live-choice').append(b, el('span', undefined, 'reason'));
-        const event = o.event;
-        b.addEventListener('click', () => void sendEvent(event));
-      }
-      b.dataset.outcome = o.kind;
-      const why = b.nextElementSibling!, reason = o.kind === 'next' ? '' : reasonText(o);
-      why.id = `live-reason-${i}`;
-      why.textContent = reason;
-      b.textContent = o.label;
-      b.setAttribute('aria-label', o.label);
-      if (reason) {
-        b.setAttribute('aria-disabled', 'true');
-        b.setAttribute('aria-describedby', why.id);
-      } else {
-        b.removeAttribute('aria-disabled');
-        b.removeAttribute('aria-describedby');
-      }
-      kept.delete(o.event);
-      return b.parentElement!;
-    });
-    // Keep unchanged children attached: even reinserting the same button drops native focus.
-    // Reconcile order only when needed, and restore focus if an actual move detached its button.
-    for (const [i, control] of controls.entries())
-      if (liveEvents.children[i] !== control) liveEvents.insertBefore(control, liveEvents.children[i] ?? null);
-    for (const button of kept.values()) button.parentElement!.remove();
-    if (focused instanceof HTMLButtonElement && liveEvents.contains(focused) && document.activeElement !== focused) focused.focus();
-    keepInRail();
-    // With nothing sent there is nothing to undo or reset; focus on them moves to the first event.
-    const none = !sentLog().length;
-    if (none && (document.activeElement === undo || document.activeElement === reset)) liveEvents.querySelector('button')?.focus();
-    undo.disabled = reset.disabled = none;
-  }
-  /** Send `event` from the state the reader's events reached: refused, it only says why; otherwise it joins the log and plays. */
-  async function sendEvent(event: string) {
-    if (scenarioLoad.kind !== 'ready' || live.kind !== 'live') return;
-    const now = live.now,
-      machine = now.live.machine,
-      o = machine.outcome(liveState(now), event), label = eventLabel(machine, event);
-    if (!('next' in o)) {
-      const reason = 'beyond' in o ? { kind: 'beyond', reason: o.beyond } : { kind: 'refused', reason: o.refused };
-      liveSaid.textContent = t.refusedSaid(label, reasonText(reason));
-      return;
-    }
-    changeLog({ kind: 'send', event }, o.next);
-    return drawLog(now, !reduced(), label);
-  }
-  // Undo and Reset during an animated finish: the change drops the run still playing (explore),
-  // drawLog() aborts the finish's scope, so its sink draws nothing more and its picture is not kept,
-  // and the log's own picture is drawn at once.
-  undo.onclick = () => {
-    if (live.kind !== 'live' || !live.log.length) return;
-    const now = live.now;
-    changeLog({ kind: 'undo' });
-    void drawLog(now, false, t.undo);
-  };
-  reset.onclick = () => {
-    if (live.kind !== 'live' || !live.log.length) return;
-    const now = live.now;
-    changeLog({ kind: 'reset' });
-    void drawLog(now, false);
-  };
-  /** The reader changed the log: a history entry for it, and the live row as it now stands. */
-  function changeLog(action: ExploreAction<LiveNow>, state?: object) {
-    explored(action);
-    // sendEvent already validated this event against the current endpoint. Undo, Reset and links
-    // invalidate the endpoint and replay their accepted prefix instead. Animation reuse is separate.
-    if (state && live.kind === 'live') liveStateCache = { now: live.now, log: live.log, state };
-    link(true);
-    drawLive();
-  }
-  /**
-   * Draw the picture the reader's log finishes on. Animated, the scene runs to the step's picture
-   * with every earlier event skipped, and the last one plays in real time from the picture before
-   * it, so a press during a play finishes that one at once and plays the next. Otherwise (reduced motion,
-   * Undo, Reset) the end picture is drawn at once. Then the picture's words and the live line say
-   * what happened: `what` (the event, or Undo) and the picture it finishes on; Reset says so.
-   */
-  function drawLog(now: LiveNow, animated: boolean, what?: string) {
-    if (scenarioLoad.kind !== 'ready') return;
-    const at = scenarioLoad.entry, step = now.step, log = [...sentLog()];
-    const scope = new StateScope();
-    leaveStep({ kind: 'resting', scope });
-    stage.setAttribute('aria-busy', 'true');
-    // On a phone the picture is shown whole while the reader explores.
-    if (narrow() && zoom.k > 1) zoom.reset();
-    return scope.run(function* () {
-      const container = el('div');
-      let derived: SceneStateLike | undefined;
-      if (animated && log.length) {
-        const sink = new ReaderSink(container, sinkOptions(at, true), readerView, scope.signal, narrow);
-        const run = yield* wait(liveRun(at, now, log, {
-          animate: sink,
-          // A finish cut short (Undo, Reset, another press) never puts its picture on the stage.
-          onStart: () => {
-            if (scope.signal.aborted) return;
-            stage.replaceChildren(...container.childNodes);
-            zoom.apply();
-          },
-        }, scope));
-        derived = playerDerived(run.derived);
-        pictures.set(pictureKey(at, step, log), { nodes: narrow() ? undefined : clones(stage.querySelectorAll(':scope>svg')), derived, watched: run.watched });
-      } else {
-        derived = yield* wait(restingPicture(at, step, now, log, container, scope));
-        const old = reduced() ? stage.querySelector('svg') : null;
-        old?.classList.add('leaving');
-        old?.addEventListener('animationend', () => old.remove());
-        stage.replaceChildren(...container.childNodes, ...(old ? [old] : []));
-        zoom.apply();
-      }
-      stage.removeAttribute('aria-busy');
-      const before = describedDerived;
-      describePicture(step, derived);
-      if (changes) fillChanges(changes, { ...step, watched: pictures.get(pictureKey(at, step, log))?.watched ?? step.watched });
-      // What the event changed of the picture, or the whole picture when no description changed.
-      const change = pictureChange(describedDerived, before);
-      liveSaid.textContent = what === undefined ? t.resetSaid : t.sentSaid(what, change ? `${change}.` : summary.textContent ?? '');
-      liveRow.dataset.drawn = encodeLog(log);
-      document.dispatchEvent(new CustomEvent('rayner:sent', { detail: { step: step.step, sent: log, settings: values } }));
-      primeNext(at);
-    });
+    return Promise.resolve(undefined);
   }
   const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
   /** Forward the way the author wrote it: play the step, then rest on its last frame. */
@@ -1463,8 +1018,6 @@ export async function mountEmbed(root: HTMLElement, Source: ExplainerClass, snap
     revealStage();
     offset = 0;
     select(target);
-    explored({ kind: 'leave' });
-    drawLive();
     link(true);
     await animate(true);
   }
@@ -1623,13 +1176,9 @@ export async function mountEmbed(root: HTMLElement, Source: ExplainerClass, snap
       run.release({ scope, target: target ?? null });
       const rested = yield* wait(run.done);
       if (!rested) return show(selected, false);
-      if (!narrow()) pictures.set(pictureKey(at, step, []), { nodes: clones(stage.querySelectorAll(':scope>svg')) });
+      if (!narrow()) pictures.set(pictureKey(at, step), clones(stage.querySelectorAll(':scope>svg')));
       playback = { kind: 'resting', scope };
       chrome();
-      const now = yield* wait(liveAt(at, step));
-      if (now) explored({ kind: 'link', now, log: [] });
-      drawLive();
-      if (now) liveRow.dataset.drawn = '';
       yield* settle(step, null, at, scope);
     });
   }
@@ -1640,10 +1189,10 @@ export async function mountEmbed(root: HTMLElement, Source: ExplainerClass, snap
       await sink.stepEnd(at, step);
       drawings.set(step.path, restingDrawing(at));
     });
-    const live = livePlaces(liveSteps(scene));
-    includeLiveReadings(layouts, live);
+    // Match the layout checker: retain the whole rule at former event sites. No event replay.
+    includeLiveReadings(layouts, liveSteps(scene));
     return { key, Scene, trace: playerTrace(trace, Source.meta?.watch, lang), palette: paletteOf(scene), paper: paperOf(scene),
-      live, bases: new Map(), layouts, drawings };
+      layouts, drawings };
   }
   /**
    * Show a scenario. Until its trace is ready the player keeps showing (and linking to) the
@@ -1652,7 +1201,7 @@ export async function mountEmbed(root: HTMLElement, Source: ExplainerClass, snap
    * run throws is not shown: the player keeps the scenario it had, says so, and moves on as before;
    * with none to keep, the load is `failed` and mountEmbed rejects.
    */
-  async function load(request: Settings, step?: string | (() => string | undefined), push = false, log: readonly string[] = [], frame = 0, move = 0) {
+  async function load(request: Settings, step?: string | (() => string | undefined), push = false, frame = 0, move = 0) {
     drag = undefined;
     if (scenarioLoad.kind === 'loading') scenarioLoad.scope.abort();
     const scope = new StateScope();
@@ -1703,11 +1252,9 @@ export async function mountEmbed(root: HTMLElement, Source: ExplainerClass, snap
       selected = name ? trace.steps.findIndex((s) => s.step === name) : firstMain();
       // A previous scenario's fallback must not describe the restored scenario; both of this one's show.
       const notices = fallback ? [fallback] : [];
-      let events = name ? log : [];
       if (selected < 0) {
         selected = firstMain();
         notices.push(t.noStep(name!));
-        events = [];
       }
       notice.textContent = notices.join(' ');
       // Each step's title and its line. The current step is marked by colour and a filled
@@ -1735,10 +1282,10 @@ export async function mountEmbed(root: HTMLElement, Source: ExplainerClass, snap
       }));
       shownScenario = stepQuery(values);
       reserve();
-      yield* wait(show(selected, push, events, name && !fallback && name === currentStep().step ? (currentStep().meta.raynerMoveCount ? move : frame) : 0));
+      yield* wait(show(selected, push, name && !fallback && name === currentStep().step ? (currentStep().meta.raynerMoveCount ? move : frame) : 0));
     });
   }
-  /** After a scenario failed to load: the scenario on show, its step and events redrawn at rest, else the `failed` load. */
+  /** After a scenario failed to load: the scenario on show, its step redrawn at rest, else the `failed` load. */
   function* keepShown(error: unknown) {
     root.classList.remove('loading');
     wanted = undefined;
@@ -1751,7 +1298,7 @@ export async function mountEmbed(root: HTMLElement, Source: ExplainerClass, snap
     scenarioLoad = { kind: 'ready', entry: shown };
     notice.textContent = t.scenarioFailed;
     // The load cancelled any step playing: rest it, and the address says what is shown.
-    yield* wait(show(selected, false, sentLog()));
+    yield* wait(show(selected, false));
   }
   for (const type of ['click', 'wheel', 'dblclick', 'pointerdown', 'pointermove']) root.addEventListener(type, event => {
     if (type === 'wheel' && !(event as WheelEvent).ctrlKey) return;
@@ -1850,9 +1397,8 @@ export async function mountEmbed(root: HTMLElement, Source: ExplainerClass, snap
   copy.onclick = async () => {
     if (scenarioLoad.kind !== 'ready') return;
     const url = urlFor(true);
-    // A share page shows a step's own picture, so a link with the reader's events is the page's own.
     const step = currentStep().step,
-      share = shared && !offset && !sentLog().length && shareable(step) && (!sharedSteps || sharedSteps.includes(step)) && canonicalJson(values) === canonicalJson(resolveSettings(Source)) ? shared + step : url.href;
+      share = shared && !offset && shareable(step) && (!sharedSteps || sharedSteps.includes(step)) && canonicalJson(values) === canonicalJson(resolveSettings(Source)) ? shared + step : url.href;
     try {
       await navigator.clipboard.writeText(share);
       notice.textContent = t.copied;
@@ -1901,7 +1447,7 @@ export async function mountEmbed(root: HTMLElement, Source: ExplainerClass, snap
     const q = new URLSearchParams(location.search);
     const request: Record<string, string> = {};
     for (const s of Source.settings ?? []) if (q.has(s.id)) request[s.id] = q.get(s.id)!;
-    return { request, step: q.get(PAGE_QUERY.step) ?? undefined, sent: decodeLog(q.get(SENT)), frame: Number(q.get(PAGE_QUERY.frame)), move: Number(q.get(PAGE_QUERY.move)) };
+    return { request, step: q.get(PAGE_QUERY.step) ?? undefined, frame: Number(q.get(PAGE_QUERY.frame)), move: Number(q.get(PAGE_QUERY.move)) };
   };
   // A host page drives the player through the loader (player-guidance G4): a step by name
   // and settings by id, validated as the URL's are (an undeclared id is ignored, as in a URL; an
@@ -1914,10 +1460,10 @@ export async function mountEmbed(root: HTMLElement, Source: ExplainerClass, snap
   });
   window.addEventListener('popstate', () => {
     const q = fromURL();
-    void load(q.request, q.step, false, q.sent, q.frame, q.move);
+    void load(q.request, q.step, false, q.frame, q.move);
   });
   const q = fromURL();
-  await load(q.request, q.step, false, q.sent, q.frame, q.move);
+  await load(q.request, q.step, false, q.frame, q.move);
   started = true;
   // Read through its type: the loads above change it, which the narrowing from its first value does not see.
   const loaded = scenarioLoad as ScenarioLoad;

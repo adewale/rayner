@@ -399,11 +399,11 @@ Run `npm run rayner -- preview scenes/tutorial/hanoi --watch`. Move all three di
 2. Move disk 3 to C. Every remaining disk fits on top of it.
 3. The puzzle on B is familiar. Move the small tower once more, using A as the spare. Three moves, one move, three moves.
 
-At `?disks=3&step=clear`, try B→C. Disk 1 now blocks disk 3. Try A→C, undo B→C and try A→C again. The same move works once the landing is empty.
+At `?disks=3&step=clear`, the small tower stands on B. Imagine moving the top disk to C. Now the largest disk has nowhere to land. Both smaller disks have to stay on B until the crossing.
 
-At `?disks=3&step=largest`, disk 3 has just landed. Try finishing from there. Where can the smallest disk go to clear a path for disk 2? Move it from B to A and copy the link. Open the link again to see the same unfinished puzzle.
+At `?disks=3&step=largest`, disk 3 has just landed. Advance the slider one move. Why is the smallest disk back on A?
 
-Try it yourself from A. Then select **4**. The seven moves you just learned can now move the top three disks out of the way. How many more moves do you need?
+Select **4**. The seven moves you just learned can now move the top three disks out of the way. How many more moves do you need?
 
 ### The story in code
 

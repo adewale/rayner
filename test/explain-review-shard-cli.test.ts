@@ -15,8 +15,7 @@ async function runFixture(poison = 'none', siblings = ['a', 'b']) {
     await mkdir(join(built, 'fixture'), {recursive: true});
     await writeFile(join(built, 'fixture/inputs.json'), JSON.stringify({source: 'fixed'}));
     const planned = siblings.map(when => ({scene: 'fixture', settings: {when, mode: 'source'}, steps: ['first', 'last'],
-      narrowOpenings: ['first', 'last'].map(step => ({step, reviewed: false, reason: 'no-opening-subject'})),
-      live: ['last'], liveStates: [{step: 'last', sent: ['first-press']}, {step: 'last', sent: ['second-press']}]}));
+      narrowOpenings: ['first', 'last'].map(step => ({step, reviewed: false, reason: 'no-opening-subject'}))}));
     const url = (file: string) => pathToFileURL(join(ROOT, file)).href;
     const log = `import{appendFileSync}from'node:fs';const log=value=>appendFileSync(${JSON.stringify(calls)},JSON.stringify(value)+String.fromCharCode(10));`;
     const modules: Record<string, string> = {
@@ -58,9 +57,6 @@ async function runFixture(poison = 'none', siblings = ['a', 'b']) {
         await page.visit(scenario.values.when,framed,'story',directory);
         return(framed?[390]:[390,1180]).flatMap(width=>scenario.trace.steps.map(({step})=>({step,width,views:1,targets:['actual-subject-owner-is-separate'],
           ...(width===390?{openingAt320:{reviewed:false,reason:'no-opening-subject'}}:{})})));}`,
-      [url('tools/lib/explain-live-review.ts')]: `${log}export const liveSubjects=async()=>${JSON.stringify(planned[0]!.liveStates)};
-        export async function reviewLiveStates(page,url,scenario,subjects,directory,framed=false){await page.visit(scenario.values.when,framed,'live',directory);
-          return(framed?[390]:[390,1180]).flatMap(width=>subjects.map(s=>({...s,width,views:1,targets:['actual-paint-owner-is-separate'],labels:0,minimumLabelPx1280:null,...(width===390?{changedLabelPx:null}:{})})));}`,
     };
     await writeFile(hook, `import{registerHooks}from'node:module';const modules=${JSON.stringify(modules)};registerHooks({load(url,context,next){return Object.hasOwn(modules,url)?{format:'module',shortCircuit:true,source:modules[url]}:next(url,context)}});`);
     const run = spawnSync(process.execPath, ['--import', pathToFileURL(hook).href, join(ROOT, 'tools/repo/explain-review.ts'), '--from', built, '--shard', '2/2'], {cwd: ROOT, encoding: 'utf8', timeout: 30000});
@@ -77,10 +73,10 @@ test('catalog review CLI retains selected sibling indexes and exact rows while i
   const {run, observed, receipt, root} = await runFixture();
   assert.equal(run.status, 0, run.stderr);
   const reviews = observed.filter(call => call.kind === 'story' || call.kind === 'live');
-  assert.equal(reviews.length, 4);
+  assert.equal(reviews.length, 2);
   assert.deepEqual(reviews.map(({kind, when, framed, page}) => ({kind, when, framed, page})), [
-    {kind: 'story', when: 'b', framed: false, page: 1}, {kind: 'live', when: 'b', framed: false, page: 1},
-    {kind: 'story', when: 'b', framed: true, page: 2}, {kind: 'live', when: 'b', framed: true, page: 2},
+    {kind: 'story', when: 'b', framed: false, page: 1},
+    {kind: 'story', when: 'b', framed: true, page: 2},
   ]);
   for (const call of reviews) assert.equal(call.directory, join(root, 'out/review/shard-2-of-2/story/fixture/1', ...(call.framed ? ['framed'] : [])));
   assert.deepEqual(observed.filter(call => ['open', 'close', 'browser-close', 'server-close'].includes(call.kind)), [
@@ -89,10 +85,10 @@ test('catalog review CLI retains selected sibling indexes and exact rows while i
   for (const page of [1, 2]) {
     assert.deepEqual(observed.filter(call => call.page === page && call.kind === 'collector').map(call => call.event).sort(), ['console', 'crash', 'pageerror']);
     assert.equal(observed.filter(call => call.page === page && call.kind === 'route').length, 1);
-    assert.equal(observed.filter(call => call.page === page && call.kind === 'allowed').length, 2);
+    assert.equal(observed.filter(call => call.page === page && call.kind === 'allowed').length, 1);
   }
   assert.equal(receipt.scenarios, 1); assert.equal(receipt.stepWidths, 4); assert.equal(receipt.framedStepWidths, 2);
-  assert.equal(receipt.liveStateWidths, 4); assert.equal(receipt.framedLiveStateWidths, 2); assert.equal(receipt.collectionChecks, false);
+  assert.equal(receipt.liveStateWidths, 0); assert.equal(receipt.framedLiveStateWidths, 0); assert.equal(receipt.collectionChecks, false);
   assert.deepEqual(receipt.results.map((c: {settings: object}) => c.settings), [{mode: 'source', when: 'b'}]);
 });
 
@@ -100,13 +96,13 @@ test('catalog review CLI closes the preceding scenario before admitting the next
   const {run, observed, receipt, root} = await runFixture('none', ['a', 'b', 'c', 'd']);
   assert.equal(run.status, 0, run.stderr);
   const reviews = observed.filter(call => call.kind === 'story' || call.kind === 'live');
-  assert.equal(reviews.length, 8);
+  assert.equal(reviews.length, 4);
   assert.deepEqual(reviews.filter(call => call.kind === 'story').map(({when, framed, page}) => ({when, framed, page})), [
     {when: 'b', framed: false, page: 1}, {when: 'b', framed: true, page: 2}, {when: 'd', framed: false, page: 3}, {when: 'd', framed: true, page: 4},
   ]);
   for (const call of reviews) assert.equal(call.directory, join(root, 'out/review/shard-2-of-2/story/fixture', call.when === 'b' ? '1' : '3', ...(call.framed ? ['framed'] : [])));
   assert.equal(receipt.scenarios, 2); assert.equal(receipt.stepWidths, 8); assert.equal(receipt.framedStepWidths, 4);
-  assert.equal(receipt.liveStateWidths, 8); assert.equal(receipt.framedLiveStateWidths, 4);
+  assert.equal(receipt.liveStateWidths, 0); assert.equal(receipt.framedLiveStateWidths, 0);
 });
 
 for (const poison of ['pageerror', 'console', 'external', 'crash', 'throw']) test(`catalog review CLI retains framed ${poison} diagnostics before deterministic context cleanup and writes no success receipt`, async () => {

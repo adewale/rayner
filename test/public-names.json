@@ -781,9 +781,9 @@
       "names": []
     },
     {
-      "explaining": "A model the reader could drive with events",
+      "explaining": "A system governed by rules",
       "start": "`scenes/tutorial/door` (what `rayner init --machine` writes)",
-      "shows": "Give the reader control with `live: true`. Use `send` to replay a move through the same model.",
+      "shows": "Use `send` to tell the story. Test other event orders against the same rules.",
       "scenes": [
         "tutorial/door"
       ],
@@ -798,7 +798,7 @@
     {
       "explaining": "A sequence of legal moves",
       "start": "`scenes/tutorial/hanoi`",
-      "shows": "Use `send` to play the moves from a plan. Give the reader a turn between sequences.",
+      "shows": "Use `send` to play the moves from a plan. Let readers scrub through the individual moves.",
       "scenes": [
         "tutorial/hanoi"
       ],

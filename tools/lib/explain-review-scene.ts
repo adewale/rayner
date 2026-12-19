@@ -14,7 +14,6 @@ import { serve } from './explain-serve.ts';
 import { launch, chromiumUsed, describeChromium } from './browser.ts';
 import { reviewStoryScenario } from './explain-story-review.ts';
 import type { StorySubject } from './explain-story-review.ts';
-import { liveSubjects, reviewLiveStates } from './explain-live-review.ts';
 
 async function atomicWrite(file: string, text: string): Promise<void> {
   const temporary = `${file}.${process.pid}.${randomUUID()}.tmp`;
@@ -110,11 +109,8 @@ async function performReview(project: Project, directory: string, subjectsFile: 
             .map(entry => rm(join(folder, entry.name))));
         }
         const steps = await reviewStoryScenario(page, server.url + '/scene.html', scenario, subjects, output);
-        // The pictures a reader reaches by pressing a live step's events (docs/MACHINES.md, "The player").
-        const live = await reviewLiveStates(page, server.url + '/scene.html', scenario, await liveSubjects(scenario, project.Scene.meta?.lang), output);
         const framedSteps = await reviewStoryScenario(page, server.url + '/scene.html', scenario, subjects, framedOutput, undefined, true);
-        const framedLive = await reviewLiveStates(page, server.url + '/scene.html', scenario, await liveSubjects(scenario, project.Scene.meta?.lang), framedOutput, true);
-        results.push({ settings: scenario.values, steps, ...(live.length ? { live } : {}), framedSteps, framedLive });
+        results.push({ settings: scenario.values, steps, framedSteps, framedLive: [] });
       }
       assert.deepEqual(errors, [], 'reader console errors');
       assert.deepEqual(connections, [], 'reader external connections');
@@ -144,8 +140,8 @@ async function performReview(project: Project, directory: string, subjectsFile: 
       buildHash: inputs.hash, reviewCodeHash: reviewer, artifact: retained, artifactHash: receipt.artifactHash, subjectsHash: hash(JSON.stringify(subjects)),
       scenarios: results.length, stepWidths: results.reduce((n, c) => n + c.steps.length, 0),
       framedStepWidths: results.reduce((n, c) => n + c.framedSteps.length, 0),
-      framedLiveStateWidths: results.reduce((n, c) => n + c.framedLive.length, 0),
-      liveStateWidths: results.reduce((n, c) => n + (c.live?.length ?? 0), 0), results,
+      framedLiveStateWidths: 0,
+      liveStateWidths: 0, results,
       consoleErrors: errors, runtimeConnections: connections,
       browser: { name: 'chromium', path: used.path, version: used.version, source: used.source },
     };

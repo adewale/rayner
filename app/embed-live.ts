@@ -1,10 +1,4 @@
-// The live machine in the player: a reader's events, as the page's buttons offer them, its link
-// writes them, and its exploration holds them.
-//
-// No DOM here, so Node runs it as the page does. The reader's state is the log of events they
-// sent; a picture of it is the scene run again to the live step's end, then the log played through
-// `machine.send` (`runLive` in explain/live.ts, which the command runs too), so a frame is still a
-// function of time and a link with the log reopens the same picture. See docs/MACHINES.md, "The player".
+// Developer probes and recorded event logs. Neither reader presentation replays these logs.
 
 import { cloneJson } from '../src/internal.ts';
 import type { Machine } from '../explain/drawing.ts';
