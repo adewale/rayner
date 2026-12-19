@@ -48,7 +48,7 @@ before(async () => {
   host = `http://127.0.0.1:${(hostServer.address() as { port: number }).port}`;
   // quotient-familial is the one scene in French (meta.lang 'fr'); token-bucket,
   // mr-cache and quotient-familial watch state for readers (meta.watch).
-  for (const name of ['mr-cache', 'oauth-pkce', 'exgit', 'lantern', 'send-sync', 'quotient-familial', 'float-sum', 'token-bucket']) {
+  for (const name of ['mr-cache', 'oauth-pkce', 'exgit', 'lantern', 'send-sync', 'quotient-familial', 'float-sum', 'token-bucket', 'state-machine']) {
     const project = await collectProject(`scenes/explainers/${name}`, { write: false });
     projects.set(name, project);
     await buildExplainer(project, join(folder, name + '.html'));
@@ -331,6 +331,39 @@ test('Next is on screen at load', options, async () => {
     await readerPage({ viewport: { width, height } }, embed + '/quotient-familial.html', async page => {
       const v = await boxesOf(page, { next: '.stepper .primary', lede: '.lede' });
       assert.ok(insideViewport(v.boxes.next, v) && insideViewport(v.boxes.lede, v), `quotient-familial at ${width}×${height}: ${JSON.stringify(v.boxes)}`);
+    });
+  }
+});
+
+test('phone composition keeps the choices, picture, navigation and step title in view together', options, async () => {
+  for (const [width, height] of [[320, 568], [390, 844]] as const) {
+    await readerPage({ viewport: { width, height }, reducedMotion: 'reduce', hasTouch: true }, undefined, async page => {
+      for (const [name, step, choices] of [['mr-cache', 'after', 2], ['state-machine', 'answer', 2], ['token-bucket', 'burst', 3]] as const) {
+        await visitReader(page, `${embed}/${name}.html?step=${step}`);
+        await quiet(page);
+        const view = await boxesOf(page, {
+          legend: '.scenario legend', essay: '.essay-link', stage: '.stage', next: '.stepper .primary',
+          title: '.lede strong', caption: '.caption', scrub: '.stepper .scrub',
+        });
+        const where = `${name}/${step} at ${width}px`;
+        const { legend, essay, stage, next, title, caption, scrub } = view.boxes;
+        assert.equal(view.scrollY, 0, where);
+        assert.ok([legend, essay, stage, next, title].every(box => insideViewport(box, view)), where);
+        assert.ok(legend.right <= essay.left || legend.bottom <= essay.top || essay.bottom <= legend.top, where);
+        if (width === 390) assert.ok(caption.top + 28 <= height, `${where}: a line of the explanation`);
+        const targets = await page.locator('.segments label').evaluateAll(labels => labels.map(label => label.getBoundingClientRect().toJSON()));
+        assert.equal(targets.length, choices, where);
+        for (const box of targets) {
+          assert.ok(box.width >= 44 && box.height >= 44, `${where}: tappable choice`);
+          assert.ok(box.top >= Math.max(legend.bottom, essay.bottom) && box.bottom <= stage.top, where);
+        }
+        if (name === 'token-bucket') assert.ok(scrub.top < next.bottom && scrub.bottom > next.top, `${where}: scrub beside Next`);
+        if (name === 'mr-cache') {
+          const back = await page.locator('.button.back span').evaluate(el =>
+            el.getBoundingClientRect().height > 0 && getComputedStyle(el, '::after').content.includes('Back'));
+          assert.ok(back, `${where}: Back has a visible name to distinguish it from Previous`);
+        }
+      }
     });
   }
 });
@@ -2998,12 +3031,15 @@ test(
   'player, motion on: Next plays a run prepared before the tap, and a revisited step is a copy, not a re-run',
   options,
   async () => {
-    // The cache lesson's short path now consists of stills. Exercise two
-    // consecutive animated steps on both the teaching and reference paths.
-    for (const [name, reference] of [['oauth-pkce', false], ['mr-cache', false], ['mr-cache', true]] as const) {
+    // Adding the cached path animates beside the original. The following
+    // null comparison is a still. Exercise both, plus the reference path.
+    for (const [name, reference, start] of [
+      ['oauth-pkce', false, 0], ['mr-cache', false, 0], ['mr-cache', false, 1], ['mr-cache', true, 0],
+    ] as const) {
     const p = projects.get(name)!, v = p.scenarios[0]!;
-    const list = v.trace.steps.filter(s => (s.meta.kind === 'detail') === reference);
+    const list = v.trace.steps.filter(s => (s.meta.kind === 'detail') === reference).slice(start);
     assert.ok(list.length >= 2);
+    if (name === 'mr-cache' && !reference) assert.equal(list[1]!.step, start === 0 ? 'reader-outcome' : 'cached-null');
     // Only wide stages cache DOM copies. Narrow stages re-evaluate clipping.
     await readerContext({ viewport: { width: 1280, height: 1100 }, reducedMotion: 'no-preference' }, async context => {
       await context.addInitScript(() => {
@@ -3034,8 +3070,12 @@ test(
       };
       const next = await shownDuring(() => page.locator('.stepper button[aria-label="Next step"]').click());
       assert.ok(next.shown.length >= 1, 'Next showed a picture');
-      if (name === 'mr-cache' && !reference) assert.equal(next.shown.length, 1, 'a still goes straight to its recorded picture');
-      else assert.ok(next.shown[0]!.born !== null && next.shown[0]!.born < next.t, `Next's first picture was drawn after the tap: ${JSON.stringify(next)}`);
+      if (list[1]!.step === 'cached-null') {
+        assert.equal(next.shown.length, 1, 'a still goes straight to its recorded picture');
+      } else {
+        if (list[1]!.step === 'reader-outcome') assert.ok(next.shown.length > 1, 'the cached path is revealed in motion');
+        assert.ok(next.shown[0]!.born !== null && next.shown[0]!.born < next.t, `Next's first picture was drawn after the tap: ${JSON.stringify(next)}`);
+      }
       for (const i of [0, 1]) {
         const back = await shownDuring(() => page.locator(`.steps button[data-step="${list[i]!.step}"]`).click());
         assert.ok(back.shown.length >= 1, `step ${list[i]!.step} showed a picture`);
@@ -3543,10 +3583,9 @@ test('source tours show the token-cap calculation and send()’s answer in every
   let scenarios=0,stepWidths=0,authoredSteps=0,labelChecks=0;
   try {
     for(const id of ['token-bucket','state-machine'] as const){
-      const project = projects.get(id) ?? await collectProject(`scenes/explainers/${id}`,{write:false});
+      const project = projects.get(id)!;
       assert.deepEqual(project.scenarios.map(v=>v.values),id==='token-bucket'?
         [{rate:'1'},{rate:'2'},{rate:'4'}]:[{when:'connecting'},{when:'closing'}]);
-      if(!projects.has(id))await buildExplainer(project,join(folder,`${id}.html`));
       const sourceStep = id==='token-bucket'?'later':'answer';
       const companion = await reviewSubjects(project);
       assert.deepEqual(companion.filter(c=>c.step===sourceStep&&!c.settings).flatMap(c=>c.targets.map(t=>'key' in t?t.key:t.text)),roles[id]);

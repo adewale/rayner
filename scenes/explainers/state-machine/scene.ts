@@ -1,7 +1,7 @@
-import type { Card, DrawContext } from '../../../explain/drawing.ts';
+import type { DrawContext } from '../../../explain/drawing.ts';
 import { programExample, RING, drawSocketCard, drawTrails, drawRing, drawBranch, walkToken } from './picture.ts';
 import { Create, AnimationGroup, Succession, keyed } from '../../../src/index.ts';
-import { studio, type View } from '../../../explain/testing.ts';
+import { studio } from '../../../explain/testing.ts';
 import { explain, setting } from '../../../explain/index.ts';
 import { regionBox, Machine } from '../../../explain/drawing.ts';
 import { SOCKET_EVENTS, socketNext, socketBound, socketReplay, socketStart } from './model.ts';
@@ -16,8 +16,8 @@ const SOURCE = [
   ' CLOSING --> CLOSED: answered',
 ].join('\n');
 const DIAGRAM = regionBox('top', { left: -7.9, right: 7.9, bottom: 0.85 }),
-  CODE = regionBox('full', { right: 0.55, top: 0.7 }),
-  CARD = regionBox('full', { left: 0.8, top: 0.7 });
+  CARD = regionBox('left', { right: -0.45, top: 0.7 }),
+  CODE = regionBox('right', { left: 0.45, top: 0.7 });
 const OPTIONS = { throw: 'It throws an error', queue: 'It queues the message', return: 'It returns, sends nothing' };
 
 export default explain({
@@ -90,7 +90,7 @@ export default explain({
         render: paintSend,
         title: `One line makes the difference`,
         line: 'Press close(), then send(): what happens now?',
-        caption: `The boxed line queues the message while the socket is OPEN. The server count stays at zero until the test server receives it. Try close() and then send() again. In CLOSING, send() returns without queueing another message. The count stays at one.\n\nTo send a farewell, wait for open and put send("bye") before close(). Even then the network can fail after queueing. If you need to know the server got that particular message, have it send back an acknowledgement.`,
+        caption: `The state stays OPEN. This time send() puts “bye” in the queue. Watch for a second change. The test server’s count rises from zero to one when the message arrives.\n\nTry close() and then send() again. In CLOSING, send() returns without queueing another message. The count stays at one.\n\nTo send a farewell, wait for open and put send("bye") before close(). Even then the network can fail after queueing. If you need to know the server got that particular message, have it send back an acknowledgement.`,
       });
     } else {
       say('closed', {
@@ -102,14 +102,13 @@ export default explain({
     }
 
     const { scene: canvas, stage: s } = studio(this);
-    let readout: View<Card, SocketState, object>;
-    let machine: Machine<SocketState, "send()" | "close()" | "server accepts" | "server answers close()">;
+    let machine: Machine<SocketState, SocketEvent>;
 
     async function paintAnswer() {
       const d = await s.action({ draw: s.show({ source: SOURCE }, { box: DIAGRAM }) });
       canvas.state = start;
       await s.action({ add: keyed((st: SocketState, drawing: DrawContext) => drawBranch(st, drawing, CODE), 'send:branch'), runTime: 0.3 });
-      readout = await s.action({ add: (st, drawing) => drawSocketCard(drawing, st, CARD), runTime: 0.35, shift: [0, -0.08] });
+      const readout = await s.action({ add: (st, drawing) => drawSocketCard(drawing, st, CARD), runTime: 0.35, shift: [0, -0.08] });
 
       Object.assign(canvas, { readout });
       // Keep the diagram’s geometry while the socket traces its path, moves
@@ -200,27 +199,21 @@ export default explain({
       });
 
       await machine.sendSequence(calls);
-      s.opening(readout.current);
+      // Keep the same half of the stage in view. A reader can step between
+      // events and see the receipt change in place, then inspect Node’s code.
+      s.opening(readout, { keep: true, zoom: 2 });
     }
 
     async function paintOpen() {
       await machine.send('server accepts');
-      focusSocket();
     }
 
     async function paintSend() {
       await machine.send('send()');
-      focusSocket();
     }
 
     async function paintClosed() {
       await machine.send('server answers close()');
-      focusSocket();
-    }
-
-    function focusSocket() {
-      if (canvas.state.event === 'server accepts') s.opening(readout.current);
-      else s.opening('diagram', 'send:branch', readout.current);
     }
   },
 });

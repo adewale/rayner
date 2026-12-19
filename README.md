@@ -1,8 +1,10 @@
 # Rayner
 
-Rayner turns a tested model and a story into an illustrated essay and an embeddable player. Readers can compare two moments on the page, try a different move or watch the system change.
+Rayner turns a tested model and a story into an illustrated essay and an embeddable player. Readers can compare two moments on the page or step through the story, replay a change and try a different move in the player.
 
 Write a model and test it against the system it describes. Tell the story in TypeScript and choose what each picture reveals. Rayner animates the changes and records the state at each stop. A test can compare that trace with an independent prediction, even when the animation looks convincing. The result is one interactive HTML page, with no runtime network requests.
+
+A step is a point in the argument. In the [token bucket](scenes/explainers/token-bucket/scene.ts), six requests arrive at once. Watch five of them spend the available tokens. The sixth fails even though the clock hasn’t moved. Step back to count the tokens, or go forward half a second to see whether the bucket has earned another one. On a phone, **Next view** lets you inspect another part of the same picture. **Next** moves the story on.
 
 **Why does Python leave a marker when you delete a dictionary entry?** Without it, a search for key 8 would stop at slot 0 and miss the pear in slot 1. [Try the lookup](https://oshineye.dev/projects/rayner/python-dict) and switch to key 16. The [model test](https://github.com/adewale/rayner/blob/main/scenes/explainers/python-dict/model.test.ts) compares the model with CPython’s actual storage.
 

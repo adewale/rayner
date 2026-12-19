@@ -5,8 +5,8 @@ import { setting } from '../../../explain/index.ts';
 import type { Side } from '../../../explain/drawing.ts';
 // The merge request: the two texts TransformDiff animates, which
 // fidelity.ts holds to the real git diff.
-import { BEFORE_CODE, AFTER_CODE, BEFORE_SPANS, AFTER_SPANS, PATH, readCount, type Request } from './code.ts';
-import { frames as readerFrames, panel, inWords, linesBox, selection, lineBar, decision, drawRequestPaths } from './picture.ts';
+import { BEFORE_CODE, AFTER_CODE, BEFORE_SPANS, AFTER_SPANS, PATH, readCount } from './code.ts';
+import { type CacheState, frames as readerFrames, panel, inWords, linesBox, selection, lineBar, decision, drawRequestPaths } from './picture.ts';
 import { counted, numberWord } from '../lib/format.ts';
 import { callout } from '../../../explain/drawing.ts';
 import { field } from '../lib/field.ts';
@@ -30,8 +30,6 @@ const CODE_BOX: Box = [-7.55, -4.25, 3.35, 0.1],
 // How the flow diagram is shown, apart from its source: the hops walked, its notes and what stays
 // undimmed. That is `shown`, not the model; its view draws it, and each change is a sync.
 type FlowState = { walked: readonly (readonly [string, string])[]; notes: { id: string; text: string; side: Side }[]; dim: string[] | null };
-/** How many database reads the change leaves, then the request followed and its reads. */
-type CacheState = { databaseReads?: string; request?: Request; reads?: number };
 
 export default production({
   meta: {
@@ -60,12 +58,12 @@ export default production({
     if (hunks.length !== 1 || edit?.oldLines !== 1) throw new Error('Expected a single edit replacing the D1 query');
     const first = edit.newStart - 1, last = first + edit.newLines - 1;
     yield* readerFrames(which, s.answer);
-    yield { id: 'before',
+    yield { id: 'before', state: {},
       kind: 'detail',
       title: 'Before: every request reads D1',
-      line: `getUser is one D1 query, the outlined line ${edit.oldStart}.`,
+      line: 'The handler goes straight to D1, even on a refresh.',
       caption:
-        'Two requests for Ada arrive one after the other. The outlined line asks D1, the database, for user 7. The handler keeps no copy of the row, so every lookup is a database read.',
+        `Ada opens her profile and refreshes it. Both times the handler runs line ${edit.oldStart} of getUser to fetch user 7 from D1. It keeps no copy of the row, so every lookup is a database read.`,
     };
     const flow = await s.action({ draw: s.show({ source: BEFORE }, { box: 'top' }) });
     this.shown.flow = { walked: [], notes: [], dim: null };
@@ -91,6 +89,7 @@ export default production({
       describe: `${old.lines}, the D1 query, outlined`,
     });
     await this.play(new Create(query, { runTime: 0.5 }));
+    s.opening('H', 'D1');
     this.state.databaseReads = 'every request';
 
     yield { id: 'diff',
@@ -156,7 +155,6 @@ export default production({
     await this.play(...[bars, lookup.outline, ...said, ...file].map((m) => new FadeOut(m, { runTime: 0.4 })));
     await showFlow({ notes: [] });
     await s.liveDiagram(flow, () => flow.morph({ source: AFTER }, { ops: OPS }));
-    await showFlow({ notes: [{ id: 'KV', text: 'TTL 300 s', side: 'above' }] });
 
     const guard = decision(s.drawing);
     yield { add: guard, runTime: 0.35 };

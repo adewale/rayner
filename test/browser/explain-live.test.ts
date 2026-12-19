@@ -317,3 +317,35 @@ test('the keyboard sends events, refused events say why, a bad link falls back w
     await page.close();
   }
 });
+
+test('Undo restores the same readable WebSocket views as the first visit', options, async () => {
+  const page = await browser.newPage({ viewport: { width: 320, height: 568 }, reducedMotion: 'reduce' });
+  try {
+    const socket = subjects.find(s => s.id === 'state-machine' && s.step === 'send')!;
+    await page.goto(urlOf(socket, []));
+    await landed(page, []);
+    const inspect = async () => {
+      const url = page.url();
+      const next = page.locator('.view-controls button[aria-describedby="view-help"]');
+      const views = [];
+      for (let i = 0; i < 4; i++) {
+        await next.click();
+        views.push(await page.locator('.stage svg:not(.leaving)').evaluate(svg => ({
+          box: svg.getAttribute('viewBox'),
+          clipped: Array.from(svg.querySelectorAll('[data-reader-clipped]'), el => el.getAttribute('data-reader-clipped')),
+        })));
+        assert.equal(page.url(), url, 'inspecting another part must not change the step or event log');
+      }
+      assert.ok(views.some(v => v.clipped.length), 'exercise a view that cuts through a label');
+      return views;
+    };
+    await page.click('.live-events button[data-event="close()"]');
+    await landed(page, ['close()']);
+    const first = await inspect();
+    await page.click('.live-events button[data-event="send()"]');
+    await landed(page, ['close()', 'send()']);
+    await page.click('.live-tools button:text-is("Undo")');
+    await landed(page, ['close()']);
+    assert.deepEqual(await inspect(), first);
+  } finally { await page.close(); }
+});

@@ -59,3 +59,26 @@ test('the queued result is visible beside zero deliveries before the server coun
   }}).run();
   assert.deepEqual([...counts], ['0 messages', '1 message']);
 });
+
+test('both programs keep the same four readings in place, with the source in a separate half of the picture', async () => {
+  const project = await loadProject(StateMachine, import.meta.dirname);
+  let positions: number[][] | undefined;
+  let checked = 0;
+  for (const { Scene } of project.scenarios) {
+    await new Scene({ skipUntil: Infinity, async frame() {}, async stepEnd(scene, step) {
+      if (step.name === 'ask') return;
+      const card = (scene as unknown as { readout: StateView }).readout.current;
+      const branch = scene.find('send:branch')!;
+      assert.ok(card.box()![2] < 0 && branch.box()![0] > 0, 'one complete subject per half');
+      const anchors = ['ready', 'event', 'result', 'delivered'].map(field => {
+        const text = scene.find('socket:' + field);
+        assert.ok(text instanceof Text);
+        return [...text.anchorPoint()];
+      });
+      positions ??= anchors;
+      assert.deepEqual(anchors, positions, step.name);
+      checked++;
+    }}).run();
+  }
+  assert.equal(checked, 5);
+});

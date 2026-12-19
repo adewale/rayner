@@ -3,7 +3,27 @@ import type { Box, Code } from '../../../src/index.ts';
 import type { DrawContext } from '../../../explain/drawing.ts';
 import { flow, label, table } from '../../../explain/drawing.ts';
 import { AFTER_CODE, readCount, type Request } from './code.ts';
+import { field } from '../lib/field.ts';
 import { counted } from '../lib/format.ts';
+
+export type CacheState = { beforeReads?: number; databaseReads?: string; request?: Request; reads?: number };
+
+function original(state: CacheState, s: DrawContext) {
+  return new Group(
+    flow(s, ['Request', 'Database', 'Reply'], { at: [0, 2], key: 'reader-flow' }),
+    keyed(label(s, `Without KV: ${counted(field(state, 'beforeReads'), 'D1 read')} per request`, { at: [0, 0.65], size: 0.74 }), 'original-cost'),
+  );
+}
+
+function cached(state: CacheState, s: DrawContext) {
+  const request = field(state, 'request');
+  return new Group(
+    flow(s, request === 'hit' ? ['Request', 'KV read', 'Reply'] : ['KV read', 'D1', 'KV write', 'Reply'], { at: [0, -1.25], key: 'cache-flow' }),
+    keyed(label(s, `Cache ${request}: ${counted(field(state, 'reads'), 'D1 read')}`, {
+      at: [0, -2.7], color: s.look.emphasis, size: 0.74,
+    }), 'cache-cost'),
+  );
+}
 
 export function* frames(which: Request, answer: string) {
   const reads = readCount(which);
@@ -12,21 +32,15 @@ export function* frames(which: Request, answer: string) {
     const first = readCount('miss'), second = readCount(hit ? 'hit' : 'miss');
     return { user, first, saved: hit ? 'object' : 'null', second, total: first + second };
   });
-  const readCounts = { request: which, beforeReads: 1, afterReads: reads };
+  const readCounts = { request: which, beforeReads: 1 };
   yield {
     kind: 'short' as const, id: 'reader-request',
     title: 'Does this request need the database?',
     line: `Predict: how many database reads does a cache ${which} need?`,
     predict: { options: ['0', '1', '2'], answer: String(reads) },
-    caption: `Ada opens her profile, then refreshes it. Why fetch her name twice? The first lookup finds an empty cache. By the second, a saved copy of Ada’s row is visible and fresh under user:7. Focus on the ${which === 'hit' ? 'second' : 'first'} lookup. Count database reads separately from cache operations.`,
-    example: readCounts,
-    draw: (st: typeof readCounts, s: DrawContext) =>
-      new Group(
-        flow(s, ['Request', 'Database', 'Response'], { key: 'reader-flow' }),
-        label(s, `Before: ${counted(st.beforeReads, 'database read', { words: true })}`, { at: [0, -1.4], size: 0.8 }),
-      ),
+    caption: `Ada opens her profile, then refreshes it. Without a cache the database (D1) fetches her row twice. Put a key-value store (KV) in front of D1. The first lookup finds an empty cache. By the second, a saved copy of Ada’s row is visible and fresh under user:7. Focus on the ${which === 'hit' ? 'second' : 'first'} lookup. Count database reads separately from cache operations.`,
+    state: readCounts, draw: original,
   };
-  const cacheReads = { request: which, reads };
   yield {
     kind: 'short' as const, id: 'reader-outcome',
     title: which === 'hit' ? 'Answer: the hit skips the database' : 'Answer: the miss still reads the database',
@@ -36,13 +50,7 @@ export function* frames(which: Request, answer: string) {
       prompt: 'D1 finds no user. KV saves null. How many D1 reads on the next lookup?',
       options: ['0', '1'], answer: String(lookups[1]!.second),
     },
-    example: cacheReads,
-    draw: (st: typeof cacheReads, s: DrawContext) =>
-      new Group(
-        flow(s, st.request === 'hit' ? ['Request', 'KV hit', 'Response'] : ['KV miss', 'Database', 'KV write', 'Response'], { key: 'reader-flow' }),
-        label(s, `Database reads: ${st.reads}`, { at: [0, -1.4], size: 0.85 }),
-        label(s, st.request === 'hit' ? 'Saved value returned' : 'Fetched value saved and returned', { at: [0, -3], color: s.look.soft, size: 0.7 }),
-      ),
+    state: { ...readCounts, reads }, draw: [original, cached],
   };
   const cachedMiss = { lookups, guard: AFTER_CODE[3]!.trim() };
   yield {
@@ -139,8 +147,8 @@ export function lineBar(code: Code, rect: Rectangle, i: number, color: string): 
 export function decision(s: DrawContext) {
   return new Group(
     keyed(label(s, AFTER_CODE[3]!.trim(), { at: [0, -0.65], size: 0.8, color: s.look.emphasis }), 'cache:guard'),
-    label(s, 'Ada’s row takes the hit path to Reply', { at: [0, -2], size: 0.64 }),
-    label(s, 'null takes the miss path through D1', { at: [0, -3.1], size: 0.64 }),
+    flow(s, ['Ada’s row', 'Reply'], { at: [0, -1.99], key: 'row-next' }),
+    flow(s, ['null', 'D1'], { at: [0, -3.41], key: 'null-next' }),
   );
 }
 
@@ -189,7 +197,7 @@ export function drawRequestPaths(which: Request, { emphasis, ink, soft }: { emph
       arrow(0.205, 0.81);
       arrow(3.19, 3.65);
     }
-    row.add(new Text(counted(reads, 'D1 read'), { fontSize: 0.7, color }).moveTo([reads ? -0.7 : 0.4, y - 0.95]));
+    row.add(new Text(counted(reads, 'D1 read'), { fontSize: 0.7, color }).moveTo([reads ? -1.9 : 0.4, y - 0.95]));
     if (reads) row.add(new Text('300 s', { fontSize: 0.7, color }).moveTo([2.0, y - 0.95]));
     keyed(row, `result:${kind}`);
     result.add(row);

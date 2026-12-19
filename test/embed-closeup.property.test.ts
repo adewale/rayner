@@ -24,6 +24,7 @@ import {
   closeUp,
   closeUps,
   focusOf,
+  includeLiveReadings,
   labelsToRead,
   narrowAspect,
   stageScale,
@@ -777,6 +778,98 @@ test('the token bucket opens and spends its burst in one phone view at every ref
         assert.ok(layout);
         assert.equal(closeUps(layout, width, height).length, 1, `${step} fits one view at ${width}px`);
       }
+    }
+  }
+});
+
+test('a tiny diagram label does not split a neighbouring readout that fits at its own scale', () => {
+  const diagram: Box = [-7, 2, -6, 3], readout: Box = [0, -3, 7, 0];
+  const name: Box = [.25, -1, 2, -.5], value: Box = [5, -1, 6.8, -.5];
+  const layout: StepLayout = {
+    parts: [diagram, readout], lead: 0,
+    labels: [{box: diagram, size: .15}, {box: name, size: .4}, {box: value, size: .4}],
+  };
+  const plan = closeUps(layout, 320, 240);
+  assert.deepEqual(plan.map(z => z.k), [4, 1.5]);
+  // Independent projection into a 320 × 240 stage.
+  function whole(box: Box, z: typeof plan[number]) {
+    const x = (u: number) => (u + 8) * 20 * z.k + z.x;
+    const y = (v: number) => (120 - v * 20) * z.k + z.y;
+    return x(box[0]) >= 0 && x(box[2]) <= 320 && y(box[3]) >= 0 && y(box[1]) <= 240;
+  }
+  assert.ok(whole(diagram, plan[0]!));
+  assert.ok(whole(readout, plan[1]!));
+  assert.ok(whole(name, plan[1]!) && whole(value, plan[1]!));
+  // The wider crop would accidentally show small print above the readout
+  // at 4.5px. Neither of the narrow detail views exposes that line.
+  const small: Box = [3, 1, 4, 1.5];
+  assert.ok(whole(small, plan[1]!));
+  const guarded = closeUps({ ...layout, labels: [...layout.labels, {box: small, size: .15}] }, 320, 240);
+  assert.ok(guarded.every(z => !whole(small, z) || z.k === 4));
+  assert.ok(guarded.some(z => whole(name, z)) && guarded.some(z => whole(value, z)));
+  const large = layout.labels.map(l => l.box === diagram ? l : { ...l, size: .8 });
+  assert.ok(closeUps({ ...layout, labels: large }, 320, 240).every(z => z.k > 1),
+    'a whole-picture reset is not a detail view');
+  // A mark needs the original detail. A smaller last value does too.
+  for (const variant of [
+    { ...layout, markedParts: [value] },
+    { ...layout, labels: [...layout.labels.slice(0, 2), { box: value, size: .15 }] },
+  ]) {
+    const detail = closeUps(variant, 320, 240);
+    assert.deepEqual(detail[0], plan[0]);
+    assert.ok(detail.some(z => z.k === 4 && whole(value, z)));
+  }
+});
+
+test('live WebSocket steps keep the unchanged rules available beside the result', async () => {
+  const { default: Socket } = await import('../scenes/explainers/state-machine/scene.ts');
+  const project = await loadProject(Socket, join(import.meta.dirname, '../scenes/explainers/state-machine'));
+  const offered = [];
+  for (const { Scene } of project.scenarios) {
+    const layouts = await stepLayouts(Scene);
+    for (const [step, layout] of layouts) {
+      if (!layout.live) continue;
+      offered.push(step);
+      const changed = labelsToRead({ ...layout, live: false });
+      const rules = layout.labels.filter(label => !changed.includes(label));
+      assert.ok(rules.length, 'there must be unchanged labels outside the last edit');
+      const width = 288, height = width * narrowAspect(layouts.values(), width);
+      const views = closeUps(layout, width, height);
+      for (const label of rules) {
+        assert.ok(views.some(z => {
+          const [left, bottom, right, top] = viewBox(z, width, height);
+          const [x, y, u, v] = label.box;
+          return left <= x + 1e-6 && bottom <= y + 1e-6 && right >= u - 1e-6 && top >= v - 1e-6
+            && label.size * stageScale(width, height).s * z.k >= READ_PX - 1e-6;
+        }), step + ' should let a reader inspect the whole rule at reading size');
+      }
+    }
+  }
+  assert.deepEqual(offered.sort(), ['closed', 'send']);
+});
+
+test('offering control over a still picture gives its labels a reachable close-up', () => {
+  const still: StepLayout = { parts: [], lead: 0, labels: [{ box: [5, 2, 6, 3], size: .2 }] };
+  const layout = new Map([['try', still]]);
+  assert.equal(closeUps(still, 320, 240)[0]!.k, 1);
+  includeLiveReadings(layout, new Map([['try', {}]]));
+  const first = closeUps(still, 320, 240)[0]!;
+  assert.ok(first.k >= 3);
+  const [, bottom, right, top] = viewBox(first, 320, 240);
+  assert.ok(bottom <= 2 && top >= 3 && right >= 6);
+});
+
+test('Hanoi keeps all three pegs beside the map throughout the solution on a small phone', async () => {
+  const { default: Hanoi } = await import('../scenes/tutorial/hanoi/scene.ts');
+  const project = await loadProject(Hanoi, join(import.meta.dirname, '../scenes/tutorial/hanoi'));
+  for (const { Scene } of project.scenarios) {
+    const layouts = await stepLayouts(Scene);
+    const width = 288, height = width * narrowAspect(layouts.values(), width);
+    for (const step of ['clear', 'largest', 'solved']) {
+      const layout = layouts.get(step)!;
+      assert.ok(layout.labels.length >= 6);
+      assert.deepEqual(closeUps(layout, width, height), [{ k: 1, x: 0, y: 0 }], step);
+      for (const label of layout.labels) assert.ok(label.size * stageScale(width, height).s >= READ_PX);
     }
   }
 });

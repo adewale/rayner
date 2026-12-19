@@ -9,6 +9,7 @@ import { readFileSync } from 'node:fs';
 import { stage, withIntent } from '../../../explain/testing.ts';
 import type { ExplainerMeta } from '../../../explain/index.ts';
 
+import type { Box } from '../../../src/index.ts';
 import {Scene, Text, Rectangle, Transform, linear} from '../../../src/index.ts';
 import {drawAxes, drawLevel, drawShell, SHELL_X} from './picture.ts';
 import {paintedPixels} from '../lib/native-ink.ts';
@@ -184,13 +185,19 @@ test('R7 keeps the half-token and R8 spends the full token beside the final empt
   assert.equal(checked, 1);
 });
 
-test('one fixed clock covers six requests as the bucket drains, before the history chart opens', async () => {
+test('six simultaneous requests give way to the retry ledger while the gauge and chart stay put', async () => {
   const scenarios = await loadProject(TokenBucketExplainer, import.meta.dirname);
   assert.equal(scenarios.scenarios.length, 3);
   for (const { Scene } of scenarios.scenarios) {
     const seen = new Set<number>();
     const early: string[] = [];
-    let chart = false;
+    let shell: Box | undefined, retry: Box[] | undefined;
+    const history = (scene: Scene) => ['balance:axes', 'ledger:1:0', 'ledger:3:3', 'request:R10'].map(key => {
+      const box = scene.find(key)?.box();
+      assert.ok(box, key);
+      return box;
+    });
+    const afterBurst: string[] = [];
     await new Scene({ async frame(scene) {
       if (scene.currentStep?.name !== 'burst') return;
       const clock = scene.find('burst:clock');
@@ -206,6 +213,7 @@ test('one fixed clock covers six requests as the bucket drains, before the histo
     }, async stepEnd(scene, step) {
       if (step.name === 'balance' || step.name === 'burst') {
         early.push(step.name);
+        shell = scene.find('bucket:shell')!.box()!;
         const text = (key: string) => {
           const m = scene.find(key);
           assert.ok(m instanceof Text && m.style.opacity === 1);
@@ -218,17 +226,22 @@ test('one fixed clock covers six requests as the bucket drains, before the histo
         assert.equal(scene.find('code'), undefined);
         assert.equal(scene.find('balance:axes'), undefined);
       }
-      if (step.name !== 'refill') return;
+      if (step.name !== 'refill' && step.name !== 'later') return;
+      afterBurst.push(step.name);
+      assert.deepEqual(scene.find('bucket:shell')?.box(), shell);
+      for (let i = 1; i <= 6; i++) {
+        assert.equal(scene.find(`request:R${i}`), undefined);
+        assert.ok(scene.find(`balance:found:R${i}`), 'the chart retains the result of every burst request');
+      }
+      if (step.name === 'refill') retry = history(scene);
+      else assert.deepEqual(history(scene), retry, 'updating R10 leaves the axes, ledger and request box fixed');
       const cap = scene.find('balance:cap');
       assert.ok(cap instanceof Text && cap.style.opacity === 1);
       assert.equal(cap.text, '  tokens = min(5,');
-      assert.ok(scene.find('balance:axes'));
-      assert.ok(scene.find('balance:found:R1'));
       assert.equal(scene.find('burst:clock'), undefined);
-      chart = true;
     }}).run();
     assert.deepEqual(early, ['balance', 'burst']);
     assert.deepEqual([...seen], [5, 4, 3, 2, 1, 0]);
-    assert.equal(chart, true);
+    assert.deepEqual(afterBurst, ['refill', 'later']);
   }
 });

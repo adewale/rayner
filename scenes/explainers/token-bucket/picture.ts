@@ -67,12 +67,16 @@ export function drawRequest(i: number, result: boolean | null, { ink, soft, mute
   keyed(request, `request:${name(i)}`);
   return request;
 }
-/** Each request's arrival time above its box and its name below. */
-export function drawArrivals(times: readonly number[], { soft }: Pick<Ink, 'soft'>) {
-  const arrivals = times.map((t, i) => new Text('t = ' + t, { fontSize: 0.2, color: soft }).moveTo([chipX(i), CHIP_Y + 0.72]));
-  arrivals.forEach((time, i) => { keyed(time, `arrival:${name(i)}`); });
-  const names = times.map((_, i) => keyed(new Text(name(i), { fontSize: i < 6 ? 0.55 : 0.2, color: soft }).moveTo([chipX(i), CHIP_Y - (i < 6 ? 0.87 : 0.66)]), `name:${name(i)}`));
-  return { times: arrivals, names };
+/** The burst shares one clock. Its six responses make way for the retry ledger. */
+export function drawArrivals(state: BucketState, times: readonly number[], first: number, colours: Ink) {
+  const chips = new Group(), labels: Text[] = [];
+  times.forEach((t, offset) => {
+    const i = first + offset, x = chipX(i);
+    chips.add(drawRequest(i, state.calls[i]?.ok ?? null, colours));
+    if (t > 0) labels.push(keyed(new Text('t = ' + t, { fontSize: 0.32, color: colours.soft }).moveTo([x, CHIP_Y + 0.665]), `arrival:${name(i)}`));
+    labels.push(keyed(new Text(name(i), { fontSize: 0.55, color: colours.soft }).moveTo([x, CHIP_Y - 0.87]), `name:${name(i)}`));
+  });
+  return [chips, ...labels];
 }
 
 /**
@@ -91,21 +95,21 @@ export function drawChart(st: BucketState, axes: Axes, last: number, { emphasis,
     add(dot, `balance:found:${name(i)}`);
     // Refused calls are named by their dot; R7, the predicted call, also shows what it found.
     if (i === 6) {
-      const label = new Text(`${name(i)}: ${fmt(call.found)}`, { fontSize: 0.22, color: call.ok ? good : bad });
-      const [x, y] = dot.center(), left = axes.c2p(prev.at, 0)[0];
-      // A refusal leaves the rising line unbroken. When the axis compresses,
-      // tuck the value by the left axis so the line clears the last digit.
-      if (!call.ok && label.width() > x - left) label.moveTo([left + 0.1, y + 0.32], [-1, 0]);
-      else label.moveTo([x, y + 0.32], [0, 0]);
+      const label = new Text(`${name(i)}: ${fmt(call.found)}`, { fontSize: 0.41, color: call.ok ? good : bad });
+      // Clear the first refill and both calls at one second.
+      label.moveTo([axes.c2p(0, 0)[0] + 0.10, dot.center()[1] + 1.28], [-1, 0]);
       add(label, 'balance:found:R7:value');
-    } else if (!call.ok)
-      // Refused: above and to the left, since the line climbs away to the right.
-      add(new Text(name(i), { fontSize: 0.2, color: bad }).moveTo([dot.center()[0] - 0.12, dot.center()[1] + 0.28], [1, 0]), `balance:tag:${name(i)}`);
+    } else if (!call.ok) {
+      // Keep R6 by the gauge and R9 clear of the two slopes on either side of its dot.
+      const [x, y] = dot.center();
+      const tag = new Text(name(i), { fontSize: 0.41, color: bad });
+      add(call.at === 0 ? tag.moveTo([x - 0.06, y + 0.444], [1, 0]) : tag.moveTo([x + 0.82, y + 0.28], [-1, 0]), `balance:tag:${name(i)}`);
+    }
     // The flat run along five is the refill min(5, …) threw away; say so where it is.
     const full = cappedAt(prev, call, rate, capacity);
     if (full != null) {
       const [x, y] = axes.c2p((full + call.at) / 2, capacity);
-      const note = new Text('full: min(5, …)', { fontSize: 0.2, color: emphasis }).moveTo([x, y + 0.24]);
+      const note = new Text('full: min(5, …)', { fontSize: 0.41, color: emphasis }).moveTo([x, y + 0.34]);
       keyed(note, i === last ? 'balance:cap:note' : `balance:cap:note:${name(i)}`);
       notes.push(note);
     }
@@ -168,20 +172,20 @@ export function drawAxes(end: number, capacity: number, { soft, muted }: Pick<In
     yRange: [0, capacity, 1],
     width: 7.2,
     height: Y5 - Y0,
-    axisStyle: { stroke: muted, labelColor: soft, labelFontSize: 0.2, includeNumbers: true },
+    axisStyle: { stroke: muted, labelColor: soft, labelFontSize: 0.32, includeNumbers: true },
     xLabel: 's',
     yLabel: 'tokens',
-    axisLabelFontSize: 0.2,
+    axisLabelFontSize: 0.32,
   });
   axes.shift([-5.6 - axes.c2p(0, 0)[0], Y0 - axes.c2p(0, 0)[1]]);
   const need = axes.horizontalLine(1, {
     stroke: soft,
     strokeWidth: 0.02,
     dashArray: '0.1 0.08',
-    to: end - 0.6,
+    to: end - 1.05,
   });
-  const needLabel = new Text('1 token', { fontSize: 0.2, color: soft }).moveTo(
-    [axes.c2p(end - 0.55, 1)[0], axes.c2p(end - 0.55, 1)[1] + 0.17],
+  const needLabel = new Text('1 token', { fontSize: 0.41, color: soft }).moveTo(
+    axes.c2p(end - 1, 1),
     [-1, 0],
   );
   return { axes, need, needLabel };
@@ -234,7 +238,7 @@ export const drawGauge = (st: BucketState, colours: Pick<Ink, 'emphasis'>) => ne
 export const levelY = (n: number, capacity: number) => Y0 + ((Y5 - Y0) * n) / capacity;
 /** The word under the bucket. */
 export const drawBucketLabel = ({ soft }: Pick<Ink, 'soft'>, burst: boolean) =>
-  keyed(new Text('bucket', { fontSize: burst ? 0.55 : 0.2, color: soft }).moveTo(burst ? [SHELL_X + 2, Y5 - 0.14] : [SHELL_X, Y0 - 0.33]), 'bucket:label');
+  keyed(new Text('bucket', { fontSize: burst ? 0.55 : 0.32, color: soft }).moveTo(burst ? [SHELL_X + 2, Y5 - 0.14] : [SHELL_X, Y0 - 0.33]), 'bucket:label');
 
 /** A climb drawn up to time t: the share of the line's length at or before t, as Create reveals a stroke. */
 export function climbTo(axes: Axes, points: [number, number][], t: number, color: string) {
@@ -255,10 +259,6 @@ export function climbTo(axes: Axes, points: [number, number][], t: number, color
   return path;
 }
 
-/** Every request's chip, answered or still waiting. */
-export const drawChips = (st: BucketState, count: number, colours: Ink) =>
-  new Group(...Array.from({ length: count }, (_, i) => drawRequest(i, st.calls[i]?.ok ?? null, colours)));
-
 /**
  * The bucket's balance on a card without a panel under the code,
  * its balance row keyed so a phone can find it.
@@ -274,7 +274,7 @@ export function drawReadout(s: DrawContext, state: BucketState) {
     ],
     state.lastRefill === 0
       ? { title: 'Bucket balance', size: 0.54, width: 6, at: [-1.6, -4.45, 4.4, 0.73], align: 'top', panel: false }
-      : { title: 'Bucket balance', size: 0.22, width: 2.8, at: [4.98, -4.45, 7.78, -2.3], align: 'top', panel: false },
+      : { title: 'Bucket balance', size: 0.24, width: 4.1, at: [3.65, -4.45, 7.75, -2.17], align: 'top', panel: false },
   );
   // scene.review.json and the embed tests target the balance row by these keys.
   keyed(balance.labels.get('Tokens left')!, 'balance:label');
@@ -285,8 +285,8 @@ export function drawReadout(s: DrawContext, state: BucketState) {
       [name(i + 6), String(call.found), String(Number(call.ok)), String(call.after)])];
     rows.forEach((row, i) => row.forEach((word, j) => {
       if (!word) return;
-      const text = new Text(word, { fontSize: 0.23, color: i ? s.look.ink : s.look.soft });
-      ledger.add(keyed(text.moveTo([[2.25, 2.95, 3.74, 4.47][j]!, -2.68 - i * 0.43]), `ledger:${i}:${j}`));
+      const text = new Text(word, { fontSize: 0.4, color: i ? s.look.ink : s.look.soft });
+      ledger.add(keyed(text.moveTo([[-6.7, -4.8, -2.9, -1.0][j]!, 2.9 - i * 0.5]), `ledger:${i}:${j}`));
     }));
   }
   return new Group(balance, ledger);

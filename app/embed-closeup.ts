@@ -23,7 +23,7 @@
  */
 import type { Box, Mobject, Scene, SceneClass, Sink } from '../src/index.ts';
 import { center, contains, intersect, overlaps, pad, unionBoxes, paints, paintsStroke, viewOf, dryRun, FRAME, STAGE_BOX, zoomOf } from '../src/internal.ts';
-import { labelOf, labelCompanions, labelPaintBox, labelFramingBox, readingLabelSize, emphasisOf, newlyEmphasised, openingOf, isFurniture, isHeading } from '../explain/internal.ts';
+import { liveSteps, labelOf, labelCompanions, labelPaintBox, labelFramingBox, readingLabelSize, emphasisOf, newlyEmphasised, openingOf, isFurniture, isHeading } from '../explain/internal.ts';
 import { IDENTITY, ZOOM_MAX, clampZoom } from './embed-zoom.ts';
 import type { Zoom } from './embed-zoom.ts';
 
@@ -62,6 +62,8 @@ export interface StepLayout {
   painted?: Box[];
   /** Geometry and stroke bounds of each marked object before nearby changes are joined. */
   markedParts?: Box[];
+  /** Reader events can change readings outside the last narrated edit. */
+  live?: boolean;
   /** The part the step opens on: the one whose lettering changed most (new words, new values), else the first. */
   lead: number;
   labels: LayoutLabel[];
@@ -301,9 +303,23 @@ export const focusOf = (layout: StepLayout): Box | null => unionBoxes(layout.par
  */
 export async function stepLayouts(Scene: SceneClass): Promise<Map<string, StepLayout>> {
   const { sink, layouts } = layoutSink();
-  await dryRun(Scene, sink);
+  const scene = await dryRun(Scene, sink);
+  includeLiveReadings(layouts, liveSteps(scene));
   return layouts;
 }
+// Implicit controls belong to the last event in the completed run. Both
+// the reader and the checker must wait for that decision before composing.
+export function includeLiveReadings(layouts: Map<string, StepLayout>, live: ReadonlyMap<string, unknown>) {
+  for (const key of live.keys()) {
+    const layout = layouts.get(key);
+    if (!layout) continue;
+    layout.live = true;
+    // A step may hand control to the reader without changing the picture.
+    if (!layout.parts.length && !layout.opening && layout.labels.length)
+      layout.parts = layout.labels.map(label => label.box);
+  }
+}
+
 /** A sink that records at each step's end. */
 export type LayoutSink = Sink & Required<Pick<Sink, 'stepEnd'>>;
 /**
@@ -367,8 +383,9 @@ export function viewBox(z: Zoom, w: number, h: number): Box {
     y = (py: number) => STAGE_BOX[3] - (py / z.k - z.y / z.k - oy) / s;
   return [x(0), y(h), x(w), y(0)];
 }
-/** The labels a close-up reads at: those in or touching a changed part, else every label. */
+/** Read the changed parts. A live reader may need any rule on the stage. */
 export function labelsToRead(layout: StepLayout): LayoutLabel[] {
+  if (layout.live) return layout.labels;
   const near = layout.parts.map((p) => pad(p, PAD));
   const inside = layout.labels.filter((l) => near.some((n) => overlaps(l.box, n)));
   return inside.length ? inside : layout.labels;
@@ -458,15 +475,19 @@ interface Stop { zoom: Zoom; box: Box }
 
 /**
  * What would be lost by dropping one stop, or combining two at the same scale?
- * Only other stops at least as detailed can stand in. A large panel can span
+ * Only other stops at least as detailed can stand in for omitted targets. A large panel can span
  * several views, but a label, mark or part once shown whole must stay whole.
  */
-function needed(tour: Stop[], painted: Box[], intact: Box[], a: Stop, b = a): Box | null {
+function needed(tour: Stop[], painted: Box[], intact: Map<Box, number>, a: Stop, b = a) {
   const others = tour.filter(t => t !== a && t !== b && t.zoom.k >= a.zoom.k).map(t => pad(t.box, 1e-9));
   const together = (box: Box, slack: number) => contains(a.box, box, slack) || contains(b.box, box, slack);
   const targets: Box[] = [];
-  for (const box of intact)
-    if (together(box, 1e-6) && !others.some(view => contains(view, box))) targets.push(box);
+  let scale = 0;
+  for (const [box, minimum] of intact) {
+    if (!together(box, 1e-6) || others.some(view => contains(view, box))) continue;
+    targets.push(box);
+    scale = Math.max(scale, minimum);
+  }
   for (const part of painted) {
     if (together(part, 1e-9)) {
       if (!others.some(view => contains(view, part))) targets.push(part);
@@ -483,7 +504,8 @@ function needed(tour: Stop[], painted: Box[], intact: Box[], a: Stop, b = a): Bo
       targets.push(...pieces);
     }
   }
-  return unionBoxes(targets);
+  // An unlabelled detail has no independent type size to fit against.
+  return { box: unionBoxes(targets), scale: Math.min(scale || a.zoom.k, a.zoom.k) };
 }
 
 /** Find the detail scale before choosing the stage height or planning any pans. */
@@ -610,22 +632,31 @@ export function closeUps(step: StepLayout | undefined, w: number, h: number, max
   // Preserve a whole mark even if its outer stroke cannot fit at reading scale.
   // Protect context labels too: the reader hides any label cut by a view edge.
   const tour = [...opening, ...views.slice(open), ...views.slice(0, open), ...extra];
-  const intact = [...layout.labels, ...(layout.opening?.labels ?? [])].map(l => l.box);
-  if (layout.markedParts) intact.push(...layout.markedParts);
+  const intact = new Map<Box, number>();
+  for (const { box, size } of [...layout.labels, ...(layout.opening?.labels ?? [])])
+    intact.set(box, Math.max(intact.get(box) ?? 1, READ_PX / (size * s)));
+  for (const box of layout.markedParts ?? []) intact.set(box, k);
   for (let i = tour.length - 1; i > 0; i--)
-    if (!needed(tour, painted, intact, tour[i]!)) tour.splice(i, 1);
+    if (!needed(tour, painted, intact, tour[i]!).box) tour.splice(i, 1);
   // Two neighbouring crops may have been planned for separate rows or labels
   // across a grid seam. Centre one stop on their remaining targets if they fit.
   for (let i = tour.length - 1; i > 1; i--) {
     const a = tour[i]!;
     for (let j = 1; j < i; j++) {
-      const b = tour[j]!, scale = b.zoom.k;
-      if (scale !== a.zoom.k || !overlaps(a.box, b.box)) continue;
-      const target = needed(tour, painted, intact, a, b);
-      const width = w / (s * scale), height = h / (s * scale);
-      if (!target || target[2] - target[0] > width || target[3] - target[1] > height) continue;
-      const zoom = zoomOn(tourRegions([target], width, height)[0]!, scale), box = viewBox(zoom, w, h);
+      const b = tour[j]!;
+      if (b.zoom.k !== a.zoom.k || !overlaps(a.box, b.box)) continue;
+      const { box: target, scale: minimum } = needed(tour, painted, intact, a, b);
+      if (!target) continue;
+      // Fit neighbouring details together at their own reading size. Tiny diagram
+      // labels elsewhere should not force a larger legend into separate pieces.
+      const fits = (scale: number) => (target[2] - target[0]) * s * scale <= w && (target[3] - target[1]) * s * scale <= h;
+      const scale = fits(a.zoom.k) ? a.zoom.k : minimum;
+      if (scale <= 1 || !fits(scale)) continue;
+      const zoom = zoomOn(tourRegions([target], w / (s * scale), h / (s * scale))[0]!, scale), box = viewBox(zoom, w, h);
       if (!contains(box, target, 1e-9)) continue;
+      // A wider crop may bring another panel's small print fully into view.
+      // Never present such a label or a marked detail below its reading scale.
+      if (scale < a.zoom.k && [...intact].some(([b, min]) => min > scale + 1e-9 && contains(box, b, 1e-6))) continue;
       b.zoom = zoom;
       b.box = box;
       tour.splice(i, 1);

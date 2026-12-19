@@ -18,7 +18,7 @@ import { icon } from './embed-icons.ts';
 import type { IconName } from './embed-icons.ts';
 import { restingDrawing, ReaderSink, ReaderView, StageZoom, stageSize } from './embed-zoom.ts';
 import type { Zoom } from './embed-zoom.ts';
-import { NARROW_PX, closeUps, layoutSink, narrowAspect, stageScale } from './embed-closeup.ts';
+import { NARROW_PX, closeUps, includeLiveReadings, layoutSink, narrowAspect, stageScale } from './embed-closeup.ts';
 import type { StepLayout } from './embed-closeup.ts';
 import { Lru } from './embed-lru.ts';
 import type { WatchReading } from '../explain/internal.ts';
@@ -111,7 +111,7 @@ export async function mountEmbed(root: HTMLElement, Source: ExplainerClass, snap
   // Bound the cost of keeping the layouts and vector pictures for a comparison.
   const cache = new Lru<string, Entry>(2);
   /** DOM copies, by scenario, step and the reader's events there: the SVG and what the scene then shows. */
-  const pictures = new Lru<string, { nodes: Node[]; derived?: SceneStateLike; watched?: WatchReading[] }>(KEPT_PICTURES);
+  const pictures = new Lru<string, { nodes?: Node[]; derived?: SceneStateLike; watched?: WatchReading[] }>(KEPT_PICTURES);
   // As JSON, so no step name or event can make two keys one.
   const pictureKey = (at: Entry, step: PlayerStep, log: readonly string[]) => JSON.stringify([at.key, step.step, log]);
   // The reader's exploration of the step on show: the events sent there (the log the URL's `sent`
@@ -1256,7 +1256,9 @@ export async function mountEmbed(root: HTMLElement, Source: ExplainerClass, snap
     }
     const key = pictureKey(at, step, log),
       kept = pictures.get(key);
-    if (kept) {
+    // Narrow SVG clipping records belong to the original nodes. Keep live
+    // readings, but render the picture again on Undo or a return visit.
+    if (kept?.nodes && !narrow()) {
       container.append(...clones(kept.nodes));
       return Promise.resolve(kept.derived);
     }
@@ -1269,7 +1271,7 @@ export async function mountEmbed(root: HTMLElement, Source: ExplainerClass, snap
     }
     return liveRun(at, now, log, { sink }, scope).then(run => {
       const observed = { derived: playerDerived(run.derived), watched: run.watched };
-      pictures.set(key, { nodes: clones(container.childNodes), ...observed });
+      pictures.set(key, { nodes: narrow() ? undefined : clones(container.childNodes), ...observed });
       return observed.derived;
     });
   }
@@ -1428,7 +1430,7 @@ export async function mountEmbed(root: HTMLElement, Source: ExplainerClass, snap
           },
         }, scope));
         derived = playerDerived(run.derived);
-        pictures.set(pictureKey(at, step, log), { nodes: clones(stage.querySelectorAll(':scope>svg')), derived, watched: run.watched });
+        pictures.set(pictureKey(at, step, log), { nodes: narrow() ? undefined : clones(stage.querySelectorAll(':scope>svg')), derived, watched: run.watched });
       } else {
         derived = yield* wait(restingPicture(at, step, now, log, container, scope));
         const old = reduced() ? stage.querySelector('svg') : null;
@@ -1638,8 +1640,10 @@ export async function mountEmbed(root: HTMLElement, Source: ExplainerClass, snap
       await sink.stepEnd(at, step);
       drawings.set(step.path, restingDrawing(at));
     });
+    const live = livePlaces(liveSteps(scene));
+    includeLiveReadings(layouts, live);
     return { key, Scene, trace: playerTrace(trace, Source.meta?.watch, lang), palette: paletteOf(scene), paper: paperOf(scene),
-      live: livePlaces(liveSteps(scene)), bases: new Map(), layouts, drawings };
+      live, bases: new Map(), layouts, drawings };
   }
   /**
    * Show a scenario. Until its trace is ready the player keeps showing (and linking to) the

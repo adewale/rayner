@@ -51,8 +51,8 @@ export const map = {
       nodes.add(new Circle({ radius: 0.067, fill: ink, stroke: 'none' }).moveTo(point));
     }
     const labels = corners.map(([x, y], i) => new Text('ABC'[i]!, {
-      color: ink, fontSize: 0.58, weight: 'bold',
-    }).moveTo([x, y + (i === 1 ? 0.52 : -0.56)]));
+      color: ink, fontSize: 0.7, weight: 'bold',
+    }).moveTo([x, y + (i === 1 ? 0.64 : -0.64)]));
     const marker = new Circle({ radius: 0.166, fill: 'none', stroke: accent, strokeWidth: 0.085 }).moveTo(dots.get(here)!);
     return new Group(keyed(paths, 'paths'), keyed(nodes, 'positions'), ...labels, keyed(marker, 'here'));
   },

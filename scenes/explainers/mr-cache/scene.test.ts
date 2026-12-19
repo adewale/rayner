@@ -90,3 +90,49 @@ test('query and diff outlines clear the glyphs at rest, then the request outline
     assert.ok(seen, 'the complete outline appeared while the code was still on screen');
   }
 });
+
+test('the uncached route stays in place as the selected comparison appears beneath it', async () => {
+  const originals = new Map<string, Box[]>();
+  const compared: string[] = [];
+  const project = await loadProject(CacheMR, import.meta.dirname, { async atRest(scene, step, values) {
+    if (step.name !== 'reader-request' && step.name !== 'reader-outcome') return;
+    const request = values.request!;
+    const parts = scene.mobjects.flatMap(m => m.family());
+    const named = (key: string) => {
+      const matches = parts.filter(m => m.key === key);
+      assert.equal(matches.length, 1, key);
+      return matches[0]!;
+    };
+    const baseline = named('reader-flow'), cost = named('original-cost');
+    assert.equal((cost as Text).text, 'Without KV: 1 D1 read per request');
+    const layout = [baseline.box()!, cost.box()!];
+    if (step.name === 'reader-request') {
+      assert.ok(!parts.some(m => m.key === 'cache-flow' || m.key === 'cache-cost'));
+      originals.set(request, layout);
+      return;
+    }
+    assert.deepEqual(layout, originals.get(request));
+    const route = named('cache-flow'), charge = named('cache-cost');
+    assert.ok(cost.box()![1] > route.box()![3]);
+    assert.ok(route.box()![1] > charge.box()![3]);
+    assert.equal((charge as Text).text, request === 'hit' ? 'Cache hit: 0 D1 reads' : 'Cache miss: 1 D1 read');
+    compared.push(request);
+  }});
+  assert.deepEqual(compared.sort(), ['hit', 'miss']);
+
+  // Equal resting pictures can still hide a fade through blank paper.
+  for (const request of compared) {
+    const { Scene } = project.scenario({ request });
+    let sawReveal = false;
+    await new Scene({ async frame(scene) {
+      if (scene.currentStep?.name !== 'reader-outcome') return;
+      const parts = scene.familyMembers();
+      const anchor = parts.find(p => p.key === 'reader-flow');
+      assert.ok(anchor);
+      assert.equal(anchor.style.opacity, 1, 'the reference route should never blink out');
+      const reveal = parts.find(p => p.key === 'cache-flow');
+      if (reveal && reveal.style.opacity > 0 && reveal.style.opacity < 1) sawReveal = true;
+    }}).run();
+    assert.ok(sawReveal, `the ${request} route appeared alongside the reference`);
+  }
+});

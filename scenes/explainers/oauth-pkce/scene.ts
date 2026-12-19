@@ -192,6 +192,8 @@ export default explain({
       await update(deriveView, { marks: trail });
       await update(deriveView, { marks: { ...trail, C: CHALLENGE } });
       await s.action({ shown: { ...canvas.shown, lit: 'code_challenge' }, runTime: 0.4 });
+      // Start with the input and the operation before inspecting the values below.
+      s.opening('V', 'edge:V->H#0');
     }
 
     async function paintAuthorize() {

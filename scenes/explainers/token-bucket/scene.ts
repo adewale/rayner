@@ -9,7 +9,7 @@ import { CAPACITY, bucketStart, bucketRequest } from './model.ts';
 import type { BucketState } from './model.ts';
 import { counted, listed } from '../lib/format.ts';
 import {
-  CHIP_Y, SHELL_X, barAt, cappedAt, chipX, climb, climbTo, coin, drawArrivals, drawAxes, drawBurst, drawBucketLabel, drawChart, drawChips, drawComparison,
+  CHIP_Y, SHELL_X, barAt, cappedAt, chipX, climb, climbTo, coin, drawArrivals, drawAxes, drawBurst, drawBucketLabel, drawChart, drawComparison,
   drawGauge, drawLevel, drawReadout, drawShell, fmt, levelY, missingRing, name, startOf,
 } from './picture.ts';
 
@@ -49,7 +49,7 @@ const chartSays = ({ calls, rate }: BucketState) => {
 const chipsSay = ({ calls, allowed, rejected }: BucketState) => {
   const count = calls.at(-1)?.at ? TIMES.length : 6;
   return (
-    (calls.at(-1)?.at ? 'Requests R1 to R10 at their arrival times: ' : 'R1 to R6: ') +
+    (calls.at(-1)?.at ? 'The first six results are on the chart. R7 to R10 show their arrival times. Overall: ' : 'R1 to R6: ') +
     (calls.length
       ? `${allowed} answered 200${rejected.length ? `, ${listed(rejected)} 429` : ''}${calls.length < count ? `, ${count - calls.length} waiting` : ''}`
       : 'none answered yet')
@@ -67,13 +67,12 @@ function describe(state: BucketState, shown: { compare: boolean }) {
 // the branch that gave the latest request its response.
 function panelFor(state: BucketState, drawing: DrawContext) {
   const panel = code(drawing, CODE, {
-    at: [2.15, -2.25, 7.75, 1.55], title: `bucket.allow(now), rate = ${state.rate}`,
-    size: 0.22, lit: state.calls.at(-1)!.ok ? { lines: SPEND, as: 'spend' } : { lines: REFUSE, as: 'refuse' },
+    at: [2.15, -2.14, 7.75, 1.10],
+    size: 0.23, fitHeight: true, lit: state.calls.at(-1)!.ok ? { lines: SPEND, as: 'spend' } : { lines: REFUSE, as: 'refuse' },
   });
   keyed(panel.panel, 'code:panel');
   keyed(panel.bar, 'code:bar');
   keyed(panel.code, 'code');
-  keyed(panel.children.at(-1)!, 'code:title');
   keyed(panel.code.lines[1]!, 'balance:cap');
   return panel;
 }
@@ -81,15 +80,14 @@ function panelFor(state: BucketState, drawing: DrawContext) {
 function draw(state: BucketState, drawing: DrawContext) {
   const colours = drawing.look;
   const burst = state.lastRefill === 0;
-  const arrivals = burst ? TIMES.slice(0, 6) : TIMES;
-  const { times, names } = drawArrivals(arrivals, colours);
+  const arrivals = burst ? TIMES.slice(0, 6) : TIMES.slice(6);
   const { axes, need, needLabel } = drawAxes(TIMES.at(-1)!, CAPACITY, colours);
   return keyed(new Group(
     drawShell(colours), drawGauge(state, colours), drawBucketLabel(colours, burst),
     ...(burst ? drawBurst(state, colours) : [
-      keyed(new Group(axes, need, needLabel), 'balance:axes'), drawChart(state, axes, TIMES.length - 1, colours), ...times,
+      keyed(new Group(axes, need, needLabel), 'balance:axes'), drawChart(state, axes, TIMES.length - 1, colours),
     ]),
-    drawChips(state, arrivals.length, colours), ...names,
+    ...drawArrivals(state, arrivals, burst ? 0 : 6, colours),
     ...(burst ? [] : [panelFor(state, drawing)]), keyed(drawReadout(drawing, state), 'bucket:readout'),
   ), 'bucket:picture');
 }
@@ -267,7 +265,7 @@ export default explain({
 
     say('refill', {
       send: requests.slice(6, 9),
-      opening: ['balance:refill:R7', 'balance:found:R7', 'balance:spend:R7', 'balance:found:R7:value', 'balance:tag:R6'],
+      opening: ['bucket:shell', 'balance:refill:R7', 'balance:found:R7', 'balance:spend:R7', 'balance:found:R7:value', 'balance:tag:R6'],
       title: 'Half a second later',
       predict: {
         prompt: `R9 leaves ${tokens(r9.after)}. After ${wait} seconds at ${perSecond(rate)}, how many tokens will R10 find?`,
@@ -275,7 +273,7 @@ export default explain({
         answer: String(r10.found),
       },
       line: `R8 finds ${f(7)} at 1 s and spends one. R9 finds ${f(8)} at the same instant and gets ${responses[8]}.`,
-      caption: `The client retries. R7 finds ${tokens(r7.found)}. ${r7.ok ? `It gets 200 and leaves ${tokens(r7.after)}.` : 'It gets another 429. The refusal costs nothing, so the client keeps the half token.'}\n\nAt one second, R8 and R9 arrive together. ${r7.ok ? 'Another half second of refill brings' : 'The second half token brings'} the balance to ${tokens(r8.found)}. R8 spends one. R9 finds ${tokens(r9.found)}, gets ${responses[8]} and leaves ${tokens(r9.after)}.`,
+      caption: `The rising line shows tokens earned. Each dot marks what a request found. A drop spends one token.\n\nThe client retries. R7 finds ${tokens(r7.found)}. ${r7.ok ? `It gets 200 and leaves ${tokens(r7.after)}.` : 'It gets another 429. The refusal costs nothing, so the client keeps the half token.'}\n\nAt one second, R8 and R9 arrive together. ${r7.ok ? 'Another half second of refill brings' : 'The second half token brings'} the balance to ${tokens(r8.found)}. R8 spends one. R9 finds ${tokens(r9.found)}, gets ${responses[8]} and leaves ${tokens(r9.after)}.`,
     });
 
     const empty = TIMES.slice(0, 6).reduce(bucketRequest, bucketStart(rate));
@@ -285,6 +283,7 @@ export default explain({
     const slow = replay(0.1);
     say('later', {
       send: requests.slice(9), live: true,
+      opening: ['bucket:shell', 'balance:refill:R10', 'balance:found:R10', 'balance:spend:R10', ...(fullAt !== null ? ['balance:cap:note'] : [])],
       predict: {
         prompt: 'Keep the same arrivals. At 0.1 token per second, which request first changes from 200 to 429 compared with 1 per second?',
         options: ['R6', 'R7', 'R8', 'R10'],

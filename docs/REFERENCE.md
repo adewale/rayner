@@ -1121,6 +1121,8 @@ Colour cues accept opaque hex colours only. Each theme checks them independently
 
 The player keeps the title, picture, navigation and explanation in one card. **Next** plays a step and stops on its resting picture. Previous returns to the preceding step; a step-bar segment opens its named step. The bar counts teaching steps, not elapsed time. Implementation notes remain under **Details and sources** and retain direct links.
 
+On a phone, **Next view** changes the framing of the current picture. It leaves the narrative step, model, event log and link alone. Rayner can fit a readout into one view even when nearby source code needs more magnification. A live step also offers close-ups of unchanged labels, so a reader can consult the rules after trying an event. The whole picture keeps the spatial relationships the author drew.
+
 Next stays above the prose so caption length does not move it. The current step's number, title and line lead into its caption in normal flow. On phones, zoom, copy-link and fullscreen tools follow the explanation; on wider pages they sit beside Next. Score audio controls remain immediately below their picture. The stage is keyboard-focusable, names its current subject and exposes a picture description. During playback it is marked `aria-busy`.
 
 Live event controls sit beside the picture in the wide rail. On narrow pages they follow the picture's navigation and precede the prose, so an event's result and its button can remain visible together.
