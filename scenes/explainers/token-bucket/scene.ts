@@ -283,7 +283,7 @@ export default explain({
     const slow = replay(0.1);
     say('later', {
       send: requests.slice(9), live: true,
-      opening: ['bucket:shell', 'balance:refill:R10', 'balance:found:R10', 'balance:spend:R10', ...(fullAt !== null ? ['balance:cap:note'] : [])],
+      opening: ['bucket:shell', 'balance:axes', 'balance:refill:R10', 'balance:found:R10', 'balance:spend:R10', ...(fullAt !== null ? ['balance:cap:note'] : [])],
       predict: {
         prompt: 'Keep the same arrivals. At 0.1 token per second, which request first changes from 200 to 429 compared with 1 per second?',
         options: ['R6', 'R7', 'R8', 'R10'],

@@ -975,7 +975,8 @@ test(
       await writeFile(join(dir, 'scene.ts'), `import{Scene,Text,Group,keyed}from'rayner';import { stage, settingsOf } from 'rayner/testing';
 export default class Narrow extends Scene{static meta={id:'narrow',title:'Width-sensitive comparison'};static settings=[{id:'spacing',label:'Spacing',default:'compact',options:[{value:'compact',label:'Compact'},{value:'wide',label:'Wide'},{value:'all-detail',label:'All detail fallback'}]}];async construct(){
 const s=stage(this);await this.step('comparison',{kind:settingsOf(this).spacing==='all-detail'?'detail':'main',caption:'Keep both values together.'});const x=settingsOf(this).spacing==='wide'?6.5:3;
-const left=new Text('Before 1',{fontSize:.6}).moveTo([-x,0]),right=new Text('After 2',{fontSize:.6}).moveTo([x,0]);keyed(left,'left');keyed(right,'right');const g=new Group(left,right);s.opening(g);await s.present({ add: g, describe:'Before one, after two' });
+// At full width, .52 reads above 12px at 390px and forces a close-up at 320px.
+const left=new Text('Before 1',{fontSize:.52}).moveTo([-x,0]),right=new Text('After 2',{fontSize:.52}).moveTo([x,0]);keyed(left,'left');keyed(right,'right');const g=new Group(left,right);s.opening(g);await s.present({ add: g, describe:'Before one, after two' });
 await this.step('reference',{kind:'detail',caption:'Reference implementation value.'});await s.clear();const r=new Text('Reference',{fontSize:.2});keyed(r,'reference');await s.present({ add: r, describe:'Reference value' });
 }}`);
       const project = await collectProject(dir, {write: false});
@@ -1281,8 +1282,11 @@ const labelled=new Group(label,accent,outlined,filled,haloPlate,halo);keyed(labe
 const shapeCover=new Rectangle({width:2,height:2,fill:'red',stroke:'none'}).moveTo([-3,0]).setOpacity(.2);
 const labelCover=new Rectangle({width:6,height:2,fill:'red',stroke:'none'}).moveTo([2,0]).setOpacity(.2);
 const halfCover=new Rectangle({width:3,height:2,fill:'green',stroke:'none'}).moveTo([3.5,0]).setOpacity(.2);
-const thinCover=new Rectangle({width:.1,height:2,fill:'yellow',stroke:'none'}).moveTo([2.5,0]).setOpacity(.2);
-const haloCover=new Rectangle({width:4,height:1.4,fill:'orange',stroke:'none'}).moveTo([0,2]).setOpacity(.2);
+// Cover the left stem of N without stacking a third translucent layer over the half-cover.
+const strip=.1;
+const thinCover=new Rectangle({width:strip,height:2,fill:'yellow',stroke:'none'}).moveTo([label.children[0].box()[0]+strip/2,0]).setOpacity(.2);
+// Cover the word but leave a border of the named halo plate exposed.
+const haloCover=new Rectangle({width:3,height:1,fill:'orange',stroke:'none'}).moveTo([0,2]).setOpacity(.2);
 this.add(shape,labelled,shapeCover,labelCover,halfCover,thinCover,haloCover);}}`);
     const project = await collectProject(dir, {write: false}), scenario = project.scenarios[0]!;
     const claims = [{step: 'comparison', opening: true, targets: [{key: 'blue-shape'}, {key: 'label-subject'}]}];

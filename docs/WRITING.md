@@ -12,7 +12,7 @@ What the guide prints is checked. The finished explainer is in [`scenes/tutorial
 
 You need what [the tutorial's "Before you start"](TUTORIAL.md#before-you-start) lists: Node 24 or later, and the `rayner` package installed, as [the quick start](../README.md#quick-start) shows. Only the last command, `rayner review`, also needs Chromium.
 
-If you only need to show named values, start with the [two-step example](../README.md#start-with-what-you-have). The generated `scene.ts` already draws and describes those rows. This guide adds a custom drawing and reader controls so a reader can try another number. For a recording, diagram or code change, try a [worked example](WORKED-EXAMPLES.md#from-one-input-to-a-picture).
+If you only need to show named values, start with the [two-step example](../README.md#start-with-what-you-have). The generated `scene.ts` already draws and describes those rows. This guide adds a custom drawing and a setting to compare two ways of sorting the same numbers. For a recording, diagram or code change, try a [worked example](WORKED-EXAMPLES.md#from-one-input-to-a-picture).
 
 ## What you will build
 
@@ -48,7 +48,7 @@ You write them in that order, top to bottom. `init --blank` creates four of them
 
 ## 1. Choose a subject
 
-Start with something the reader can recognise. **Ten is bigger than nine, yet JavaScript can put ten first.** The input array leads to the comparison, the comparison explains the order and adding 100 gives the rule another chance to work. That is a complete story before we add buttons.
+Start with something the reader can recognise. **Ten is bigger than nine, yet JavaScript can put ten first.** The input array leads to the comparison, the comparison explains the order and adding 100 gives the rule another chance to work. That is a complete story before we draw the first box.
 
 **Write the missing connection.** A reader who knows how to compare numbers may never have compared strings. The first different character settles the order. In “10” and “9” that happens at the first digit. Now the result follows.
 
@@ -116,8 +116,8 @@ The blank script asks for a reader, an answer, evidence, grounding and scope. He
 1. **Reader.** Say what the reader already understands. If a plausible mistake drives the story, name it. Here the reader expects `sort()` to order numbers by size, and that belief becomes the wrong option, "Last", in the prediction.
 2. **Answer.** Write the one sentence that answers the question. If a step quotes it, `check` reports where. A different wording can also make the point. The scene will put this sentence inside its captions, so this one is written to read in the middle of a sentence, with no capital letter and no full stop.
 3. **Changed condition.** Name the input, both of its values and the outcome under each, and say what stays the same. You write the outcomes now, before any drawing, so that the picture has to match a prediction you made in advance.
-4. **Reader's own work.** List what the page lets the reader do, and promise only what it will do. This line is also your plan for the steps: here a prediction (the first step), a setting to switch, and buttons that add numbers (the last step).
-5. **Leaves out.** Say where the claim stops. This one has two parts: what `sort()` does that the explainer does not cover, and the limit of its last step, which adds 2, 25 and 100, each once. The model will enforce that limit.
+4. **Reader's own work.** List what the page lets the reader do, and promise only what it will do. Here readers predict where 10 and 100 land, switch the comparison rule and work out where 25 would go.
+5. **Leaves out.** Say where the claim stops. The last step adds 100. The model tests also try 2 and 25, in every order, with each number added at most once.
 6. **Check yourself.** Ask which example could disprove a plausible guess. Both “shorter first” and text order put 2 before 25. Only one puts 25 before 9. Ask for a reason and keep it hidden until the reader opens it.
 7. **Why this explainer.** If useful, explain to a reviewer why you chose this sequence of pictures.
 
@@ -241,7 +241,7 @@ Replace the stub in `sort-as-text/model.ts` with this:
 
 /** How sort() compares: as strings (no compare function) or as numbers ((a, b) => a - b). */
 export type Compare = 'none' | 'numbers';
-/** The numbers the reader can add at the live step, each once. */
+/** The model can add each number once. The story uses only 100. */
 export const ADDS = [2, 25, 100] as const;
 export type SortEvent = `add ${(typeof ADDS)[number]}`;
 export const EVENTS: readonly SortEvent[] = ADDS.map((n) => `add ${n}` as const);
@@ -266,7 +266,7 @@ export function sorted(values: readonly number[], compare: Compare): number[] {
 /** The reader's array before the sort. */
 export const start = (compare: Compare): State => ({ values: [10, 9, 1], compare });
 
-/** The array with `event`'s number put on its end: what the live step's buttons do. */
+/** Append the event’s number to a fresh copy of the array. */
 export const next = (state: State, event: SortEvent): State => ({ ...state, values: [...state.values, Number(event.slice(4))] });
 
 /** Where the story stops: the picture shows each number once. */
@@ -377,7 +377,7 @@ Decide that before drawing, from the script:
 - **The saved input and the final key order under it.** The question is about a before and an after, so both stay on screen, one row above the other. The reader compares them without remembering either.
 - **The strings.** The answer is that `sort()` compares strings. With no compare function, the sorted row shows each element in quotes, `"10"`, which is the thing `sort()` compared. With `a - b` it shows plain numbers. The reason is then in the picture as well as the caption.
 - **The comparison in force.** Show the call before the reader predicts. When the result appears, extend that same label to explain whether the comparison uses text or numbers. The label sits below the result so incoming numbers have a clear route.
-- **Nothing else.** The row has to hold six boxes on a phone after the reader has added three numbers, so each box is a number and no more.
+- **Nothing else.** The story ends with four numbers. The tests can reach six, so keep each box wide enough for a number and nothing else.
 
 ### How it is drawn
 
@@ -561,7 +561,7 @@ rayner: Machines in Compare function: none: a state the events reach fails (each
 - []
 ```
 
-Each entry names a state of the live step ("after add 2"), the text that is in the way ("Before the call     saved = [...a]") and the heading text it hits, which here is the step's line. A step with a line has less room under its heading than a step without. The fix is to move the label down and run `check` again: at `2.45` this label already passes, and the finished picture has it at `1.5`, close to the row it names.
+Each entry names a state of the model ("after add 2"), the text that is in the way ("Before the call     saved = [...a]") and the heading text it hits, which here is the step's line. A step with a line has less room under its heading than a step without. The fix is to move the label down and run `check` again: at `2.45` this label already passes, and the finished picture has it at `1.5`, close to the row it names.
 
 ### A label a phone cannot read
 
@@ -582,18 +582,18 @@ rayner: Machines in Compare function: none: a state the events reach fails (each
 + actual - expected
 
 + [
-+   `after add 2, add 25: “10” reads 6.7 px on the whole picture at a 390 px phone, and no close-up of "add" shows it larger, under 12; the player shows a live step's whole picture after each press, so draw it at a size of at least 0.54 with the camera at home, or bring it into one of the step's close-ups`,
-+   `after add 2, add 25: “25” reads 6.7 px on the whole picture at a 390 px phone, and no close-up of "add" shows it larger, under 12; the player shows a live step's whole picture after each press, so draw it at a size of at least 0.54 with the camera at home, or bring it into one of the step's close-ups`,
-+   `after add 2, add 25: “"1"” reads 6.7 px on the whole picture at a 390 px phone, and no close-up of "add" shows it larger, under 12; the player shows a live step's whole picture after each press, so draw it at a size of at least 0.54 with the camera at home, or bring it into one of the step's close-ups`,
-+   `after add 2, add 25: “"9"” reads 6.7 px on the whole picture at a 390 px phone, and no close-up of "add" shows it larger, under 12; the player shows a live step's whole picture after each press, so draw it at a size of at least 0.54 with the camera at home, or bring it into one of the step's close-ups`,
-+   `after add 2, add 100: “10” reads 6.7 px on the whole picture at a 390 px phone, and no close-up of "add" shows it larger, under 12; the player shows a live step's whole picture after each press, so draw it at a size of at least 0.54 with the camera at home, or bring it into one of the step's close-ups`
++   `after add 2, add 25: “10” reads 6.7 px on the whole picture at a 390 px phone, and no close-up of "add" shows it larger, under 12; draw it at a size of at least 0.54 with the camera at home, or bring it into one of the step's close-ups`,
++   `after add 2, add 25: “25” reads 6.7 px on the whole picture at a 390 px phone, and no close-up of "add" shows it larger, under 12; draw it at a size of at least 0.54 with the camera at home, or bring it into one of the step's close-ups`,
++   `after add 2, add 25: “"1"” reads 6.7 px on the whole picture at a 390 px phone, and no close-up of "add" shows it larger, under 12; draw it at a size of at least 0.54 with the camera at home, or bring it into one of the step's close-ups`,
++   `after add 2, add 25: “"9"” reads 6.7 px on the whole picture at a 390 px phone, and no close-up of "add" shows it larger, under 12; draw it at a size of at least 0.54 with the camera at home, or bring it into one of the step's close-ups`,
++   `after add 2, add 100: “10” reads 6.7 px on the whole picture at a 390 px phone, and no close-up of "add" shows it larger, under 12; draw it at a size of at least 0.54 with the camera at home, or bring it into one of the step's close-ups`
 + ]
 - []
 ```
 
-Each entry gives the state, the label, the size it would be on a phone 390 px wide (6.7 px), and the limit (12 px). The rule behind it: after each press, a phone shows the live step's whole picture, so every label there must read at 12 px or more, or sit whole inside one of the step's close-ups. The message also gives the fix, a size of at least 0.54.
+The story adds 100, but `check` also tries adding 2 and then 25. In that state the label “10” measures just 6.7 px on a 390 px phone. Each label must reach 12 px in the whole picture or in a close-up that contains the entire label. Here a size of at least 0.54 at the default camera position fixes it.
 
-The kit applies this rule earlier. Its `label` throws on such a size before anything is drawn (`label(): "10" at 0.3 units is under TYPE.small (0.56), which a phone cannot read; put the fact in the caption instead`), which is why the finished picture draws with `tile` at `TYPE.small`. Outside a live step, `check` reports phone sizes in `legibility` and does not fail on them, and `rayner review` measures them on the served page.
+The kit applies this rule earlier. Its `label` throws on such a size before anything is drawn (`label(): "10" at 0.3 units is under TYPE.small (0.56), which a phone cannot read; put the fact in the caption instead`), which is why the finished picture draws with `tile` at `TYPE.small`. For steps without machine checks, `check` reports phone sizes in `legibility` and does not fail on them, and `rayner review` measures them on the served page.
 
 ### A caption over 80 words
 
@@ -629,7 +629,7 @@ rayner: machine.send("add 100"): authored transition lasts 2.200 s but the event
 
 The diagnostic names the event and both durations. Set `runTime` to the transition's own length, 2.2 seconds, or shorten the authored sequence. Compression is refused because it would turn intentional fades into pops.
 
-`check` also follows every keyed part through every press. It fails a jump, a flicker, words readable before the token that causes them lands, a token that covers a label's words, and words carried too small to read ([keyed motion](REFERENCE.md#keyed-motion)). It also checks overlapping duplicate words and motion continuing past five seconds. It does not catch every crossing of a drawing or motion that carries layout and not meaning. Watch a few presses frame by frame yourself. On the Poppy series, filming every transition found 63 motion defects after every check that existed then had passed ([What it costs](#what-it-costs)).
+`check` also follows every keyed part through each model transition. It fails a jump, a flicker, words readable before the token that causes them lands, a token that covers a label's words, and words carried too small to read ([keyed motion](REFERENCE.md#keyed-motion)). It also checks overlapping duplicate words and motion continuing past five seconds. It does not catch every crossing of a drawing or motion that carries layout and not meaning. Watch the addition of 100 frame by frame yourself. On the Poppy series, filming every transition found 63 motion defects after every check that existed then had passed ([What it costs](#what-it-costs)).
 
 ## 9. Read the report, then read the captions
 
@@ -705,7 +705,7 @@ Compare each part with what you meant to write:
 - `model` is the oracle test's run: four tests, four passed.
 - `script.answer` is the first step that states the Answer, and its position. It should be the step you planned to say it in.
 - `predictions` is the prediction, its answer in this scenario, and the step that reveals it.
-- `machines` lists the live step’s events. They reach 16 states, the count from the model’s second test. This machine has no transient result, so those are also its 16 distinct presentations. The 15 accepted transitions add one of the remaining numbers. It uses the full model as its observation, so the report counts 16 observations as well. A machine with transient results can have more presentations than durable states; a bounded traversal is marked `sampled`. Its transition invariant report names the sampled scope and frame counts. This example registers no invariants, so both maps are empty.
+- `machines` lists the model’s events. They reach 16 states, the count from the model’s second test. This machine has no transient result, so those are also its 16 distinct presentations. The 15 accepted transitions add one of the remaining numbers. It uses the full model as its observation, so the report counts 16 observations as well. A machine with transient results can have more presentations than durable states; a bounded traversal is marked `sampled`. Its transition invariant report names the sampled scope and frame counts. This example registers no invariants, so both maps are empty.
 
 In the full report, `legibility.labelsUnder12PxAt390` is the number of labels a phone reader sees under 12 px. Keep it at 0.
 

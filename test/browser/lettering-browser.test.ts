@@ -1,6 +1,6 @@
 // A lettered page in Chromium, served with its header recipe: the player puts the requested
 // faces in place before it draws, so the live stage draws the same Greek outlines as the
-// poster the build drew in Node. Without them its Greek would be the faces' empty glyph.
+// content of the poster the build drew in Node. Without them its Greek would be the faces' empty glyph.
 // The outline-snapshot fixtures are held to the same rule: the page draws the stored runs,
 // and never shapes them, so each step's resting picture is Node's, path for path.
 import { test, before, after } from 'node:test';
@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { Browser } from 'playwright-core';
+import type { Browser, Page } from 'playwright-core';
 import { launch } from '../../tools/lib/browser.ts';
 import { collectProject, defaultScenario, ROOT } from '../../tools/lib/explain-project.ts';
 import type { Project } from '../../tools/lib/explain-project.ts';
@@ -44,29 +44,36 @@ after(async () => {
   await rm(folder, { recursive: true, force: true });
 });
 
+// Keep the oracle independent of ReaderSink and withoutHeading. Only the stage's
+// heading and its chrome move into HTML. Card titles, labels and repeated paths count.
+function contentPaths(scene: Parameters<typeof renderElements>[0]): string[] {
+  const mobjects = scene.mobjects.filter(m => m.role !== 'heading' && m.role !== 'chrome');
+  return renderElements({ frame: scene.frame, mobjects }, { relative: false })
+    .filter(r => r.tag === 'path').map(r => String(r.attrs.d)).sort();
+}
+
+async function checkPicture(page: Page, expected: string[], title: unknown, name: string) {
+  await page.waitForSelector('[data-ready=true]');
+  const heading = page.locator('.lede strong');
+  assert.ok(await heading.isVisible(), name + ': the step title is visible outside the drawing');
+  assert.equal(await heading.textContent(), title, name + ': the step title matches the authored words');
+  const paths = await page.locator('.stage path').evaluateAll(nodes => nodes.map(p => p.getAttribute('d')).sort());
+  assert.equal(paths.length, expected.length, name + ': every content path appears exactly once per occurrence');
+  assert.deepEqual(paths, expected, name + ': the live stage draws what Node drew');
+}
+
 test('the live stage of a lettered page draws the Greek outlines the build draws in Node', options, async () => {
   for (const word of ['logos', 'phos']) {
-    // The first step's resting picture as the build draws it, with the lettering in place
-    const v = defaultScenario(project, { word });
-    const scene = await renderFrame(v.Scene, v.trace.steps[0]!.frame1, new SnapshotSink());
-    // As the player's DomSink draws it: absolute path data, a line of text one path
-    const expected = renderElements(scene, { relative: false })
-      .filter((r) => r.tag === 'path')
-      .map((r) => String(r.attrs.d))
-      .sort();
+    const v = defaultScenario(project, { word }), step = v.trace.steps[0]!;
+    const scene = await renderFrame(v.Scene, step.frame1, new SnapshotSink());
+    const expected = contentPaths(scene);
     const page = await browser.newPage();
     const errors: string[] = [];
     page.on('console', (m) => void (m.type() === 'error' && errors.push(m.text())));
     page.on('pageerror', (e) => errors.push(String(e)));
     await page.goto(`${server.url}/lettered.html?word=${word}`);
-    await page.waitForSelector('[data-ready=true]');
-    const live = () => page.locator('.stage').evaluate((s) => [...s.querySelectorAll('path')].map((p) => p.getAttribute('d')!).sort());
-    await page.waitForFunction(
-      (n) => document.querySelectorAll('.stage path').length === n,
-      expected.length,
-    );
     assert.ok(expected.length > 4, `${word}: the picture has the card and its words`);
-    assert.deepEqual(await live(), expected, `${word}: the live stage draws what Node drew`);
+    await checkPicture(page, expected, step.meta.title, word);
     assert.deepEqual(errors, []);
     await page.close();
   }
@@ -78,7 +85,7 @@ async function nodePaths(p: Project): Promise<string[][]> {
   const out: string[][] = [];
   for (const step of v.trace.steps) {
     const scene = await renderFrame(v.Scene, step.frame1, new SnapshotSink());
-    out.push(renderElements(scene, { relative: false }).filter((r) => r.tag === 'path').map((r) => String(r.attrs.d)).sort());
+    out.push(contentPaths(scene));
   }
   return out;
 }
@@ -92,12 +99,10 @@ test('each outline-snapshot page draws, at every step, the paths Node draws from
     page.on('pageerror', (e) => errors.push(String(e)));
     for (const [i, step] of steps.entries()) {
       await page.goto(`${server.url}/${id}.html?step=${encodeURIComponent(step.step)}`);
-      await page.waitForSelector('[data-ready=true]');
-      await page.waitForFunction((n) => document.querySelectorAll('.stage path').length === n, expected[i]!.length);
-      const live = await page.locator('.stage').evaluate((s) => [...s.querySelectorAll('path')].map((q) => q.getAttribute('d')!).sort());
+      const name = `${id} ${step.step}`;
       // The paper and at least one line of lettering (the player draws a line as one path)
-      assert.ok(expected[i]!.length >= 2, `${id} ${step.step}: the picture has its lettering`);
-      assert.deepEqual(live, expected[i], `${id} ${step.step}: the live stage draws what Node drew`);
+      assert.ok(expected[i]!.length >= 2, name + ': the picture has its lettering');
+      await checkPicture(page, expected[i]!, step.meta.title, name);
     }
     assert.deepEqual(errors, [], id);
     await page.close();

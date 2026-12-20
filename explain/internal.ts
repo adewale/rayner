@@ -19,7 +19,7 @@ export { labelOf, labelCompanions, labelPaintBox, labelFramingBox, readingLabelS
 export { LiveSink, liveBase, liveMachine, liveSteps, logStart, machineSteps, runLive } from './live.ts';
 export { machinesOf, motionObservers, observedValue } from './machine.ts';
 export type { ObserveMotion } from './machine.ts';
-export type { Live, LiveExplore, LivePlace, LiveSession, LogStart } from './live.ts';
+export type { Live, LiveExplore, LivePlace, LiveSession } from './live.ts';
 export { describesItself, emphasisOf, newlyEmphasised, openingOf, seenSource } from './look.ts';
 export { PAGE_QUERY } from './page-query.ts';
 export { adoptExplainer, readSnapshotStore, sceneIdOf, scriptOf, traceScenarios } from './project.ts';
