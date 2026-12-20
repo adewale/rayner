@@ -1,8 +1,5 @@
-// The served review of live states (tools/lib/explain-live-review.ts): which states it visits,
-// and that a picture reached only by pressing an event is held to the review's rules. A lamp whose
-// word is drawn tiny only when an event makes it bright fails the review (the deliberate defect);
-// the same lamp drawn at its normal size passes. `rayner check` is not run here, so the failure is
-// the served review's own.
+// Off-path probes render model states in a test harness. A step URL
+// still opens the authored picture even when the probe would find a defect.
 import { test } from 'node:test';
 import { Machine } from '../../explain/drawing.ts';
 import assert from 'node:assert/strict';
@@ -16,15 +13,15 @@ import { collectProject, ROOT } from '../../tools/lib/explain-project.ts';
 import { buildExplainer, buildLoader } from '../../tools/lib/explain-build.ts';
 import { serve } from '../../tools/lib/explain-serve.ts';
 import { launch } from '../../tools/lib/browser.ts';
-import { liveSubjects, liveVisits, liveReviewPlan, reviewLiveStates } from '../../tools/lib/explain-live-review.ts';
+import { liveSubjects, liveVisits, liveReviewPlan, reviewLiveStates } from '../lib/explain-live-review.ts';
 import { LIVE_STATES } from '../../tools/lib/explain-review-plan.ts';
 import {liveVisits as plannedVisits, liveReviewPlan as plannedReview, LIVE_STATES as PLANNED_STATES} from '../../tools/lib/explain-live-plan.ts';
 import { reviewScene } from '../../tools/lib/explain-review-scene.ts';
 
 /**
- * A lamp a reader switches at its step `press`; with `defect`, a setting draws its word tiny when
+ * A lamp switched by a model probe at step `press`; with `defect`, a setting draws its word tiny when
  * bright, and another adds a note when bright, readable at a 1280 px stage but small and far from
- * the lamp, so on a phone neither the whole picture nor the step's close-up reads it.
+ * the lamp, so the phone probe requires a legible view that is missing.
  */
 const lamp = (defect: boolean) => `import{Scene,Text,Group,Rectangle,keyed}from'rayner';import { Machine } from 'rayner/drawing';
 import { refuse } from 'rayner/model';import { stage, settingsOf } from 'rayner/testing';
@@ -103,8 +100,7 @@ test('tiny durable budgets retain every distinct first press and transient respo
 });
 
 for (const distinctState of [false, true])
-test(distinctState ? 'both immediate responses beyond a tiny model limit are reviewed at both served widths and in the frame'
-  : 'both immediate self-loop responses are painted and reviewed at both served widths', options, async () => {
+test('model probes retain both transient responses without adding player states, distinct='+distinctState, options, async () => {
   const dir = await mkdtemp(join(tmpdir(), 'rayner-live-responses-'));
   const browser = await launch();
   let server: Awaited<ReturnType<typeof serve>> | undefined;
@@ -122,16 +118,14 @@ await this.step('offer');machine.offer();await this.wait(.1);}}`);
     assert.deepEqual(subjects.map(s => s.sent), [['red'], ['blue']]);
     assert.deepEqual(await liveReviewPlan(project.scenarios[0]!), [{step: 'offer', sent: ['red']}, {step: 'offer', sent: ['blue']}]);
     const page = await browser.newPage();
-    const reviewed = await reviewLiveStates(page, `${server.url}/responses.html`, project.scenarios[0]!, subjects);
-    assert.deepEqual(reviewed.map(r => [r.width, r.sent]), [[390, ['red']], [390, ['blue']], [1180, ['red']], [1180, ['blue']]]);
-    assert.equal(reviewed.length, 4);
-    assert.ok(reviewed.every(r => r.targets.length > 0), 'all four independently planned pictures supply visible reader ink');
-    const framed = await reviewLiveStates(page, `${server.url}/responses.html`, project.scenarios[0]!, subjects, undefined, true);
-    assert.deepEqual(framed.map(r => [r.width, r.sent]), [[390, ['red']], [390, ['blue']]]);
+    await page.goto(server.url+'/responses.html?step=offer&sent=red');
+    await page.waitForSelector('[data-ready=true]');
+    assert.equal(await page.locator('[data-event]').count(),0);
+    assert.equal(new URL(page.url()).searchParams.has('sent'),false);
   } finally { await browser.close(); server?.close(); await rm(dir, {recursive: true, force: true}); }
 });
 
-test('a label tiny only in a state an event reaches fails the served review; the same lamp at its size passes', options, async () => {
+test('model probes catch unreadable labels without adding controls or changing the authored lamp', options, async () => {
   const dir = await mkdtemp(join(tmpdir(), 'rayner-live-review-'));
   const browser = await launch();
   let server: Awaited<ReturnType<typeof serve>> | undefined;
@@ -148,64 +142,63 @@ test('a label tiny only in a state an event reaches fails the served review; the
     // From dim, one press away are bright (Brighter) and off (DOWN): both are visited.
     const keptSubjects = await liveSubjects(kept!);
     assert.deepEqual(keptSubjects.map((s) => [s.step, s.sent]), [['press', ['UP']], ['press', ['DOWN']]]);
-    assert.deepEqual(keptSubjects[0]!.buttons.map((b) => [b.event, b.kind, b.reason]), [['UP', 'refused', 'It is as bright as it goes'], ['DOWN', 'next', '']]);
-    const reviewed = await reviewLiveStates(page, `${server.url}/lamp.html`, kept!, keptSubjects);
-    assert.deepEqual(reviewed.map((r) => [r.width, r.sent.join(',')]), [[390, 'UP'], [390, 'DOWN'], [1180, 'UP'], [1180, 'DOWN']]);
-    for (const r of reviewed) {
-      assert.ok(r.targets.some((t) => /lamp/.test(t)), `${r.sent}: what changed is the lamp's word (${r.targets})`);
-      assert.ok(r.minimumLabelPx1280! >= 47 && r.minimumLabelPx1280! <= 49, `the word reads at 48 px at a 1280 px stage, not ${r.minimumLabelPx1280}`);
-      if (r.width === 390) assert.ok(r.changedLabelPx! >= 12, `on a phone the changed word reads at ${r.changedLabelPx} px`);
+    assert.deepEqual(keptSubjects[0]!.outcomes, [
+      {event: 'UP', label: 'Brighter', kind: 'refused', reason: 'It is as bright as it goes'},
+      {event: 'DOWN', label: 'DOWN', kind: 'next'},
+    ]);
+    // The same UP probe reaches the same bright lamp in each drawing.
+    const url = server.url + '/lamp.html';
+    const probeBright = async (scenario: typeof project.scenarios[number]) => {
+      const bright = (await liveSubjects(scenario)).filter(s => s.sent.length === 1 && s.sent[0] === 'UP');
+      assert.equal(bright.length, 1);
+      return reviewLiveStates(page, url, scenario, bright);
+    };
+    assert.deepEqual((await probeBright(kept!)).map(row => row.width), [390, 1180]);
+    await assert.rejects(probeBright(tiny!), /press after \[UP\] at 390px: labels under 14 px/);
+    await assert.rejects(probeBright(far!), /press after \[UP\] at 390px: what the events changed reads under 12 px on a phone/);
+    for(const label of [kept!,tiny!,far!]){
+      const stepUrl=url+'?'+new URLSearchParams({...label.values,step:'press'});
+      await page.goto(stepUrl);await page.waitForSelector('[data-ready=true]');
+      const ink=await page.locator('.stage svg').innerHTML();
+      await page.goto(stepUrl+'&sent=UP');await page.waitForSelector('[data-ready=true]');
+      assert.equal(await page.locator('.stage svg').innerHTML(),ink);
+      assert.equal(await page.locator('[data-event]').count(),0);
     }
-    assert.deepEqual(errors, []);
-    // The defect: bright draws the word at a fifth of its size. Only a press reaches bright.
-    await assert.rejects(
-      reviewLiveStates(page, `${server.url}/lamp.html`, tiny!, await liveSubjects(tiny!)),
-      /press after \[UP\] at 390px: labels under 14 px[\s\S]*“lamp bright” is 8\.0 px at a 1280 px stage/,
-    );
-    assert.deepEqual(errors, []);
-    // The phone defect: the note bright adds reads at 14.4 px at a 1280 px stage, but a phone reader who
-    // presses Brighter cannot read it in the whole picture or the step's close-up.
-    await assert.rejects(
-      reviewLiveStates(page, `${server.url}/lamp.html`, far!, await liveSubjects(far!)),
-      /press after \[UP\] at 390px: what the events changed reads under 12 px on a phone[\s\S]*“bright, its brightest” is \d\.\d px at its best view/,
-    );
-    assert.deepEqual(errors, []);
+    assert.deepEqual(errors,[]);
   } finally {
-    await browser.close();
-    server?.close();
+    await browser.close();server?.close();
     await rm(dir, { recursive: true, force: true });
   }
 });
 
-test('rayner review visits the live states and records them in its receipt', options, async () => {
+test('review records only authored lamp stops', options, async () => {
   const dir = await mkdtemp(join(tmpdir(), 'rayner-live-review-scene-'));
   try {
     await writeFile(join(dir, 'scene.ts'), lamp(false));
     const result = await reviewScene(await collectProject(dir, { write: false }), join(dir, 'review'));
-    assert.equal(result.liveStateWidths, 4);
-    assert.equal(result.framedLiveStateWidths, 2);
-    assert.deepEqual(result.results[0]!.framedLive.map(s => [s.step, s.sent, s.width]), [['press', ['UP'], 390], ['press', ['DOWN'], 390]]);
-    assert.deepEqual(result.results[0]!.live!.map((s) => [s.step, s.sent, s.width]), [['press', ['UP'], 390], ['press', ['DOWN'], 390], ['press', ['UP'], 1180], ['press', ['DOWN'], 1180]]);
-    assert.deepEqual(JSON.parse(await readFile(join(dir, 'review/review.json'), 'utf8')).results[0].live, result.results[0]!.live);
+    assert.equal(result.liveStateWidths,0);
+    assert.equal(result.framedLiveStateWidths,0);
+    assert.deepEqual(result.results[0]!.steps.filter(s=>s.step==='press').map(s=>s.width),[390,1180]);
+    assert.equal(JSON.parse(await readFile(join(dir,'review/review.json'),'utf8')).liveStateWidths,0);
   } finally {
     await rm(dir, { recursive: true, force: true });
   }
 });
 
-test('`rayner init --machine` writes a scene that `rayner review` passes as written, live states included', options, async () => {
+test('the machine starter passes authored playback review', options, async () => {
   const dir = await mkdtemp(join(tmpdir(), 'rayner-init-machine-review-'));
   try {
     execFileSync(process.execPath, ['tools/explain.ts', 'init', '--machine', join(dir, 'door')], { stdio: 'pipe' });
     const result = await reviewScene(await collectProject(join(dir, 'door'), { write: false }), join(dir, 'review'));
-    // From the locked door one press (unlock) reaches closed, and a second (open) the open door: two states, both widths.
-    assert.deepEqual(result.results[0]!.live!.map((s) => [s.sent.join(','), s.width]), [['unlock', 390], ['unlock,open', 390], ['unlock', 1180], ['unlock,open', 1180]]);
-    for (const s of result.results[0]!.live!.filter((s) => s.width === 390)) assert.ok(s.changedLabelPx! >= 12, `${s.sent}: what the press changed reads at ${s.changedLabelPx} px on a phone`);
+    assert.equal(result.liveStateWidths,0);
+    assert.deepEqual(result.results[0]!.steps.filter(s=>s.step==='locked').map(s=>s.width),[390,1180]);
+    assert.ok(result.results[0]!.framedSteps.some(s=>s.step==='rule'));
   } finally {
     await rm(dir, { recursive: true, force: true });
   }
 });
 
-test('liveStart reaches earlier model states through real buttons and survives links and Reset', options, async () => {
+test('liveStart cannot rewind the authored picture', options, async () => {
   const dir = await mkdtemp(join(tmpdir(), 'rayner-live-start-'));
   const browser = await launch();
   let server: Awaited<ReturnType<typeof serve>> | undefined;
@@ -216,36 +209,21 @@ test('liveStart reaches earlier model states through real buttons and survives l
     const project = await collectProject(dir, { write: false });
     await buildExplainer(project, join(dir, 'scene.html'));
     server = await serve(dir, 0, 'scene.html');
-    const page = await browser.newPage({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' });
-    await page.goto(server.url + '/scene.html?step=press');
-    await page.waitForSelector('.live:not([hidden])');
-    assert.equal(await page.locator('[data-event=DOWN]').getAttribute('aria-disabled'), 'true', 'the model starts off although the guided picture ended dim');
-    await page.getByRole('button', { name: 'Brighter', exact: true }).click();
-    await page.waitForFunction(() => document.querySelector('.live')?.getAttribute('data-drawn') === 'UP');
-    await page.getByRole('button', { name: 'Brighter', exact: true }).click();
-    await page.waitForFunction(() => document.querySelector('.live')?.getAttribute('data-drawn') === 'UP,UP');
-    const link = page.url();
-    assert.equal(new URL(link).searchParams.get('sent'), 'UP,UP');
-    await page.reload();
-    await page.waitForFunction(() => document.querySelector('.live')?.getAttribute('data-drawn') === 'UP,UP');
-    assert.equal(await page.locator('[data-event=UP]').getAttribute('aria-disabled'), 'true');
-    await page.getByRole('button', { name: 'Reset: the step’s own picture', exact: true }).click();
-    await page.waitForFunction(() => document.querySelector('.live')?.getAttribute('data-drawn') === '');
-    assert.equal(new URL(page.url()).searchParams.has('sent'), false);
-    assert.equal(await page.locator('[data-event=DOWN]').getAttribute('aria-disabled'), 'true');
-  } finally {
-    await browser.close(); server?.close(); await rm(dir, { recursive: true, force: true });
-  }
+    const page=await browser.newPage();
+    await page.goto(server.url+'/scene.html?step=press&sent=UP');
+    await page.waitForSelector('[data-ready=true]');
+    assert.equal(await page.locator('[data-event]').count(),0);
+    assert.equal(new URL(page.url()).searchParams.has('sent'),false);
+  } finally { await browser.close();server?.close();await rm(dir,{recursive:true,force:true}); }
 });
-
-test('statecharts live pictures read whole on phones in both standalone and framed reviews', options, async () => {
+test('statecharts authored pictures read whole on phones in both standalone and framed reviews', options, async () => {
   const directory = await mkdtemp(join(tmpdir(), 'rayner-statecharts-phone-'));
   try {
     const project = await collectProject(join(ROOT, 'scenes/explainers/statecharts'), { write: false });
     const result = await reviewScene(project, directory);
     assert.equal(result.scenarios, 1);
-    assert.equal(result.liveStateWidths, 20);
-    assert.equal(result.framedLiveStateWidths, 10);
+    assert.equal(result.liveStateWidths,0);
+    assert.equal(result.framedLiveStateWidths,0);
     const scenario = result.results[0]!;
     const liveSteps = [...scenario.steps.filter(s => s.width === 390), ...scenario.framedSteps]
       .filter(s => s.step === 'parent' || s.step === 'frother');
@@ -255,8 +233,6 @@ test('statecharts live pictures read whole on phones in both standalone and fram
       assert.ok(step.minimumLabelPxWholeStage !== null && step.minimumLabelPxWholeStage >= 12);
       assert.deepEqual(step.partiallyVisibleLabels, []);
     }
-    for (const state of [...scenario.live!, ...scenario.framedLive]) {
-      assert.ok(state.minimumLabelPx1280 !== null && state.minimumLabelPx1280 >= 44.79);
-    }
+    assert.deepEqual(scenario.framedLive,[]);
   } finally { await rm(directory, { recursive: true, force: true }); }
 });

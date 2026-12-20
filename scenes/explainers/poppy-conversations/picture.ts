@@ -156,20 +156,17 @@ function turn(s: DrawContext, text: string, who: 'person' | 'ai', at: Vec, towar
   return new Group(bubble, mark, label(s, text, { at: [l + 0.95, y], size: TYPE.label, color: ink, align: 'start' }));
 }
 
-/** A narrow ledger: a title of one or two bold lines over a double rule, then rows of a SOFT name and a mono value over hairlines. Keyed `<key>:…`. */
+/** A narrow ledger: a title of one or two bold lines over a single rule, then rows of a SOFT name and a mono value over hairlines. Keyed `<key>:…`. */
 function narrowLedger(s: DrawContext, parts: Parts, title: readonly string[], rows: readonly { label: string; value: string; quiet?: boolean }[], key: string, at: Vec) {
   const [x, y0] = at, width = LEDGER.width;
   title.forEach((line, i) => parts.add(label(s, line, { at: [x, y0 - i * 0.62], bold: true, align: 'start' }), `${key}:title:${i}`));
   const ruleY = y0 - (title.length - 1) * 0.62 - 0.46;
-  parts.add(new Group(
-    new Rectangle({ width, height: 0.045, fill: TONE.ink, stroke: 'none' }).moveTo([x + width / 2, ruleY]),
-    new Rectangle({ width, height: 0.025, fill: TONE.ink, stroke: 'none' }).moveTo([x + width / 2, ruleY - 0.1]),
-  ), `${key}:rule`);
+  parts.add(new Rectangle({ width, height: STROKE.hair, fill: TONE.steel, stroke: 'none' }).moveTo([x + width / 2, ruleY - 0.05]), `${key}:rule`);
   rows.forEach((row, i) => {
     const y = ruleY - 0.56 - i * 0.66, slug = `${key}:${row.label.toLowerCase().replace(/\s+/g, '-')}`;
     parts.add(label(s, row.label, { at: [x, y], color: TONE.soft, align: 'start' }), `${slug}:label`);
     parts.add(label(s, row.value, { at: [x + width, y], align: 'end', color: row.quiet ? TONE.soft : TONE.ink, mono: !row.quiet }), `${slug}:value`);
-    parts.add(new Rectangle({ width, height: STROKE.hair, fill: TONE.rule, stroke: 'none' }).moveTo([x + width / 2, y - 0.33]), `${slug}:rule`);
+    parts.add(new Rectangle({ width, height: STROKE.hair, fill: TONE.rule, stroke: 'none' }).moveTo([x + width / 2, y - 0.39]), `${slug}:rule`);
   });
 }
 

@@ -75,6 +75,9 @@ const tipAt = Symbol('tipAt');
 /** See tipAt. */
 const axesLayout = Symbol('layout');
 
+/** Recognise a coordinate frame without importing the graph constructors into every player. */
+export function isAxes(m: Mobject): boolean { return axesLayout in m; }
+
 /**
  * A number line: a Line from `min` to `max`, centered on the origin, with tick
  * Lines and optional Text labels. Children, read through indices so copies

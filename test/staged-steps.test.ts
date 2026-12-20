@@ -1577,6 +1577,44 @@ test('facts are read once and two automatically positioned tables cannot obscure
     await assert.rejects(new Lesson(new TraceSink()).run(), /combine named facts/);
 });
 
+test('an entering reading finds room beside a retained board and keeps its row when a second field appears or the board leaves', async () => {
+  for (const direction of ['ltr', 'rtl'] as const) {
+    const x = direction === 'ltr' ? -3 : 3;
+    const board = () => ({ Board: new Rectangle({ width: 7, height: 5 }).moveTo([x, 0]) });
+    const seats = ({ n }: { n: number }): Record<string, number> => n === 9 ? { Seats: n } : { Seats: n, Level: 1 };
+    const Lesson = explain({
+      direction, model: () => ({ n: 9 }), draw: board,
+      narrative(say) {
+        say('board', { title: 'Board', caption: 'See the floor plan.' });
+        say('count', { title: 'Count', caption: 'Nine seats.', draw: [board, seats] });
+        say('extra', { title: 'Extra', caption: 'Ten seats on one level.', change: { n: 10 } });
+        say('alone', { title: 'Alone', caption: 'Keep the count.', draw: seats });
+        say('remove', { title: 'Remove', caption: 'Only the board remains.', draw: board });
+        say('back', { title: 'Back', caption: 'Count again.', draw: [seats, board] });
+      },
+    });
+    const views = new ViewSink(), rows: number[][] = [], values: string[] = [];
+    await new Lesson(new FanSink([views, { async frame() {}, async stepEnd(scene, step) {
+      const plan = scene.find('Board');
+      if (step.name === 'alone') assert.equal(plan, undefined);
+      else assert.deepEqual(plan?.center(), [x, 0]);
+      const panel = scene.find('state:panel')?.box();
+      if (step.name === 'board' || step.name === 'remove') return assert.equal(panel, undefined);
+      assert.ok(panel);
+      assert.ok(direction === 'ltr' ? panel[0] > 0.5 : panel[2] < -0.5, 'clear of the board');
+      assert.ok(panel[0] >= -7.55 && panel[2] <= 7.55);
+      const label = scene.find('label:Seats'), count = scene.find('value:Seats');
+      assert.ok(label instanceof Text && count instanceof Text);
+      rows.push([...label.anchorPoint(), ...count.anchorPoint()]);
+      values.push(count.text);
+    } }])).run();
+    assert.deepEqual(views.problems, []);
+    assert.deepEqual(values, ['9', '10', '10', '10']);
+    assert.equal(rows.length, 4);
+    for (const row of rows) row.forEach((v, i) => assert.ok(Math.abs(v - rows[0]![i]!) < 1e-5));
+  }
+});
+
 test('compared readings follow row and case names through a reorder and leave on cue', async () => {
   const Story = explain({
     model: () => ({ count: 1 }),

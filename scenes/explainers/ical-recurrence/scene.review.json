@@ -5,6 +5,7 @@
     { "step": "change", "settings": { "change": "none" }, "opening": true, "targets": [{ "text": "Alice’s stored object, some lines left out" }, { "text": "RRULE:FREQ=WEEKLY;COUNT=6" }] },
     { "step": "change", "settings": { "change": "none" }, "targets": [{ "text": "RECURRENCE-ID:20261116T090000Z" }, { "text": "DTSTART:20261116T090000Z" }, { "text": "ATTENDEE:mailto:bob@example.com" }] },
     { "step": "copies", "opening": true, "targets": [{ "key": "copies-weeks" }] },
+    { "step": "copies", "settings": { "change": "skip" }, "opening": true, "targets": [{ "key": "Alice:20261116T090000Z" }, { "key": "Bob:20261116T090000Z" }, { "key": "Bob:20261123T090000Z" }, { "text": "EXDATE" }, { "text": "CANCEL" }] },
     { "step": "copies", "targets": [{ "key": "copies-alice" }, { "key": "copies-bob" }] },
     { "step": "copy", "settings": { "copy": "guest", "change": "skip" }, "targets": [{ "text": "RECURRENCE-ID:20261116T090000Z" }, { "text": "DTSTART:20261116T090000Z" }, { "text": "STATUS:CANCELLED" }] }
   ]

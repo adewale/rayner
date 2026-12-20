@@ -1,6 +1,6 @@
 import { Group, Line, Rectangle, keyed } from '../../../src/index.ts';
 import type { DrawContext } from '../../../explain/drawing.ts';
-import { criteria, type compareVersions, CRITERIA, LEVELS, VERSIONS, inVersion, atLevel } from './model.ts';
+import { criteria, type compareVersions, CRITERIA, LEVELS, VERSIONS, GUIDELINES, PRINCIPLES, inVersion, atLevel } from './model.ts';
 import type { Criterion, Level, Version } from './model.ts';
 import { tile, label, table, legend } from '../../../explain/drawing.ts';
 
@@ -92,7 +92,11 @@ export function* frames(versions: ReturnType<typeof compareVersions>, guideline:
   const { level } = total;
   const cols = columns(level);
   const selected = total.guidelines[guideline]!;
-  const focus = cols.some(c => c.num === '2.4.7' && inVersion(c, '2.2'));
+  const focusVisible = CRITERIA.find(c => c.num === '2.4.7')!;
+  const branch = GUIDELINES.find(g => focusVisible.num.startsWith(g.num + '.'))!;
+  const parent = PRINCIPLES.find(p => branch.num.startsWith(p.num + '.'))!;
+  const path = [parent, branch, focusVisible].map(item => item.num + ' ' + item.name).join(' → ');
+  const focus = atLevel(focusVisible, level) && inVersion(focusVisible, '2.2');
   const title = cols.find(c => c.num === '2.4.2')!;
   const levels = LEVELS.map((l, i) => ({
     level: l, includes: LEVELS.slice(0, i + 1).join(' + '), total: criteria('2.2', l).length, requiresTitle: atLevel(title, l),
@@ -128,7 +132,7 @@ export function* frames(versions: ReturnType<typeof compareVersions>, guideline:
       options: ['Yes', 'No'],
       answer: levels.find(r => r.level === level)!.requiresTitle ? 'No' : 'Yes',
     },
-    caption: 'Enter activates Pay in both forms. The upper form gives you no way to tell. The outline below lets you check without pressing a key. Keep that fix but remove the page title. Assume there is no conforming alternate version.',
+    caption: 'Enter activates Pay in both forms. The upper form gives you no way to tell. The outline below lets you check without pressing a key. WCAG calls this requirement Focus Visible. It sits under Navigable because you need to know where you are to move around. That makes it part of Operable.',
     // The form both drawings show, and the button Tab reached, which only the lower one outlines.
     example: visibleFocus,
     draw: (st: typeof visibleFocus, s: DrawContext) =>
@@ -140,6 +144,7 @@ export function* frames(versions: ReturnType<typeof compareVersions>, guideline:
         new Rectangle({ width: 5.45, height: 1.45, fill: 'none', stroke: s.look.emphasis, strokeWidth: 0.09 }).moveTo([
           at(st.focused, st.buttons), -1.5,
         ]),
+        label(s, path, { at: [0, -3.3], size: 0.62, color: s.look.emphasis }),
       ),
   };
   const requirements = {
@@ -153,7 +158,7 @@ export function* frames(versions: ReturnType<typeof compareVersions>, guideline:
     kind: 'short' as const, id: 'reader-levels',
     title: `Level ${level} asks for ${total.total} criteria in WCAG 2.2`,
     line: `Focus Visible is AA. Level ${level} ${focus ? 'includes it' : 'does not include it'}.`,
-    caption: `Even with Pay outlined, a screen reader user switching tabs lacks a title to identify checkout. With no conforming alternate version, failing ${title.num} ${title.name} at A rules out all three levels. Read across AA. It includes all ${a} A criteria plus the ${aa - a} labelled AA, including Focus Visible. In Details, open the history of guideline ${guideline} to trace its ${selected} criteria at level ${level}.`,
+    caption: `Keep the outline and remove the page title. Now a screen reader user switching tabs lacks a title to identify checkout. With no conforming alternate version, failing ${title.num} ${title.name} at A rules out all three levels. Read across AA. It includes all ${a} A criteria plus the ${aa - a} labelled AA, including Focus Visible. In Details, open the history of guideline ${guideline} to trace its ${selected} criteria at level ${level}.`,
     // `levels`: the table the picture shows, each level with the levels it includes and its WCAG 2.2 count.
     example: requirements,
     draw: (st: typeof requirements, s: DrawContext) =>

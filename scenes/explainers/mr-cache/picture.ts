@@ -1,9 +1,51 @@
-import { Group, Text, Rectangle, Arrow, keyed } from '../../../src/index.ts';
+import { Group, Text, Dot, Rectangle, Arrow, keyed } from '../../../src/index.ts';
 import type { Box, Code } from '../../../src/index.ts';
 import type { DrawContext } from '../../../explain/drawing.ts';
 import { flow, label, table } from '../../../explain/drawing.ts';
 import { AFTER_CODE, readCount, type Request } from './code.ts';
+import { field } from '../lib/field.ts';
 import { counted } from '../lib/format.ts';
+
+export type CacheState = { beforeReads?: number; databaseReads?: string; request?: Request; reads?: number };
+
+// Keep the request and the storage locations on the same columns in both rows.
+// A hit ends before the database. The empty stretch below it is the saved trip.
+function trip(s: DrawContext, request?: Request) {
+  const key = request ? 'cache-flow' : 'reader-flow';
+  const y = request ? -1.6 : 1.8;
+  const stops: [string, number][] = [['Request', -6]];
+  if (request) stops.push(['KV read', -2.75]);
+  if (request !== 'hit') stops.push([request ? 'D1' : 'Database', 1.25]);
+  if (request === 'miss') stops.push(['KV write', 3.85]);
+  stops.push(['Reply', request === 'hit' ? -0.25 : 6.45]);
+  const rail = keyed(new Group(), key);
+  for (const [i, [name, x]] of stops.entries()) {
+    const from = stops[i - 1];
+    if (from) rail.add(new Arrow([from[1] + 0.18, y], [x - 0.18, y], {
+      stroke: s.look.emphasis, strokeWidth: 0.045, tipLength: 0.18, tipWidth: 0.18,
+    }));
+    rail.add(keyed(new Dot({ radius: 0.11, color: s.look.ink }).moveTo([x, y]), key + ':' + name),
+      label(s, name, { at: [x, y + 0.64], size: 0.68 }));
+  }
+  return rail;
+}
+
+function original(state: CacheState, s: DrawContext) {
+  return new Group(
+    trip(s),
+    keyed(label(s, `Without KV: ${counted(field(state, 'beforeReads'), 'D1 read')} per request`, { at: [0, 0.65], size: 0.74 }), 'original-cost'),
+  );
+}
+
+function cached(state: CacheState, s: DrawContext) {
+  const request = field(state, 'request');
+  return new Group(
+    trip(s, request),
+    keyed(label(s, `Cache ${request}: ${counted(field(state, 'reads'), 'D1 read')}`, {
+      at: [0, -2.7], color: s.look.emphasis, size: 0.74,
+    }), 'cache-cost'),
+  );
+}
 
 export function* frames(which: Request, answer: string) {
   const reads = readCount(which);
@@ -12,37 +54,25 @@ export function* frames(which: Request, answer: string) {
     const first = readCount('miss'), second = readCount(hit ? 'hit' : 'miss');
     return { user, first, saved: hit ? 'object' : 'null', second, total: first + second };
   });
-  const readCounts = { request: which, beforeReads: 1, afterReads: reads };
+  const readCounts = { request: which, beforeReads: 1 };
   yield {
     kind: 'short' as const, id: 'reader-request',
     title: 'Does this request need the database?',
-    line: `Predict: how many database reads does a cache ${which} need?`,
+    line: 'Each refresh makes another trip to D1.',
     predict: { options: ['0', '1', '2'], answer: String(reads) },
-    caption: `Ada opens her profile, then refreshes it. Why fetch her name twice? The first lookup finds an empty cache. By the second, a saved copy of Ada’s row is visible and fresh under user:7. Focus on the ${which === 'hit' ? 'second' : 'first'} lookup. Count database reads separately from cache operations.`,
-    example: readCounts,
-    draw: (st: typeof readCounts, s: DrawContext) =>
-      new Group(
-        flow(s, ['Request', 'Database', 'Response'], { key: 'reader-flow' }),
-        label(s, `Before: ${counted(st.beforeReads, 'database read', { words: true })}`, { at: [0, -1.4], size: 0.8 }),
-      ),
+    caption: `Ada opens her profile, then refreshes it. Without a cache the database (D1) fetches her row twice. Put a key-value store (KV) in front of D1. The first lookup finds an empty cache. By the second, a saved copy of Ada’s row is visible and fresh under user:7. Focus on the ${which === 'hit' ? 'second' : 'first'} lookup. Count database reads separately from cache operations.`,
+    state: readCounts, draw: original,
   };
-  const cacheReads = { request: which, reads };
   yield {
     kind: 'short' as const, id: 'reader-outcome',
-    title: which === 'hit' ? 'Answer: the hit skips the database' : 'Answer: the miss still reads the database',
-    line: which === 'hit' ? 'The key already has a stored value.' : 'The key has no stored value yet.',
+    title: which === 'hit' ? 'A hit skips the database' : 'A miss still reads the database',
+    line: which === 'hit' ? 'The lower route ends before it reaches D1.' : 'The handler saves the row on its way back.',
     caption: `${answer}. The first lookup reads Ada’s row from D1 and saves it in KV under user:7 for 300 seconds. The second returns that saved row. Together they cost ${counted(readCount('miss') + readCount('hit'), 'database read', { words: true })} instead of two.`,
     predict: {
       prompt: 'D1 finds no user. KV saves null. How many D1 reads on the next lookup?',
       options: ['0', '1'], answer: String(lookups[1]!.second),
     },
-    example: cacheReads,
-    draw: (st: typeof cacheReads, s: DrawContext) =>
-      new Group(
-        flow(s, st.request === 'hit' ? ['Request', 'KV hit', 'Response'] : ['KV miss', 'Database', 'KV write', 'Response'], { key: 'reader-flow' }),
-        label(s, `Database reads: ${st.reads}`, { at: [0, -1.4], size: 0.85 }),
-        label(s, st.request === 'hit' ? 'Saved value returned' : 'Fetched value saved and returned', { at: [0, -3], color: s.look.soft, size: 0.7 }),
-      ),
+    state: { ...readCounts, reads }, draw: [original, cached],
   };
   const cachedMiss = { lookups, guard: AFTER_CODE[3]!.trim() };
   yield {
@@ -135,15 +165,26 @@ export function lineBar(code: Code, rect: Rectangle, i: number, color: string): 
   }).moveTo([rect.center()[0], lines[i]!.anchorPoint()[1]]);
 }
 
+/** A close-up of the same return used by the lookup example and the diff. */
+export function decision(s: DrawContext) {
+  return new Group(
+    keyed(label(s, AFTER_CODE[3]!.trim(), { at: [0, -0.65], size: 0.8, color: s.look.emphasis }), 'cache:guard'),
+    flow(s, ['Ada’s row', 'Reply'], { at: [0, -1.99], key: 'row-next' }),
+    flow(s, ['null', 'D1'], { at: [0, -3.41], key: 'null-next' }),
+  );
+}
+
 /**
  * The two request paths side by side, one row each, the followed one (`which`) outlined and bold: a hit
  * goes from KV to Reply with 0 D1 reads; a miss goes through D1 and caches the row for 300 seconds.
  */
 export function drawRequestPaths(which: Request, { emphasis, ink, soft }: { emphasis: string; ink: string; soft: string }): Group {
-  const result = new Group();
+  const result = new Group(
+    keyed(new Text(AFTER_CODE[3]!.trim(), { fontSize: 0.7, font: 'mono', color: ink }).moveTo([0, 2.66]), 'cache:guard'),
+  );
   for (const [kind, y] of [
-    ['hit', 1.5],
-    ['miss', -1.8],
+    ['hit', 0.57],
+    ['miss', -2.56],
   ] as const) {
     const selected = kind === which;
     const reads = readCount(kind);
@@ -165,17 +206,21 @@ export function drawRequestPaths(which: Request, { emphasis, ink, soft }: { emph
       );
     };
     node('KV', -3.3, 2.0);
-    node('Reply', 4.6, 2.6);
-    if (reads) node('D1', 0.4, 1.8);
+    node('Reply', 4.95, 2.6);
+    if (reads) {
+      node('D1', -0.52, 1.45);
+      node('KV put', 2.0, 2.38);
+    }
     const arrow = (from: number, to: number) =>
       row.add(new Arrow([from, y], [to, y], { stroke: color, strokeWidth: 0.04, tipLength: 0.16, tipWidth: 0.16 }));
-    if (!reads) arrow(-2.3, 3.3);
+    if (!reads) arrow(-2.3, 3.65);
     else {
-      arrow(-2.3, -0.5);
-      arrow(1.3, 3.3);
+      arrow(-2.3, -1.245);
+      arrow(0.205, 0.81);
+      arrow(3.19, 3.65);
     }
-    row.add(new Text(counted(reads, 'D1 read'), { fontSize: 0.7, color }).moveTo([0.4, y - 0.95]));
-    if (reads) row.add(new Text('300 s', { fontSize: 0.7, color }).moveTo([-3.3, y - 0.95]));
+    row.add(new Text(counted(reads, 'D1 read'), { fontSize: 0.7, color }).moveTo([reads ? -1.9 : 0.4, y - 0.95]));
+    if (reads) row.add(new Text('300 s', { fontSize: 0.7, color }).moveTo([2.0, y - 0.95]));
     keyed(row, `result:${kind}`);
     result.add(row);
   }

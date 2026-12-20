@@ -60,11 +60,6 @@ test('a reader can pause, resume, replay or leave a timed step, and change only 
     await slider.press('ArrowLeft');
     await slider.press('ArrowLeft');
     assert.match(page.url(), /step=street$/);
-    const change = async (name: string, text: string) => {
-      await button(name).press('Enter');
-      await page.waitForFunction(text => document.querySelector('#picture-summary')?.textContent?.includes(text)
-        && !document.querySelector('.stage[aria-busy=true], .stage svg.leaving'), text);
-    };
     const storyMax = await slider.getAttribute('max');
     await go('look&rayner.frame=60');
     const detail = page.getByRole('slider', { name: /Details/ });
@@ -81,32 +76,19 @@ test('a reader can pause, resume, replay or leave a timed step, and change only 
     assert.equal(await slider.getAttribute('max'), storyMax);
     await go('sunset');
     assert.equal(await page.getByRole('slider').count(), 0);
-    await change('Street centre', '0.37° above');
-    await change('Sunset start', '37 seconds after');
-    await change('Half Sun', '134 seconds after');
-    await change('Last edge', '230 seconds after');
-    assert.match(await summary.innerText(), /0.26° below.*0.63° to the right/);
-    assert.ok(await button('Last edge').isDisabled());
-    await page.reload();
-    await page.waitForSelector('[data-ready=true]', { state: 'attached' });
-    assert.match(await summary.innerText(), /230 seconds after/);
-    assert.ok(await button('Last edge').isDisabled());
+    const authored = await ink();
+    await go('sunset&sent=last');
+    assert.ok(authored.equals(await ink()), 'old events cannot change the sunset');
     await go('window');
-    await change('Next day', '26 May');
-    await change('Next day', '27 May');
-    assert.match(await summary.innerText(), /27 May.*Flat horizon.*0.37° right.*0.37° above/);
     const flat = await ink();
-    await change('Toggle skyline', '0.13° below');
-    assert.match(await summary.innerText(), /27 May.*Skyline raised.*0.13° left.*0.13° below/);
-    const raised = await ink();
-    assert.ok(!flat.equals(raised));
-    assert.match(decodeURIComponent(page.url()), /sent=later,later,skyline/);
+    await go('window&sent=later,later,skyline');
+    assert.equal(await page.locator('[data-event]').count(), 0);
+    assert.equal(new URL(page.url()).searchParams.has('sent'), false);
+    assert.ok((await ink()).equals(flat));
     await page.reload();
     await page.waitForSelector('[data-ready=true]', { state: 'attached' });
-    assert.equal(await page.locator('.stage svg.leaving').count(), 0, 'no default poster over the link');
-    assert.ok((await ink()).equals(raised), 'a direct link must restore both views');
-    await change('Undo', '0.37° above');
-    assert.ok((await ink()).equals(flat), 'Undo must restore the same night');
+    assert.equal(await page.locator('.stage svg.leaving').count(), 0);
+    assert.ok((await ink()).equals(flat));
     assert.deepEqual(errors, []);
   } finally {
     await browser.close();
@@ -249,7 +231,7 @@ test('grouped moves have inspectable legal states, without revealing the answer 
     await page.getByRole('button', {name:'Next step', exact:true}).click();
     assert.match(page.url(), /step=clear$/);
     assert.match(await page.locator('#picture-summary').innerText(), /A: 3; B: 2, 1; C: empty/);
-    assert.equal(await page.locator('.live:visible, .predict:visible').count(), 2);
+    assert.equal(await page.locator('.live, .predict').count(), 0);
     await slider.press('End');
     await slider.press('ArrowLeft');
     assert.match(page.url(), /step=solved&rayner.move=2$/);

@@ -307,7 +307,7 @@ export default explain({
           key: 'stored',
         };
       });
-      await s.card(st => {
+      const calendar = await s.card(st => {
         const current = st.change ?? st.invite ?? field(st, 'series');
         const edit = st.change?.change;
         return {
@@ -319,6 +319,7 @@ export default explain({
             : { row: week(GUEST_MEETING), as: edit === 'skip' ? 'skipped' : 'the override' },
         };
       });
+      s.opening(calendar.current);
       // A single edit changes both the stored object and the six-week projection.
       updateCalendar = (state: IcalState, runTime: number) =>
         s.action({ state, runTime, match: sameWords, staged: false });
@@ -337,6 +338,9 @@ export default explain({
       drawn = await s.action({ draw: s.show({ source: erSource('rfc') }, { box: FULL }) });
       canvas.state.schema = { relations: schema('rfc') };
       s.diagramView(drawn, (_st, shown) => shown);
+      // Trace the membership question first. The rule and exceptions matter in the server check.
+      await s.action({ shown: { dim: ['entity:CALENDAR_OBJECT', 'entity:MASTER', 'entity:OVERRIDE'] } });
+      s.opening('entity:MASTER');
     }
 
     async function paintCopy() {
@@ -351,6 +355,7 @@ export default explain({
             id: 'entity:' + id, text: k ? counted(k, word) : `no ${word}`, side: 'above' as const,
           })),
         } });
+        s.opening('entity:MASTER');
     }
 
     async function paintServer() {
@@ -369,7 +374,7 @@ export default explain({
         { kind: 'add_relation', from: rule.from, to: rule.to, leftCard: rule.left, rightCard: rule.right, label: rule.label },
       ] as const;
       // The notes and dimming go first, since the live schema the morph moves shows neither; it takes the edit, then its view shows it again.
-      if (copy === 'organiser') await s.action({ shown: {} });
+      await s.action({ shown: {} });
       await s.liveDiagram(drawn, () => drawn.morph({ source: erSource('sabre') }, { ops }));
       await s.action({ shown: {
         notes: [
@@ -377,6 +382,7 @@ export default explain({
           { id: 'entity:RRULE', text: 'a second one: 415', side: 'above' as const },
         ],
       } });
+      s.opening('entity:RRULE');
       canvas.state.server = { relations, refused };
     }
   },

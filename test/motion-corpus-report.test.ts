@@ -198,6 +198,15 @@ test('credit for the device poll requires fresh observed occlusion of the compan
   assert.equal(recall([entry], [caught]).caught, 1);
   const seen = againstBaseline(result(entry.id, matching), result('base-chapter', matching), entry.expectedFinding);
   assert.equal(recall([entry], [seen]).caught, 0);
+  // The same historical score can mean either silence or a different diagnosis.
+  // Even the right actor on the right route earns no company-name credit for the domain.
+  const domain = result(entry.id, [{scenario, line: press.replace('Example Company', 'example.com')}]);
+  const other = recall([entry], [domain]);
+  assert.equal(other.caught, 0);
+  assert.equal(other.evidence.rejected, 1);
+  assert.deepEqual(other.misses, {noFreshRejection: [], offTargetRejection: [entry.id]});
+  assert.deepEqual(recall([entry], [seen]).misses, {noFreshRejection: [entry.id], offTargetRejection: []});
+  assert.deepEqual(recall([entry], [caught]).misses, {noFreshRejection: [], offTargetRejection: []});
 });
 
 test('a report counts the requested identities and rejects missing, duplicate or unexpected rows', () => {

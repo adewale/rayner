@@ -20,9 +20,20 @@ export async function check(trace: Trace, values: Record<string, string>): Promi
     assertStepState(trace, 'answer', { ready: 'CLOSING', event: 'send()', result: 'returns, sends nothing', branch: 'return', delivered: 1 });
     assertStepState(trace, 'closed', { ready: 'CLOSED', event: 'server answers close()', result: 'fires close', branch: null, delivered: 1 });
   }
-  // The code panel shows Node's send(): its throw for CONNECTING and its return for every other state but OPEN.
-  const shown = pictureWordsAt(trace, 'answer').full;
-  assert.match(shown, /throw new DOMException\(/, shown);
-  assert.match(shown, /"InvalidStateError"\);/, shown);
-  assert.match(shown, /\|\| isClosing\(/, shown);
+  // Each send shows only its own branch from the source verified in model.test.ts.
+  assert.doesNotMatch(pictureWordsAt(trace, 'answer').full, /isConnecting\(|isClosing\(|#sendQueue/);
+  const shown = pictureWordsAt(trace, 'source').full;
+  if (connecting) {
+    assert.match(shown, /isConnecting\(/);
+    assert.match(shown, /throw new DOMException\(/);
+    assert.match(shown, /"InvalidStateError"\);/);
+    assert.doesNotMatch(shown, /isClosing\(|#sendQueue/);
+    const queued = pictureWordsAt(trace, 'queued-source').full;
+    assert.match(queued, /this\.#sendQueue\.add\(/);
+    assert.doesNotMatch(queued, /throw new DOMException|isClosing\(/);
+  } else {
+    assert.match(shown, /\|\| isClosing\(/);
+    assert.match(shown, /return;/);
+    assert.doesNotMatch(shown, /throw new DOMException|#sendQueue/);
+  }
 }

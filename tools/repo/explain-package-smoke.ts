@@ -265,10 +265,10 @@ try {
       page.on('pageerror', (error) => errors.push(error.message));
       await page.goto(url);
       await page.waitForSelector('[data-ready=true]');
-      await page.locator('.predict .option', { hasText: '10' }).click();
+      assert.equal(await page.locator('.predict, .reader-questions, [data-event]').count(), 0);
       await page.getByRole('button', { name: 'Next step', exact: true }).click();
       await page.waitForFunction(() => document.querySelector('[aria-current=step]')?.getAttribute('data-step') === 'predict');
-      await page.locator('.predict .option', { hasText: 'Middle' }).click();
+      assert.equal(await page.locator('.predict, .reader-questions, [data-event]').count(), 0);
       await page.getByRole('button', { name: 'Next step', exact: true }).click();
       await page.waitForFunction(() => document.querySelector('[aria-current=step]')?.getAttribute('data-step') === 'result');
       const comparator = 'Our comparison function changes that.', revised = 'Now compare by value.';

@@ -103,45 +103,10 @@ export interface Chrome {
   hintTouch: string;
   /** A rail entry for a step the reader has not reached: its title stays hidden until then. */
   notYet: (i: number) => string;
-  /** The heading over the scene's reader questions after the last step. */
-  checkYourself: string;
-  /** Under the reader questions' heading: answer before opening. */
-  questionsHint: string;
-  /** The disclosure that holds a reader question's answer. */
-  showAnswer: string;
-  /** Accessible name of a live step's event buttons (docs/MACHINES.md, "The player"). */
-  liveControls: string;
-  /** Over the event buttons: sending from the step's picture, or again from the machine's start. */
-  liveFromRest: string;
-  liveFromStart: string;
-  /** Takes back the last event sent. */
-  undo: string;
-  /** Clears the events sent: the step's own picture again. */
-  reset: string;
-  resetLabel: string;
   /** A refused event's reason when the model gives none. */
   notPossible: string;
   /** An event past where the explainer's story stops, with the story's reason. */
   storyStops: (reason: string) => string;
-  /** Announced after an event: the event, then the picture it finishes on. */
-  sentSaid: (event: string, picture: string) => string;
-  /** Announced when a refused event's button is pressed: the event and why. */
-  refusedSaid: (event: string, reason: string) => string;
-  /** Announced after Reset. */
-  resetSaid: string;
-  /** A notice when a link's events stop at one the machine does not take there. */
-  sentFallback: (event: string, reason: string) => string;
-  /** A notice when a link sends events to a step without a machine. */
-  notLive: string;
-  /** Over a prediction's options when the step gives no prompt of its own (meta.predict). */
-  predictHeading: string;
-  /** Under the options before the reader chooses: moving on is allowed either way. */
-  predictHint: string;
-  /** After the reader chooses: their choice, and whether Next (or a later step) shows the answer. */
-  predictChosen: (choice: string, next: boolean) => string;
-  /** On the revealing step: what the reader predicted, if anything, and the answer. */
-  compareResult: (setting: string, value: string, prompt: string, answer: string) => string;
-  predictRevealed: (choice: string | undefined, answer: string) => string;
 }
 
 const EN: Chrome = {
@@ -164,7 +129,7 @@ const EN: Chrome = {
   viewCount: (i, n) => `View ${i} of ${n}`,
   nextView: 'Next view',
   wholePicture: 'Whole picture',
-  viewHelp: 'Next view explores this picture. Next step continues the explanation.',
+  viewHelp: 'Tap a detail in the whole picture or use Next view. Next step continues the explanation.',
   copy: 'Copy link',
   enlarge: 'Enlarge',
   exitFullScreen: 'Exit full screen',
@@ -203,28 +168,8 @@ const EN: Chrome = {
   hintKeys: '← → to step · drag to explore',
   hintTouch: 'Drag to explore · tap to jump',
   notYet: (i) => `Step ${i}`,
-  checkYourself: 'Check yourself',
-  questionsHint: 'Answer each one before you open it.',
-  showAnswer: 'Show the answer',
-  liveControls: 'Try it yourself',
-  liveFromRest: 'Try it yourself: carry on from this picture',
-  liveFromStart: 'Try it yourself, from the beginning',
-  undo: 'Undo',
-  reset: 'Reset',
-  resetLabel: 'Reset: the step’s own picture',
   notPossible: 'Not possible here',
   storyStops: (reason) => `The story stops here: ${reason}`,
-  sentSaid: (event, picture) => `${event}. ${picture}`,
-  refusedSaid: (event, reason) => `${event}: ${reason}`,
-  resetSaid: 'Back to the step’s own picture.',
-  sentFallback: (event, reason) => `This link’s event “${event}” cannot be sent there (${reason}), so the picture stops before it.`,
-  notLive: 'This step has no events to send, so the link’s events are left out.',
-  predictHeading: 'Your prediction',
-  predictHint: 'Choose one before you go on, or go on without choosing.',
-  predictChosen: (choice, next) => `You chose “${choice}”. ${next ? 'Next shows' : 'A later step shows'} the answer.`,
-  compareResult: (setting, value, prompt, answer) => `Earlier with ${setting} “${value}” · ${prompt ? prompt + ' ' : ''}“${answer}”`,
-  predictRevealed: (choice, answer) =>
-    choice === undefined ? `The answer is “${answer}”.` : choice === answer ? `You predicted “${choice}”, and the answer is “${answer}”.` : `You predicted “${choice}”; the answer is “${answer}”.`,
 };
 /** French typography: a narrow no-break space (U+202F) before : ; ! ? and inside « ». */
 const FR: Chrome = {
@@ -247,7 +192,7 @@ const FR: Chrome = {
   viewCount: (i, n) => `Vue ${i} sur ${n}`,
   nextView: 'Vue suivante',
   wholePicture: 'Image entière',
-  viewHelp: 'Vue suivante explore cette image. Étape suivante poursuit l’explication.',
+  viewHelp: 'Touchez un détail de l’image entière ou utilisez Vue suivante. Étape suivante poursuit l’explication.',
   copy: 'Copier le lien',
   enlarge: 'Plein écran',
   exitFullScreen: 'Quitter le plein écran',
@@ -292,28 +237,8 @@ const FR: Chrome = {
   hintKeys: '← → pour changer d’étape · faites glisser pour explorer',
   hintTouch: 'Glissez pour explorer · touchez pour choisir',
   notYet: (i) => `Étape ${i}`,
-  checkYourself: 'Vérifiez vos connaissances',
-  questionsHint: 'Répondez à chaque question avant d’ouvrir la réponse.',
-  showAnswer: 'Voir la réponse',
-  liveControls: 'À vous de jouer',
-  liveFromRest: 'À vous de jouer\u202f: continuez à partir de cette image',
-  liveFromStart: 'À vous de jouer, depuis le début',
-  undo: 'Annuler',
-  reset: 'Réinitialiser',
-  resetLabel: 'Réinitialiser\u202f: l’image de l’étape',
   notPossible: 'Impossible ici',
   storyStops: (reason) => `L’histoire s’arrête ici\u202f: ${reason}`,
-  sentSaid: (event, picture) => `${event}. ${picture}`,
-  refusedSaid: (event, reason) => `${event}\u202f: ${reason}`,
-  resetSaid: 'Retour à l’image de l’étape.',
-  sentFallback: (event, reason) => `L’événement «\u202f${event}\u202f» de ce lien ne peut pas être envoyé là (${reason})\u202f: l’image s’arrête avant lui.`,
-  notLive: 'Cette étape n’a pas d’événements à envoyer\u202f: ceux du lien sont ignorés.',
-  predictHeading: 'Votre prédiction',
-  predictHint: 'Choisissez avant de continuer, ou continuez sans choisir.',
-  predictChosen: (choice, next) => `Vous avez choisi «\u202f${choice}\u202f». ${next ? 'L’étape suivante donne' : 'Une étape plus loin donne'} la réponse.`,
-  compareResult: (setting, value, prompt, answer) => `Précédemment avec ${setting} « ${value} » · ${prompt ? prompt + ' ' : ''}« ${answer} »`,
-  predictRevealed: (choice, answer) =>
-    choice === undefined ? `La réponse est «\u202f${answer}\u202f».` : choice === answer ? `Vous aviez prédit «\u202f${choice}\u202f», et c’est la réponse.` : `Vous aviez prédit «\u202f${choice}\u202f»\u202f; la réponse est «\u202f${answer}\u202f».`,
 };
 export const CHROME: Readonly<Record<string, Chrome>> = { en: EN, fr: FR };
 

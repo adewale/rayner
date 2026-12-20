@@ -26,6 +26,7 @@ export function mountEssay(root: HTMLElement, source: ExplainerClass, values: Se
   }
   const lang=source.meta?.lang ?? 'en', t=chromeFor(lang);
   const page = new URL(location.href);
+  page.searchParams.delete(PAGE_QUERY.sent);
   const requested = page.searchParams.get(PAGE_QUERY.step);
   const key = essayKey(source);
   page.searchParams.delete(key);
@@ -33,9 +34,9 @@ export function mountEssay(root: HTMLElement, source: ExplainerClass, values: Se
   function link(label: string, step?: string) {
     const a = element('a',label);
     const url = new URL(page);
-    // The original live log or in-between frame belongs only to its own stop.
+    // The in-between frame belongs only to its own stop.
     if (step && requested !== step) {
-      for(const name of [PAGE_QUERY.sent,PAGE_QUERY.frame,PAGE_QUERY.move]) url.searchParams.delete(name);
+      for(const name of [PAGE_QUERY.frame,PAGE_QUERY.move]) url.searchParams.delete(name);
       url.searchParams.set(PAGE_QUERY.step,step);
     }
     a.href=url.href;
@@ -60,7 +61,7 @@ export function mountEssay(root: HTMLElement, source: ExplainerClass, values: Se
         const a=link(option.label), target=new URL(a.href);
         target.searchParams.set(key,'essay');
         target.searchParams.set(setting.id,option.value);
-        for(const name of [PAGE_QUERY.sent,PAGE_QUERY.frame,PAGE_QUERY.move]) target.searchParams.delete(name);
+        for(const name of [PAGE_QUERY.frame,PAGE_QUERY.move]) target.searchParams.delete(name);
         a.href=target.href;
         choices.append(a);
       }
@@ -98,7 +99,7 @@ export function mountEssay(root: HTMLElement, source: ExplainerClass, values: Se
     figure.append(image,more);
     section.append(text,figure);
     const local = new URL(open.href);
-    for (const key of [PAGE_QUERY.sent,PAGE_QUERY.frame,PAGE_QUERY.move]) local.searchParams.delete(key);
+    for (const key of [PAGE_QUERY.frame,PAGE_QUERY.move]) local.searchParams.delete(key);
     const panel = comparison(t,recorded,step,values,load,local);
     if (panel) section.append(panel);
     const primary=main.has(i);

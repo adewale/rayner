@@ -82,7 +82,7 @@ test('GTFS route-trip retains its captured border in all six settings at both wi
           const verified = verifyStoryTargets(frame, views, 'route-trip', viewport.width);
           assert.deepEqual([...verified], [...new Set(frame.targets.map(target => target.name))]);
           assert.ok(views.some(view => view.ink.some(ink => carriers.includes(ink.index) && ink.visible && ink.painted && intersects(ink.shown, view.viewport))), 'the inverse starts from actual visible route ink');
-          const slots = elementSlots(frame, viewport.width);
+          const slots = elementSlots(frame);
           const poison = () => reader.evaluate(({carriers, slots}) => {
             const state = window as unknown as {gtfsRoutePoison?: Map<SVGElement, {value: string; priority: string; effective: string; hadStyle: boolean}>};
             const saved = state.gtfsRoutePoison ??= new Map();

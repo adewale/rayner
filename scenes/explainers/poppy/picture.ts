@@ -233,7 +233,7 @@ export function drawWorld(w: World, s: DrawContext): Group {
   // On the Company's side, under its ledger: the answer, large. Before anything is sent, the question it will ask.
   const ax = LEDGER_X, numberY = BAND_TOP - 0.4, phraseY = numberY - 1.48, meaningY = phraseY - 0.82;
   if (!report) {
-    parts.add(label(s, '?', { at: [ax - 0.06, numberY], size: TYPE.display, mono: true, bold: true, align: 'start' }), 'answer:code');
+    parts.add(label(s, '?', { at: [ax - 0.06, numberY], size: TYPE.display, color: TONE.soft, mono: true, bold: true, align: 'start' }), 'answer:code');
     parts.add(label(s, 'Who is asking?', { at: [ax, phraseY], size: TYPE.title, bold: true, align: 'start' }), 'answer:phrase');
     parts.add(label(s, 'a stranger at the door', { at: [ax, meaningY], align: 'start' }), 'answer:meaning');
   } else if (last?.kind === 'revoke') {
@@ -243,7 +243,7 @@ export function drawWorld(w: World, s: DrawContext): Group {
       if (i === 0) emphasised(row, text);
     });
   } else {
-    if (report.number !== null) parts.add(label(s, report.number, { at: [ax - 0.06, numberY], size: TYPE.display, mono: true, bold: true, align: 'start' }), 'answer:code');
+    if (report.number !== null) parts.add(label(s, report.number, { at: [ax - 0.06, numberY], size: TYPE.display, color: TONE.soft, mono: true, bold: true, align: 'start' }), 'answer:code');
     // A sign-in's answer is your account, opened to the agent: the key it cut is the step's object, on the left.
     else parts.add(padlock(s, { at: [ax + 0.55, numberY - 0.05], size: 1.35, open: true }), 'answer:lock');
     emphasised(parts.add(label(s, report.phrase, { at: [ax, phraseY], size: TYPE.title, bold: true, align: 'start' }), 'answer:phrase'), `the answer: ${report.number ?? ''} ${report.phrase}, ${report.outcome}`);

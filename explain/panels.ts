@@ -124,7 +124,7 @@ export class Card extends Group {
   private columnRoom: number[] = [];
 
   /** @internal The kit's `card(s, rows, opts)` builds a card on a stage. */
-  constructor(context: DrawContext, rows: readonly CardRow[], options: PlacedOptions<CardOptions> & { namedCells?: boolean } = {}) {
+  constructor(context: DrawContext, rows: readonly CardRow[], options: PlacedOptions<CardOptions> & { namedCells?: boolean; minimumWidth?: number } = {}) {
     super();
     const { palette: colors, lang, shaping } = context;
     const api = (this.api = options.api ?? 'card()');
@@ -171,7 +171,7 @@ export class Card extends Group {
         ...rows.map((_, i) => labels[i]!.width() + size * 2.5 + (n > 1 && !spans(i) ? across - gap : cells[i]![0]!.width())),
       ) +
       2 * pad;
-    const width = Math.min(options.width ?? Math.max(3.2, natural), cap);
+    const width = Math.min(options.width ?? Math.max(3.2, natural, options.minimumWidth ?? 0), cap);
     const pitch = size * ROW;
     const height = (rows.length + (n ? 1 : 0) + (titleText ? 1.15 : 0)) * pitch + 2 * pad - size * 0.55;
     this.panel = options.panel === false
@@ -202,9 +202,12 @@ export class Card extends Group {
     const least = size + gap, extra = naturalColumns.reduce((a, w) => a + w - least, 0);
     if (n && avail < n * least - gap) throw new RangeError(`${api}: a card ${width.toFixed(2)} wide has no room for its rows; make it wider, or its text smaller`);
     const k = extra > 0 ? Math.min(1, (avail - (n * least - gap)) / extra) : 1;
-    // Spare width goes to the columns, evenly, so later and longer values keep room.
+    // Stable column edges keep the other values and headings still as a number
+    // gains a digit. Share space by measured width only when equal slots won't fit.
+    const equal = (avail + gap) / (n || 1);
+    const fits = naturalColumns.every(w => w <= equal);
     const spare = Math.max(0, avail + gap - across) / (n || 1);
-    const columnWidth = naturalColumns.map((w) => least + (w - least) * k + spare);
+    const columnWidth = naturalColumns.map((w) => fits ? equal : least + (w - least) * k + spare);
     this.columnRoom = columnWidth.map((w) => w - gap);
     // Column j's values end where the columns after it begin.
     const columnEdge = columnWidth.map((_, j) => edge * (width / 2 - pad - columnWidth.slice(j + 1).reduce((a, b) => a + b, 0)));

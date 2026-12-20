@@ -151,10 +151,9 @@ function shopfront(): Group {
   parts.push(new Rectangle({ width: w + 2 * out, height: 0.08, fill: TONE.steel, stroke: 'none' }).moveTo([SHOP_X, awning]));
   // The fascia board.
   parts.push(new Rectangle({ width: w - 0.3, height: 0.78, fill: TONE.ground, stroke: TONE.ink, strokeWidth: STROKE.fine, cornerRadius: RADIUS.paper }).moveTo([SHOP_X, FASCIA_Y]));
-  // The shop window, its sill, and the jacket on display.
+  // The jacket identifies the shop. Keep the host name brighter than the window.
   const win = { l: l + 0.3, r: DOOR.l - 0.35, top: DOOR.top, bottom: base + 0.35 }, wx = (win.l + win.r) / 2, wy = (win.top + win.bottom) / 2;
-  parts.push(new Rectangle({ width: win.r - win.l, height: win.top - win.bottom, fill: TONE.rule, stroke: TONE.steel, strokeWidth: STROKE.fine, cornerRadius: RADIUS.paper }).moveTo([wx, wy]));
-  parts.push(new Rectangle({ width: win.r - win.l + 0.2, height: 0.1, fill: TONE.steel, stroke: 'none' }).moveTo([wx, win.bottom - 0.05]));
+  parts.push(new Rectangle({ width: win.r - win.l, height: win.top - win.bottom, fill: TONE.rule, stroke: 'none', cornerRadius: RADIUS.paper }).moveTo([wx, wy]));
   parts.push(jacket([wx, wy - 0.12], 0.95));
   // The door: a panel, a glass light in its upper half, a handle, and the doorstep below.
   const dx = (DOOR.l + DOOR.r) / 2, dw = DOOR.r - DOOR.l;
@@ -170,7 +169,7 @@ function shopfront(): Group {
   return new Group(...parts);
 }
 
-/** The jacket in the window: a hanger, then the jacket's body and sleeves, a zip and two pockets. */
+/** The jacket in the window: a hanger, then the jacket's body and sleeves, and a zip. */
 function jacket(c: Vec, u: number): Group {
   const p = (x: number, y: number): Vec => [c[0] + x * u, c[1] + y * u];
   const body = [p(-0.2, 0.6), p(-0.56, 0.48), p(-0.82, -0.48), p(-0.6, -0.56), p(-0.42, 0.0), p(-0.44, -0.7), p(0.44, -0.7), p(0.42, 0.0), p(0.6, -0.56), p(0.82, -0.48), p(0.56, 0.48), p(0.2, 0.6), p(0, 0.28)];
@@ -179,7 +178,6 @@ function jacket(c: Vec, u: number): Group {
     new Rectangle({ width: 0.04 * u, height: 0.14 * u, fill: TONE.soft, stroke: 'none' }).moveTo(p(0, 0.79)),
     new Polygon(body, { fill: TONE.pewterLight, stroke: 'none' }),
     new Rectangle({ width: 0.035 * u, height: 0.98 * u, fill: TONE.raised, stroke: 'none' }).moveTo(p(0, -0.21)),
-    ...[-1, 1].map((f) => new Rectangle({ width: 0.22 * u, height: 0.035 * u, fill: TONE.raised, stroke: 'none' }).moveTo(p(f * 0.24, -0.36))),
   );
 }
 

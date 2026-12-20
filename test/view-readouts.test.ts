@@ -4,7 +4,7 @@
 // pairs a label with the wrong field agrees with itself).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { type Scene, Text } from '../src/index.ts';
+import { type Box, type Scene, Text } from '../src/index.ts';
 import { TraceSink, loadFonts } from '../explain/testing.ts';
 import type { EndedStep, SceneClass, SceneState } from '../src/index.ts';
 import { withIntent, withSettings } from '../explain/testing.ts';
@@ -15,6 +15,25 @@ import { readFileSync } from 'node:fs';
 const RingBufferExplainer = withIntent(RingBufferScene, readFileSync('scenes/explainers/ring-buffer/script.md', 'utf8'), 'scenes/explainers/ring-buffer/script.md');
 
 await loadFonts();
+
+// The balance card and the retry ledger can flank the chart. Keep the full
+// rectangle of each panel clear, including the space between its rows.
+function checkReadout(panels: Box[], labels: { text: string; box: Box }[]) {
+  const separate = (a: Box, b: Box) =>
+    Math.min(a[2], b[2]) - Math.max(a[0], b[0]) < 0.001 || Math.min(a[3], b[3]) - Math.max(a[1], b[1]) < 0.001;
+  assert.ok(panels.length);
+  for (const [i, panel] of panels.entries()) {
+    for (const other of panels.slice(i + 1)) assert.ok(separate(panel, other), 'readout panels overlap');
+    for (const { text, box } of labels) assert.ok(separate(panel, box), `readout overlaps ${text}`);
+  }
+}
+
+test('the space between readouts can hold a chart, but neither panel may cover its labels or its neighbour', () => {
+  const panels: Box[] = [[0, 4, 3, 6], [4, 0, 7, 2]];
+  checkReadout(panels, [{ text: 'tokens', box: [0, 0, 2, 1] }]);
+  for (const box of panels) assert.throws(() => checkReadout(panels, [{ text: 'tokens', box }]), /readout overlaps tokens/);
+  assert.throws(() => checkReadout([...panels, [3, 1, 5, 3]], []), /readout panels overlap/);
+});
 
 /** At the end of every step: the step, its traced state, and the text the readout shows (null before it exists). */
 async function readoutAtSteps(S: SceneClass): Promise<Array<{ step: string; state: SceneState; shown: string[] | null; marks: string[] }>> {
@@ -28,12 +47,20 @@ async function readoutAtSteps(S: SceneClass): Promise<Array<{ step: string; stat
       if (scene instanceof TokenBucketExplainer) {
         assert.ok(!scene.familyMembers().some((m) => 'text' in m && m.text === 'scene.state'), 'author debug title must not reach the reader');
         if (v) {
-          const own = new Set(v.family()), b = v.box()!;
-          for (const m of scene.familyMembers()) {
-            if (own.has(m) || !('text' in m)) continue;
-            const other = m.box();
-            if (other) assert.ok(Math.min(b[2], other[2]) - Math.max(b[0], other[0]) < 0.001 || Math.min(b[3], other[3]) - Math.max(b[1], other[1]) < 0.001, `readout overlaps ${m.text}`);
-          }
+          const own = new Set(v.family());
+          const split = s.path === 'refill' || s.path === 'later';
+          const panels = (split ? v.children : [v]).map(child => {
+            const box = child.box();
+            assert.ok(box);
+            return box;
+          });
+          assert.equal(panels.length, split ? 2 : 1);
+          const labels = scene.familyMembers().flatMap(m => {
+            if (own.has(m) || !('text' in m)) return [];
+            const box = m.box();
+            return box ? [{ text: String(m.text), box }] : [];
+          });
+          checkReadout(panels, labels);
         }
       }
       out.push({ step: s.path, state: this.steps().at(-1)!.after, shown: v ? v.family().filter(m => m instanceof Text).map(m => m.text) : null,

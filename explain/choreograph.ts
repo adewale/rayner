@@ -10,11 +10,12 @@ import { Animation, AnimationGroup, Create, Enclosing, FadeIn, FadeOut, MoveAlon
 import { Text } from '../src/text.ts';
 import type { AnimationOptions, TransformOptions } from '../src/animation.ts';
 import { Follow } from './state.ts';
+import { samePaint, samePicture } from './view.ts';
 import type { FollowSpec } from './state.ts';
 import type { Mobject } from '../src/mobject.ts';
 import type { VMobject } from '../src/vmobject.ts';
 import { linear } from '../src/rate.ts';
-import { keyed } from '../src/mobject.ts';
+import { Group, keyed } from '../src/mobject.ts';
 import { TargetSlots } from '../src/target-slots.ts';
 
 /**
@@ -57,6 +58,19 @@ function keyedParts(picture: Mobject): Map<string, Mobject> {
   return out;
 }
 
+// A plain group of keyed siblings can use the same choreography recursively. Pairing by
+// index would send a retained child into a newly inserted neighbour's place. Keep composite
+// objects, ambiguous keys and changes to the group's own paint on the whole-part path.
+function keyedSiblings(a: Mobject, b: Mobject): boolean {
+  if (Object.getPrototypeOf(a) !== Group.prototype || Object.getPrototypeOf(b) !== Group.prototype || !samePaint(a, b)) return false;
+  const keys = (m: Mobject) => new Set(m.children.map(c => c.key));
+  const from = keys(a), to = keys(b);
+  if (from.has(undefined) || to.has(undefined) || from.size !== a.children.length || to.size !== b.children.length) return false;
+  // TargetSlots places entrances around retained siblings in their existing paint order.
+  const kept = [...from].filter(k => to.has(k));
+  return kept.length > 0 && [...to].filter(k => from.has(k)).every((k, i) => k === kept[i]);
+}
+
 export interface Choreography {
   /** The current part with this key (throws when there is none). */
   from(key: string): Mobject;
@@ -91,7 +105,7 @@ export interface Choreography {
    * animation for the author to place, so other motion can run beside it; all three must play.
    */
   travel(key: string, token: Mobject, path: VMobject, times?: { appear?: number; move?: number; leave?: number }): { appear: Animation; move: Animation; leave: Animation };
-  /** Every keyed part not yet handled: morphed when both pictures have it, faded in or out when one does. */
+  /** Leave unchanged parts in place, morph changed ones and fade the rest in or out. */
   rest(opts?: AnimationOptions & {text?: 'whole' | 'glyphs'}): AnimationGroup;
 }
 
@@ -221,12 +235,19 @@ export function choreograph(current: Mobject, target: Mobject, registerTrip?: (k
     },
     rest({text = 'whole', ...opts} = {}) {
       const anims: (Animation | AnimationGroup)[] = [];
+      let still = false;
       for (const key of new Set([...now.keys(), ...want.keys()])) {
         if (done.has(key) && !left.has(key)) continue;
         if (left.has(key)) { if (want.has(key)) anims.push(self.enter(key, {}, opts)); continue; }
         if (now.has(key) && want.has(key)) {
           const a = from(key), b = to(key);
-          if (text === 'whole' && a instanceof Text && b instanceof Text && a.text !== b.text) {
+          if (!opts.remover && samePicture(a, b, 'exact')) {
+            claim(key);
+            still = true;
+          } else if (!opts.remover && !opts.lagRatio && keyedSiblings(a, b)) {
+            claim(key);
+            anims.push(choreograph(a, b).rest({text, ...opts}));
+          } else if (text === 'whole' && a instanceof Text && b instanceof Text && a.text !== b.text) {
             const half = {...opts, runTime: (opts.runTime ?? 1) / 2};
             anims.push(new Succession([self.leave(key, half), self.enter(key, {}, half)]));
           } else anims.push(self.morph(key, opts));
@@ -234,7 +255,9 @@ export function choreograph(current: Mobject, target: Mobject, registerTrip?: (k
         else if (want.has(key)) anims.push(self.enter(key, {}, opts));
         else anims.push(self.leave(key, opts));
       }
-      return new AnimationGroup(anims);
+      // Preserve a still beat's duration, including inside a succession. A second rest
+      // with no remaining parts is empty as before.
+      return new AnimationGroup(anims, still && !anims.length ? {runTime: opts.runTime ?? 1} : {});
     },
   };
   return self;

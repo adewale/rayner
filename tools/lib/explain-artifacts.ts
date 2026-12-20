@@ -47,6 +47,7 @@ export interface Catalog { version: 2; product: CatalogProduct; facts?: CatalogF
 export interface EvidenceScene {
   id: string; scenarios: Record<string, string>[]; diagrams: number; styles: string[]; families: string[];
   title?: string; lang?: string; entry?: SceneEntry; sourceHash?: string; snapshotHashes?: string[];
+  playback?: 'authored';
   liveReviews?: {settings: Record<string, string>; states: {step: string; sent: string[]}[]}[];
   narrowOpenings?: {settings: Record<string, string>; steps: NarrowOpeningObligation[]}[];
 }

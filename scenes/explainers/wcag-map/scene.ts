@@ -170,13 +170,19 @@ export default production({
       kind: 'detail' as const,
       title: `The same list as a tree: ${PRINCIPLES.length} principles and ${guidelinesIn('2.0').length} guidelines in WCAG 2.0`,
       line: `Each number counts the criteria level ${level} asks for under that topic.`,
-      caption: `A familiar number disappears from WCAG. To trace it, start with version 2.0 (${PUBLISHED['2.0']}). Its success criteria sit under ${PRINCIPLES.length} principles and ${guidelinesIn('2.0').length} guidelines. Conforming at level ${level} means meeting ${asks[level]}, and the number on each topic counts those under it. Guideline 4.1 has ${t20.guidelines['4.1']} criteria, including 4.1.1 Parsing.`,
+      caption: `Both checkout rules belong on the path from 2 Operable to 2.4 Navigable. Now follow a different branch, 4 Robust → 4.1 Compatible. Start with version 2.0 (${PUBLISHED['2.0']}). Its success criteria sit under ${PRINCIPLES.length} principles and ${guidelinesIn('2.0').length} guidelines. Conforming at level ${level} means meeting ${asks[level]}, and the number on each topic counts those under it. Guideline 4.1 has ${t20.guidelines['4.1']} criteria, including 4.1.1 Parsing.`,
     };
     const d = await s.action({ draw: s.show({ source: source(topics) }, { box: 'full' }) });
     this.state.v20 = t20;
     s.diagramView(d, (_st, shown) => shown);
     const mark = (ids: string[], color: string, as: string) =>
       Object.fromEntries(ids.map(id => [id, { color, as }]));
+    // Keep both paths in the same tree so the reader can locate Parsing relative to checkout.
+    await s.action({ shown: { marks: {
+      ...mark([pid('2'), gid('2.4')], d.emphasis, ''),
+      ...mark([pid('4'), gid('4.1')], s.look.bad, ''),
+    } } });
+    s.opening(gid('4.1'));
     // Remove earlier annotations before moving their topics. Version maps share a root and
     // explicit edits. Opening one guideline changes the root and keeps matching topic IDs.
     const morphMap = async (next: Topic[], marks: DiagramPicture['marks']) => {
@@ -186,7 +192,9 @@ export default production({
       const options = topics[0]!.id === next[0]!.id ? { ops: edits(topics, next) } : {};
       await s.liveDiagram(d, () => d.morph({ source: source(next) }, options));
       topics = next;
-      await s.action({ shown: { marks } });
+      const changed = Object.keys(marks ?? {});
+      const path = ['root', ...PRINCIPLES.filter(p => changed.some(id => id.startsWith('g' + p.num + '_'))).map(p => pid(p.num)), ...changed];
+      await s.action({ shown: { marks, ...(topics[0]!.id === 'root' ? { dim: path } : {}) } });
     };
 
     // ------------------------------------------------------------------ 2.1
@@ -201,6 +209,8 @@ export default production({
     };
     this.state.v21 = versions.v21;
     await morphMap(mapTopics(t21), mark(gained21.map(g => gid(g.num)), d.emphasis, 'gained criteria in 2.1'));
+
+    s.opening(gid(fresh.num));
 
     // ------------------------------------------------------------------ 2.2
     const gained22 = guidelinesIn('2.2').filter((g) => t22.guidelines[g.num]! > t21.guidelines[g.num]!);
@@ -221,6 +231,8 @@ export default production({
       ...mark(lost22.map(g => gid(g.num)), s.look.bad, 'lost a criterion in 2.2'),
     });
 
+    s.opening(gid('4.1'));
+
     // ------------------------------------------------------------------ Parsing
     yield { id: 'parsing',
       kind: 'detail' as const,
@@ -233,6 +245,7 @@ export default production({
     this.shown.dim = ['root', pid('4'), gid('4.1')];
     yield { shown: { ...this.shown, notes: [{ id: gid('4.1'), text: '4.1.1 Parsing removed', side: 'below' as const }] } };
     this.state.removed = c22.removed;
+    s.opening(gid('4.1'));
 
     // ------------------------------------------------------------------ one guideline
     const g = guideline(open);

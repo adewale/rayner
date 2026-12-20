@@ -63,9 +63,9 @@ export function storyStates<S extends object, E extends string>(
  *
  * OUTCOMES WITHOUT SEMAPHORES. A request is a ticket. Accepted: it rests docked at its stop on the
  * Company's counter, and the stop fills. Refused: it stops short, before a barrier, the stop stays
- * open, and the answer block says the number and its phrase in words. The answer's number is
- * always INK. A change in a ledger carries a margin change bar (as revised lines in a specification
- * do) and a bold value, not a colour.
+ * open, and the answer block gives the number and its meaning. Use SOFT for the number
+ * beside the brighter explanation unless the code itself is the subject. Mark a changed
+ * ledger row with a margin bar and a bold value.
  *
  * COMPOSITION (chapter 1's grid; follow it unless the chapter's idea needs another). The stage has
  * no heading (`heading: false`). The agent's side is on the left, the Company's on the right, the
@@ -283,7 +283,7 @@ export const stationHolds = (at: Vec, r = 1.05, withKey = true): { seal: Vec; ke
   withKey ? { seal: [at[0], at[1] + 0.3 * r], key: [at[0] + 0.02 * r, at[1] - 0.46 * r] } : { seal: at, key: at };
 
 /**
- * The agent's station, where its lanes begin: a transit interchange roundel (RAISED, an INK ring)
+ * The agent's station, where its lanes begin: a transit interchange roundel (RAISED, a SOFT ring)
  * holding what the agent holds: its seal, and with `keyTeeth`, under the seal, its key (or the
  * empty slot for one). Its name sits under the roundel in TYPE.small. Size: 2r across (default
  * 1.05), plus the name 0.42 below. Lanes leave from its right-hand edge (see `stationExit`).
@@ -293,7 +293,7 @@ export const stationHolds = (at: Vec, r = 1.05, withKey = true): { seal: Vec; ke
 export function station(s: DrawContext, { at = [0, 0], r = 1.05, name = 'your agent', key: k = 'agent', foreign = false, keyTeeth }: StationOptions = {}): Mobject[] {
   const holds = stationHolds(at, r, keyTeeth !== undefined);
   const out: Mobject[] = [
-    keyedAs(new Group(new Circle({ radius: r, fill: TONE.raised, stroke: TONE.ink, strokeWidth: STROKE.bold }).moveTo(at)), `${k}:station`),
+    keyedAs(new Group(new Circle({ radius: r, fill: TONE.raised, stroke: TONE.soft, strokeWidth: STROKE.line }).moveTo(at)), `${k}:station`),
     keyedAs(seal(s, { at: holds.seal, r: (keyTeeth !== undefined ? 0.44 : 0.64) * r, foreign }), `${k}:seal`),
     keyedAs(label(s, name, { at: [at[0], at[1] - r - 0.42] }), `${k}:name`),
   ];
@@ -315,20 +315,15 @@ export type CounterOptions = {
 };
 
 /**
- * The Company's counter, its shopfront, seen from above as the lanes are: a counter 0.5 deep,
- * striped across in RAISED and RULE like a shop's awning, whose front edge (the face, on the left,
- * where the agent's lanes arrive) is a heavy INK band. Stops sit on the
- * face (see `stop`); what the Company keeps (its ledger) stands behind it, to the right.
+ * The Company's counter seen from above. The plain edge marks the boundary.
+ * Stops sit on the left face. The Company's ledger stands behind it on the right.
  * One keyed part, `<key>`, a Group.
  */
 export function counter(_s: DrawContext, { x, top, bottom, key: k = 'counter' }: CounterOptions): Mobject[] {
-  const h = top - bottom, cy = (top + bottom) / 2, depth = 0.5, n = Math.max(3, 2 * Math.round(h / 0.56) + 1), pitch = h / n;
-  const stripes = Array.from({ length: n }, (_, i) => i).filter((i) => i % 2 === 1)
-    .map((i) => new Rectangle({ width: depth - 0.12, height: pitch, fill: TONE.rule, stroke: 'none' }).moveTo([x + 0.12 + (depth - 0.12) / 2, top - pitch * (i + 0.5)]));
+  const h = top - bottom, cy = (top + bottom) / 2, depth = 0.5;
   return [keyedAs(new Group(
     new Rectangle({ width: depth, height: h, fill: TONE.raised, stroke: 'none' }).moveTo([x + depth / 2, cy]),
-    ...stripes,
-    new Rectangle({ width: 0.12, height: h, fill: TONE.ink, stroke: 'none' }).moveTo([x + 0.06, cy]),
+    new Rectangle({ width: 0.12, height: h, fill: TONE.soft, stroke: 'none' }).moveTo([x + 0.06, cy]),
   ), k)];
 }
 
@@ -468,7 +463,7 @@ export type LedgerOptions = {
   at: Vec;
   /** From the labels' start to the values' end. */
   width: number;
-  /** The heading, in TYPE.small bold over the double rule. */
+  /** The heading, in TYPE.small bold over a single rule. */
   title: string;
   /** Prefix of the parts' keys. */
   key: string;
@@ -479,9 +474,9 @@ export type LedgerOptions = {
 };
 
 /**
- * A ruled ledger: what a party knows, row by row. A heading, a double rule under it (as an account
- * book has), then rows of a SOFT label and a value set flush right, each over a hairline. A row the
- * last event changed has a change bar in the left margin (0.28 before `at.x`) and a bold value.
+ * A ruled ledger shows what a party knows. Each row pairs a SOFT label with a value set
+ * flush right over a hairline. The last event marks the rows it changed with a bar in the
+ * left margin (0.28 before `at.x`) and a bold value.
  * Size: `width` wide; 0.95 + rows × rowGap tall.
  * Keyed parts: `<key>:title`, `<key>:rule`, and for each row `<key>:<row>:label`, `:value`,
  * `:rule`, and `:mark` when changed, where `<row>` is the label in lower case with spaces as dashes.
@@ -489,10 +484,7 @@ export type LedgerOptions = {
 export function ledger(s: DrawContext, rows: readonly LedgerRow[], { at, width, title, key: k, rowGap = 0.86, changedAs = 'changed' }: LedgerOptions): Mobject[] {
   const [x, top] = at, right = x + width, out: Mobject[] = [];
   out.push(keyedAs(label(s, title, { at, bold: true, align: 'start' }), `${k}:title`));
-  out.push(keyedAs(new Group(
-    new Rectangle({ width, height: 0.045, fill: TONE.ink, stroke: 'none' }).moveTo([x + width / 2, top - 0.46]),
-    new Rectangle({ width, height: 0.025, fill: TONE.ink, stroke: 'none' }).moveTo([x + width / 2, top - 0.56]),
-  ), `${k}:rule`));
+  out.push(keyedAs(new Rectangle({ width, height: STROKE.hair, fill: TONE.steel, stroke: 'none' }).moveTo([x + width / 2, top - 0.51]), `${k}:rule`));
   rows.forEach((row, i) => {
     const y = top - 1.02 - i * rowGap, slug = `${k}:${row.label.toLowerCase().replace(/\s+/g, '-')}`;
     out.push(keyedAs(label(s, row.label, { at: [x, y], color: TONE.soft, align: 'start' }), `${slug}:label`));
@@ -544,7 +536,7 @@ export const ANSWER_NUMBER_WIDTH = 3 * 0.6 * TYPE.display;
 export function answer(s: DrawContext, { at, asked, number, keyTeeth = 1, phrase, meaning, key: k = 'answer', emphasis, textX = at[0] + ANSWER_NUMBER_WIDTH + SPACE.m, meaningMono = false }: AnswerOptions): Mobject[] {
   const [x, y] = at, mid = y - 1.48;
   const out: Mobject[] = [keyedAs(label(s, asked, { at, color: TONE.soft, align: 'start' }), `${k}:asked`)];
-  if (number !== null) out.push(keyedAs(label(s, number, { at: [x - 0.06, mid], size: TYPE.display, mono: true, bold: true, align: 'start' }), `${k}:code`));
+  if (number !== null) out.push(keyedAs(label(s, number, { at: [x - 0.06, mid], size: TYPE.display, color: TONE.soft, mono: true, bold: true, align: 'start' }), `${k}:code`));
   else out.push(keyedAs(key(s, { at: [x + ANSWER_NUMBER_WIDTH / 2 - 0.1, mid + 0.06], size: 1.25, teeth: keyTeeth }), `${k}:key`));
   const head = keyedAs(label(s, phrase, { at: [textX, mid + 0.3], size: TYPE.title, bold: true, align: 'start' }), `${k}:phrase`);
   if (emphasis) markAs(head, emphasis);

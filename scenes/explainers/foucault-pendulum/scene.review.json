@@ -1,0 +1,11 @@
+{
+  "version": 2,
+  "subjects": [
+    {"step":"chalk","opening":true,"targets":[{"key":"chalk"},{"key":"bob"},{"key":"key"}]},
+    {"step":"swing","opening":true,"targets":[{"key":"chalk"},{"key":"bob"},{"key":"time"}]},
+    {"step":"drift","opening":true,"targets":[{"key":"chalk"},{"key":"swing-line"},{"key":"bearing"},{"key":"site-name"},{"key":"time"}]},
+    {"step":"pole","opening":true,"targets":[{"key":"chalk"},{"key":"swing-line"},{"key":"bearing"},{"key":"site-name"},{"key":"earth"},{"key":"site"}]},
+    {"step":"latitude","opening":true,"targets":[{"key":"chalk"},{"key":"swing-line"},{"key":"bearing"},{"key":"site-name"},{"key":"earth"},{"key":"site"}]},
+    {"step":"return","opening":true,"targets":[{"key":"chalk"},{"key":"swing-line"},{"key":"bearing"},{"key":"site-name"},{"key":"time"}]}
+  ]
+}

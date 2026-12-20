@@ -107,6 +107,8 @@ export function recall(entries: readonly CorpusEntry[], results: readonly EntryR
     throw new Error('cannot score corpus: expected one result per unique entry');
   const byId = new Map(results.map(r => [r.id, r]));
   const byKind = new Map<string, { caught: number; of: number }>();
+  // Only a separate visual comparison can establish that an edit changed no pixels.
+  const misses = { noFreshRejection: [] as string[], offTargetRejection: [] as string[] };
   let caught = 0;
   const evidence = {rejected: 0, attributedFindings: 0, declaredRefusals: 0, guardOnly: 0, unattributedWarnings: 0, exactTargets: 0, exactMatches: 0};
   for (const e of entries) {
@@ -125,10 +127,11 @@ export function recall(entries: readonly CorpusEntry[], results: readonly EntryR
     if (observed.caught) {
       k.caught++;
       caught++;
-    }
+    } else if (observed.rejected) misses.offTargetRejection.push(e.id);
+    else misses.noFreshRejection.push(e.id);
     byKind.set(e.kind, k);
   }
-  return { caught, of: entries.length, byKind: Object.fromEntries(byKind), evidence };
+  return { caught, of: entries.length, byKind: Object.fromEntries(byKind), evidence, misses };
 }
 
 if (process.argv[1] === SELF) {

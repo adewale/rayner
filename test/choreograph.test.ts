@@ -50,6 +50,55 @@ test('rest() lands every keyed part the author did not name', async () => {
   assert.equal(marks(done), marks(after()));
 });
 
+test('rest() leaves a stable keyed child untouched as a sibling enters before it and another leaves', async () => {
+  const dot = (x: number) => new Dot({ fill: '#cc4433' }).moveTo([x, 0]);
+  const anchor = dot(0), moving = dot(2);
+  const row = picture(['anchor', anchor], ['moving', moving], ['old', dot(4)]);
+  const current = picture(['row', row]);
+  const target = picture(['row', picture(['new', dot(-2)], ['anchor', dot(0)], ['moving', dot(3)])]);
+  const positions: number[] = [];
+  const scene = new Scene({ async frame() {
+    positions.push(moving.center()[0]);
+    assert.equal(current.find('anchor'), anchor);
+    assert.deepEqual(anchor.center(), [0, 0]);
+    assert.equal(anchor.style.fill, '#cc4433');
+    assert.equal(anchor.style.opacity, 1);
+  } });
+  scene.add(current);
+  const points = anchor.subpaths[0];
+  const rest = choreograph(current, target).rest();
+  await scene.play(rest);
+  assert.equal(positions.length, 30);
+  assert.ok(positions.some(x => x > 2 && x < 3), 'the moving sibling travels between its endpoints');
+  assert.equal(anchor.subpaths[0], points, 'the anchor needed no path alignment or rewrite');
+  assert.equal(current.find('moving'), moving);
+  assert.deepEqual(moving.center(), [3, 0]);
+  assert.deepEqual(row.children.map(x => x.key), ['new', 'anchor', 'moving']);
+  assert.equal(marks(current), marks(target));
+});
+
+test('rest() claims unchanged keys without tweening them and still takes the beat', async () => {
+  const current = before(), c = choreograph(current, before());
+  const rest = c.rest({ runTime: 0.4 });
+  assert.deepEqual(rest.targets(), []);
+  assert.throws(() => c.morph('a'), /already animated/);
+  const scene = new Scene(new NullSink()).add(current);
+  await scene.play(rest);
+  assert.equal(scene.frameCount, 12);
+  assert.equal(c.rest().runTime, 0, 'no parts left to claim');
+  const explicit = choreograph(current, before());
+  assert.deepEqual(explicit.morph('a').targets(), [current.find('a')]);
+});
+
+test('rest() respects deliberate small moves and paint-only changes', async () => {
+  const target = before();
+  target.find('a')!.shift([1e-6, 0]);
+  target.find('b')!.setStyle({ stroke: '#55bb99', strokeWidth: 0.1 });
+  const current = await play(before(), cur => choreograph(cur, target).rest());
+  assert.deepEqual(current.find('a')!.pointArrays(), target.find('a')!.pointArrays());
+  assert.deepEqual(current.find('b')!.style, target.find('b')!.style);
+});
+
 test('a part brought in later is unseen until its turn, and can grow from a copy of a current part', async () => {
   const cur = before(), target = after();
   const c = choreograph(cur, target);

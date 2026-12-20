@@ -256,7 +256,7 @@ export function drawWorld(w: World, s: DrawContext, _shown: object): Group {
   const userSays = (task: TaskKey, y = -1.15) => parts.add(speech(s, USER_SAYS[task], { at: [TRAY_IN + 0.84 + stripWidth(s, USER_SAYS[task], false) / 2, y], who: 'person' }), `user:${task}`);
   /** The answer that came back, at the foot of the model's tray: the number, its phrase and what it meant. */
   const answerBlock = (code: string, phrase: string, meaning: string) => {
-    parts.add(label(s, code, { at: [TRAY_IN - 0.06, -3.42], size: TYPE.display, mono: true, bold: true, align: 'start' }), 'answer:code');
+    parts.add(label(s, code, { at: [TRAY_IN - 0.06, -3.42], size: TYPE.display, color: TONE.soft, mono: true, bold: true, align: 'start' }), 'answer:code');
     emphasised(parts.add(label(s, phrase, { at: [TRAY_IN + 3.15, -3.05], size: TYPE.title, bold: true, align: 'start' }), 'answer:phrase'), `the answer: ${code} ${phrase}, ${meaning}`);
     parts.add(label(s, meaning, { at: [TRAY_IN + 3.15, -3.82], align: 'start' }), 'answer:meaning');
   };

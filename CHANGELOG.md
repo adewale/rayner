@@ -11,9 +11,9 @@ A representation can return named facts or named picture parts. The player track
 - Replace `addAll(parts, list)` with `parts.add(list)`. For a keyed tile, use `parts.add(tile(...).children)` to move its box and label independently. Keep `parts.add(m, key)` for one object.
 - Replaced `new LaggedStart(moves)` with `new AnimationGroup(moves, { lagRatio: 0.2 })`. Keep any explicit `lagRatio` you already supplied. Removed `tones` and `Tones`. Read `drawing.look` directly and use `paper`, `muted` and `emphasis` for the former `ground`, `idle` and `accent`.
 - Write the argument in `narrative(say, options)`. Call `say(id, details)` with each observation or model move. Returned arrays, generator scripts and playback operations have left the author API. The low-level `stage` harness and `Stage`, `View` and `Action` types moved to `rayner/testing`. The npm archive keeps the Pythagoras proof and drops the engine demonstration runner and its six fixtures.
-- The 49 lessons, five tutorials and Pythagoras proof now record their narratives with `explain`. A guided demonstration can use `live: false` to leave controls out of that model’s presentation.
+- The 51 catalog lessons, five tutorials and Pythagoras proof record their narratives with `explain`. The player follows the authored steps. Model tests can still explore other moves.
 - Removed the testing export `StagedStepsOptions` and 16 unused option type exports. The engine fixture type and the specialist `studio` and `measure` hooks are available from `rayner/testing` so the artwork can run from the installed package. Infer an option type from the function or constructor when needed, for example `ConstructorParameters<typeof Rectangle>[0]`. The options themselves still work.
-- The public collection now has 48 lessons. Fork, GNOME Files, Just Bash, layout direction, Mr Cache and the WCAG map remain regression fixtures. A feature now needs a documented reason and test regardless of example use.
+- Removed trust-proxy from the collection. Fork, GNOME Files, Just Bash, layout direction, Mr Cache and the WCAG map remain regression fixtures. A feature now needs a documented reason and test regardless of example use.
 
 - The check report replaces `script.problems` with `script.notes`. Holds, wording matches, long captions and unlabelled colour references invite review. They no longer prevent a successful check. Authors can include more than six end questions.
 
@@ -26,7 +26,7 @@ A representation can return named facts or named picture parts. The player track
 
 ### Correctness and evidence
 
-- `rayner see --link` replays a reader’s experiment locally. Add `--json` to inspect the authored step and the reader’s result separately. `exploreModel` in `rayner/testing` finds a shortest path to each reachable state and rejects incomplete searches.
+- `rayner see --link` replays a saved step and its settings locally. Add `--json` to inspect the recorded step. `exploreModel` in `rayner/testing` finds a shortest path to each reachable state and rejects incomplete searches.
 
 - CI file timing handles relative and globbed test paths. The full motion corpus reuses its sample results, default-scene engine fixtures avoid unused scenario preparation, phone/desktop settle waits overlap, and paint-cache comparisons avoid temporary JSON keys while retaining cold-render and paint-invalidation checks.
 - CI now reports 30-second heartbeats and live file timings, validates the shared package candidate before parallel platform checks, reviews the complete catalogue in six story shards, and summarizes unassigned-runner cancellations with targeted retry commands.
@@ -43,12 +43,12 @@ A representation can return named facts or named picture parts. The player track
 - `rayner contact-sheet` writes the resting steps as PNG and SVG. Command-specific help explains the check/build/review workflow; irrelevant flags and invalid destinations fail early. Only `snapshots` and `preview` prepare or prune pinned assets.
 
 - Loaded projects bind isolated metadata, settings and scripts without mutating the imported scene definition; retained scenarios keep their concrete scene type and can be rerun after another load.
-- `machine.offer()` makes controls explicit at a step without a forced event, including at several historical steps. Existing scenes keep inferred controls. The cache comparison lets readers choose all three continuation requests.
+- `machine.offer()` marks an origin for model probes. The player no longer presents an event console.
 - Custom components opt into nested, copy-aware descriptions with `described(mobject, self => description)` from `rayner/drawing`.
 - View syncs retain key, clip and description changes even when geometry stays the same. Machine event and label maps use own keys, and machine starts reject non-JSON values rather than silently converting them.
 - Fidelity helpers redraw with authored presentation inputs, and final step callbacks cannot leave an action unplayed. Sampled state-dependence diagnostics state the evidence's limits. Sampling guides describe clamped easing and returning endpoints accurately.
 
-- Machine exploration reports actual graph closure for each origin before deduplicating states, including a live origin already present in a capped start traversal. Only the machine whose controls the player shows is explored from the live origin. Limits must be finite positive integers. A machine refuses a view bound to another scene.
+- Machine exploration reports graph closure for each origin before deduplicating states. Limits must be finite positive integers. A machine refuses a view bound to another scene.
 - State sampling reserves the scene's model write before an action plays, without adding its reservation to the drawing order. Simultaneous writers reject early. A timed step samples once and redraws all its pictures together. The shared-orbit recipe verifies frame and seek agreement. Sampled views retain placement and scale through empty or nearly flat geometry, later samples, syncs and seeks.
 - Staged steps keep their locally typed input in `StepRecord.state`; they no longer replace the scene's persistent model. Trace `before` and `after` retain that model, while descriptions and fidelity helpers select the local specimen when present. Reader watches consistently track persistent model fields, including alongside staged specimens.
 - Descriptions expose step kinds, teaching order, resolved predictions and their reveal steps, and completeness from the actual live origin. `see` retains these distinctions.
@@ -61,14 +61,14 @@ A representation can return named facts or named picture parts. The player track
 - `rayner film` records every bounded live press, including refusals, as native stage filmstrips. Review adds two mid-play samples per step and phone contact sheets; `build --embed-sizes` writes measured iframe heights.
 - Check/review default to concise summaries with explicit `--json`. Drawn text and reader questions join claim lint; uncatalogued local explainers warn; contrasting paper-edge collisions, overlapping duplicate words and movement after five seconds gain checks. Source Sans 3 adds four registered sans cuts.
 
-- Phone live controls follow the picture navigation before the prose, keeping statechart event presses and their changed picture visible together. Resizing preserves event focus.
+- Standalone phones give the picture the full width of the page. Desktop and phone use the same drawing and keep the step heading in HTML.
 - Prepared diagram sources survive `s.clear()`. The ext4 answer pie now selects its source from recorded model state, with checks across all nine settings combinations.
 - The host loader shares only its localized frame label with the player, reducing its minified output from about 16 KB to 3.3 KB under a 9 KB regression budget.
 
 - The statecharts coffee and frother live pictures use the phone-safe type floor, separate labels from their routes, and read in one whole-picture view. The owning regression explores all five coffee and nine frother configurations.
 
 - Author and catalog review repeat phone steps and sampled live states inside the production loader's iframe. Receipts bind the framed inventory, retain each tour stop, and report whole-picture label sizes, partly visible labels and tour overlap. Author review writes measured initial embed heights beside its retained HTML.
-- A machine may set `liveStart: 'start'` so reader events begin before a nonterminal authored resting state. Buttons, links and Reset use the same model start, with regressions through the phone player.
+- Use `liveStart: 'start'` to probe a machine from its initial state.
 - A plain view sync replaces changed keyed words whole, using the same staged default as a machine transition. The halfway regression verifies the old and new glyph sets are both absent at the handoff.
 - The bare-runtime checker provides the browser's `URL` and `URLSearchParams` APIs for protocol models, with a normal check regression.
 
@@ -87,7 +87,7 @@ A representation can return named facts or named picture parts. The player track
 - The model and narrative receive the selected options directly. Tests can inspect a scenario with `settingsOf` from `rayner/testing`.
 - `Transform` mode overloads refuse incompatible saved-state and copy options at compile time as well as at JavaScript admission; an option whose value is `undefined` is treated as omitted. `TransformOptions` is a union; custom option types extend it with an intersection.
 - Ring buffer's reading path keeps fixed slots, head/tail markers and queue order together, with implementation code in Details. Periodic groups opens its stack step on an unlabelled block-width schematic; GTFS compares defined routes with dated active trips before the optional timetable.
-- The cache-policies explainer drives independent LRU and MRU models with the same request stream, displays their views together and lets readers choose a bounded continuation. It uses one explicit product-state transition without a model registry or implicit partial-state merging.
+- The cache-policies explainer drives independent LRU and MRU models with the same request stream and displays their views together. It uses one explicit product-state transition without a model registry or implicit partial-state merging.
 
 - An explainer is a folder: `script.md` states its intent, `model.ts` holds the system's rules, `scene.ts` explains it, and a picture module draws a state where that is worth separating. `rayner init` now starts with [two ways to sort the same numbers](docs/TUTORIAL.md). The [cache and Hanoi examples](docs/WORKED-EXAMPLES.md) show more involved interactions.
 - `stage(this).steps(...)` draws a card from a flat record of labelled values by default. A step can still supply its own `draw` for a custom picture. Both use the same state recording and redraw checks.
@@ -126,13 +126,13 @@ A representation can return named facts or named picture parts. The player track
 
 - A `Machine` drives a model with events. Its spec gives `start`, `events`, `next(state, event)`, `bound`, `end`, button `labels`, the `views` drawn from the state, and optional authored `transition`s. `next` returns `refuse(reason)` for an event the state refuses, in the reader's words. An event name may not be empty or contain a comma. `machine.spec` is frozen, and its `start` is a fresh copy at each read, so nothing changes the model once the machine is made. [Machines](docs/MACHINES.md#making-one)
 - An event without authored motion morphs each view by key, staged. A transition's `t.choreograph(view)` morphs, brings in and takes out keyed parts in the author's order, and `c.follow(spec, { targets })` tweens parts of it. The views finish on the model's picture of the new state.
-- At a live step, the step where a machine last played, the reader drives the machine: one button per event, then Undo and Reset. The events sit in the URL as `sent=`. `rayner init --machine` writes a machine explainer. [The player](docs/MACHINES.md#the-player)
+- Test off-path choices and refusals directly against the machine. The reader can step through, scrub and replay the authored sequence.
 - Each explainer folder holds its own evidence: `model.test.ts`, `scene.test.ts`, `fidelity.ts`, `answers.ts`, `oracle/` and `fixtures/`, named in its script's Checked against line. [An explainer's own evidence](docs/TESTING.md#an-explainers-own-evidence)
 
 ### The player and reader
 
-- The explainer is one tile: the title and scenario picker over the stage, then the stepper, the step's words and any sources. Pages at least 1100 px wide add a steps rail, which holds a live step's buttons. [The tile](docs/REFERENCE.md#the-tile)
-- The step bar names a step only once the reader has reached it. After the last step the player asks the reader questions, each answer behind a disclosure.
+- The explainer is one tile: the title and scenario picker over the stage, then the stepper, the step's words and any sources. Pages at least 1100 px wide add a steps rail. [The tile](docs/REFERENCE.md#the-tile)
+- The step bar names a step once the reader reaches it. Questions can inform the narrative without adding a quiz to the player.
 - The page carries its default scenario's trace, so it shows without running the scene first. Each trace keeps only the watched keys of each step's state.
 - On a phone the stage is taller than 16:9 when the scenario has close-ups, as tall as its most zoomed close-up uses (up to 4:5), and each step opens on a close-up of what it changed, or of what `s.opening` names. A scenario whose every label reads on the whole picture keeps a 16:9 stage, so its picture is not letterboxed, framed or standalone.
 - A scenario whose run throws in the page leaves the stage usable. Under reduced motion a step crossfades to its resting picture.
@@ -229,10 +229,8 @@ A representation can return named facts or named picture parts. The player track
 
 ### Known limits
 
-- The first press at a live step, and a press after Undo, Reset, Back or a link, runs the scene again to that step, which takes tens to a few hundred milliseconds. A press that extends the log plays only the new event ([the player](docs/MACHINES.md#the-player)).
-- `rayner review` opens a sample of each live step's states by their links (`?step=…&sent=…`): every state one press away, the nearest others until there are five, and the farthest. It does not press the event buttons.
+- `rayner review` checks the served narrative. Separate model tests cover other event sequences.
 - Exploration stops at a machine's limit, 256 states by default, so ring-buffer's states are a sample.
-- After a press a phone shows the whole picture, with the live step's own close-ups one Next view away; no close-up is planned for an explored state itself.
 - The checks establish deterministic, readable pictures. They cannot establish that a caption is true, so test each model against its source.
 - Windows is not supported.
 

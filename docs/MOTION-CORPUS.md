@@ -26,6 +26,16 @@ The edits apply to a frozen copy of the Poppy folders (`test/fixtures/motion-cor
 
 The sample and full assertions share one campaign. In `FULL=1`, each of the 59 variants runs once and the six sample assertions inspect those same results, after replaying the frozen baselines; the normal run executes only the six samples without baselines. Baseline subtraction, exact finding/refusal attribution and input-order results are preserved. A progress callback receives each adjusted result as its child finishes, rather than waiting for the entire pool.
 
+## Reading the 18 misses at `69828817`
+
+The campaign at this revision credited 41 of 59 historical edits. Replaying the other 18 produced 17 silent runs and one rejection for a different label. In `sign-in-poll-over-card`, the check named the domain, while the target was the company name. Counting a rejection as a correct diagnosis would hide that difference.
+
+Use three questions when investigating a miss.
+
+1. **Did the edit reproduce the reported effect?** The [archived primary-route review](https://github.com/adewale/rayner/blob/6bc9bfc86be87f4a3da3c0e23a23b8c4a9c918ef/docs/evidence/motion-consumer-binding-2026-11-23/independent/REPORT.md) found four edits with identical frames, two with another visual effect, five matters of pacing or layout judgment and seven with at least part of the reported effect. That classification describes those reviewed routes.
+2. **Did a check reject it?** A smooth movement can imply that the wrong participant supplied a card. The geometry alone cannot tell us who ought to have supplied it.
+3. **Did the diagnostic identify the relationship that failed?** Test the relevant objects through the transition. In the [cache example](https://github.com/adewale/rayner/blob/main/scenes/explainers/mr-cache/scene.test.ts), the original route has to remain visible while the second route appears. Two correct resting pictures would also pass if the reference vanished between them.
+
 ## Current construction and native proof, 23 November 2026
 
 The original corpus edits, expected targets and 39-ID historical `CAUGHT` set remain unchanged. The stable SignIn composition makes the original direct reask edit a native no-op: the independently reviewed previous candidate has 124/124 identical baseline/variant frames. That case earns no current diagnosis point. Its explicit current obligation is in `current-obligations.ts`, owned by `test/signin-layout-construction.test.ts`: both the baseline and original edit must keep the earlier `pat_8Hk2` tag and recipient stable on the legal direct reask route, preserve actual `Exchange items` glyphs, and reject a real tag displaced onto those glyphs. Every other historically credited ID still needs its own finding/refusal. There is no replacement global 38/39 threshold and another case's gain cannot cover a lost obligation. The default generic positive now requires the travelling ticket's actual API victim.

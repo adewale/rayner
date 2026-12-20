@@ -185,7 +185,6 @@ CI compares the model with what these systems answered when someone ran them; it
 | send-sync | rustc 1.99.1's table, from the `rust:1.99.1-slim` image | by hand |
 | token-bucket | golang.org/x/time/rate v0.15.0 (`oracle/`, a Go program) | `go run` in `oracle/` |
 | traffic-policy | kube-proxy v1.37.1's test strings and one Go run | by hand |
-| trust-proxy | Express 5.3.0, one run over HTTP | by hand |
 | statecharts | XState 5.33.3 (`oracle/statecharts.ts`) | `node oracle/statecharts.ts <dir>` with XState installed |
 | tailwind-gamut | Color.js 0.7.1 | by hand |
 | gtfs | gtfs-kit 13.0.1 | by hand |

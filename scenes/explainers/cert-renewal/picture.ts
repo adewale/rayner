@@ -81,25 +81,26 @@ export function drawMargin(marginRows: MarginRow[], { ink, emphasis, bad, soft }
 /** One rule's runs over the window: when each certificate was issued, which runs were refused, and the axis it is drawn to. */
 export interface YearRun { rule: Rule; issued: number[]; refused: number[]; lifetime: LifetimeKey; window: number }
 const X0 = -6.6,
-  X1 = 6.0,
-  AXIS_Y = -1.9;
+  X1 = 6.6,
+  AXIS_Y = -2.44;
 const xIn = (run: YearRun) => (hours: number) => X0 + ((X1 - X0) * hours) / run.window;
 
-/** The time axis under the strips: days in March for 160-hour certificates, otherwise the months of a year. */
+/** The time axis under the strips: elapsed days from issue on the same scale as the renewal marks. */
 export function drawAxis(run: YearRun, { soft }: Pick<Ink, 'soft'>): Group {
   const xOf = xIn(run),
     marks: [number, string][] = [];
-  if (run.lifetime === '160h') for (let d = 0; d <= 14; d += 2) marks.push([d * DAY, stamp(d * DAY).slice(8, 10) + ' Mar']);
-  else
-    for (let m = 0; m <= 12; m += 1) {
-      const hours = (Date.UTC(2028, 2 + m, 1) - BASE) / 3600e3;
-      if (hours <= run.window) marks.push([hours, new Date(BASE + hours * 3600e3).toUTCString().slice(8, 11)]);
-    }
+  // Equal divisions in elapsed days avoid the crowded month initials.
+  // The final label is the actual window, even for a partial last interval.
+  const stride = run.lifetime === '160h' ? 7 : 90;
+  for (let d = 0; d * DAY < run.window - stride * DAY / 2; d += stride) {
+    marks.push([d * DAY, d ? `Day ${d}` : 'Issue']);
+  }
+  marks.push([run.window, `Day ${days(run.window)}`]);
   return new Group(
     new Line([X0, AXIS_Y], [X1, AXIS_Y], { stroke: soft, strokeWidth: 0.02 }),
     ...marks.flatMap(([h, label]) => [
       new Line([xOf(h), AXIS_Y], [xOf(h), AXIS_Y - 0.1], { stroke: soft, strokeWidth: 0.02 }),
-      new Text(label, { fontSize: 0.22, color: soft }).moveTo([xOf(h), AXIS_Y - 0.32]),
+      new Text(label, { fontSize: 0.52, color: soft }).moveTo([xOf(h), AXIS_Y - 0.52]),
     ]),
   );
 }
@@ -118,14 +119,11 @@ export function drawStrip(run: YearRun, y: number, name: string, { ink, emphasis
     new Rectangle({ width: 0.07, height: 0.26, fill: bad, stroke: 'none' }).moveTo([xOf(t), y - 0.52]),
   );
   const base = new Line([X0, y - 0.31], [X1, y - 0.31], { stroke: soft, strokeWidth: 0.015 });
-  const title = new Text(name, { fontSize: 0.26, color: ink, weight: 'bold', anchor: 'start' }).moveTo([X0, y + 0.62], [-1, 0]);
-  const total = new Text(`${run.issued.length - 1}`, { fontSize: 0.4, color: ink, weight: 'bold' }).moveTo([X1 + 0.75, y + 0.12]);
-  const unit = new Group(
-    new Text('renewals', { fontSize: 0.2, color: soft }).moveTo([X1 + 0.75, y - 0.25]),
-    ...(run.refused.length
-      ? [new Text(`${run.refused.length} refused`, { fontSize: 0.2, color: bad }).moveTo([X1 + 0.75, y - 0.55])]
-      : []),
-  );
+  const title = new Text(name, { fontSize: 0.53, color: ink, weight: 'bold', anchor: 'start' }).moveTo([X0, y + 0.9], [-1, 0]);
+  const total = new Text(`${run.issued.length - 1} renewals`, { fontSize: 0.53, color: ink, weight: 'bold' }).moveTo([X1, y + 0.9], [1, 0]);
+  const unit = run.refused.length
+    ? new Text(`${run.refused.length} refused`, { fontSize: 0.48, color: bad }).moveTo([total.box()![0] - 0.7, y + 0.9], [1, 0])
+    : new Group();
   return keyed(new Group(base, ...ticks, ...refusals, title, total, unit), 'strip:' + run.rule);
 }
 

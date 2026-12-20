@@ -11,10 +11,10 @@
 // No updater is ever registered, so a play with a sync in it is still a pure
 // function of alpha and seeking can skip its frames. See docs/VIEWS.md.
 
-import { Mobject, Group, adoptState, paintDefaults, mobjectName } from '../src/mobject.ts';
+import { Mobject, Group, adoptState, paintDefaults, paints, mobjectName } from '../src/mobject.ts';
 import type { Box, HasText } from '../src/mobject.ts';
 import { center, pointsBox } from '../src/box.ts';
-import { Animation as BaseAnimation, Enclosing, Transform, knownTransform } from '../src/animation.ts';
+import { Animation as BaseAnimation, AnimationGroup, Enclosing, Transform, knownTransform, unstageFades } from '../src/animation.ts';
 import type { Animation } from '../src/animation.ts';
 import { linear } from '../src/rate.ts';
 import { Follow, stateTarget } from './state.ts';
@@ -317,6 +317,49 @@ export class ViewSync<M extends Mobject = Mobject> extends Enclosing {
   }
 }
 
+/** @internal The default morph of a discrete model change. The schedule is set
+ * before the targets exist. Once all views have begun, use their actual matches
+ * to choose how much of that time to move, then let the landing stand. A shared
+ * clock keeps a marker, its projection and its readout together. */
+export function syncPictures(views: readonly View[], options: SyncOptions, automatic: boolean, before?: () => void): AnimationGroup {
+  const syncs = views.map(v => new ViewSync(v, options));
+  let speed = 1;
+  return new class extends AnimationGroup {
+    protected override doBegin(): void {
+      before?.();
+      super.doBegin();
+      if (automatic) {
+        const moves = syncs.flatMap(s => s.inner instanceof Transform ? [s.inner] : []);
+        speed = pace(moves, this.runTime);
+      }
+    }
+  }(syncs, { rateFunc: t => Math.min(1, t * speed) });
+}
+
+function pace(moves: Transform[], seconds: number): number {
+  const visible = (m: Mobject) => m.style.opacity > 0 && paints(m.style);
+  const entering = moves.some(t => t.added?.some(visible));
+  const leaving = moves.some(t => t.removed?.some(visible));
+  // Replacements keep the whole beat, with a clear handoff at the midpoint.
+  if (entering && leaving) return 1;
+  moves.forEach(unstageFades);
+  // Paint settles quickly. Allow longer to take in a new mark.
+  const fade = entering ? 0.36 : 0.24;
+  // Track the furthest moving edge. The picture as a whole may stand still
+  // while its components swap places or a line extends between fixed dots.
+  let travel = 0;
+  for (const t of moves) {
+    for (const [from, to] of t.pairs ?? [[t.mobject, t.target]]) {
+      if (!visible(from) && !visible(to)) continue;
+      const a = pointsBox(from.boundingPointArrays()), b = pointsBox(to.boundingPointArrays());
+      if (a && b) travel = Math.max(travel,
+        Math.hypot(a[0] - b[0], a[1] - b[1]), Math.hypot(a[2] - b[2], a[3] - b[3]));
+    }
+  }
+  const moving = Math.max(fade, 0.24 + 0.14 * Math.sqrt(travel));
+  return Math.max(1, seconds / moving);
+}
+
 /** Fade each drawable family member by the same envelope, preserving its original dimming. */
 class PictureFade extends BaseAnimation {
   private readonly opacity: [Mobject, number][][];
@@ -528,21 +571,35 @@ function anchorOf(b: Box | null, place: ViewPlace): Vec | null {
   return [place === 'left' ? b[0] : place === 'right' ? b[2] : cx, cy];
 }
 
-/** Same family shape, points within 1e-5 (invisible: the frame is 16 wide), equal styles and strings. */
-function samePicture(a: Mobject, b: Mobject): boolean {
+/** @internal A sync adopts the target's clip at the endpoint. A part left still must already have it. */
+export function samePaint(a: Mobject, b: Mobject, includeClip = true): boolean {
+  if (includeClip && (a.clipBox?.length !== b.clipBox?.length || a.clipBox?.some((v, i) => v !== b.clipBox![i]))) return false;
+  const sa = a.style as Record<string, unknown>, sb = b.style as Record<string, unknown>;
+  const keys = new Set([...Object.keys(sa), ...Object.keys(sb)]);
+  for (const k of keys) if (sa[k] !== sb[k]) return false;
+  return true;
+}
+
+/** @internal A sync adopts the exact target at the endpoint, even when placement differs by a
+ * few ulps. Choreography can leave a part alone only when its data already agrees exactly. */
+export function samePicture(a: Mobject, b: Mobject, mode: 'sync' | 'exact' = 'sync'): boolean {
   if (!a.sameShapeAs(b, true)) return false;
+  const exact = mode === 'exact';
   const fa = a.family(), fb = b.family();
   for (let i = 0; i < fa.length; i++) {
     const x = fa[i]!, y = fb[i]!;
     if ((x as HasText).text !== (y as HasText).text) return false;
+    if (exact) {
+      if (x.key !== y.key) return false;
+      if (x instanceof VMobject && y instanceof VMobject &&
+          (x.closed.length !== y.closed.length || x.closed.some((v, j) => v !== y.closed[j]))) return false;
+    }
     const pa = x.pointArrays(), pb = y.pointArrays();
     for (let j = 0; j < pa.length; j++) {
       const p = pa[j]!, q = pb[j]!;
-      for (let k = 0; k < p.length; k++) if (Math.abs(p[k]! - q[k]!) > 1e-5) return false;
+      for (let k = 0; k < p.length; k++) if (exact ? p[k] !== q[k] : Math.abs(p[k]! - q[k]!) > 1e-5) return false;
     }
-    const sa = x.style as Record<string, unknown>, sb = y.style as Record<string, unknown>;
-    const keys = new Set([...Object.keys(sa), ...Object.keys(sb)]);
-    for (const k of keys) if (sa[k] !== sb[k]) return false;
+    if (!samePaint(x, y, exact)) return false;
   }
   return true;
 }

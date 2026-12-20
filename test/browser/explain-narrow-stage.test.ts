@@ -30,8 +30,8 @@ export default class ${name} extends Scene {
   }
 }
 `;
-// At a 390 px phone the standalone stage is 358 px wide (22.4 px per stage unit): 0.8 units reads at
-// about 18 px on the whole picture; 0.2 units reads at 4.5 px, so every step zooms in.
+// At 390 px, the standalone stage spans the width (24.375 px per stage unit). 0.8 units reads at
+// about 19.5 px on the whole picture and 0.2 units reads at 4.9 px, so every step zooms in.
 const SCENES = { whole: ['WholeRows', 0.8], closer: ['SmallRows', 0.2] } as const;
 
 let browser: Browser, folder: string, embed: { url: string; close(): void } | undefined, host: string;
@@ -180,6 +180,22 @@ test('narrowAspect: 16:9 when no step of the scenario zooms in, else as tall as 
     for (const layout of closer.values())
       for (const z of closeUps(layout, w, w * narrowAspect(closer.values(), w))) assert.ok(z.k <= k + 1e-9);
   }
+});
+
+test('the standalone phone uses the full line for the drawing and keeps Next in reach', options, async () => {
+  const page = await browser.newPage({ reducedMotion: 'reduce' });
+  try {
+    for (const [width, height] of [[320, 568], [390, 844]] as const) {
+      await page.setViewportSize({width, height});
+      await page.goto(`${embed!.url}/closer.html`);
+      await page.waitForSelector('[data-ready=true]');
+      const stage = await page.locator('.stage').boundingBox();
+      const next = await page.getByRole('button', { name: 'Next step', exact: true }).boundingBox();
+      assert.ok(stage && stage.width === width && stage.x === 0, JSON.stringify(stage));
+      assert.ok(next && next.y + next.height <= height, JSON.stringify(next));
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
+    }
+  } finally { await page.close(); }
 });
 
 test('phone: a scene whose every label reads on the whole picture gets a 16:9 stage, framed and standalone, on every step', options, async () => {

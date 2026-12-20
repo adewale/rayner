@@ -207,7 +207,7 @@ test('story receipts expire when caption claims, served runtime or review depend
       'tools/repo/explain-review.ts', 'tools/repo/explain-review-merge.ts',
       'tools/lib/explain-story-review.ts', 'tools/lib/explain-raster.ts', 'tools/lib/explain-review-scene.ts',
       'tools/lib/explain-review-plan.ts', 'tools/lib/explain-serve.ts', 'tools/lib/explain-reader-shell.ts', 'tools/lib/explain-check.ts',
-      'tools/lib/explain-live-review.ts', 'tools/lib/explain-live-plan.ts', 'tools/lib/explain-picture-inventory.ts', 'tools/lib/review-reader.ts', 'tools/lib/explain-embed-size.ts',
+      'test/lib/explain-live-review.ts', 'tools/lib/explain-live-plan.ts', 'tools/lib/explain-picture-inventory.ts', 'tools/lib/review-reader.ts', 'tools/lib/explain-embed-size.ts',
       'tools/lib/explain-motion-rules.ts', 'tools/lib/explain-film.ts',
     ]) {
       await mkdir(dirname(join(root, file)), {recursive: true});
@@ -259,9 +259,9 @@ test('story receipts expire when caption claims, served runtime or review depend
     assert.equal((await buildInputs(root)).hash, renderingHash, 'reviewer changes reuse unchanged built pages');
     await assert.rejects(merge(), /stale review implementation/, 'reviewer changes still require new review');
     await writeFile(reviewer, reviewerBytes);
-    const liveReviewer = join(root, 'tools/lib/explain-live-review.ts'), liveBytes = await readFile(liveReviewer);
+    const liveReviewer = join(root, 'test/lib/explain-live-review.ts'), liveBytes = await readFile(liveReviewer);
     await writeFile(liveReviewer, Buffer.concat([liveBytes, Buffer.from('\n// changed live-state review\n')]));
-    await assert.rejects(merge(), /stale review implementation/, 'the live-state reviewer is part of the fingerprint');
+    assert.equal(await reviewCodeHash(root), current, 'isolated model probes do not alter the served story inventory');
     await writeFile(liveReviewer, liveBytes);
     const loader = join(root, 'tools/lib/explain-review-scene.ts');
     const loaderBytes = await readFile(loader);

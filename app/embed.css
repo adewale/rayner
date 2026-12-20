@@ -78,14 +78,20 @@ h2{font-size:1rem;line-height:1.4;margin:24px 0 8px;text-wrap:balance}
 /* A narrow stage opens each step on a close-up. A vertical swipe still scrolls the page, as
    on a map embedded with cooperative gestures; a sideways drag, a tap or a pinch moves the view. */
 .stage.narrow.zoomed{touch-action:pan-y}
-.view-controls{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px var(--inset) 0}
+.view-controls{display:flex;flex-wrap:wrap;align-items:center;gap:8px 4px;padding:8px var(--inset) 0}
 .view-controls .button{min-height:44px}
+.fit-slot{display:grid;flex:none;width:44px}
+.fit-slot .button{grid-area:1/1;width:44px}
 .view-controls[hidden]{display:none}
 /* Next's word sits on top of its other word, hidden, so Next and Start again are one width
    and the step bar beside them never resizes at the end. */
 .button.primary>span{display:inline-flex;flex-direction:column}
 .button.primary>span::after{content:attr(data-other);height:0;overflow:hidden;visibility:hidden}
-.view-controls>span{margin-inline-end:auto}
+.view-controls>span{flex:1 1 4ch}
+@media(max-width:360px){
+  .view-controls{padding-inline:10px 4px;column-gap:2px}
+  .view-controls>.button{padding-inline:6px;font-size:.875rem}
+}
 .overview{flex:none;display:block;width:44px;height:44px;padding:6px;border:0;background:none;cursor:pointer;-webkit-tap-highlight-color:transparent}
 .overview[hidden]{display:none}
 /* A tour row kept in place for another step's tour holds the next close-up's 44 px slot. */
@@ -96,42 +102,6 @@ h2{font-size:1rem;line-height:1.4;margin:24px 0 8px;text-wrap:balance}
 .overview .part{background:color-mix(in srgb,var(--accent) 45%,transparent)}
 .overview .view{box-shadow:inset 0 0 0 1.5px var(--fg);border-radius:1px;transition:left 220ms var(--ease-out),top 220ms var(--ease-out)}
 @keyframes leave{to{opacity:0}}
-/* A live step's events (docs/MACHINES.md, "The player"), beside or directly below the picture. A
-   refused event stays focusable and dimmed, one past the story's end is dashed, and each says why
-   on hover and on focus; the line under them says what the last event did. */
-.live,.live-tools{display:flex;flex-wrap:wrap;gap:8px}
-.live{padding:6px 0 4px}
-.live[hidden],.live-said:empty{display:none}
-.live-lede,.live-tools,.live-said,.live .reason{flex-basis:100%;min-width:0}
-.live-lede,.live-said{margin:0;font-size:.875rem;color:var(--muted)}
-.live-lede{font-weight:500}
-.live-events,.live-choice{display:contents}
-.live .button{min-height:44px}
-.live .event[aria-disabled=true]{opacity:.55;cursor:not-allowed}
-.live .event[data-outcome=beyond]{border-style:dashed}
-/* The refusal follows Undo and Reset in the layout, so revealing it never covers or moves them. */
-.live .reason{display:none;order:1;font-size:.875rem;overflow-wrap:anywhere}
-.live-said{order:2}
-.live .event:focus-visible+.reason:not(:empty){display:block}
-@media(hover:hover){.live-events:not(:has(.event:focus-visible[aria-disabled=true])) .event:hover+.reason:not(:empty){display:block}}
-.predict{display:grid;gap:8px;margin:8px 0;padding:10px 12px;max-width:68ch;border:1px solid var(--line);border-radius:var(--player-control-radius,8px);overflow-wrap:anywhere}
-.predict[hidden],.predict-ask[hidden]{display:none}
-.predict-ask{display:grid;gap:8px}
-.predict p{margin:0}
-.predict-prompt{font-weight:600}
-.predict-options{display:flex;flex-wrap:wrap;gap:8px}
-.predict .option{min-height:44px;padding:6px 12px;text-align:start}
-.predict .option[aria-pressed=true]{border-color:var(--accent);background:var(--accent);color:var(--accent-fg);font-weight:600}
-.predict-said,.predict-reveal span{font-size:.9375rem}
-.predict-said{color:var(--muted)}
-.predict-reveal{display:grid;gap:6px}
-.compare-result{display:flex;align-items:center;min-height:44px;font-size:.9375rem;overflow-wrap:anywhere;text-underline-offset:.18em}
-.predict-reveal:empty{display:none}
-.predict-reveal p[data-outcome=right]::before{content:"\2713\00a0"}
-.predict-reveal p[data-outcome=wrong]::before{content:"\2717\00a0"}
-.rail-body>.predict{margin:0 0 12px}
-.rail-body>.live{padding:8px 10px 12px;margin-block-end:8px;border-block-end:1px solid var(--line)}
-.player>.live{padding:12px var(--inset);border-block-end:1px solid var(--line)}
 .words{display:grid;gap:6px;padding:14px var(--inset) 16px}
 .player>.caption{padding:14px var(--inset)}
 .caption,.caption-ruler{margin:0;white-space:pre-line;max-width:52ch;font-size:1.125rem;line-height:1.6;text-wrap:pretty}
@@ -139,8 +109,6 @@ h2{font-size:1rem;line-height:1.4;margin:24px 0 8px;text-wrap:balance}
    own width), so what follows it, the picture's description and the tools, never moves as the
    reader steps; a short caption leaves room below it instead. */
 .words>.caption{min-height:var(--caption-h,0px)}
-/* Interactive steps need their own caption's words, without the tallest caption's reserve. */
-.words>.caption:has(~ .predict:not([hidden])),.player:has(>.live:not([hidden]))>.words>.caption{min-height:0}
 .caption-ruler{position:absolute;top:0;left:0;min-height:0;visibility:hidden;pointer-events:none}
 .lede-ruler{position:absolute;top:0;left:0;margin:0;min-height:0;visibility:hidden;pointer-events:none}
 /* The step's heading on every width: "Step 3 of 4", the title, then the line. */
@@ -184,16 +152,6 @@ h2{font-size:1rem;line-height:1.4;margin:24px 0 8px;text-wrap:balance}
 .tools .share{margin-inline-start:12px}
 .words>.tools{margin:8px 0 0;padding:10px 0 0;border:0;border-top:1px solid var(--line);justify-content:flex-start}.words>.tools .try{margin-inline-end:auto}
 @media(max-width:640px){.tools{flex-basis:100%;padding:0;border:0}.button.try{font-size:.9375rem}.stepper .button,.tools .button,.step-bar button{min-width:44px;min-height:44px}.step-bar button{min-width:0}}
-/* The scene's reader questions after its last step: each question in view, its answer behind a disclosure. */
-.reader-questions{margin:10px 0 2px;padding:12px 14px;max-width:68ch;border:1px solid var(--line);border-radius:var(--player-control-radius,8px);overflow-wrap:anywhere}
-.reader-questions[hidden]{display:none}
-.reader-questions h2{margin:0;font-size:1.0625rem}
-.reader-questions .hint{margin:2px 0 6px;font-size:.875rem;color:var(--muted)}
-.reader-questions ol{margin:0;padding-left:1.25rem;display:grid;gap:8px}
-.reader-questions .question{margin:0;font-weight:600}
-.reader-questions details{font-size:.9375rem}
-.reader-questions summary{padding:4px 0;cursor:pointer;color:var(--muted)}
-.reader-questions details p{margin:2px 0 0}
 .described{margin:2px 0 0;max-width:68ch;font-size:.9375rem;color:var(--muted)}
 .described summary{padding:6px 0;cursor:pointer}
 .described ul{margin:4px 0;padding-left:1.25rem;overflow-wrap:anywhere}
@@ -338,3 +296,43 @@ h2{font-size:1rem;line-height:1.4;margin:24px 0 8px;text-wrap:balance}
 .figure-history:not(:empty){flex-basis:100%;font-weight:600;font-variant-numeric:tabular-nums;margin-top:.5rem}
 .comparison [role=status]{line-height:1.55}
 .head .essay-link{font-size:.95rem;align-self:center;padding:.4rem 0}
+
+/* Give the picture and the step controls the first screen on a phone. Keep
+   choices side by side when two long labels can wrap inside their own halves. */
+@media(max-width:480px){
+  #content{padding-top:8px}
+  /* A standalone phone needs one margin, inside the text. Give the picture
+     the page width. The 57px stepper, 44px tour and 14px of caption spacing
+     already fit in the 115px reserve. Keep the host's inset in an iframe. */
+  :root:not([data-framed]) #content:has(.player){padding:0 0 48px;--stage-narrow-max:calc(100dvh - var(--player-reserve))}
+  .head{display:grid;grid-template-columns:minmax(0,1fr);padding-block:10px;gap:6px}
+  .head h1{font-size:1.1875rem;line-height:1.22;overflow-wrap:anywhere}
+  .scenario{gap:3px}
+  .scenario legend{overflow-wrap:anywhere}
+  .segments:has(>label:nth-child(2):last-child){display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+  .segments label{padding:3px 7px;min-height:44px;min-width:44px;flex:auto;justify-content:center;text-align:center;font-size:.9rem;line-height:1.25;overflow-wrap:anywhere}
+  .stepper{padding-block:6px}
+  .view-controls{padding-top:0}
+  .words{padding-top:8px}
+  .lede{margin-bottom:0}
+  .lede,.lede-ruler{line-height:1.35}
+  /* Previous and Back lead to different places. Use the short word for
+     returning from the notes instead of two identical left chevrons. */
+  .stepper>.button.back{flex:none;padding-inline:7px}
+  .button.back>svg{display:none}
+  .button.back>span{height:auto}
+  .button.back>span::after{content:attr(data-short)}
+}
+/* The essay link shares the first legend's line. Leave it on its own row
+   when the reader has less than 19em, including enlarged default text. */
+@media(min-width:19em) and (max-width:480px){
+  .head .scenario:first-of-type,.head .essay-link{grid-area:2/1}
+  .head:has(.essay-link) .scenario:first-of-type legend{margin-inline-end:7rem;min-height:32px;display:flex;align-items:center}
+  .head .essay-link{align-self:start;font-size:.875rem;line-height:24px;padding-block:4px}
+}
+@media(max-width:360px){
+  .head,.words{padding-inline:11px}
+  .head{padding-block:6px}
+  .stepper .button.primary{padding-inline:7px}
+  .stepper .button.primary svg{display:none}
+}

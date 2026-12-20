@@ -10,7 +10,7 @@ import {serve} from '../../tools/lib/explain-serve.ts';
 import {launch} from '../../tools/lib/browser.ts';
 import {embedSizeProblems} from '../../tools/lib/explain-embed-size.ts';
 
-test('transient responses replay through live links and Reset without changing durable state', {skip:!process.env.EXPLAIN_BROWSER && 'set EXPLAIN_BROWSER=1 for response replay'}, async () => {
+test('legacy responses do not override authored pictures or theme', {skip:!process.env.EXPLAIN_BROWSER && 'set EXPLAIN_BROWSER=1 for response replay'}, async () => {
   const dir = await mkdtemp(join(tmpdir(), 'rayner-responses-'));
   let server: Awaited<ReturnType<typeof serve>> | undefined, browser: Awaited<ReturnType<typeof launch>> | undefined;
   try {
@@ -21,20 +21,19 @@ export default class Responses extends Scene{static meta={id:'responses'};state=
     await buildLoader(join(dir,'loader.js'));
     server = await serve(dir,0,'scene.html');browser = await launch();
     const page = await browser.newPage({viewport:{width:390,height:844},reducedMotion:'reduce'}), fresh = await browser.newPage({viewport:{width:390,height:844},reducedMotion:'reduce'});
-    const landed = async (p: typeof page, log: string) => p.waitForFunction(log=>document.querySelector<HTMLElement>('.live')?.dataset.drawn===log&&!document.querySelector('.stage[aria-busy]')&&!document.querySelector('svg.leaving'),log);
+    const landed = async (p: typeof page,_log: string) => p.waitForFunction(()=>document.querySelector('[data-ready=true]')&&!document.querySelector('.stage[aria-busy],svg.leaving'));
     const picture = (p: typeof page)=>p.locator('.stage svg:not(.leaving)').evaluate(e=>e.outerHTML);
     await page.goto(server.url+'/scene.html?step=try');await page.waitForSelector('#content[data-ready=true]');await landed(page,'');
     const initial = await picture(page);
     const chrome=[];
     for(const theme of ['light','dark']){await fresh.goto(server.url+'/scene.html?step=try&theme='+theme);await fresh.waitForSelector('#content[data-ready=true]');await landed(fresh,'');assert.equal(await fresh.locator('.stage svg:not(.leaving)').evaluate(e=>getComputedStyle(e).backgroundColor),'rgb(18, 58, 99)');chrome.push(await fresh.locator('body').evaluate(e=>getComputedStyle(e).backgroundColor));}
     assert.notEqual(chrome[0],chrome[1],'chrome changes while the opaque stage retains its palette');
-    for(const [event, log, response] of [['ok','ok','200 success'],['denied','ok,denied','403 denied']] as const){
-      await page.locator(`.live-events button[data-event="${event}"]`).click();await landed(page,log);
-      assert.match(await page.locator('#picture-summary').textContent()??'',new RegExp(response));
-      await fresh.goto(page.url());await fresh.waitForSelector('#content[data-ready=true]');await landed(fresh,log);
-      assert.equal(await picture(fresh),await picture(page),'a deep link replays the same transient result');
+    for(const log of ['ok','ok,denied','clear']){
+      await fresh.goto(server.url+'/scene.html?step=try&sent='+log);
+      await landed(fresh,log);
+      assert.equal(await picture(fresh),initial);
+      assert.equal(await fresh.locator('[data-event]').count(),0);
     }
-    await page.locator('.live-tools button').last().click();await landed(page,'');
     assert.equal(await picture(page),initial);
     assert.match(await page.locator('#picture-summary').textContent()??'',/Ready/);
     execFileSync(process.execPath,[join(ROOT,'tools/explain.ts'),'build',dir,'--embed-sizes','--out',join(dir,'sized.html')],{encoding:'utf8'});

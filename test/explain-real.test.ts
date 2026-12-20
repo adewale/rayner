@@ -125,10 +125,15 @@ test('shipped explainers describe their steps: chart values, marks, focus, walks
   assert.match(summary('trace'), /1 \/ s: R6, R7 and R9 get 429/);
   assert.match(summary('trace'), /2 \/ s: R6 and R9 get 429/);
   assert.match(summary('trace'), /4 \/ s: R6 gets 429/);
-  assert.match(summary('balance'), /Refill: 2: tokens = min\(5/);
+  for (const step of ['balance', 'burst']) {
+    assert.match(summary(step), /Six requests share a clock fixed at 0 s/);
+    assert.doesNotMatch(bucket.get(step)!.full, /tokens = min\(5/);
+  }
   assert.match(summary('burst'), /R6 at 0\.0 is under the one-token line and got 429/);
   // Each step describes its picture even on a direct link.
   const refill = bucket.get('refill')!;
+  assert.match(refill.full, /2:   tokens = min\(5/);
+  assert.match(refill.full, /3:     saved \+ \(now - lastSpend\) \* rate\)/);
   assert.doesNotMatch(refill.full, /the rest as in the previous step/);
 
   const machine = await steps('state-machine');
@@ -139,9 +144,11 @@ test('shipped explainers describe their steps: chart values, marks, focus, walks
   assert.match(open, /; travelled: CONNECTING → OPEN: accepted\. /);
   assert.equal(open.match(/travelled: /gi)?.length, 1);
   assert.match(open, /A ring around OPEN, the readyState the socket is in/);
-  // The branch of send() the socket ran is lit and boxed: the description names its lines and what the box means.
-  const answer = machine.get('answer')!.summary;
-  assert.match(answer, /A red box around the throw in send\(\): readyState is CONNECTING\. Run: 5: throw new DOMException\(; /);
+  // The six-line excerpt starts at the CONNECTING guard. Its box and spoken line numbers must
+  // agree on the complete throw, including the message and exception name.
+  const answer = machine.get('source')!.summary;
+  assert.match(answer, /Code, 6 lines/);
+  assert.match(answer, /A red box around the throw in send\(\): readyState is CONNECTING\. Run: 3: throw new DOMException\(; 4: "Sent before connected\."; 5: "InvalidStateError"\)\.$/);
 
   const pkce = await steps('oauth-pkce');
   // Only the first message is revealed, and what it carries is a note on it.

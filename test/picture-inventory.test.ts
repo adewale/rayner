@@ -11,7 +11,7 @@ import { pictureInventory, picturePath } from '../tools/lib/explain-picture-inve
 import { exploreMachines } from '../tools/lib/explain-check.ts';
 import { collectProject } from '../tools/lib/explain-project.ts';
 import { filmProject } from '../tools/lib/explain-film.ts';
-import { liveSubjects } from '../tools/lib/explain-live-review.ts';
+import { liveSubjects } from './lib/explain-live-review.ts';
 import { stage, loadFonts } from '../explain/testing.ts';
 import { keyedMotionFindings, type Found } from '../tools/repo/motion-corpus-lib.ts';
 import { rasterize } from '../tools/lib/explain-raster.ts';

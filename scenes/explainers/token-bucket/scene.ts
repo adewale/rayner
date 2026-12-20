@@ -9,7 +9,7 @@ import { CAPACITY, bucketStart, bucketRequest } from './model.ts';
 import type { BucketState } from './model.ts';
 import { counted, listed } from '../lib/format.ts';
 import {
-  CHIP_Y, SHELL_X, barAt, cappedAt, chipX, climb, climbTo, coin, drawArrivals, drawAxes, drawBucketLabel, drawChart, drawChips, drawComparison,
+  CHIP_Y, SHELL_X, barAt, cappedAt, chipX, climb, climbTo, coin, drawArrivals, drawAxes, drawBurst, drawBucketLabel, drawChart, drawComparison,
   drawGauge, drawLevel, drawReadout, drawShell, fmt, levelY, missingRing, name, startOf,
 } from './picture.ts';
 
@@ -37,8 +37,8 @@ const chartSays = ({ calls, rate }: BucketState) => {
     const full = cappedAt(calls[i - 1] ?? START, c, rate, CAPACITY);
     return full == null ? [] : [`The line reaches five at ${full} s and runs flat until ${name(i)} arrives at ${c.at} s`];
   });
-  return !calls.length
-    ? `A chart of tokens, 0 to ${CAPACITY}, against time, 0 to ${TIMES.at(-1)} s, with a dashed line at the one token a request needs`
+  return !calls.at(-1)?.at
+    ? `Six requests share a clock fixed at 0 s. Five intervals mark the bucket’s capacity${refused.length ? '. ' + listed(refused) + ' is under the one-token line and got 429' : ''}`
     : `A chart of the balance over time: it climbs at ${rate} a second between calls and drops one token for each 200. ` +
         `Dots mark what R1–${name(calls.length - 1)} found; ` +
         (refused.length
@@ -47,10 +47,11 @@ const chartSays = ({ calls, rate }: BucketState) => {
         capped.map((c) => `. ${c}`).join('');
 };
 const chipsSay = ({ calls, allowed, rejected }: BucketState) => {
+  const count = calls.at(-1)?.at ? TIMES.length : 6;
   return (
-    'Requests R1 to R10 at their arrival times: ' +
+    (calls.at(-1)?.at ? 'The first six results are on the chart. R7 to R10 show their arrival times. Overall: ' : 'R1 to R6: ') +
     (calls.length
-      ? `${allowed} answered 200${rejected.length ? `, ${listed(rejected)} 429` : ''}${calls.length < TIMES.length ? `, ${TIMES.length - calls.length} waiting` : ''}`
+      ? `${allowed} answered 200${rejected.length ? `, ${listed(rejected)} 429` : ''}${calls.length < count ? `, ${count - calls.length} waiting` : ''}`
       : 'none answered yet')
   );
 };
@@ -62,18 +63,14 @@ function describe(state: BucketState, shown: { compare: boolean }) {
   return `The bucket, filled to ${fmt(state.tokens)} of ${CAPACITY} tokens. ${chartSays(state)}. ${chipsSay(state)}.`;
 }
 
-// The code panel is a view of the state: its bar is on the refill lines before any request,
-// then on the lines that answered the last one, spend or refuse.
-const litOf = (st: BucketState) => {
-  const last = st.calls.at(-1);
-  return !last ? { lines: REFILL, as: 'refill' } : last.ok ? { lines: SPEND, as: 'spend' } : { lines: REFUSE, as: 'refuse' };
-};
-
+// The calculation first matters when the clock advances. At rest, light
+// the branch that gave the latest request its response.
 function panelFor(state: BucketState, drawing: DrawContext) {
   const panel = code(drawing, CODE, {
-    at: [2.15, -2.25, 7.75, 1.55], title: `bucket.allow(now), rate = ${state.rate}`,
-    size: 0.22, lit: litOf(state),
+    at: [2.15, -2.14, 7.75, 1.10],
+    size: 0.23, fitHeight: true, lit: state.calls.at(-1)!.ok ? { lines: SPEND, as: 'spend' } : { lines: REFUSE, as: 'refuse' },
   });
+  keyed(panel.panel, 'code:panel');
   keyed(panel.bar, 'code:bar');
   keyed(panel.code, 'code');
   keyed(panel.code.lines[1]!, 'balance:cap');
@@ -82,20 +79,26 @@ function panelFor(state: BucketState, drawing: DrawContext) {
 
 function draw(state: BucketState, drawing: DrawContext) {
   const colours = drawing.look;
-  const { times, names } = drawArrivals(TIMES, colours);
+  const burst = state.lastRefill === 0;
+  const arrivals = burst ? TIMES.slice(0, 6) : TIMES.slice(6);
   const { axes, need, needLabel } = drawAxes(TIMES.at(-1)!, CAPACITY, colours);
   return keyed(new Group(
-    drawShell(colours), drawGauge(state, colours), drawBucketLabel(colours),
-    axes, need, needLabel, drawChart(state, axes, TIMES.length - 1, colours),
-    drawChips(state, TIMES.length, colours), ...times, ...names,
-    panelFor(state, drawing), keyed(drawReadout(drawing, state), 'bucket:readout'),
+    drawShell(colours), drawGauge(state, colours), drawBucketLabel(colours, burst),
+    ...(burst ? drawBurst(state, colours) : [
+      new Group(
+        keyed(new Group(axes, need, needLabel), 'balance:axes'),
+        drawChart(state, axes, TIMES.length - 1, colours),
+      ),
+    ]),
+    ...drawArrivals(state, arrivals, burst ? 0 : 6, colours),
+    ...(burst ? [] : [panelFor(state, drawing)]), keyed(drawReadout(drawing, state), 'bucket:readout'),
   ), 'bucket:picture');
 }
 
-// Give the focus bar at least 0.3 s. A longer gap needs more screen time
-// so even the fastest climb remains visible before the line flattens.
+// Pause briefly on simultaneous arrivals without moving the bar back to refill.
+// A longer gap needs more screen time so the climb is visible before the cap.
 const refillSeconds = (before: BucketState, after: BucketState) =>
-  Math.max(0.3, (after.lastRefill - before.lastRefill) * 0.075);
+  after.lastRefill === before.lastRefill ? 0.08 : Math.max(0.65, (after.lastRefill - before.lastRefill) * 0.3);
 const ANSWER_S = 0.6;
 
 function transition(c: Choreography, { before, after }: { before: BucketState; after: BucketState }, drawing: DrawContext) {
@@ -122,16 +125,24 @@ function transition(c: Choreography, { before, after }: { before: BucketState; a
   const top = levelY(call.found, CAPACITY);
   // A 200 is written on the request only as the token lands there (0.45 s in), never before
   // its cause arrives; a 429 has no token to wait for.
-  const chipOut = c.leave(`request:${n}`, { runTime: call.ok ? 0.3 : ANSWER_S });
+  const chipOut = c.has(`request:${n}`, 'from') ? [c.leave(`request:${n}`, { runTime: call.ok ? 0.3 : ANSWER_S })] : [];
   const chipIn = c.enter(`request:${n}`, {}, { runTime: call.ok ? 0.15 : ANSWER_S });
+  // The first elapsed interval opens the chart in the space vacated by the burst count.
+  const clear = i === 6 ? ['burst:clock', 'burst:scale', 'bucket:readout'].map(key => c.leave(key, { runTime: 0.22 })) : [];
   const answer: ScheduledAnimation[] = [
-    ...(call.ok ? [c.enter(`balance:spend:${n}`, { create: true }, { runTime: ANSWER_S })] : []),
-    c.enter(`balance:found:${n}`, {}, { runTime: ANSWER_S }),
+    ...(call.at > 0 && call.ok ? [c.enter(`balance:spend:${n}`, { create: true }, { runTime: ANSWER_S })] : []),
+    ...(call.at > 0 ? [c.enter(`balance:found:${n}`, {}, { runTime: ANSWER_S })] : []),
     new Transform(level, c.to('bucket:level'), { runTime: ANSWER_S }),
-    chipOut,
+    ...chipOut,
     ...(call.ok ? [] : [chipIn]),
-    c.morph('bucket:readout', { match: 'index', runTime: ANSWER_S }),
+    ...(i === 6 ? [] : [c.morph('bucket:readout', { match: 'index', runTime: ANSWER_S })]),
   ];
+  // R7 introduces the history and the later arrivals. Keep their labels clear
+  // of the moving token, then reveal the new ledger alongside the answer.
+  const finish = i === 6 ? [
+    c.enter('bucket:readout', {}, { runTime: 0.15 }),
+    c.enter('balance:found:R7:value', {}, { runTime: 0.15 }),
+  ] : [];
   if (call.ok) {
     const token = c.insert('bucket:token', coin([SHELL_X, top - 0.14], colours));
     answer.push(
@@ -139,10 +150,11 @@ function transition(c: Choreography, { before, after }: { before: BucketState; a
         new Transform(token, coin([SHELL_X, top - 0.14], colours), { runTime: 0.18 }),
         // rushFrom: the token is sent off, leaving the bucket at full speed and easing into the request.
         new Transform(token, coin([chipX(i), CHIP_Y], colours), { runTime: 0.27, rateFunc: rushFrom }),
-        new AnimationGroup([c.leave('bucket:token', { runTime: 0.15 }), chipIn]),
+        new AnimationGroup([c.leave('bucket:token', { runTime: 0.15 }), chipIn, ...finish]),
       ]),
     );
   } else {
+    answer.push(...finish);
     const ring = (opacity: number) => missingRing(opacity, call.found, CAPACITY, colours);
     const missing = c.insert('bucket:missing', ring(0));
     // thereAndBack: the request looks for a token where one would be and comes back empty: the empty ring
@@ -151,13 +163,19 @@ function transition(c: Choreography, { before, after }: { before: BucketState; a
   }
   // The focus bar follows allow(): on the refill lines while the bucket refills, then on the
   // line that answered.
-  const bar = c.own('code:bar');
+  const bar = call.at === 0 ? null : i === 6
+    ? c.insert('code:bar', barAt(panelFor(after, drawing), REFILL))
+    : c.own('code:bar');
   return new Succession([
-    new AnimationGroup([refill, new Transform(bar, barAt(panelFor(after, drawing), REFILL), { runTime: refillTime })]),
+    ...(clear.length ? [new AnimationGroup(clear)] : []),
+    new AnimationGroup([refill,
+      ...(i === 6 ? [c.rest({ runTime: 0.25 })] : []),
+      ...(bar && call.at > prev.at ? [new Transform(bar, barAt(panelFor(after, drawing), REFILL), { runTime: refillTime })] : []),
+    ]),
     new AnimationGroup([
       ...answer,
-      new Transform(bar, c.to('code:bar'), { runTime: ANSWER_S }),
-      c.rest({ runTime: ANSWER_S }),
+      ...(bar ? [new Transform(bar, c.to('code:bar'), { runTime: ANSWER_S })] : []),
+      ...(i === 6 ? [] : [c.rest({ runTime: ANSWER_S })]),
     ]),
   ]);
 }
@@ -186,7 +204,7 @@ export default explain({
   events: ['request'],
   next: st => bucketRequest(st, TIMES[st.calls.length] ?? TIMES.at(-1)!),
   bound: st => st.calls.length >= TIMES.length ? `The client sends ${TIMES.length} requests` : undefined,
-  runTime: ({ before, after }) => refillSeconds(before, after) + ANSWER_S,
+  runTime: ({ before, after }) => refillSeconds(before, after) + ANSWER_S + (before.calls.length === 6 ? 0.22 : 0),
   narrative(say) {
     const { rate } = this.state;
     // The claim the shared scale makes, checked on every frame by rayner check: wherever the balance
@@ -208,9 +226,12 @@ export default explain({
       return Math.abs(top - tip[1]) <= 0.002 || `the bucket's top is at ${top.toFixed(3)}, the line ends at ${tip[1].toFixed(3)}`;
     });
 
+    const burstOpening = ['burst:clock', 'bucket:shell', 'bucket:level', 'bucket:readout',
+      ...TIMES.slice(0, 6).flatMap((_, i) => [`request:${name(i)}`, `name:${name(i)}`])];
     say('balance', {
+      opening: burstOpening,
       title: 'Six requests arrive together',
-      line: 'Predict: R1–R6 arrive at the same instant. How many get 200?',
+      line: 'Six panels need a token each. The bucket holds five.',
       // No time elapses during the burst. Only the initial tokens can be spent.
       predict: { options: ['4', '5', '6'], answer: String(Math.min(this.state.tokens, 6)) },
       caption: 'A client opens a dashboard after lunch. Six panels request data at once. You want them to load quickly, but what if a broken client keeps sending six more requests?\n\nGive this client a bucket that can hold five tokens. It starts full. Each request needs one token. If there’s enough, your server spends one and replies 200 (OK). Otherwise it replies 429 (Too Many Requests) immediately and spends nothing.',
@@ -238,16 +259,16 @@ export default explain({
     const capped = runs.filter(st => cappedAt(st.calls[8]!, st.calls[9]!, st.rate, st.capacity) !== null).map(st => st.rate);
 
     say('burst', {
-      send: requests.slice(0, 6), opening: ['request:R5', 'request:R6', 'name:R5', 'name:R6'],
+      send: requests.slice(0, 6), opening: burstOpening,
       title: 'The sixth panel gets a refusal',
-      line: 'Predict: R7 arrives half a second later, at 0.5 s. 200 or 429?',
-      caption: `R1 through R6 have the same timestamp. R1 leaves four tokens, R2 leaves three, and R5 spends the last one. R6 finds zero and gets 429.\n\nA burst can spend only the tokens saved up, and only elapsed time adds more. Here the client earns ${perSecond(rate)}. On each arrival, multiply the seconds since the last spend by the rate, add the balance left then and stop at five.`,
+      line: 'The sixth request spends nothing. The clock still reads zero.',
+      caption: `The clock beside R1 through R6 stays at 0 s as the bucket empties. R1 leaves four tokens, R2 leaves three, and R5 spends the last one. R6 finds zero and gets 429.\n\nA burst can spend only the tokens saved up, and only elapsed time adds more. Here the client earns ${perSecond(rate)}. On each arrival, multiply the seconds since the last spend by the rate, add the balance left then and stop at five.`,
       predict: { options: ['200', '429'], answer: String(code7) },
     });
 
     say('refill', {
       send: requests.slice(6, 9),
-      opening: ['balance:refill:R7', 'balance:found:R7', 'balance:spend:R7', 'balance:found:R7:value', 'balance:tag:R6'],
+      opening: ['bucket:shell', 'balance:found:R7', 'balance:found:R7:value'],
       title: 'Half a second later',
       predict: {
         prompt: `R9 leaves ${tokens(r9.after)}. After ${wait} seconds at ${perSecond(rate)}, how many tokens will R10 find?`,
@@ -255,7 +276,7 @@ export default explain({
         answer: String(r10.found),
       },
       line: `R8 finds ${f(7)} at 1 s and spends one. R9 finds ${f(8)} at the same instant and gets ${responses[8]}.`,
-      caption: `The client retries. R7 finds ${tokens(r7.found)}. ${r7.ok ? `It gets 200 and leaves ${tokens(r7.after)}.` : 'It gets another 429. The refusal costs nothing, so the client keeps the half token.'}\n\nAt one second, R8 and R9 arrive together. ${r7.ok ? 'Another half second of refill brings' : 'The second half token brings'} the balance to ${tokens(r8.found)}. R8 spends one. R9 finds ${tokens(r9.found)}, gets ${responses[8]} and leaves ${tokens(r9.after)}.`,
+      caption: `The rising line shows tokens earned. Each dot marks what a request found. A drop spends one token.\n\nThe client retries. R7 finds ${tokens(r7.found)}. ${r7.ok ? `It gets 200 and leaves ${tokens(r7.after)}.` : 'It gets another 429. The refusal costs nothing, so the client keeps the half token.'}\n\nAt one second, R8 and R9 arrive together. ${r7.ok ? 'Another half second of refill brings' : 'The second half token brings'} the balance to ${tokens(r8.found)}. R8 spends one. R9 finds ${tokens(r9.found)}, gets ${responses[8]} and leaves ${tokens(r9.after)}.`,
     });
 
     const empty = TIMES.slice(0, 6).reduce(bucketRequest, bucketStart(rate));
@@ -265,6 +286,7 @@ export default explain({
     const slow = replay(0.1);
     say('later', {
       send: requests.slice(9), live: true,
+      opening: ['bucket:shell', 'balance:found:R10'],
       predict: {
         prompt: 'Keep the same arrivals. At 0.1 token per second, which request first changes from 200 to 429 compared with 1 per second?',
         options: ['R6', 'R7', 'R8', 'R10'],

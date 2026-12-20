@@ -1,9 +1,9 @@
-import { Group, Dot, SurroundingRectangle, keyed } from '../../../src/index.ts';
-import type { Mobject, Code, CodeSpan, Box } from '../../../src/index.ts';
+import { Group, Dot, Line, SurroundingRectangle, keyed } from '../../../src/index.ts';
+import type { CodeSpan, Box } from '../../../src/index.ts';
 import { SEND_CODE, BRANCH_LINES } from './model.ts';
 import type { SocketState, Branch } from './model.ts';
 import { label, emphasised, card, code } from '../../../explain/drawing.ts';
-import type { CardOptions, Card, DrawContext, Diagram } from '../../../explain/drawing.ts';
+import type { Card, DrawContext, Diagram } from '../../../explain/drawing.ts';
 
 /** The reader's program for each scenario, and the line whose send() the page asks about. */
 export const PROGRAMS = {
@@ -36,7 +36,7 @@ const litRow = (st: SocketState) => (st.result ? 'Result' : 'readyState');
 const messages = (n: number) => `${n} message${n === 1 ? '' : 's'}`;
 
 /** The socket's card: readyState, the last event, what it did and what the server has received. */
-export function drawSocketCard(s: DrawContext, st: SocketState, at: CardOptions['at']): Card {
+export function drawSocketCard(s: DrawContext, st: SocketState, at: Box): Card {
   const row = litRow(st);
   const drawn = card(
     s,
@@ -46,25 +46,27 @@ export function drawSocketCard(s: DrawContext, st: SocketState, at: CardOptions[
       ['Result', st.result ?? '–'],
       ['Test server got', messages(st.delivered)],
     ],
-    { at, size: 0.28, width: 5.2, lit: { row } },
+    { at, title: 'send() queues only in OPEN', size: 0.42, panel: false, width: at[2] - at[0], lit: { row } },
   );
   for (const [field, key] of [['readyState', 'ready'], ['Event', 'event'], ['Result', 'result'], ['Test server got', 'delivered']] as const)
     keyed(drawn.values.get(field)!, `socket:${key}`);
+  // The return belongs to the client. Leave a physical gap before the
+  // independent receipt, even when send() returns normally on both sides.
+  const count = drawn.values.get('Test server got')!;
+  count.shift([0, -0.42]);
+  drawn.labels.get('Test server got')!.shift([0, -0.42]);
+  const y = count.anchorPoint()[1] + 0.58;
+  drawn.add(keyed(new Line([at[0], y], [at[2], y], { stroke: s.look.rule, strokeWidth: 0.025 }), 'socket:boundary'));
   keyed(drawn.bar, 'socket:bar');
   return drawn;
 }
 
-/** The lines of send() as the panel shows them. */
-export const SEND_LINES = SEND_CODE.map((l) => l.text);
-
-/** Where each branch of send() sits in the drawn code: its lines, from their first word to their end. */
-export function branchSpans(drawn: Code) {
-  return (branch: Branch): CodeSpan[] =>
-    BRANCH_LINES[branch].map((line) => {
-      const text = SEND_LINES[line]!;
-      return drawn.span(line, text.length - text.trimStart().length, text.length);
-    });
-}
+// Show just the executed guard and its consequence from the verified Node source.
+const excerpts: Record<Branch, readonly number[]> = {
+  throw: [2, 3, ...BRANCH_LINES.throw, 7],
+  return: [8, 9, 10, 11, ...BRANCH_LINES.return, 13],
+  queue: BRANCH_LINES.queue,
+};
 
 /** The box around every span: from the leftmost glyph to the rightmost, the top line to the bottom. */
 const around = (spans: CodeSpan[]): Box => {
@@ -81,16 +83,33 @@ export const drawTrails = (d: Diagram, st: SocketState) =>
 // the ring and the branch of send() run, each tagged where it is drawn; the travelled links are the
 // diagram picture's marks, which report themselves.
 /** The ring on the readyState the socket is in. */
-export const drawRing = (d: Diagram, st: SocketState) =>
-  new Group(keyed(emphasised(new SurroundingRectangle(d.get(st.ready), { buff: RING.buff, cornerRadius: RING.cornerRadius, stroke: NOW, strokeWidth: RING.strokeWidth }), `ring: ${st.ready}`), `socket:ring:${st.ready}`));
-/** The branch of send() the last event ran, boxed: the throw in red, the return or the queue in the ring's colour. */
-export const drawBranch = (st: SocketState, spans: ReturnType<typeof branchSpans>) => {
-  const parts: Mobject[] = [];
-  if (st.branch) {
-    const color = st.branch === 'throw' ? REJECT : NOW, b = spans(st.branch);
-    parts.push(keyed(emphasised(boxOf(b, color), `${st.branch}: ${st.result}`), `send:box:${st.branch}`));
-  }
-  return new Group(...parts);
+export const drawRing = (d: Diagram, st: SocketState) => {
+  // The location is the same, but the new fact to inspect is that send()
+  // left the socket there. Keep that stationary ring in the detail tour.
+  const meaning = st.event === 'send()' ? `send() leaves the socket in ${st.ready}` : `ring: ${st.ready}`;
+  const ring = new SurroundingRectangle(d.get(st.ready), { buff: RING.buff, cornerRadius: RING.cornerRadius, stroke: NOW, strokeWidth: RING.strokeWidth });
+  return new Group(keyed(emphasised(ring, meaning), `socket:ring:${st.ready}`));
 };
+/** Keep the source and its outline in the same view so both use the fitted line positions. */
+export function drawBranch(st: SocketState, s: DrawContext, at: Box) {
+  const { branch } = st;
+  if (!branch) throw new Error('An excerpt needs a send() result');
+  const rows = excerpts[branch], lines = rows.map(i => {
+    const line = SEND_CODE[i]!.text;
+    // Keep the same 35-column measure for each excerpt so all three read at the same scale.
+    return line.slice(branch === 'queue' ? 4 : 1);
+  });
+  const ran = BRANCH_LINES[branch].map(i => rows.indexOf(i));
+  const source = code(s, lines, {
+    at, size: 0.55, fitHeight: true, key: 'send:source',
+    lit: { lines: [ran[0]!, ran.at(-1)!], as: 'run' },
+  });
+  const spans = ran.map(i => {
+    const line = lines[i]!;
+    return source.code.span(i, line.length - line.trimStart().length, line.length);
+  });
+  const outline = boxOf(spans, branch === 'throw' ? REJECT : NOW);
+  return new Group(source, keyed(emphasised(outline, `${branch}: ${st.result}`), `send:box:${branch}`));
+}
 /** The token that walks a link. */
 export const walkToken = (d: Diagram) => new Dot({ radius: 0.08, color: d.emphasis });

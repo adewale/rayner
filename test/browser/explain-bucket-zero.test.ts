@@ -5,7 +5,7 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {collectProject} from '../../tools/lib/explain-project.ts';
 import {buildExplainer, buildLoader} from '../../tools/lib/explain-build.ts';
-import {liveSubjects, reviewLiveStates} from '../../tools/lib/explain-live-review.ts';
+import {liveSubjects, reviewLiveStates} from '../lib/explain-live-review.ts';
 import {serve} from '../../tools/lib/explain-serve.ts';
 import {launch} from '../../tools/lib/browser.ts';
 const options = {skip: process.env.EXPLAIN_BROWSER ? false : 'set EXPLAIN_BROWSER=1 for exact empty-bucket reader gates'};

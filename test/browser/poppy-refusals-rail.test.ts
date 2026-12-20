@@ -9,7 +9,7 @@ import {reviewSubjects} from '../../tools/lib/explain-review-scene.ts';
 import {storyFrames,inspectStoryFrame,verifyStoryTargets,reviewStoryScenario,elementSlots} from '../../tools/lib/explain-story-review.ts';
 import {serve} from '../../tools/lib/explain-serve.ts';
 import {launch} from '../../tools/lib/browser.ts';
-import {liveSubjects,reviewLiveStates} from '../../tools/lib/explain-live-review.ts';
+import {liveSubjects,reviewLiveStates} from '../lib/explain-live-review.ts';
 import {REVIEW_VIEWPORTS} from '../../tools/lib/review-sizes.ts';
 import {SPACE,TONE} from '../../scenes/explainers/lib/poppy-kit.ts';
 
@@ -38,7 +38,7 @@ test('Poppy refusal service keys and rail clear all ten resting steps and eight 
         const frame=frames.get(step!)!,target=frame.targets.find(target=>target.name===`emphasis: ${key}`)!;
         assert.ok(target,'the original highlighted remedy name remains an obligation');
         const labels=frame.labels.filter(label=>label.text===text);assert.equal(labels.length,1);
-        const slots=elementSlots(frame,await page.locator('.stage').evaluate(stage=>stage.clientWidth)),wordSlots=labels[0]!.indices.map(index=>slots[index]!);
+        const slots=elementSlots(frame),wordSlots=labels[0]!.indices.map(index=>slots[index]!);
         const markIndices=frame.records.flatMap((record,index)=>{
           if(record.attrs.fill!==TONE.ink)return[];const points=record.attrs.d?.match(/-?\d+/g)?.map(Number)??[],ys=points.filter((_,i)=>i%2===1);
           return ys.length&&Math.min(...ys)===4365&&Math.max(...ys)===4435?[index]:[];

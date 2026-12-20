@@ -331,8 +331,8 @@ const GOLDEN_DESCRIPTIONS = [
   {
     id: "mr-cache",
     step: "request",
-    summary: "Two request paths, hit highlighted: hit goes from KV to Reply with 0 D1 reads; miss goes from KV through D1 to Reply with 1 D1 read and caches the row for 300 seconds.",
-    html: "<ul><li>Two request paths, hit highlighted: hit goes from KV to Reply with 0 D1 reads; miss goes from KV through D1 to Reply with 1 D1 read and caches the row for 300 seconds.</li></ul>",
+    summary: "The guard if (hit) return hit; Two request paths, hit highlighted: hit goes from KV to Reply with 0 D1 reads; miss goes from KV through D1 to Reply with 1 D1 read and caches the row for 300 seconds.",
+    html: "<ul><li>The guard if (hit) return hit; Two request paths, hit highlighted: hit goes from KV to Reply with 0 D1 reads; miss goes from KV through D1 to Reply with 1 D1 read and caches the row for 300 seconds.</li></ul>",
   },
   {
     id: "glyph",

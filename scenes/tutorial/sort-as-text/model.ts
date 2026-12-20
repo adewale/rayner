@@ -5,7 +5,7 @@
 
 /** How sort() compares: as strings (no compare function) or as numbers ((a, b) => a - b). */
 export type Compare = 'none' | 'numbers';
-/** The numbers the reader can add at the live step, each once. */
+/** The model can add each number once. The story uses only 100. */
 export const ADDS = [2, 25, 100] as const;
 export type SortEvent = `add ${(typeof ADDS)[number]}`;
 export const EVENTS: readonly SortEvent[] = ADDS.map((n) => `add ${n}` as const);
@@ -30,7 +30,7 @@ export function sorted(values: readonly number[], compare: Compare): number[] {
 /** The reader's array before the sort. */
 export const start = (compare: Compare): State => ({ values: [10, 9, 1], compare });
 
-/** The array with `event`'s number put on its end: what the live step's buttons do. */
+/** Append the event’s number to a fresh copy of the array. */
 export const next = (state: State, event: SortEvent): State => ({ ...state, values: [...state.values, Number(event.slice(4))] });
 
 /** Where the story stops: the picture shows each number once. */

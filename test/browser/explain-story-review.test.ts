@@ -183,7 +183,7 @@ test('the actual plate accepts its painted wide alias and rejects a hidden wide 
       assert.ok(seen.ink.find(ink => ink.index === wide)!.visible && seen.ink.find(ink => ink.index === wide)!.painted);
       assert.deepEqual([...verifyStoryTargets(expected, [seen], 'plate', 390)], ['plate ring']);
     }
-    const width = await page.locator('.stage').evaluate(stage => stage.clientWidth), slot = elementSlots(frame, width)[wide]!;
+    const slot = elementSlots(frame)[wide]!;
     assert.equal(await page.locator('.stage svg:not(.leaving)').evaluate((svg, index) => {
       const element = [...svg.children].filter(child => child.tagName.toLowerCase() !== 'defs')[index] as SVGElement;
       element.style.setProperty('visibility', 'hidden'); return getComputedStyle(element).visibility;
@@ -975,7 +975,8 @@ test(
       await writeFile(join(dir, 'scene.ts'), `import{Scene,Text,Group,keyed}from'rayner';import { stage, settingsOf } from 'rayner/testing';
 export default class Narrow extends Scene{static meta={id:'narrow',title:'Width-sensitive comparison'};static settings=[{id:'spacing',label:'Spacing',default:'compact',options:[{value:'compact',label:'Compact'},{value:'wide',label:'Wide'},{value:'all-detail',label:'All detail fallback'}]}];async construct(){
 const s=stage(this);await this.step('comparison',{kind:settingsOf(this).spacing==='all-detail'?'detail':'main',caption:'Keep both values together.'});const x=settingsOf(this).spacing==='wide'?6.5:3;
-const left=new Text('Before 1',{fontSize:.6}).moveTo([-x,0]),right=new Text('After 2',{fontSize:.6}).moveTo([x,0]);keyed(left,'left');keyed(right,'right');const g=new Group(left,right);s.opening(g);await s.present({ add: g, describe:'Before one, after two' });
+// At full width, .52 reads above 12px at 390px and forces a close-up at 320px.
+const left=new Text('Before 1',{fontSize:.52}).moveTo([-x,0]),right=new Text('After 2',{fontSize:.52}).moveTo([x,0]);keyed(left,'left');keyed(right,'right');const g=new Group(left,right);s.opening(g);await s.present({ add: g, describe:'Before one, after two' });
 await this.step('reference',{kind:'detail',caption:'Reference implementation value.'});await s.clear();const r=new Text('Reference',{fontSize:.2});keyed(r,'reference');await s.present({ add: r, describe:'Reference value' });
 }}`);
       const project = await collectProject(dir, {write: false});
@@ -1281,8 +1282,11 @@ const labelled=new Group(label,accent,outlined,filled,haloPlate,halo);keyed(labe
 const shapeCover=new Rectangle({width:2,height:2,fill:'red',stroke:'none'}).moveTo([-3,0]).setOpacity(.2);
 const labelCover=new Rectangle({width:6,height:2,fill:'red',stroke:'none'}).moveTo([2,0]).setOpacity(.2);
 const halfCover=new Rectangle({width:3,height:2,fill:'green',stroke:'none'}).moveTo([3.5,0]).setOpacity(.2);
-const thinCover=new Rectangle({width:.1,height:2,fill:'yellow',stroke:'none'}).moveTo([2.5,0]).setOpacity(.2);
-const haloCover=new Rectangle({width:4,height:1.4,fill:'orange',stroke:'none'}).moveTo([0,2]).setOpacity(.2);
+// Cover the left stem of N without stacking a third translucent layer over the half-cover.
+const strip=.1;
+const thinCover=new Rectangle({width:strip,height:2,fill:'yellow',stroke:'none'}).moveTo([label.children[0].box()[0]+strip/2,0]).setOpacity(.2);
+// Cover the word but leave a border of the named halo plate exposed.
+const haloCover=new Rectangle({width:3,height:1,fill:'orange',stroke:'none'}).moveTo([0,2]).setOpacity(.2);
 this.add(shape,labelled,shapeCover,labelCover,halfCover,thinCover,haloCover);}}`);
     const project = await collectProject(dir, {write: false}), scenario = project.scenarios[0]!;
     const claims = [{step: 'comparison', opening: true, targets: [{key: 'blue-shape'}, {key: 'label-subject'}]}];
@@ -1506,7 +1510,7 @@ const picture=await s.present({add:st=>{const label=new Text(st.done?'SIX':'ONE'
 s.keep(picture,{describe:()=>picture.texts.join(' ')});
 const machine=new Machine(this,{start:this.state,views:[picture],events:['read'],next:st=>st.done?undefined:{done:true},runTime:.2});
 await this.step('offer',{caption:'Read the response.'});machine.offer();await this.wait(.1);}}`);
-    const {liveSubjects, reviewLiveStates} = await import('../../tools/lib/explain-live-review.ts');
+    const {liveSubjects, reviewLiveStates} = await import('../lib/explain-live-review.ts');
     const project = await collectProject(dir, {write:false});
     await buildExplainer(project, join(dir, 'scene.html')); await buildLoader(join(dir, 'loader.js'));
     server = await serve(dir, 0, 'scene.html');
@@ -1900,7 +1904,7 @@ this.add(word,new Text('MEASURE',{fontSize:.6}).moveTo([3,2]),new Rectangle({wid
       assert.ok(opening.reviewed&&opening.minimumLabelPx!>=12,'the complete keyed logical word passes the stronger opening');
     } finally {await openingPage.close();}
     const {elementSlots} = await import('../../tools/lib/explain-story-review.ts');
-    const slot = elementSlots(frame,320)[missing]!;
+    const slot = elementSlots(frame)[missing]!;
     for (const defect of ['visibility','fill','scale'] as const) {
       const poisoned = await browser.newPage();
       try {
@@ -1951,7 +1955,7 @@ export default class Sizes extends Scene{static meta={id:'painted-size',title:'R
 const picture=await s.present({add:st=>keyed(new Group(new Text(st.done?'Result 1':'Result 0',{fontSize:.2}).moveTo([-4,0]),new Text(st.done?'Result 1':'Result 0',{fontSize:.2}).moveTo([-4,0]),new Text('Context',{fontSize:.8}).moveTo([4,0]),new Rectangle({width:2.2,height:.7,fill:'#0000ff',stroke:'none'}).setOpacity(.2).moveTo([-4,0])),'picture'),runTime:0});
 s.keep(picture,{describe:()=>picture.texts.join(' ')});const machine=new Machine(this,{start:this.state,views:[picture],events:['read'],next:st=>st.done?undefined:{done:true},runTime:.2});
 await this.step('offer',{caption:'Read the result.'});machine.offer();await this.wait(.1);}}`);
-    const {liveSubjects,reviewLiveStates}=await import('../../tools/lib/explain-live-review.ts');
+    const {liveSubjects,reviewLiveStates}=await import('../lib/explain-live-review.ts');
     const project=await collectProject(dir,{write:false}),scenario=project.scenarios[0]!;
     await buildExplainer(project,join(dir,'scene.html'));server=await serve(dir,0,'scene.html');
     const subjects=await liveSubjects(scenario);assert.equal(subjects.length,1);
@@ -1961,13 +1965,13 @@ await this.step('offer',{caption:'Read the result.'});machine.offer();await this
     const liveFrame=subjects[0]!.frame,word=liveFrame.labels.find(label=>label.text==='Result 1')!;
     assert.ok(liveFrame.alternatives?.some(group=>group.includes(word.indices[0]!)),'the coincident word has an authored equivalent carrier');
     const {elementSlots}=await import('../../tools/lib/explain-story-review.ts');
-    const slots=Object.fromEntries([390,1180].map(width=>[width,word.indices.map(index=>elementSlots(liveFrame,width)[index]!)]));
+    const slots=word.indices.map(index=>elementSlots(liveFrame)[index]!);
     const alias=await browser.newPage();
     try{
       await alias.addInitScript(slots=>document.addEventListener('rayner:step',()=>{
         const svg=document.querySelector('.stage svg:not(.leaving)');if(!svg)return;
         const paths=[...svg.children].filter(element=>element.tagName.toLowerCase()!=='defs');
-        for(const slot of slots[innerWidth]??[])(paths[slot] as SVGElement).style.visibility='hidden';
+        for(const slot of slots)(paths[slot] as SVGElement).style.visibility='hidden';
         (window as unknown as {aliasHidden:boolean}).aliasHidden=true;
       }),slots);
       const equivalent=await reviewLiveStates(alias,server.url+'/scene.html',scenario,subjects);

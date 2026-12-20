@@ -56,6 +56,17 @@ test('Certbot excerpts preserve logical highlights and both Go functions fit com
         }
         excerpts.push(step.name);
       }
+      if (step.name === 'other-rule') {
+        const dates = scene.familyMembers().filter((m): m is Text => m instanceof Text && /^(Issue|Day [0-9]+)$/.test(m.text));
+        assert.deepEqual(dates.map(t => t.text), values.lifetime === '160h'
+          ? ['Issue', 'Day 7', 'Day 14'] : ['Issue', 'Day 90', 'Day 180', 'Day 270', 'Day 365']);
+        const start = dates[0]!.center()[0], end = dates.at(-1)!.center()[0];
+        for (const rule of ['fixed30', 'fraction']) {
+          const strip = scene.find('strip:' + rule)!;
+          const base = strip.children[0]!.box()!;
+          assert.ok(Math.abs(start - base[0]) < 0.01 && Math.abs(end - base[2]) < 0.01);
+        }
+      }
       if (step.name !== 'replaces') return;
       const boxes = code.map(c => c.parent!.box()!);
       for (const [i, c] of code.entries()) {

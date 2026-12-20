@@ -17,6 +17,18 @@ Test the picture apart from the player. Call a fact function with a hand-worked 
 
 Use a single `draw` returning `{ Coin: chances(coin), Tickets: chances(state) }` for a side-by-side comparison of the same fields. Select that representation when the reader has seen the two rules in action. Preserve the earlier draw and vary just the rule. Ask what changes on an unfamiliar input and which condition would make the conclusion stop holding.
 
+## Investigate friction before adding a feature
+
+When a picture or transition feels awkward, use these questions to choose the next experiment. They are editorial prompts, never pass criteria.
+
+1. Is the explanation unnecessarily complicated? Tell it aloud without the player.
+2. Is the representation poorly chosen? Sketch the same fact another way.
+3. Is the narrative introducing too much at once? Delay one detail and see whether the inference still follows.
+4. Is Rayner imposing unnecessary work? Identify the repeated decision or manual synchronisation.
+5. Is a new framework capability genuinely necessary? Try the smallest change in a second, different story first.
+
+For example, to explain why every caller has an equal chance, show all the equally likely draws for three callers. A random draw button can show one winner but cannot establish fairness. Look at the smallest phone view. What catches the eye first? Remove a mark and see which inference, if any, becomes harder.
+
 ## Tell the story
 
 Pick one place where a believable wrong model would disagree with the real system. Run both cases against an independent source, such as a real interpreter, a published observation or a result derived by hand. Keep the input and expected difference in a test. A matching redraw only checks agreement with the model.
@@ -31,7 +43,7 @@ Read the captions without questions or controls. Repair any missing inference. A
 
 Open the built page with **Read as essay** (`?mode=essay`, or `?rayner.mode=essay` if the author already uses a setting called `mode`). Read the main story straight through. Make the ending work for a new case. For example, going from three callers to four changes the winning chance, yet every caller still has the same chance. Explain why. Use **Open player** under the decisive picture to check what motion adds. Edit the shared narrative once for both readings.
 
-Use **Compare** or **Try it here** beside the illustration to change one assumption, inspect a recorded intermediate state or try an operation. Keep the reference visible. Check an alternative with the same step name and follow its player link. Do not add a second narrative or controls to recreate these mechanics.
+Use **Compare** to keep a reference in view while changing one condition. Reopen the corresponding player link. Readers can revisit the authored path. Exercise arbitrary events in model tests.
 
 Consider a locator when a close-up loses an important relationship. A reader looking down a street might need to see the city turning out of daylight. A reader inspecting metadata might need its share of the whole disk. Derive both pictures from the same observation, point to the same object and say what the smaller picture holds fixed. Remove the locator if the reader learns as much without it.
 
@@ -39,7 +51,7 @@ Keep the model, narrative and representations distinct. The model supplies the f
 
 Scrub across the turning point and back. Check that what stayed fixed is easy to follow. Go straight to the same step with motion reduced. Its caption should explain the reason and the picture description should name the evidence.
 
-When readers might have two plausible rules in mind, find a case where both agree. Change one thing that makes them disagree. Leave the evidence in view while the reader decides, then give them a fresh case where the rule might fail. For a machine, mark the steps where they can try it with `live: true`. Omit the field for the usual handoff at the last move. Reopen a copied link to check that the puzzle still makes sense there.
+When readers might have two plausible rules in mind, find a case where both agree. Change one thing that makes them disagree. Leave the evidence in view while the reader decides, then give them a fresh case where the rule might fail. Reopen a copied link to check that the puzzle still makes sense there.
 
 **State → operation → new state → observable difference.** Use the function, trace, diagram or diff to explain *why* that difference occurred. In `script.md`, name what the reader can investigate, the evidence and its limits. For an existing explanation, open the reported step first and check what someone arriving there can infer.
 
@@ -49,7 +61,7 @@ When readers might have two plausible rules in mind, find a case where both agre
 
 ## Start with one picture
 
-For a linear story, use `rayner init --blank`. Keep the reader, claim, evidence and scope. Write the caption that connects one picture to the next. The extra line, prediction, settings and recap questions are optional.
+For a linear story, use `rayner init --blank`. Keep the reader, claim, evidence and scope. Write the caption that connects one picture to the next. The extra line and settings are optional.
 
 Choose the closest starting point. Make one change and check what the reader sees at the same link.
 
@@ -98,7 +110,7 @@ Distinguish what changes in the subject from what moves in the argument. A proof
 
 Prefix commands with `npx rayner` in an installed project or `npm run --silent rayner --` in a checkout. This keeps npm’s banner out of the JSON.
 
-- Moment — `see <folder> --link '<copied link>' --json` runs local code. Match the revision. Inspect `step` for the authored moment and `live` for replayed events. Omit private data from links and logs.
+- Moment — `see <folder> --link '<copied link>' --json` runs local code. Match the revision. Inspect `step` for the authored moment. Omit private data from links and logs.
 - Diagram or diff — the picture can change while `step.state` stays empty. In the worked examples, read `step.derived.picture.entries[0]`. Compare `marked.travelled` for the route or `items` for the code lines. Without a first preview, capture the Mermaid diagram with `snapshots <folder>` before replay.
 - Rule — run the model test. For finite models, `exploreModel` from `rayner/testing` finds shortest paths to explored states. Replay failures against the real system.
 - Picture — `preview <folder> --watch` reloads the same step on save. Replay the transition. Use `film` for hard-to-see frames.
@@ -115,8 +127,8 @@ Borrow a technique from the nearest [worked example](../../docs/WORKED-EXAMPLES.
 | A function on example inputs | `scenes/tutorial/sort` (what `rayner init` writes) | A prediction and a result drawn from the values the function returns |
 | A new input after seeing the result | `scenes/tutorial/sort-as-text` | One drawing shows the original values and their order after sorting. Send an event to add another value. |
 | Two algorithms or policies on the same input | `scenes/tutorial/lru-mru` | One card with a column per policy, read from the model's trace; one scenario that favours each policy; captions tested against the model |
-| A model the reader could drive with events | `scenes/tutorial/door` (what `rayner init --machine` writes) | Give the reader control with `live: true`. Use `send` to replay a move through the same model. |
-| A sequence of legal moves | `scenes/tutorial/hanoi` | Use `send` to play the moves from a plan. Give the reader a turn between sequences. |
+| A system governed by rules | `scenes/tutorial/door` (what `rayner init --machine` writes) | Use `send` to tell the story. Test other event orders against the same rules. |
+| A sequence of legal moves | `scenes/tutorial/hanoi` | Use `send` to play the moves from a plan. Let readers scrub through the individual moves. |
 | A sequence of separate pictures, one per step | `bloom-filter`, `git-branches` | Give each step its own input and drawing with `say(id, { title, caption, example, draw })`. |
 | A claim about viewpoint or projection | `henge` | Follow one sunset from several viewpoints. The same clock drives each drawing through `stateAt`, with `seenFrom` for the view from Earth. |
 | A probability that changes with group size | `birthday-paradox` | Use `setting` to vary the number of people. Calculate the answer to each prediction from that group. |

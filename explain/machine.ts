@@ -13,7 +13,7 @@ import { identifierRule, isIdentifier } from './settings.ts';
 import { Group } from '../src/mobject.ts';
 import { linear } from '../src/rate.ts';
 import type { Scene, SceneInputs } from '../src/scene.ts';
-import { modelViews, turnAction, ViewSync } from './view.ts';
+import { modelViews, turnAction, syncPictures } from './view.ts';
 import type { View } from './view.ts';
 import type { Action } from './action.ts';
 import type { Mobject } from '../src/mobject.ts';
@@ -89,9 +89,8 @@ interface MachineInput<S extends object, E extends string> extends Model<S, E> {
   /**
    * How the views morph when an event has no authored transition (default
    * `{ by: 'key', text: 'whole' }`: keyed parts keep their identity, and a keyed Text whose words
-   * change is replaced, not morphed glyph by glyph). The morph is staged: parts that go fade out
-   * over the first half, parts that come fade in over the second, and parts both pictures have
-   * morph throughout, so a word and the word replacing it never overlap.
+   * change is replaced as a whole). Replacements fade out over the first half and in over the
+   * second. By default a one-sided change starts immediately and small changes settle early.
    */
   match?: Match;
   /** Each event's morph or transition, in seconds (default 0.6), or a function of the event and the states either side. */
@@ -252,6 +251,7 @@ export class Machine<S extends object, E extends string> {
   /** The spec the machine was made with, its defaults filled in. Frozen; its `start` is a fresh copy at every read. */
   get spec(): MachineModel<S, E> { return this.#spec; }
   #spec: MachineModel<S, E>;
+  readonly #automaticTiming: boolean;
   readonly #initialPictures: MachineModel<S, E>['views'];
   /** What the scene showed (`scene.shown`, as JSON) when the machine last played; exploration redraws under it. */
   private shownWhenPlayed: string | null = null;
@@ -276,6 +276,7 @@ export class Machine<S extends object, E extends string> {
       throw new RangeError('new Machine(): every view must belong to this scene; present the drawing on the same stage');
     this.scene = scene;
     this.#spec = frozenSpec(spec, scene, views);
+    this.#automaticTiming = spec.runTime === undefined && spec.match === undefined;
     this.#initialPictures = this.spec.views;
     machinesOf(scene).push(this as unknown as Machine<object, string>);
   }
@@ -472,16 +473,10 @@ export class Machine<S extends object, E extends string> {
   defaultPlay(event: E, before: S, after: S): AnimationGroup {
     const { views, match } = this.spec;
     const runTime = views.length ? this.runTimeOf(event, before, after) : 0;
-    const syncs = views.map(v => new ViewSync(v, { match, runTime }));
-    if (!this.spec.motion) return new AnimationGroup(syncs);
     // A declaration still needs a witness when an author removes the whole travel transition.
-    const machine = this;
-    return new class extends AnimationGroup {
-      protected override doBegin(): void {
-        if (motionObservers.has(machine.scene)) machine.transitionFor(event, before, after);
-        super.doBegin();
-      }
-    }(syncs);
+    return syncPictures(views, { match, runTime }, this.#automaticTiming, () => {
+      if (this.spec.motion && motionObservers.has(this.scene)) this.transitionFor(event, before, after);
+    });
   }
 
   /** The run time of `event` from `before` to `after`: the spec's, or what its function gives. */

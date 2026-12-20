@@ -66,7 +66,7 @@ test('the active operation and ring labels fit the whole 390px phone picture in 
   }
 });
 
-test('the reading path asks whether matching markers determine pop success and invites the reader to act at the live result', async () => {
+test('the reading path asks whether matching markers determine pop success and explains the consequence without requiring a button', async () => {
   await loadViewFonts();
   const { scenarios } = await describeExplainer(RingBufferExplainer, { drawings: false });
   assert.deepEqual(scenarios.map(s => s.values.operations), ['wrap', 'full']);
@@ -100,7 +100,8 @@ test('the reading path asks whether matching markers determine pop success and i
     const next = scenario.steps.find(s => s.step === 'implementation-next')!;
     if (wrap) assert.equal(next.predict!.options[next.predict!.answer], 'Slots 0 and 1');
     const invitations = scenario.steps.filter(s => /\b(?:push|pop) (?:below|buttons?)\b/i.test(s.caption)).map(s => s.step);
-    assert.deepEqual(invitations, ['result'], scenario.name);
+    assert.deepEqual(invitations, [], scenario.name);
+    assert.match(scenario.steps.find(s => s.step === 'result')!.caption, wrap ? /length would be zero/ : /reduce length to four/);
     const live = scenario.machines?.find(m => m.step === 'result' && m.live);
     assert.deepEqual(live?.events, ['push', 'pop']);
   }

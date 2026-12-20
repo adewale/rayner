@@ -1,6 +1,5 @@
 import type { ExplainerClass, Settings } from '../explain/index.ts';
-import { PAGE_QUERY, liveBase, pictureChange, pictureSummary, runLive, stepWords, type LivePlace } from '../explain/internal.ts';
-import { encodeLog, eventLabel, outcomes } from './embed-live.ts';
+import { PAGE_QUERY, pictureSummary, stepWords } from '../explain/internal.ts';
 import { sampler } from './embed-sample.ts';
 import type { Chrome } from './embed-strings.ts';
 import type { PlayerStep, PlayerTrace } from './embed-trace.ts';
@@ -10,7 +9,6 @@ export type Reading = {
   Scene: ExplainerClass;
   trace: PlayerTrace;
   drawings: Map<string, ReturnType<typeof restingDrawing>>;
-  live: Map<string, LivePlace>;
 };
 
 export function element<K extends keyof HTMLElementTagNameMap>(tag: K, text = '') {
@@ -19,18 +17,17 @@ export function element<K extends keyof HTMLElementTagNameMap>(tag: K, text = ''
   return el;
 }
 export function illustration(image: HTMLElement, signal: AbortSignal) {
-  return new ReaderSink(image, { realtime: false }, box => box, signal, () => true);
+  return new ReaderSink(image, { realtime: false }, box => box, signal);
 }
 
-/** Keep the authored illustration. Each comparison owns only its selection and local log. */
+/** Keep the authored illustration. Each comparison owns only its selection. */
 export function comparison(t: Chrome, original: Reading, step: PlayerStep, values: Settings,
   load: (values: Settings) => Promise<Reading>, url: URL) {
-  const { Scene, trace, live } = original;
-  const place = live.get(step.step);
+  const { Scene, trace } = original;
   const extent = Number(step.meta.raynerMoveCount || step.meta.motionFrames || 0);
-  const panel = element('details'), toggle = element('summary', place || extent > 1 ? t.explore : t.compare);
+  const panel = element('details'), toggle = element('summary', extent > 1 ? t.explore : t.compare);
   panel.className = 'comparison';
-  if (!place && extent <= 1 && trace.steps.length < 2 && !Scene.settings?.some(s => s.options.length > 1)) return;
+  if (extent <= 1 && trace.steps.length < 2 && !Scene.settings?.some(s => s.options.length > 1)) return;
   panel.append(toggle);
   // Build option lists only for figures the reader chooses to open.
   panel.ontoggle = () => {
@@ -83,62 +80,6 @@ export function comparison(t: Chrome, original: Reading, step: PlayerStep, value
       info.replaceChildren();
       for (const p of (words.caption || words.line).split(/\n\s*\n/)) if (p) info.append(element('p',p));
     }
-    if (place) choice(t.explore, async () => {
-      const signal = task.signal;
-      const { machine, base } = await liveBase(Scene,step.step,place);
-      if (signal.aborted) return;
-      if (!base) { status.textContent = t.notLive; return; }
-      let log: string[] = [];
-      const history = element('div');
-      history.className = 'figure-history';
-      const undo = element('button',t.undo), reset = element('button',t.reset);
-      const events = machine.spec.events.map(id => {
-        const button = element('button');
-        button.dataset.event = id;
-        return button;
-      });
-      controls.append(element('span',base.from === 'start' ? t.liveFromStart : t.liveFromRest),...events,undo,reset,history);
-      function update(state: object) {
-        undo.disabled = reset.disabled = !log.length;
-        outcomes(machine,state).forEach((o,i) => {
-          const b = events[i]!;
-          b.textContent = o.label;
-          b.dataset.outcome = o.kind;
-          b.setAttribute('aria-disabled',String(o.kind !== 'next'));
-          b.onclick = () => {
-            if (controls.hasAttribute('aria-busy')) return;
-            if (o.kind === 'next') void draw([...log,o.event]).catch(failure);
-            else status.textContent = t.refusedSaid(o.label, o.kind === 'beyond' ? t.storyStops(o.reason!) : o.reason ?? t.notPossible);
-          };
-        });
-      }
-      async function draw(next: string[]) {
-        const signal = fresh(), image = element('div'), target = new URL(url);
-        if (next.length) {
-          controls.setAttribute('aria-busy','true');
-          const run = await runLive(Scene,step.step,place!,next,{from:base!.from,sink:illustration(image,signal)})
-            .finally(() => { if (!signal.aborted) controls.removeAttribute('aria-busy'); });
-          if (signal.aborted) return;
-          target.search += '&' + PAGE_QUERY.sent + '=' + encodeLog(next);
-          log = next;
-          const summary = pictureSummary(run.derived) || next.join(' → ');
-          commit(image, summary, target, pictureChange(run.derived, step.derived) || summary);
-          history.textContent = next.map(e => eventLabel(machine,e)).join(' → ');
-          update(run.scene.stateJson());
-        } else {
-          log = [];
-          history.textContent = '';
-          controls.removeAttribute('aria-busy');
-          output.replaceChildren();
-          open.hidden = true;
-          status.textContent = t.resetSaid;
-          update(base!.state);
-        }
-      }
-      undo.onclick = () => void draw(log.slice(0,-1)).catch(failure);
-      reset.onclick = () => void draw([]).catch(failure);
-      update(base.state);
-    });
     if (extent > 1) choice(t.betweenStops, () => {
       const range = element('input'), sample = sampler(Scene,step);
       range.type = 'range';

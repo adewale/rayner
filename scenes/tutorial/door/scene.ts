@@ -32,7 +32,7 @@ export default explain({
     say('locked', {
       live: true,
       title: 'The same push, twice',
-      line: 'Press open, then unlock, then open again.',
+      line: 'Watch the bolt between the two pushes.',
       caption: 'First, push the door. A bolt sticks out of the door into the frame. The bolt catches. The door stays locked.\n\nNow turn the key. The bolt slides back into the door. Try that same push again.',
     });
     say('rule', {

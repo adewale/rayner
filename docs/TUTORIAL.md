@@ -25,7 +25,7 @@ Now add a second 10 to `[9, 10, 1]` to get `[9, 10, 1, 10]`. Count from the left
 
 Try `[-1, 0, -2]`. Zero comes last either way. The negatives trade places because `"-1"` comes before `"-2"` as text.
 
-Change just the array in `model.ts`. Choose two to six finite numbers that fit on one card. Three numbers get **First**, **Middle** and **Last** buttons. Other lengths get numbered positions. If the preview says the card needs more lines than fit, try shorter numbers. Expand any file below to see how it works.
+Change just the array in `model.ts`. Choose two to six finite numbers that fit on one card. Ask where the largest number will land, then compare the two orders. If the preview says the card needs more lines than fit, try shorter numbers. Expand any file below to see how it works.
 
 ## Compute the answer
 

@@ -1,8 +1,8 @@
 {
   "version": 2,
   "subjects": [
-    { "step": "burst", "opening": true, "targets": [{ "key": "request:R5" }, { "key": "request:R6" }] },
-    { "step": "balance", "targets": [{ "text": "bucket" }, { "text": "Tokens left" }] },
+    { "step": "burst", "opening": true, "targets": [{ "key": "burst:clock" }, { "key": "balance:label" }, { "key": "balance:value" }, { "key": "request:R5" }, { "key": "request:R6" }] },
+    { "step": "balance", "opening": true, "targets": [{ "key": "burst:clock" }, { "key": "balance:value" }, { "key": "request:R1" }, { "key": "request:R6" }, { "text": "bucket" }, { "text": "Tokens left" }] },
     { "step": "refill", "opening": true, "targets": [{ "key": "balance:found:R7" }, { "key": "balance:found:R7:value" }] },
     { "step": "later", "settings": { "rate": "2" }, "targets": [{ "key": "balance:cap:note" }] },
     { "step": "trace", "opening": true, "targets": [{ "text": "1 / s" }, { "text": "2 / s" }, { "text": "4 / s" }, { "key": "result:1:R6:429", "paint": "stroke" }, { "key": "result:1:R7:429", "paint": "stroke" }, { "key": "result:1:R9:429", "paint": "stroke" }, { "key": "result:2:R6:429", "paint": "stroke" }, { "key": "result:2:R9:429", "paint": "stroke" }, { "key": "result:4:R6:429", "paint": "stroke" }] },

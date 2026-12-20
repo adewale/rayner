@@ -11,13 +11,13 @@ test('the model sorts as Node sorts, with no compare function and with (a, b) =>
     for (const compare of ['none', 'numbers'] as const) assert.deepEqual(sorted(values, compare), real(values, compare), `[${values}] with ${compare}`);
 });
 
-test('every array the live step reaches sorts as Node sorts it', () => {
+test('every array the model reaches sorts as Node sorts it', () => {
   const seen = exploreModel({ start: start('none'), events: EVENTS, next, bound }).map(r => r.state);
   assert.equal(seen.length, 1 + 3 + 6 + 6, 'each order of adding 2, 25 and 100, or some of them');
   for (const { values } of seen) for (const compare of ['none', 'numbers'] as const) assert.deepEqual(sorted(values, compare), real(values, compare));
 });
 
-test('the live step adds each number once, at the end of the array', () => {
+test('the model adds each number once, at the end of the array', () => {
   const first = start('none');
   const second = next(first, 'add 100');
   const third = next(second, 'add 2');

@@ -111,6 +111,12 @@ say('still', {
 
 A positive `runTime` on `change` sweeps the named numeric fields linearly from the preceding state. Omit the duration for a discrete change. For a curved or piecewise path, use `stateAt`. For a legal move, use `send`.
 
+A discrete model change gets 0.6 seconds. An edit to `shown` alone gets 0.4 seconds
+for geometry, or one second when the current picture contains words that may need replacing.
+Rayner uses the [same pacing as a model event](MACHINES.md#the-default-transition).
+An incidental change settles early, while a mark travelling across the picture uses the full time.
+An interval given by `stateAt` keeps its linear clock even if its endpoints look identical.
+
 The model keeps the day under inspection separate from the last day included in the trail. The cursor can return to May while December’s photograph stays visible. The lesson defines `const exposure = this.observe(observations)` once inside the narrative. Both drawings use `exposure(state)` to recover the same history. Changing the tilt changes that history too.
 
 When a change of picture also changes an assumption, tell readers. In Manhattanhenge the ideal dome uses the geometric horizon. The annual plot allows for atmospheric refraction. The street direction stays fixed, but the predicted peak moves.

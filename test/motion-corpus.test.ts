@@ -209,7 +209,7 @@ test('a sample of the corpus: geometry, occlusion and authored context are caugh
   }
 });
 
-test('the whole corpus: each historical ID retains its diagnosis or its explicit current construction obligation', { skip: !process.env.FULL && 'set FULL=1 (npm run test:full): it replays all 59 reconstructed mutations' }, async () => {
+test('the whole corpus: each historical ID retains its diagnosis or its explicit current construction obligation', { skip: !process.env.FULL && 'set FULL=1 (npm run test:full): it replays all 59 reconstructed mutations' }, async t => {
   // The catalog's gate keeps today's scenes clean, not the frozen copy: each frozen chapter's
   // baseline must itself replay every event without a finding, so no entry's catch is inherited.
   const { results, baselines } = await resultsOfCampaign();
@@ -229,5 +229,8 @@ test('the whole corpus: each historical ID retains its diagnosis or its explicit
   }
   // The summary remains a measurement, without using another case's gain to pay
   // for a lost per-ID obligation or calling native prevention a diagnosis.
-  assert.equal(recall(CORPUS,results).of,CORPUS.length);
+  const score = recall(CORPUS, results);
+  assert.equal(score.of, CORPUS.length);
+  t.diagnostic(`Motion replays with no fresh rejection: ${score.misses.noFreshRejection.join(', ') || 'none'}`);
+  t.diagnostic(`Motion replays rejected for a different reason: ${score.misses.offTargetRejection.join(', ') || 'none'}`);
 });

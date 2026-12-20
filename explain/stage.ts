@@ -2,7 +2,7 @@ import { settingsOf, type Settings, type Setting, type ExplainerMeta } from './s
 import { Scene, StopScene, type EndedStep, type SceneClass, type SceneInputs } from '../src/scene.ts';
 import { Mobject, VMobject, Group, Rectangle, Circle, Text, FadeIn, FadeOut, Transform, keyed } from '../src/index.ts';
 import { linear } from '../src/rate.ts';
-import { StateTween, tweenState, modelViews, turnAction, view, View, ViewSync, type SyncOptions } from './view.ts';
+import { StateTween, tweenState, modelViews, turnAction, view, View, syncPictures, type SyncOptions } from './view.ts';
 import { sampleAnimation, Animation, AnimationGroup, Succession } from '../src/animation.ts';
 import { stateTarget } from './state.ts';
 import { Machine, type MachineSpec, type MotionRule, type Transition } from './machine.ts';
@@ -13,7 +13,7 @@ import { observation } from './observation.ts';
 import { cloneJson } from '../src/json.ts';
 import type { Vec, Box, FadeOptions, SceneColors } from '../src/index.ts';
 import { setDrawn, keepOnTop, setStepState } from '../src/scene.ts';
-import { center, unionBoxes } from '../src/box.ts';
+import { center, contains, overlaps, pad, unionBoxes } from '../src/box.ts';
 import { atHome } from '../src/svg.ts';
 import { FRAME, STAGE_BOX, zoomOf } from '../src/units.ts';
 import { isDetail, teaching } from './script.ts';
@@ -108,13 +108,13 @@ type StepOf<S> = S extends object
   : never;
 
 /** The keys are the labels. Keep all the values in the checked view and its text description. */
-function stateCard(state: object, context: DrawContext, layout?: { width: number; top: number }) {
+function stateCard(state: object, context: DrawContext, layout?: { width: number; top: number }, minimumWidth?: number) {
   const rows = Object.entries(state);
   if (!rows.length || rows.some(([label, value]) =>
     !label.trim() || !['string', 'number', 'boolean'].includes(typeof value) || !String(value).trim()))
     throw new TypeError('s.present(): give the card named, non-empty text, number or boolean fields, or supply draw(state, context)');
   const width = CONTENT[2] - CONTENT[0];
-  let panel = card(context, rows, { size: 0.64, width: layout && layout.width < width ? layout.width : undefined });
+  let panel = new Card(context, rows, { size: 0.64, width: layout && layout.width < width ? layout.width : undefined, minimumWidth });
   if (panel.panel.width() > width) {
     const wrapped = wrappedFields(context, panel, width, CONTENT[3] - CONTENT[1]);
     const top = wrapped.panel.box()![3];
@@ -138,8 +138,39 @@ interface StagedStepsOptions { kind?: StepKind }
 type Story = Pick<StepInput<object>, 'id' | 'title' | 'line' | 'caption' | 'audio' | 'kind' | 'predict'>;
 // Field names carry identity. A reading is either plain facts or positioned parts.
 // Never use insertion order to guess which entity a changed value belongs to.
-const automaticCards = new WeakSet<Mobject>();
-function comparison(entries: [string, unknown][], context: DrawContext) {
+type ReadingLayout = { box?: Box };
+const automaticCards = new WeakMap<Mobject, ReadingLayout>();
+
+// Place only the entering reading. Save its own edges once, never a reference
+// to the neighbours: replay, seeking and live redraws must agree after a cut.
+function placeReading(view: View, others: readonly Mobject[]) {
+  const picture = view.current;
+  const layout = automaticCards.get(picture);
+  if (!layout || layout.box) return;
+  const [x, y, right, top] = picture.box()!;
+  const w = right - x, h = top - y;
+  const occupied = others.flatMap(other => {
+    const box = other === view ? null : other.box();
+    return box ? [pad(box, 0.3)] : [];
+  });
+  let best = Infinity;
+  // A nearest free position either keeps a coordinate or rests against a neighbour.
+  const xs = [x, ...occupied.flatMap(b => [b[2], b[0] - w])];
+  const ys = [y, ...occupied.flatMap(b => [b[1] - h, b[3]])];
+  for (const left of xs) for (const bottom of ys) {
+    const distance = (left - x) ** 2 + (bottom - y) ** 2;
+    if (distance >= best) continue;
+    const box: Box = [left, bottom, left + w, bottom + h];
+    const inside = pad(box, -1e-5);
+    if (!contains(CONTENT, box, 1e-5) || occupied.some(b => overlaps(b, inside))) continue;
+    best = distance;
+    layout.box = box;
+  }
+  layout.box ??= picture.box()!;
+  picture.shift([layout.box[0] - x, layout.box[3] - top]);
+}
+
+function comparison(entries: [string, unknown][], context: DrawContext, minimumWidth?: number) {
   const cases = entries.map(([name, facts]) => {
     if (!name.trim() || !facts || typeof facts !== 'object' || Array.isArray(facts) ||
         ![null, Object.prototype].includes(Object.getPrototypeOf(facts)))
@@ -156,13 +187,13 @@ function comparison(entries: [string, unknown][], context: DrawContext) {
   if (cases.length < 2 || !labels.length || cases.some(c => c.fields.size !== labels.length || labels.some(k => !c.fields.has(k))))
     throw new TypeError('draw(): compare two or more cases with the same named facts');
   const rows: CardRow[] = labels.map(k => [k, cases[0]!.fields.get(k), ...cases.slice(1).map(c => c.fields.get(k))]);
-  const panel = new Card(context, rows, { columns: cases.map(c => c.name), size: 0.6, namedCells: true });
+  const panel = new Card(context, rows, { columns: cases.map(c => c.name), size: 0.6, namedCells: true, minimumWidth });
   if (panel.width() > CONTENT[2] - CONTENT[0])
     throw new RangeError('draw(): comparison too wide, shorten labels or select fewer cases');
   return panel;
 }
 
-function pictureOf(reading: Reading, context: DrawContext): Mobject {
+function pictureOf(reading: Reading, context: DrawContext, layout: ReadingLayout = {}): Mobject {
   if (reading instanceof Mobject) return reading;
   if (!reading || typeof reading !== 'object' || Array.isArray(reading) ||
       ![null, Object.prototype].includes(Object.getPrototypeOf(reading)))
@@ -171,11 +202,23 @@ function pictureOf(reading: Reading, context: DrawContext): Mobject {
   if (!entries.some(([, value]) => value instanceof Mobject)) {
     if (entries.some(([, value]) => typeof value === 'number' && !Number.isFinite(value)))
       throw new TypeError('draw(): expected finite measurements');
-    const picture = entries.some(([, value]) => typeof value === 'object' && value !== null)
-      ? comparison(entries, context) : stateCard(Object.fromEntries(entries), context).picture;
+    const isComparison = entries.some(([, value]) => typeof value === 'object' && value !== null);
+    const box = layout.box;
+    // Leave some room for changing digits. Keep wider initial readings wide,
+    // discounting float32 box rounding so a fresh draw uses the same metrics.
+    const region = isComparison ? REGIONS.left : REGIONS.side;
+    const minimum = Math.max(region[2] - region[0], box ? box[2] - box[0] - 1e-6 : 0);
+    const picture = isComparison
+      ? comparison(entries, context, minimum) : stateCard(Object.fromEntries(entries), context, undefined, minimum).picture;
     if (picture.height() > CONTENT[3] - CONTENT[1])
       throw new RangeError('draw(): too many facts to fit, select fewer rows or supply a drawing');
-    automaticCards.add(picture);
+    // Keep the first label's corner when a field arrives or a value grows.
+    // Move it only as far as necessary to keep the new card inside the stage.
+    const [left, , right, top] = picture.box()!;
+    const dx = box ? context.direction === 'rtl' ? box[2] - right : box[0] - left : 0;
+    picture.shift([Math.max(CONTENT[0] - left, Math.min(dx, CONTENT[2] - right)),
+      Math.max(CONTENT[1] + picture.height(), Math.min(box?.[3] ?? top, CONTENT[3])) - top]);
+    automaticCards.set(picture, layout);
     return picture;
   }
   // Validate the whole forest before changing keys or reparenting anything.
@@ -863,7 +906,7 @@ export function stage<S extends object, Sh extends object>(scene: SceneInputs<S,
   }
   let description: Picture<S, Sh>['describe'];
   function update(input: Update<S, Sh>): Action {
-    const { runTime = 1, match = { by: 'key', text: 'whole', fallback: stationary }, staged } = input;
+    const { match = { by: 'key', text: 'whole', fallback: stationary }, staged } = input;
     const state = Object.hasOwn(input, 'state') ? cloneJson(input.state, 's.present()', 'state') as S : undefined;
     const shown = Object.hasOwn(input, 'shown') ? cloneJson(input.shown, 's.present()', 'shown') as Sh : undefined;
     const patch = input.change === undefined ? undefined : cloneJson(input.change, 's.present()', 'change');
@@ -871,6 +914,16 @@ export function stage<S extends object, Sh extends object>(scene: SceneInputs<S,
       throw new TypeError('s.present(): change needs defined values');
     if (patch && state) throw new TypeError('s.present(): supply state or change, never both');
     if (!state && !shown && !patch) throw new TypeError('s.present(): give state, change or shown');
+    const automatic = input.runTime === undefined && input.match === undefined && staged === undefined;
+    // A change of presentation can replace a whole reading. Reserve both
+    // halves of its fade when there are words on screen. At playback a
+    // highlight alone will still settle early, without redrawing in advance.
+    function defaultSeconds() {
+      if (!automatic) return 1;
+      if (state || patch) return 0.6;
+      return modelViews(scene).some(v => v.texts.some(text => text.trim())) ? 1 : 0.4;
+    }
+    const { runTime = defaultSeconds() } = input;
     return turnAction(scene, 's.present()', runTime, () => {
       const views = modelViews(scene);
       if (!views.length) throw new RangeError('s.present(): enter a model picture before changing it');
@@ -884,14 +937,15 @@ export function stage<S extends object, Sh extends object>(scene: SceneInputs<S,
           super.doBegin();
         }
       }(stateTarget(scene), { runTime: 0 });
-      return new Succession([commit, new AnimationGroup(views.map(v => new ViewSync(v, { runTime, match, staged })))]);
+      return new Succession([commit, syncPictures(views, { runTime, match, staged }, automatic)]);
     }, [stateTarget(scene)]);
   }
   function named<M extends Mobject>(picture: View<M, S, Sh>, draw?: Drawing) {
     return draw && 'key' in draw && typeof draw.key === 'string' ? keyed(picture, draw.key) : picture;
   }
   function pictureForDraw(draw: Draw<S, Sh>, source: Drawing = draw) {
-    const picture = view(scene, (state, shown, ctx) => pictureOf(draw(state, ctx, shown), ctx), { drawing, place: false });
+    const layout: ReadingLayout = {};
+    const picture = view(scene, (state, shown, ctx) => pictureOf(draw(state, ctx, shown), ctx, layout), { drawing, place: false });
     return named(picture, source);
   }
   // Keep the binding across a cut so an existing Machine still owns the
@@ -928,6 +982,8 @@ export function stage<S extends object, Sh extends object>(scene: SceneInputs<S,
             throw new TypeError('s.present(): drawing already shown. Use draw to retain it');
           if (entries.some(e => typeof e === 'function')) description = undefined;
           mobs = entries.map(pictureFor);
+          for (const mob of mobs) if (mob instanceof View && automaticCards.has(mob.current))
+            placeReading(mob, [...active.values(), ...mobs]);
           entries.forEach((e, i) => active.set(e, mobs[i]!));
           for (const m of mobs) presented.add(m);
           keepAll(mobs, { describe });

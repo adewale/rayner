@@ -4,7 +4,7 @@ import { performance } from 'node:perf_hooks';
 import { Scene } from '../../src/scene.ts';
 import { NullSink } from '../../src/timeline.ts';
 import { Machine } from '../../explain/machine.ts';
-import { acceptedLog, acceptedLogEnd } from '../../app/embed-live.ts';
+import { acceptedLog, acceptedLogEnd } from '../../tools/lib/explain-event-log.ts';
 
 if (!global.gc) throw new Error('run with --expose-gc');
 const gc = () => { for (let i = 0; i < 3; i++) global.gc!(); };

@@ -23,6 +23,7 @@ import type { StepLayout } from '../../app/embed-closeup.ts';
 import { labelOf } from '../../explain/labels.ts';
 import { labelsSaying, restingBox, wordsOutsideCards } from '../lib/scenes.ts';
 import type { Box } from '../../src/index.ts';
+import { contains } from '../../src/box.ts';
 import { chromeFor } from '../../app/embed-strings.ts';
 import { Text, VMobject } from '../../src/index.ts';
 
@@ -47,7 +48,7 @@ before(async () => {
   host = `http://127.0.0.1:${(hostServer.address() as { port: number }).port}`;
   // quotient-familial is the one scene in French (meta.lang 'fr'); token-bucket,
   // mr-cache and quotient-familial watch state for readers (meta.watch).
-  for (const name of ['mr-cache', 'oauth-pkce', 'exgit', 'lantern', 'send-sync', 'quotient-familial', 'float-sum', 'token-bucket']) {
+  for (const name of ['mr-cache', 'oauth-pkce', 'exgit', 'lantern', 'send-sync', 'quotient-familial', 'float-sum', 'token-bucket', 'state-machine']) {
     const project = await collectProject(`scenes/explainers/${name}`, { write: false });
     projects.set(name, project);
     await buildExplainer(project, join(folder, name + '.html'));
@@ -185,6 +186,21 @@ await s.present({ add: [subject, detail] });s.opening(subject);}}`);
     assert.equal(await count.textContent(), `View 2 of ${tour.length}`);
     const detailZoom = await settledZoom(page);
     assert.ok(detailZoom && Math.abs(detailZoom.k - tour[1]!.k) < 1e-6);
+    // A reader can go from the whole frame directly to the tiny label without advancing.
+    const fit = page.locator('.view-controls').getByRole('button', {name: 'Whole picture', exact: true});
+    await fit.click();
+    assert.equal(await painted(), opening);
+    const url = page.url();
+    await page.locator('.stage').click({position: { x: w! * .75, y: h! / 2 + w! * 3 / 16 }});
+    const inspected = await settledZoom(page);
+    assert.ok(inspected && inspected.k > 1);
+    const [left, bottom, right, top] = viewBox(inspected, w!, h!);
+    assert.ok(left < 4 && right > 4 && bottom < -3 && top > -3, 'the tapped label must be in view');
+    const index = tour.findIndex(z => Math.abs(z.k - inspected.k) < 1e-4 &&
+      Math.abs(z.x - inspected.x) < .1 && Math.abs(z.y - inspected.y) < .1);
+    assert.ok(index > 0);
+    assert.equal(page.url(), url);
+    assert.equal(await count.textContent(), `View ${index + 1} of ${tour.length}`);
     // Whole picture explicitly opts out, even though its pixels match the authored opening.
     await page.getByRole('button', {name: 'Whole picture', exact: true}).click();
     assert.equal(await count.textContent(), 'Whole picture');
@@ -236,7 +252,7 @@ test('authored phone openings keep comparison ink readable, and a narrow stage p
         // The scene draws a heading and its chrome, but a narrow stage paints none of it: the
         // player sets the step's number, title and line as page text instead. inspectStoryFrame
         // matched every other record to a painted element, so no heading ink can be clipped.
-        assert.ok(frame.chrome.length > 1, `${id}/${step}: the scene draws a heading on a wide stage`);
+        assert.ok(frame.chrome.length > 1, `${id}/${step}: the source contains a heading`);
         const painted = await page.locator('.stage svg:not(.leaving)').evaluate((node) => [...node.children].filter((e) => e.tagName.toLowerCase() !== 'defs').length);
         assert.equal(painted, frame.records.length - frame.chrome.length, `${id}/${step}: the narrow stage paints no heading`);
         const subjects = frame.targets.filter((t) => t.opening);
@@ -257,6 +273,13 @@ test('authored phone openings keep comparison ink readable, and a narrow stage p
         assert.ok(labels.length > 0);
         for (const label of labels)
           assert.ok(label.size * scale >= 12 - 1e-5, `${id}/${step}: ${label.size * scale}px declared label`);
+        await page.setViewportSize({width:1180,height:900});
+        await page.waitForFunction(() => !document.querySelector('.stage.narrow'));
+        await inspectStoryFrame(page, frame);
+        assert.equal(await page.locator('.stage svg:not(.leaving)').evaluate(svg =>
+          [...svg.children].filter(e => e.tagName.toLowerCase() !== 'defs').length), painted, 'same picture at desktop width');
+        assert.ok(await page.locator('.lede strong').isVisible(), 'the heading stays in the text');
+        await page.setViewportSize({width:320,height:568});
         openings++;
       }
     }
@@ -315,6 +338,39 @@ test('Next is on screen at load', options, async () => {
     await readerPage({ viewport: { width, height } }, embed + '/quotient-familial.html', async page => {
       const v = await boxesOf(page, { next: '.stepper .primary', lede: '.lede' });
       assert.ok(insideViewport(v.boxes.next, v) && insideViewport(v.boxes.lede, v), `quotient-familial at ${width}×${height}: ${JSON.stringify(v.boxes)}`);
+    });
+  }
+});
+
+test('phone composition keeps the choices, picture, navigation and step title in view together', options, async () => {
+  for (const [width, height] of [[320, 568], [390, 844]] as const) {
+    await readerPage({ viewport: { width, height }, reducedMotion: 'reduce', hasTouch: true }, undefined, async page => {
+      for (const [name, step, choices] of [['mr-cache', 'after', 2], ['state-machine', 'answer', 2], ['token-bucket', 'burst', 3]] as const) {
+        await visitReader(page, `${embed}/${name}.html?step=${step}`);
+        await quiet(page);
+        const view = await boxesOf(page, {
+          legend: '.scenario legend', essay: '.essay-link', stage: '.stage', next: '.stepper .primary',
+          title: '.lede strong', caption: '.caption', scrub: '.stepper .scrub',
+        });
+        const where = `${name}/${step} at ${width}px`;
+        const { legend, essay, stage, next, title, caption, scrub } = view.boxes;
+        assert.equal(view.scrollY, 0, where);
+        assert.ok([legend, essay, stage, next, title].every(box => insideViewport(box, view)), where);
+        assert.ok(legend.right <= essay.left || legend.bottom <= essay.top || essay.bottom <= legend.top, where);
+        if (width === 390) assert.ok(caption.top + 28 <= height, `${where}: a line of the explanation`);
+        const targets = await page.locator('.segments label').evaluateAll(labels => labels.map(label => label.getBoundingClientRect().toJSON()));
+        assert.equal(targets.length, choices, where);
+        for (const box of targets) {
+          assert.ok(box.width >= 44 && box.height >= 44, `${where}: tappable choice`);
+          assert.ok(box.top >= Math.max(legend.bottom, essay.bottom) && box.bottom <= stage.top, where);
+        }
+        if (name === 'token-bucket') assert.ok(scrub.top < next.bottom && scrub.bottom > next.top, `${where}: scrub beside Next`);
+        if (name === 'mr-cache') {
+          const back = await page.locator('.button.back span').evaluate(el =>
+            el.getBoundingClientRect().height > 0 && getComputedStyle(el, '::after').content.includes('Back'));
+          assert.ok(back, `${where}: Back has a visible name to distinguish it from Previous`);
+        }
+      }
     });
   }
 });
@@ -494,7 +550,7 @@ test('the shared tile preserves English/French chrome and headings, standalone, 
   assert.equal(languages.size,2,'English and French both visited');
 });
 
-test('reader shell recognizes phone event controls without accepting empty gaps around them', options, async () => {
+test('reader shell rejects injected events and empty gaps at the heading', options, async () => {
   const { PRODUCT } = await import('../../scenes/explainers/catalog.ts');
   const project = projects.get('token-bucket')!, scenario = defaultScenario(project);
   const step = [...scenario.live!.keys()][0]!;
@@ -504,18 +560,17 @@ test('reader shell recognizes phone event controls without accepting empty gaps 
     timed: true, scenarios: project.Scene.settings?.length ?? 0, steps: teachingSpecs(project, scenario.values).map(s => s.step) };
   await readerPage({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' },
     `${embed}/token-bucket.html?${new URLSearchParams({ ...scenario.values, step })}`, async page => {
-      const row = page.locator('.player > .live:not([hidden])');
-      await row.waitFor();
+      await page.waitForSelector('[data-ready=true]');
+      const row = page.locator('.lede');
       assert.deepEqual(await page.evaluate(readerShellProblems, contract), []);
-      // Each real gap must still fail under the page's CSP; controls are content, not a waiver.
-      await row.evaluate(el => { el.style.marginTop = '200px'; });
-      assert.ok((await page.evaluate(readerShellProblems, contract)).includes('empty space separates navigation from the live controls'));
-      await row.evaluate(el => { el.style.marginTop = ''; el.style.marginBottom = '200px'; });
+      await row.evaluate(el => el.setAttribute('data-event','forged'));
+      assert.ok((await page.evaluate(readerShellProblems, contract)).includes('unexpected reader event or quiz controls'));
+      await row.evaluate(el => { el.removeAttribute('data-event'); el.style.marginTop='200px'; });
       assert.ok((await page.evaluate(readerShellProblems, contract)).includes('empty space separates navigation from the step heading'));
-      await row.evaluate(el => { el.style.marginBottom = ''; });
+      await row.evaluate(el => { el.style.marginTop = ''; });
       assert.deepEqual(await page.evaluate(readerShellProblems, contract), []);
       await page.setViewportSize({ width: 1280, height: 800 });
-      await page.waitForSelector('.rail-body > .live:not([hidden])');
+      await page.waitForFunction(() => innerWidth === 1280);
       assert.deepEqual(await page.evaluate(readerShellProblems, contract), []);
     });
 });
@@ -1564,20 +1619,43 @@ test(
         assert.ok(Number(rect.width) > 0 && Number(rect.height) > 0, JSON.stringify(rect));
       }
       assert.equal(viewport.references, true);
-      // A phone opens the step on its close-up: the labels near what the step changed read at
-      // 12 px or more, and the overview over the stage's corner steps through the rest of the change.
+      // The guard now fits alongside both routes. Details remain one press away.
       const project = projects.get('mr-cache')!,
         values = resolveSettings(project.Scene, { request: 'miss' });
+      const layouts = await stepLayouts(project.scenarios.find(v => v.values.request === values.request)!.Scene);
+      const readable = async (layout: StepLayout) => {
+        const labels = layout.opening!.labels;
+        assert.ok(labels.length > 0);
+        const scale = await page.locator('.stage svg:not(.leaving)').evaluate(svg => {
+          const m = (svg as SVGSVGElement).getScreenCTM()!;
+          return Math.hypot(m.a, m.b) * 1000;
+        });
+        for (const l of labels) assert.ok(l.size * scale >= READ_PX - 1e-5, 'opening labels read at 12 px');
+      };
+      assert.equal(await settledZoom(page), null, 'the decision opens on the whole picture');
+      await readable(layouts.get('after')!);
+      await page.getByRole('button', { name: 'Next view' }).click();
+      await until(async () => zoomOf(await paintedView(page)) !== null, 'the route can still be inspected');
+      await page.getByRole('button', { name: 'Whole picture' }).click();
+      await until(async () => zoomOf(await paintedView(page)) === null, 'the guard is back in context');
+      // The preceding diff still requires a magnified opening. Use a fresh link so Whole picture
+      // does not override the automatic framing.
+      await visitReader(page, embed + '/mr-cache.html?request=miss&step=diff');
+      // The guard line is readable immediately. Inspect all smaller changes via the overview.
       const size = await page.locator('.stage').evaluate((s) => { const r = s.getBoundingClientRect(); return { w: r.width, h: r.height }; });
-      const layout = (await stepLayouts(project.scenarios.find((v) => v.values.request === values.request)!.Scene)).get('after')!;
+      const layout = layouts.get('diff')!;
       const tour = closeUps(layout, size.w, size.h);
       const painted = () => settledZoom(page);
       const near = (a: ReturnType<typeof zoomOf>, b: { k: number; x: number; y: number }) =>
         !!a && Math.abs(a.k - b.k) < 1e-4 * b.k && Math.abs(a.x - b.x) < 0.01 && Math.abs(a.y - b.y) < 0.01;
       assert.ok(tour[0]!.k > 1 && tour.length > 1, `mr-cache's detailed edit step needs a close-up tour: ${JSON.stringify(tour)}`);
       assert.ok(near(await painted(), tour[0]!), `opens on the first close-up ${JSON.stringify(tour[0])}`);
-      const smallest = Math.min(...labelsToRead(layout).map((l) => l.size));
-      assert.ok(smallest * stageScale(size.w, size.h).s * tour[0]!.k >= READ_PX - 1e-6, 'labels near the change read at 12 px');
+      await readable(layout);
+      const labels = labelsToRead(layout);
+      assert.ok(labels.length > 0);
+      for (const l of labels)
+        assert.ok(tour.some(z => l.size * stageScale(size.w, size.h).s * z.k >= READ_PX - 1e-6 &&
+          contains(viewBox(z, size.w, size.h), l.box, 1e-6)), 'the tour shows each changed label whole at 12 px');
       // The map's part spans are drawn once for the step at this size: a zoom moves only the view.
       const parts = page.locator('.overview .part');
       assert.equal(await parts.count(), layout.parts.length, 'one span per changed part');
@@ -1638,6 +1716,10 @@ test(
       assert.equal(await page.getByRole('button', { name: 'Close-up of each step' }).isHidden(), true);
       await page.getByRole('button', { name: 'Whole picture' }).click();
       await until(async () => zoomOf(await paintedView(page)) === null, 'Whole picture');
+      await page.locator('.stepper').getByRole('button', { name: 'Next step' }).click();
+      await quiet(page);
+      assert.equal(await page.locator('.caption').innerText(), after.caption);
+      assert.equal(await settledZoom(page), null, 'Whole picture holds across the step');
       await page.locator('.sources > summary').click();
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
       await page.locator('#content').focus();
@@ -1825,10 +1907,6 @@ interface PlayerModel {
   tourStop: number;
   /** Every step shown so far, by name: the rail and step bar name a teaching step once it, or a later one, is reached. */
   reached: Set<string>;
-  /** Resting pictures redrawn in place because the stage crossed NARROW_PX (a narrow stage draws no heading): an attachment, not a settle. */
-  redraws: number;
-  /** Whether the stage was narrow when last verified; undefined before the first verification. */
-  narrow?: boolean;
 }
 interface PlayerReal {
   page: Page;
@@ -2040,18 +2118,6 @@ async function verify(m: PlayerModel, r: PlayerReal, what: string) {
     .catch(() => {});
   await twoFrames(r.page);
   await settledZoom(r.page);
-  // Whatever moved the stage across NARROW_PX (a resize, or a scrollbar appearing when the
-  // Sources opens at a width on the boundary), the player redraws the resting picture in
-  // place, with or without the stage's heading: one more attachment, not a settle.
-  const narrowNow = (await stageSize(r)).narrow;
-  if (m.narrow !== undefined && narrowNow !== m.narrow) {
-    m.redraws++;
-    await r.page
-      .waitForFunction((n) => (window as unknown as { __attaches: number }).__attaches >= n, r.parsed + m.settles + m.redraws, { timeout: 10_000 })
-      .catch(() => {});
-    await twoFrames(r.page);
-  }
-  m.narrow = narrowNow;
   const seen = await r.page.evaluate(observe, ids);
   const entry = current(m),
     list = steps(m),
@@ -2066,7 +2132,7 @@ async function verify(m: PlayerModel, r: PlayerReal, what: string) {
   eq('page errors', r.errors, []);
   eq('settled steps (rayner:step events)', seen.settles, m.settles);
   // Reduced motion: the only pictures ever attached are the resting frames shown on settling.
-  eq('pictures attached to the stage', seen.attaches - r.parsed, m.settles + m.redraws);
+  eq('pictures attached to the stage', seen.attaches - r.parsed, m.settles);
   eq('URL step', seen.urlStep, entry.step);
   eq('URL scenario', seen.urlScenario, Object.fromEntries(ids.map((id) => [id, entry.values[id]])));
   eq('checked scenario', seen.checked, Object.fromEntries(ids.map((id) => [id, entry.values[id]])));
@@ -2119,9 +2185,10 @@ async function verify(m: PlayerModel, r: PlayerReal, what: string) {
   eq('Zoom in disabled', seen.zoomInDisabled, m.k >= ZOOM_MAX);
   eq('Whole picture hidden', seen.wholeHidden, m.k <= 1);
   const narrow = seen.stageClientW > 0 && seen.stageClientW < NARROW_PX;
-  eq('Close-up hidden', seen.closeUpHidden, !(narrow && !m.follow));
   const tour = await tourOf(m, seen.stageW, seen.stageH),
     multipleViews = narrow && tour.length > 1;
+  // On a phone tour the two buttons share a slot. Only one can be offered at a time.
+  eq('Close-up hidden', seen.closeUpHidden, !canResume(m, narrow, tour.length));
   eq('overview hidden', seen.overviewHidden, !(multipleViews && m.k > 1));
   const wholeFrameOutsideTour = m.k <= 1 && (!m.follow || tour[m.tourStop]?.k !== 1);
   eq('view count', seen.viewCount, multipleViews && wholeFrameOutsideTour ? 'Whole picture' : `View ${m.tourStop + 1} of ${tour.length}`);
@@ -2328,10 +2395,13 @@ const ZoomButton = (which: 'Zoom in' | 'Zoom out' | 'Whole picture') =>
       if (which === 'Whole picture' && narrow) m.follow = false;
     },
   );
-/** Close-up: shown on a narrow stage once Whole picture has turned close-ups off; it turns them on and frames this step. */
+function canResume(m: PlayerModel, narrow: boolean, views: number) {
+  return narrow && !m.follow && (views === 1 || m.k === 1);
+}
+/** Resume automatic framing from the whole picture, or from the separate control on a single-view step. */
 const CloseUpButton = command('CloseUpButton', (m) => !m.follow, async (m, r) => {
   const { w, h, narrow } = await stageSize(r);
-  if (!narrow) return; // hidden, so there is nothing to press
+  if (!canResume(m, narrow, (await tourOf(m, w, h)).length)) return;
   await button(r, 'Close-up of each step').click();
   m.follow = true;
   m.tourStop = 0;
@@ -2509,7 +2579,7 @@ async function openPlayer(name: string, initial: { values: (string | undefined)[
     const {page,errors}=await counted(context,`${embed}/${name}.html${query.size ? '?' + query : ''}`);
     const base = (await page.evaluate(() => history.length)) - 1;
     const parsed = (await page.evaluate(() => (window as unknown as { __attaches: number }).__attaches)) - 1;
-    const model: PlayerModel = { project: p, entries: [entry], index: 0, notice, k: 1, sources: false, settles: 1, follow: true, tourStop: 0, reached: new Set(), redraws: 0 };
+    const model: PlayerModel = { project: p, entries: [entry], index: 0, notice, k: 1, sources: false, settles: 1, follow: true, tourStop: 0, reached: new Set() };
     const real: PlayerReal = { page, errors, base, parsed };
     await reframe(model, real);
     await verify(model, real, `opening ${page.url()}`);
@@ -2534,17 +2604,18 @@ test('Left at the first story step leaves its picture, URL and settle count unch
     assert.equal(model.entries.length, 1);
   });
 });
-test('crossing the narrow width redraws the resting picture in place, including when a scrollbar moves the stage across it', options, async () => {
-  // Found by the property test (seed 1364731003): at 632 px the stage is exactly 600 px wide, so
-  // the scrollbar narrows it again and the heading-less picture is redrawn.
-  // Since oauth-pkce has no notes, no step change alters the heading reserve. At 704 px tall the
-  // header and heading measured at the phone width keep the stage under 600 px; at 800 px the
-  // resize reaches the full 600 px, so it crosses NARROW_PX itself.
+test('crossing the narrow width keeps the same drawing through resize and a scrollbar change', options, async () => {
   await withPlayer('oauth-pkce', {
     values: [undefined], viewport: {width: 200, height: 400},
   }, async (model, real) => {
-    await fc.asyncModelRun(() => ({model, real}), [ClickStep(3), Resize(632, 800), ToggleSources, ClickStep(0)]);
-    assert.ok(model.redraws >= 1, 'the stage crossed NARROW_PX at least once');
+    await fc.asyncModelRun(() => ({model, real}), [ClickStep(3)]);
+    assert.ok((await stageSize(real)).narrow);
+    const picture = await real.page.locator('.stage svg:not(.leaving)').elementHandle();
+    await fc.asyncModelRun(() => ({model, real}), [Resize(632, 800)]);
+    assert.ok(!(await stageSize(real)).narrow);
+    await fc.asyncModelRun(() => ({model, real}), [ToggleSources]);
+    assert.ok(await picture!.evaluate(svg => svg.isConnected), 'the SVG remains attached across the breakpoint');
+    await fc.asyncModelRun(() => ({model, real}), [ClickStep(0)]);
   });
 });
 test('turning narrow again plans the close-up tour for the size the stage settles at, as a fresh load at that size does', options, async () => {
@@ -2574,6 +2645,17 @@ test('Next view uses each detail view’s scale after a comparison opening', opt
     const {w, h} = await stageSize(real), tour = await tourOf(model, w, h);
     assert.ok(tour.length > 1 && tour[0]!.k !== tour[1]!.k, 'the fixture changes scale between the opening and first detail view');
     await fc.asyncModelRun(() => ({model, real}), [OverviewButton]);
+  });
+});
+
+test('a manual zoom after Whole picture leaves a way back to automatic close-ups', options, async () => {
+  await withPlayer('oauth-pkce', {values:['yes'],step:'stolen',viewport:{width:200,height:400}}, async (model,real) => {
+    const { w, h } = await stageSize(real);
+    assert.ok((await tourOf(model, w, h)).length > 1 && model.k > 1);
+    await fc.asyncModelRun(() => ({model,real}), [ZoomButton('Whole picture'), DoubleClick(0,0)]);
+    assert.ok(!model.follow && model.k > 1);
+    await fc.asyncModelRun(() => ({model,real}), [ZoomButton('Whole picture'), CloseUpButton]);
+    assert.ok(model.follow && model.k > 1);
   });
 });
 
@@ -2955,13 +3037,16 @@ test(
   'player, motion on: Next plays a run prepared before the tap, and a revisited step is a copy, not a re-run',
   options,
   async () => {
-    // The cache lesson's short path now consists of stills. Exercise two
-    // consecutive animated steps on both the teaching and reference paths.
-    for (const [name, reference] of [['oauth-pkce', false], ['mr-cache', false], ['mr-cache', true]] as const) {
+    // Adding the cached path animates beside the original. The following
+    // null comparison is a still. Exercise both, plus the reference path.
+    for (const [name, reference, start] of [
+      ['oauth-pkce', false, 0], ['mr-cache', false, 0], ['mr-cache', false, 1], ['mr-cache', true, 0],
+    ] as const) {
     const p = projects.get(name)!, v = p.scenarios[0]!;
-    const list = v.trace.steps.filter(s => (s.meta.kind === 'detail') === reference);
+    const list = v.trace.steps.filter(s => (s.meta.kind === 'detail') === reference).slice(start);
     assert.ok(list.length >= 2);
-    // Only wide stages cache DOM copies. Narrow stages re-evaluate clipping.
+    if (name === 'mr-cache' && !reference) assert.equal(list[1]!.step, start === 0 ? 'reader-outcome' : 'cached-null');
+    // Resting copies retain the label geometry needed to recompute clipping.
     await readerContext({ viewport: { width: 1280, height: 1100 }, reducedMotion: 'no-preference' }, async context => {
       await context.addInitScript(() => {
         const born = new WeakMap<Node, number>(),
@@ -2991,8 +3076,12 @@ test(
       };
       const next = await shownDuring(() => page.locator('.stepper button[aria-label="Next step"]').click());
       assert.ok(next.shown.length >= 1, 'Next showed a picture');
-      if (name === 'mr-cache' && !reference) assert.equal(next.shown.length, 1, 'a still goes straight to its recorded picture');
-      else assert.ok(next.shown[0]!.born !== null && next.shown[0]!.born < next.t, `Next's first picture was drawn after the tap: ${JSON.stringify(next)}`);
+      if (list[1]!.step === 'cached-null') {
+        assert.equal(next.shown.length, 1, 'a still goes straight to its recorded picture');
+      } else {
+        if (list[1]!.step === 'reader-outcome') assert.ok(next.shown.length > 1, 'the cached path is revealed in motion');
+        assert.ok(next.shown[0]!.born !== null && next.shown[0]!.born < next.t, `Next's first picture was drawn after the tap: ${JSON.stringify(next)}`);
+      }
       for (const i of [0, 1]) {
         const back = await shownDuring(() => page.locator(`.steps button[data-step="${list[i]!.step}"]`).click());
         assert.ok(back.shown.length >= 1, `step ${list[i]!.step} showed a picture`);
@@ -3500,10 +3589,9 @@ test('source tours show the token-cap calculation and send()’s answer in every
   let scenarios=0,stepWidths=0,authoredSteps=0,labelChecks=0;
   try {
     for(const id of ['token-bucket','state-machine'] as const){
-      const project = projects.get(id) ?? await collectProject(`scenes/explainers/${id}`,{write:false});
+      const project = projects.get(id)!;
       assert.deepEqual(project.scenarios.map(v=>v.values),id==='token-bucket'?
         [{rate:'1'},{rate:'2'},{rate:'4'}]:[{when:'connecting'},{when:'closing'}]);
-      if(!projects.has(id))await buildExplainer(project,join(folder,`${id}.html`));
       const sourceStep = id==='token-bucket'?'later':'answer';
       const companion = await reviewSubjects(project);
       assert.deepEqual(companion.filter(c=>c.step===sourceStep&&!c.settings).flatMap(c=>c.targets.map(t=>'key' in t?t.key:t.text)),roles[id]);
@@ -3511,7 +3599,7 @@ test('source tours show the token-cap calculation and send()’s answer in every
       for(const scenario of project.scenarios){
         let nativeChecked=false;
         await new scenario.Scene({ skipUntil: Infinity, async frame(){},async stepEnd(scene,step){
-          if(step.name!==sourceStep)return;
+          if(step.name!==sourceStep && !(id==='state-machine' && step.name==='source'))return;
           const members=scene.familyMembers();
           const keyed=(key:string)=>{
             const found=members.filter(m=>m.key===key);
@@ -3536,12 +3624,20 @@ test('source tours show the token-cap calculation and send()’s answer in every
           }else{
             // A send() on a new socket throws; one after close() returns without sending.
             const early=scenario.values.when==='connecting', ready=early?'CONNECTING':'CLOSING';
+            if(step.name==='source'){
+              const box=keyed(`send:box:${early?'throw':'return'}`).box()!;
+              assert.ok(box[2]>box[0]&&box[3]>box[1]);
+              // The excerpt revisits the call without rewinding the socket.
+              const excerpt = scenario.trace.steps.find(s => s.step === 'source')!;
+              assert.deepEqual(excerpt.state, scenario.trace.steps.find(s => s.step === 'answer')!.after);
+              assert.equal(scene.stateJson().ready, early ? 'OPEN' : 'CLOSED');
+              return;
+            }
             text('socket:ready',ready);text('socket:event','send()');
             text('socket:result',early?'throws InvalidStateError':'returns, sends nothing');
             const ring=keyed(`socket:ring:${ready}`).box()!,state=keyed(ready).box()!;
             assert.ok(ring[0]<=state[0]&&ring[1]<=state[1]&&ring[2]>=state[2]&&ring[3]>=state[3]);
-            const box=keyed(`send:box:${early?'throw':'return'}`).box()!;
-            assert.ok(box[2]>box[0]&&box[3]>box[1]);
+            assert.equal(scene.find('send:source'),undefined);
             assert.equal(scene.stateJson().ready,ready);
           }
           nativeChecked=true;

@@ -13,7 +13,7 @@ import { serve } from '../../tools/lib/explain-serve.ts';
 import { launch } from '../../tools/lib/browser.ts';
 import { storyFrames, inspectStoryFrame, covered } from '../../tools/lib/explain-story-review.ts';
 import type { StorySubject } from '../../tools/lib/explain-story-review.ts';
-import { liveSubjects, reviewLiveStates } from '../../tools/lib/explain-live-review.ts';
+import { liveSubjects, reviewLiveStates } from '../lib/explain-live-review.ts';
 
 const enabled = !!process.env.EXPLAIN_BROWSER;
 const options = { skip: enabled ? false : 'set EXPLAIN_BROWSER=1 for served ring-buffer reader checks' };

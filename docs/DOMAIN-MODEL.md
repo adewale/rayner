@@ -54,7 +54,7 @@ Inside `explain`, write a synchronous `narrative(say, settings)`. Call `say('nam
 | One picture across several states | Give `explain` a starting `model` and a `draw` function. Each call to `say` can supply a complete `state` or `change` existing fields. | [A bucket](#state-presentation-and-a-picture) |
 | Several pictures share facts | Select `draw: [original, rearranged]` together. Changes to the model reach both. | [Pythagoras](../recipes/how-rayner-works/scene.ts) |
 | A continuous process | Describe the path with `stateAt(t)` or give a numeric `change` a duration in seconds. | [Manhattanhenge](https://github.com/adewale/rayner/blob/main/scenes/explainers/henge/scene.ts) |
-| Readers choose a move | Give `explain` the model’s `events` and `next`. Use `send` for guided moves and `live: true` where readers can experiment. | [Hanoi](WORKED-EXAMPLES.md#explore-a-puzzle) |
+| An operation changes the system | Give `explain` the model’s `events` and `next`. Use `send` for the moves the reader will see. | [Hanoi](WORKED-EXAMPLES.md#explore-a-puzzle) |
 
 **Rayner collects the whole narrative before playback.** Inside the function, `this.state` and `this.shown` describe the starting inputs. Calling `say` leaves those inputs alone. Use the model to calculate results you need for a caption. In a story with events, [ask for named outcomes](#events-and-motion-have-different-jobs) when a question depends on a later move. Drawings receive the values for the moment being shown.
 
@@ -86,11 +86,11 @@ Try [Latest Search](https://oshineye.dev/projects/rayner/latest-search).
 | Inspect | Read each ticket. Which one does the handler consider current? |
 | Change | Switch the reply order. Leave the typing order alone. |
 | Compare | Follow the tracks with and without the guard. When do they first disagree? |
-| Construct | Use the event buttons to make both rules finish on the same result. |
+| Construct | Choose a reply order that makes both rules finish on the same result. |
 | Falsify | Can you disprove “If the final result is right, the page never showed a stale answer”? |
 | Explain | Send someone the link just before the last reply. Explain why the earlier search can finish even when its answer is ignored. |
 
-From the Rayner checkout, replay the same three events under both rules. Both requests start and the older reply arrives.
+For a developer probe outside the player, from the Rayner checkout, replay the same three events under both rules. Both requests start and the older reply arrives.
 
 ```sh
 npm run --silent rayner -- see scenes/explainers/latest-search --link '?step=overwrite&sent=start+A,start+B,A+lands'
@@ -178,11 +178,10 @@ say('clear', {
   title: 'Park the smaller tower on B',
   caption: 'Leave the biggest disk on A and its destination C empty.',
   send: clear,
-  live: true,
 });
 ```
 
-Here `clear` is the first sequence returned by the planner. Each move starts where the previous one ended. A reader can inspect the individual moves, then try their own at the stop. A custom `transition` can draw one move using its event and its before and after states.
+Here `clear` is the first sequence returned by the planner. Each move starts where the previous one ended. A reader can inspect the individual moves by dragging the slider. A custom `transition` can draw one move using its event and its before and after states.
 
 In [Door](../scenes/tutorial/door/scene.ts), the author asks whether turning the key will open the door. The question’s `words` function can read the outcome named `rule` to set the correct prediction. The picture still shows the locked door until the reader reaches `say('rule', { send: ['unlock'], … })`. See [Comparing two moments](MACHINES.md#comparing-two-moments).
 
