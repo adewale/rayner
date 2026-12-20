@@ -26,7 +26,7 @@ The [three-way studies](https://github.com/adewale/rayner/tree/main/bench/three-
 
 In the [Pythagoras proof](recipes/how-rayner-works/scene.ts), four triangles enclose a square. Slide the same triangles inside an identical frame and two smaller squares appear. The frame and the pieces keep their areas, so the gaps must cover the same amount of space. That is the argument the reader should be able to follow even with the motion turned off.
 
-Write the argument in ordinary prose. Sketch the smallest picture that carries each inference. Then decide where readers should watch something move, compare two views or stop and look again. Add a question, a setting or a live control when it helps someone see a relationship. [Review the story](docs/EXPLAINER-RUBRIC.md) once without those extras. For a blank project, use `npm run rayner -- init --blank my-story`.
+Write the argument in ordinary prose. Sketch the smallest picture that carries each inference. Then decide where readers should watch something move, compare two views or stop and look again. Offer a second setting when changing one condition makes a relationship clearer. [Review the story](docs/EXPLAINER-RUBRIC.md) once without those extras. For a blank project, use `npm run rayner -- init --blank my-story`.
 
 Change the short leg from 3 to 2. The squared areas now add up to 20. The same rearrangement still explains why.
 

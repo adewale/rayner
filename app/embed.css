@@ -305,7 +305,6 @@ h2{font-size:1rem;line-height:1.4;margin:24px 0 8px;text-wrap:balance}
      the page width. The 57px stepper, 44px tour and 14px of caption spacing
      already fit in the 115px reserve. Keep the host's inset in an iframe. */
   :root:not([data-framed]) #content:has(.player){padding:0 0 48px;--stage-narrow-max:calc(100dvh - var(--player-reserve))}
-  :root:not([data-framed]) .layout.tile{border-radius:0;box-shadow:none}
   .head{display:grid;grid-template-columns:minmax(0,1fr);padding-block:10px;gap:6px}
   .head h1{font-size:1.1875rem;line-height:1.22;overflow-wrap:anywhere}
   .scenario{gap:3px}

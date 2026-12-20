@@ -822,6 +822,7 @@ export async function mountEmbed(root: HTMLElement, Source: ExplainerClass, snap
     const cause = `${innerWidth} ${sizedToContent ? '' : innerHeight} ${shownScenario}`;
     if (scenarioLoad.kind === 'ready' && caption.clientWidth && cause !== measuredFor) {
       measuredFor = cause;
+      reservedFor = ''; // Removed heights need restoring even if the text width stays the same.
       for (const property of ['--head-h', '--lede-h', '--lede-title-h', '--caption-h', '--stepper-h']) root.style.removeProperty(property);
       measureHead();
     }
@@ -850,14 +851,16 @@ export async function mountEmbed(root: HTMLElement, Source: ExplainerClass, snap
       span = el('span', undefined, 'line');
     ledeRuler.replaceChildren(kicker, strong, span);
     captionRuler.style.width = `${caption.clientWidth}px`;
-    let tallest = 0,
+    let tallestRest = 0,
       tallestTitle = 0,
       tallestCaption = 0;
     for (const [i, step] of trace.steps.entries()) {
       const shown = stepWords(step);
       fillLede(kicker, strong, span, i, shown);
-      tallest = Math.max(tallest, ledeRuler.getBoundingClientRect().height);
-      tallestTitle = Math.max(tallestTitle, strong.getBoundingClientRect().height);
+      // The longest title and the longest line can occur on different steps.
+      const titleHeight = strong.getBoundingClientRect().height;
+      tallestRest = Math.max(tallestRest, ledeRuler.getBoundingClientRect().height - titleHeight);
+      tallestTitle = Math.max(tallestTitle, titleHeight);
       captionRuler.textContent = shown.caption;
       tallestCaption = Math.max(tallestCaption, captionRuler.getBoundingClientRect().height);
     }
@@ -866,7 +869,7 @@ export async function mountEmbed(root: HTMLElement, Source: ExplainerClass, snap
     root.style.setProperty('--caption-h', `${tallestCaption}px`);
     // The stage cap budgets the tallest heading, and the heading keeps that height (embed.css),
     // its title the tallest title's, so stepping never moves the line or the caption.
-    root.style.setProperty('--lede-h', `${tallest}px`);
+    root.style.setProperty('--lede-h', `${tallestTitle + tallestRest}px`);
     root.style.setProperty('--lede-title-h', `${tallestTitle}px`);
     reserveStepper(trace.steps);
     return true;

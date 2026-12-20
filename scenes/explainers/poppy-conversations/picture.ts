@@ -166,7 +166,7 @@ function narrowLedger(s: DrawContext, parts: Parts, title: readonly string[], ro
     const y = ruleY - 0.56 - i * 0.66, slug = `${key}:${row.label.toLowerCase().replace(/\s+/g, '-')}`;
     parts.add(label(s, row.label, { at: [x, y], color: TONE.soft, align: 'start' }), `${slug}:label`);
     parts.add(label(s, row.value, { at: [x + width, y], align: 'end', color: row.quiet ? TONE.soft : TONE.ink, mono: !row.quiet }), `${slug}:value`);
-    parts.add(new Rectangle({ width, height: STROKE.hair, fill: TONE.rule, stroke: 'none' }).moveTo([x + width / 2, y - 0.33]), `${slug}:rule`);
+    parts.add(new Rectangle({ width, height: STROKE.hair, fill: TONE.rule, stroke: 'none' }).moveTo([x + width / 2, y - 0.39]), `${slug}:rule`);
   });
 }
 
