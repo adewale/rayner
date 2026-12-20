@@ -3627,7 +3627,10 @@ test('source tours show the token-cap calculation and send()’s answer in every
             if(step.name==='source'){
               const box=keyed(`send:box:${early?'throw':'return'}`).box()!;
               assert.ok(box[2]>box[0]&&box[3]>box[1]);
-              assert.equal(scene.stateJson().ready,ready);
+              // The excerpt revisits the call without rewinding the socket.
+              const excerpt = scenario.trace.steps.find(s => s.step === 'source')!;
+              assert.deepEqual(excerpt.state, scenario.trace.steps.find(s => s.step === 'answer')!.after);
+              assert.equal(scene.stateJson().ready, early ? 'OPEN' : 'CLOSED');
               return;
             }
             text('socket:ready',ready);text('socket:event','send()');
