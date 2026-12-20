@@ -604,9 +604,11 @@ export function closeUps(step: StepLayout | undefined, w: number, h: number, max
   // the whole label fits a view. Keep the original opening and add a centred view
   // for each readable label that otherwise has no complete view.
   const extra: typeof views = [];
-  // An unchanged label may explain the change. Keep it reachable without
-  // letting it dictate the framing or scale of the change itself.
-  for (const { box, size } of new Set([...read, ...layout.labels])) {
+  // A comparison or a whole-picture opening may rely on unchanged labels.
+  // For a close-up inferred from an edit, stay with that edit. Earlier
+  // messages in a sequence have already had their turn.
+  const details = layout.opening || k === 1 ? new Set([...read, ...layout.labels]) : read;
+  for (const { box, size } of details) {
     // Keep a consistent scale across neighbouring details. Only widen
     // the view for a label too large to fit at that scale.
     const required = Math.min(max, Math.max(1, READ_PX / (size * s)));

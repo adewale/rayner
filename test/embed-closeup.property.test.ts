@@ -845,6 +845,20 @@ test('a tiny diagram label does not split a neighbouring readout that fits at it
   }
 });
 
+test('a new message opens on its own without touring the earlier messages again', async () => {
+  const { default: PKCE } = await import('../scenes/explainers/oauth-pkce/scene.ts');
+  const project = await loadProject(PKCE, join(import.meta.dirname, '../scenes/explainers/oauth-pkce'));
+  const { Scene } = project.scenarios.find(s => s.values.attacker === 'yes')!;
+  const layouts = await stepLayouts(Scene);
+  const attack = layouts.get('attack')!;
+  assert.ok(labelsToRead(attack).length < attack.labels.length);
+  for (const w of [288, 358]) {
+    const tour = closeUps(attack, w, w * narrowAspect(layouts.values(), w));
+    assert.equal(tour.length, 1);
+    assert.ok(tour[0]!.k > 1);
+  }
+});
+
 test('WebSocket steps keep the unchanged rules available beside the result', async () => {
   const { default: Socket } = await import('../scenes/explainers/state-machine/scene.ts');
   const project = await loadProject(Socket, join(import.meta.dirname, '../scenes/explainers/state-machine'));
