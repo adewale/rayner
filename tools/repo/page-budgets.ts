@@ -29,7 +29,8 @@ try {
     const samples = [];
     for (let i = 0; i < repetitions; i++) samples.push(await measure(browser, `${server.url}/${id}.html`, {cpu, readMs: 50}));
     const medianReadyMs = median(samples.map(s => s.ready));
-    rows.push({id, artifactHash: receipt.artifactHash, ...pageSize(html), medianReadyMs, samples});
+    // A shared-runtime page's first visit also fetches its runtime: the receipt records both.
+    rows.push({id, artifactHash: receipt.artifactHash, ...pageSize(html), ...(receipt.runtime ? {runtime: receipt.runtime} : {}), medianReadyMs, samples});
   }
   const report = {version: 1, sourceCommit: execFileSync('git', ['rev-parse', 'HEAD'], {encoding: 'utf8'}).trim(), browser: browser.version(), cpuModel: cpus()[0]?.model, viewport: {width: 390, height: 844}, cpuSlowdown: cpu, repetitions, readyLimitMs, pageBudget: PAGE_BUDGET, network: 'localhost; no network throttling', limitation: 'Synthetic CPU slowdown; not physical iPhone or low-end-device performance.', rows};
   await mkdir('out/validation', {recursive: true});

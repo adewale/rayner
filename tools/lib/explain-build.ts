@@ -5,7 +5,9 @@ import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { createHash } from 'node:crypto';
 import { gzipSync } from 'node:zlib';
-import { pageSize } from './page-budget.ts';
+import { firstVisitSize, pageSize } from './page-budget.ts';
+import { fromSharedRuntime, leakedBuildCode, RUNTIME_HEADERS } from './shared-runtime.ts';
+import type { SharedRuntime } from './shared-runtime.ts';
 import { packPageSnapshots } from './page-snapshots.ts';
 import { sceneEntry, shippedStore } from './scene-entry.ts';
 import { renderFrame } from '../../src/index.ts';
@@ -29,10 +31,17 @@ const RTL_CSS = '\nh1,.caption,.caption-ruler,.lede,.lede *,.changes span,.sourc
 const rightToLeftPage = (project: Project) =>
   !!project.outlineLettering?.request.scripts?.some((script) => RTL_SCRIPTS.includes(script));
 
+/**
+ * Build a project's page. By default it is one portable file that carries its runtime. With
+ * `runtime`, the page loads that shared runtime from a file beside it (written there too) and
+ * carries only its scene code, data and poster; it must then be served over HTTP with that file.
+ */
 export async function buildExplainer(
   project: Project,
   out: string,
+  options: { runtime?: SharedRuntime } = {},
 ): Promise<{ html: string; receipt: Record<string, unknown> }> {
+  const { runtime } = options;
   const v = defaultScenario(project),
     first = v.trace.steps[0]!;
   // The page's own words follow the scene's language, and so do the picture descriptions where
@@ -70,6 +79,8 @@ export async function buildExplainer(
     minify: true,
     metafile: true,
     plugins: [
+      // With a shared runtime, every library module it holds is the runtime's copy.
+      ...(runtime ? [fromSharedRuntime(runtime)] : []),
       {
         name: 'author-scene',
         setup(b) {
@@ -84,16 +95,13 @@ export async function buildExplainer(
       // The embedded faces as SFNT, and the shaper without its Brotli decoder: the faces a page
       // decodes of its own (lettering cuts and subsets) are SFNT too (sceneEntry).
       browserFonts(),
-      ...(showsDiagrams(project) ? [] : [withoutDiagramCode()]),
-      engineAlias(false, !!project.outlineLettering),
+      // The shared runtime holds the diagram code and the optional lettering for every page.
+      ...(runtime || showsDiagrams(project) ? [] : [withoutDiagramCode()]),
+      engineAlias(false, !!runtime || !!project.outlineLettering),
     ],
     logLevel: 'silent',
   });
-  if (
-    Object.keys(bundled.metafile!.inputs).some(
-      (p) => p.includes('node_modules/agentic-mermaid') || p.includes('integrations/agentic-mermaid/') || p.includes('vendor/glyph-math.js') || p.includes('tools/lettering'),
-    )
-  )
+  if (leakedBuildCode(Object.keys(bundled.metafile!.inputs)))
     throw new Error('Build-time diagram renderer leaked into browser artifact');
   // Framed (player-tile T4), the page draws only the tile. This runs before the body is
   // laid out, so a frame never shows the padded page first; the CSP pins it by its own hash.
@@ -118,9 +126,9 @@ export async function buildExplainer(
   const licenses = notices.join('\n\n') + (project.outlineLettering
     ? letteringLicences(project.outlineLettering).filter((notice) => !notices.includes(notice)).map((notice) => '\n\n' + notice).join('')
     : '');
-  const html = `<!doctype html>\n<html lang="${htmlEscape(lang)}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${htmlEscape(title)}</title><meta name="generator" content="Rayner"><style>${css}</style></head><body><script>${framedJs}</script><main id="content"><div class="layout tile"><section class="player"><h1>${htmlEscape(title)}</h1><div class="stage poster">${sink.svg}</div><p class="caption">${htmlEscape(stepWords(first).caption)}</p>${sources ? `<details class="sources"><summary>${htmlEscape(t.sources)}</summary>${sources}</details>` : ''}</section></div></main><template id="licenses"><pre>${htmlEscape(licenses)}</pre></template><script>${js}</script></body></html>\n`;
+  const html = `<!doctype html>\n<html lang="${htmlEscape(lang)}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${htmlEscape(title)}</title><meta name="generator" content="Rayner"><style>${css}</style></head><body><script>${framedJs}</script><main id="content"><div class="layout tile"><section class="player"><h1>${htmlEscape(title)}</h1><div class="stage poster">${sink.svg}</div><p class="caption">${htmlEscape(stepWords(first).caption)}</p>${sources ? `<details class="sources"><summary>${htmlEscape(t.sources)}</summary>${sources}</details>` : ''}</section></div></main><template id="licenses"><pre>${htmlEscape(licenses)}</pre></template>${runtime ? `<script src="${runtime.file}" integrity="${runtime.integrity}"></script>` : ''}<script>${js}</script></body></html>\n`;
   const sri = (value: string) => "'sha256-" + createHash('sha256').update(value).digest('base64') + "'";
-  const policy = `default-src 'none'; script-src ${sri(framedJs)} ${sri(js)}; style-src ${sri(css)}; img-src data:; connect-src 'none'; font-src 'none'; base-uri 'none'; object-src 'none'; frame-ancestors *`;
+  const policy = `default-src 'none'; script-src ${runtime ? "'self' " : ''}${sri(framedJs)} ${sri(js)}; style-src ${sri(css)}; img-src data:; connect-src 'none'; font-src 'none'; base-uri 'none'; object-src 'none'; frame-ancestors *`;
   const receipt = {
     ...baseReceipt(project),
     title,
@@ -131,6 +139,8 @@ export async function buildExplainer(
       duration: v.trace.duration,
     })),
     ...pageSize(html),
+    // A shared runtime's page is fetched with that file the first time: together they keep the page budget.
+    ...(runtime ? { runtime: { file: runtime.file, integrity: runtime.integrity, ...firstVisitSize(html, runtime), headers: RUNTIME_HEADERS } } : {}),
     components: {
       scriptBytes: Buffer.byteLength(js), styleBytes: Buffer.byteLength(css), posterBytes: Buffer.byteLength(sink.svg),
       // esbuild's attributed bytes in the minified script, already included in scriptBytes.
@@ -144,6 +154,7 @@ export async function buildExplainer(
   out = resolve(out);
   await mkdir(dirname(out), { recursive: true });
   await writeFile(out, html);
+  if (runtime) await writeFile(join(dirname(out), runtime.file), runtime.text);
   await writeFile(out + '.receipt.json', JSON.stringify(receipt, null, 2) + '\n');
   // Sidecar deployment recipe: static hosts must apply these as response headers.
   await writeFile(out + '.headers.json', JSON.stringify(receipt.headers, null, 2) + '\n');

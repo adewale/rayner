@@ -173,6 +173,14 @@ try {
   await run(process.execPath, [cli, 'build', bare, '--out', 'public/without-diagram-addon.html'], {
     cwd: folder, env: { ...process.env, RAYNER_LETTERING_PYTHON: join(folder, 'no-python-here'), RAYNER_LETTERING_FONTS: join(folder, 'no-source-fonts-here') },
   });
+  // The installed package builds the shared runtime too, without the diagram add-on, and the page names it.
+  await run(process.execPath, [cli, 'build', bare, '--shared-runtime', '--out', 'public/shared/without-diagram-addon.html'], {
+    cwd: folder, env: { ...process.env, RAYNER_LETTERING_PYTHON: join(folder, 'no-python-here'), RAYNER_LETTERING_FONTS: join(folder, 'no-source-fonts-here') },
+  });
+  const sharedFiles = await readdir(join(folder, 'public/shared'));
+  const runtimeFile = sharedFiles.find((name) => /^rayner-runtime-[0-9a-f]{16}\.js$/.test(name));
+  assert.ok(runtimeFile, `the shared runtime beside the page: ${sharedFiles.join(', ')}`);
+  assert.ok((await readFile(join(folder, 'public/shared/without-diagram-addon.html'), 'utf8')).includes(`<script src="${runtimeFile}" integrity="sha384-`));
   // The collection's own tests import Agentic Mermaid, and they type-check below: install the add-on now.
   await run('npm', ['install', '--no-audit', '--no-fund', '--save-dev', ...addOn], { cwd: folder, maxBuffer: 4 * 1024 * 1024 });
   // Run the engine probes as an outside consumer. Their code stays out of
@@ -495,7 +503,7 @@ try {
   assert.match(numericResult.trimEnd(), /\n  changed: .*\bResult\b.*$/);
 
   console.log(
-    'Package gate passed: one tested archive installed plainly, its entry points the only modules it exports and nothing outside its files; the command working from its bin link with PNG authoring and without the diagram add-on (an optional peer), which a diagram to capture asks for by its install line and which then replays morph edits; installed TypeScript consumer, every explainer, its tests and every recipe type-checked against the packed declarations, executable JS bin, external native author, settings, checks, the blank starter type-checked and its to-do list, see, build, optional score audio, describeExplainer and its REFERENCE example, notices, lettering on request, one compiled engine shared by the command and its scenes' +
+    'Package gate passed: one tested archive installed plainly, its entry points the only modules it exports and nothing outside its files; the command working from its bin link with PNG authoring and without the diagram add-on (an optional peer), which a diagram to capture asks for by its install line and which then replays morph edits; installed TypeScript consumer, every explainer, its tests and every recipe type-checked against the packed declarations, executable JS bin, external native author, settings, checks, the blank starter type-checked and its to-do list, see, build, a shared-runtime build, optional score audio, describeExplainer and its REFERENCE example, notices, lettering on request, one compiled engine shared by the command and its scenes' +
       (process.env.EXPLAIN_LETTERING === '1' ? ', installed Arabic and maths capture' : '') +
       (process.env.EXPLAIN_BROWSER ? ', installed diagram capture' : '') +
       '.',

@@ -103,7 +103,8 @@ export async function main(args: string[], io: CommandIO): Promise<void> {
     const { reviewScene } = await import('./lib/explain-review-scene.ts');
     const artifact = flags.out?.endsWith('.html') ? resolve(flags.out) : undefined;
     const directory = artifact ? resolve('out/review', slug) : flags.out ?? resolve('out/review', slug);
-    const report = await reviewScene(project, directory, flags.subjects, artifact, (line) => warn(line));
+    const runtime = flags['shared-runtime'] ? await (await import('./lib/shared-runtime.ts')).sharedRuntime() : undefined;
+    const report = await reviewScene(project, directory, flags.subjects, artifact, (line) => warn(line), runtime);
     if (flags.json) print(JSON.stringify(report, null, 2));
     const phone = report.results.flatMap(s => [...s.steps, ...s.framedSteps]).filter(s => s.width === 390);
     const maximumViews = Math.max(0, ...phone.map(s => s.views));
@@ -189,7 +190,8 @@ export async function main(args: string[], io: CommandIO): Promise<void> {
     return;
   }
   const out = flags.out ?? resolve('out/explainers', slug + '.html');
-  const result = await buildExplainer(project, out);
+  const runtime = flags['shared-runtime'] ? await (await import('./lib/shared-runtime.ts')).sharedRuntime() : undefined;
+  const result = await buildExplainer(project, out, { runtime });
   await buildLoader(join(dirname(resolve(out)), 'loader.js'));
   if (flags['embed-sizes']) {
     const {measureEmbed} = await import('./lib/explain-embed-size.ts');
@@ -202,7 +204,8 @@ export async function main(args: string[], io: CommandIO): Promise<void> {
     } finally { await browser?.close(); server.close(); }
   }
   print(
-    `Built ${out} (${Math.round(Buffer.byteLength(result.html) / 1024)} KiB; ${project.scenarios.length} scenarios)`,
+    `Built ${out} (${Math.round(Buffer.byteLength(result.html) / 1024)} KiB; ${project.scenarios.length} scenarios)` +
+      (runtime ? `, loading ${join(dirname(out), runtime.file)} (${Math.round(runtime.bytes / 1024)} KiB, shared)` : ''),
   );
   if (command === 'preview') {
     const watched = flags.watch ? watchedPage(result) : undefined;

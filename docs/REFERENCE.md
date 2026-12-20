@@ -1069,6 +1069,7 @@ The authoring workflow is **init → edit → snapshots when preparation is need
 | --- | --- | --- |
 | `--out <path>` | `check`, `review`, `build`, `preview`, `describe`, `see`, `contact-sheet`, `film` | The output file; for `check`, the report's directory; for `review`, a report directory or an `.html` destination; for `see`, the resting picture as SVG (nothing is written without it). `describe` prints JSON unless given a file. Other defaults are under `out/` in the current directory |
 | `--refresh` | `snapshots`, `preview` | Recapture every diagram |
+| `--shared-runtime` | `build`, `review` | Load the runtime from `rayner-runtime-<hash>.js`, written beside the page, instead of carrying it ([shared runtime](#shared-runtime)) |
 | `--scenario id=value` | `contact-sheet`, `see` | One scenario; repeat for several settings |
 | `--port <n>` | `preview` | Integer from 0 to 65535; default 5174, or 0 to choose a free port |
 | `--watch` | `preview` | Rebuild on changes to `.ts`, `.mts`, `.js`, `.mjs`, `.json` data or `script.md` under the scene folder. The watcher ignores snapshots, generated sidecars and the output page. Each rebuild reads the script afresh. Saves during a build trigger one more build. On success the local preview reloads the current step, settings and replayable events. The saved HTML stays offline |
@@ -1099,11 +1100,24 @@ A candidate from steps 2 to 4 is used only once it has launched, reported a majo
 
 ## Page
 
-`build` writes one self-contained HTML file: one explainer, all its scenarios, a poster, sources and licence notices. It makes no network requests and uses no storage.
+`build` writes one self-contained HTML file: one explainer, all its scenarios, a poster, sources and licence notices. It makes no network requests and uses no storage. With `--shared-runtime` it loads one file beside it instead of carrying its runtime ([shared runtime](#shared-runtime)).
 
 Opening a setting records its drawings, camera and phone layouts together in one pass. Stepping between resting pictures and resizing reuse that recording. The player keeps the two most recent settings. Playing motion, sampling between stops and trying live events can run the scene again. If a new setting fails to load, the page keeps the previous setting and reports the failure.
 
 Diagram payloads are compressed losslessly inside the page and decoded with the browser’s native `DecompressionStream` API before the player starts. Without JavaScript the reader sees the opening poster and caption, plus any sources. Builds enforce limits of 1.5 MiB for raw HTML and 450 KiB for its gzip representation, including the poster, and a scene may have at most 64 scenarios ([settings](#settings)), each of which adds to the page. Receipts report `bytes` and `gzipBytes`. Reduce scenarios or split an explanation that exceeds either budget.
+
+### Shared runtime
+
+Every page carries the same engine, player, shaper and embedded faces, about 500 KB of its 620 KB–1.1 MB. `build --shared-runtime` moves them into one file beside the page, `rayner-runtime-<hash>.js`, named by its contents, so every page built by one Rayner version loads the same file and a browser fetches it once. The page keeps its scene code, data, poster, style, sources and licence notices. The collection build and `site:export` build every page this way.
+
+| | Portable page | Shared-runtime page |
+| --- | --- | --- |
+| Files | One HTML file | The HTML file and the runtime beside it |
+| Opened offline, from disk | Works | Shows the poster and caption only; serve it over HTTP |
+| Script policy | Each inline script by its hash | Also `'self'`; the runtime's tag carries its SHA-384 `integrity` |
+| Bytes a reader fetches | The page | The page, and the runtime on their first page (about 280 KB gzipped); afterwards the page alone, 20–176 KB gzipped across the collection |
+
+The page and its runtime together must fit the page budget. The receipt's `runtime` records the file, its `integrity`, `bytes` and `gzipBytes`, the combined `firstVisit` and the header to serve it with: `Cache-Control: public, max-age=31536000, immutable`, safe because a changed runtime has a new name. The pictures are the same: the runtime holds one copy of every library module, and the page reads its classes and state from it.
 
 ### URL parameters
 

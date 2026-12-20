@@ -153,7 +153,7 @@ The command line is the contract: `init`, `preview`, `snapshots`, `check`, `buil
 
 The lessons from [embed.oshineye.dev](https://embed.oshineye.dev/) and its [implementation notes](https://github.com/adewale/embed.oshineye.dev/blob/main/docs/LESSONS_LEARNED.md) are release requirements. An embed is a portable artifact with a stable interface:
 
-- One self-contained HTML file per explainer, with the poster, opening caption and sources available without JavaScript, with no runtime network, fonts, storage or cookies.
+- One self-contained HTML file per explainer, with the poster, opening caption and sources available without JavaScript, with no runtime network, fonts, storage or cookies. This stays the default. Since 20 December 2026 a site of several pages may instead load one shared runtime, a content-addressed file beside them, which a browser fetches once ([shared runtime](../docs/REFERENCE.md#shared-runtime)); the exported collection does. Such a page still needs no other origin, and opened from disk keeps its poster and caption.
 - A raw iframe is the baseline; an optional self-hostable loader sizes it to its content.
 - Step and settings live in the URL, so a link opens one picture, and history restores it.
 - The resize message carries only a height, and the step message only the step, its place and the settings; the parent accepts them only from the expected origin **and** window, and the page accepts a goto message only from its parent at `parentOrigin`, so two embeds on one page cannot resize, hear or move each other.

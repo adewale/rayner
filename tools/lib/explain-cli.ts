@@ -19,6 +19,7 @@ const OPTIONS = {
   question: { type: 'string' },
   json: { type: 'boolean' },
   'embed-sizes': { type: 'boolean' },
+  'shared-runtime': { type: 'boolean' },
 } as const;
 type Option = Exclude<keyof typeof OPTIONS, 'help' | 'version'>;
 const OPTION_HELP: Record<Option, string> = {
@@ -33,6 +34,7 @@ const OPTION_HELP: Record<Option, string> = {
   blank: '--blank              Write a blank explainer with TODOs for your own question',
   json: '--json               Print the selected step or the check/review report as JSON',
   'embed-sizes': '--embed-sizes        Measure framed heights at 390/640/900px with Chromium',
+  'shared-runtime': '--shared-runtime     Load the runtime from a cacheable file beside the page',
   question: '--question <text>    With --blank, set the reader’s question in script.md',
 };
 interface CommandSpec {
@@ -61,13 +63,13 @@ const COMMANDS = {
   },
   build: {
     args: '<scene>', summary: 'Write the HTML page and its receipt',
-    details: 'Writes HTML, its build receipt, a response-header recipe and loader.js.\nDefaults to out/explainers/<id>.html; --out names the HTML file. Consumes pinned\nassets. build does not run check or the browser review. To save a page after both,\nuse review --out page.html.',
-    options: ['out', 'embed-sizes'], examples: ['rayner build my-explainer/scene.ts --out public/my-explainer.html', 'rayner review my-explainer/scene.ts --out public/my-explainer.html'],
+    details: 'Writes HTML, its build receipt, a response-header recipe and loader.js.\nDefaults to out/explainers/<id>.html; --out names the HTML file. Consumes pinned\nassets. build does not run check or the browser review. To save a page after both,\nuse review --out page.html. --shared-runtime writes rayner-runtime-<hash>.js beside\nthe page, which loads it instead of carrying it; pages built by one Rayner version\nshare that file. Such a page must be served over HTTP with it, not opened offline.',
+    options: ['out', 'embed-sizes', 'shared-runtime'], examples: ['rayner build my-explainer/scene.ts --out public/my-explainer.html', 'rayner build my-explainer/scene.ts --out public/my-explainer.html --shared-runtime', 'rayner review my-explainer/scene.ts --out public/my-explainer.html'],
   },
   review: {
     args: '<scene>', summary: 'Run check, build, and review the served page in Chromium',
-    details: 'Runs check, builds the page and checks its served reader at phone and desktop\nwidths. Consumes pinned assets. Keeps HTML, screenshots and review.json under\nout/review/<id>/. --out <directory> moves those artifacts; --out page.html saves\nthe exact reviewed HTML there and keeps reports in the default directory.\nA passing review covers these checks; the author still checks the explanation\nagainst its sources. Chromium is required.',
-    options: ['out', 'subjects', 'json'], examples: ['rayner review my-explainer/scene.ts', 'rayner review my-explainer/scene.ts --out public/my-explainer.html'],
+    details: 'Runs check, builds the page and checks its served reader at phone and desktop\nwidths. Consumes pinned assets. Keeps HTML, screenshots and review.json under\nout/review/<id>/. --out <directory> moves those artifacts; --out page.html saves\nthe exact reviewed HTML there and keeps reports in the default directory.\n--shared-runtime reviews and keeps the page that loads rayner-runtime-<hash>.js\n(see build). A passing review covers these checks; the author still checks the\nexplanation against its sources. Chromium is required.',
+    options: ['out', 'subjects', 'json', 'shared-runtime'], examples: ['rayner review my-explainer/scene.ts', 'rayner review my-explainer/scene.ts --out public/my-explainer.html'],
   },
   preview: {
     args: '<scene>', summary: 'Prepare assets, build, and serve locally',
