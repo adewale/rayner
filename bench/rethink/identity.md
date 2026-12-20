@@ -110,4 +110,4 @@ An attacker writes 1.2.3.4 in the header. Through two proxies Express can skip t
 - **Read from the socket** · balancer → CDN → sender → claim. Remove the CDN and repeat both skips.
 - **Hold the output fixed** · trusting everything gives 1.2.3.4 twice. Trusting the example proxy ranges gives 198.51.100.9 twice.
 
-Use the two walks and end with those equally stable outputs. Check against the known sender, and keep the assumption that the ranges contain only proxies. [Recorded Express requests](../../scenes/explainers/trust-proxy/model.test.ts) and [proxy-addr’s walk](https://github.com/jshttp/proxy-addr/blob/v2.0.8/index.js) give the inputs and stopping rule.
+Use the two walks and end with those equally stable outputs. Check against the known sender, and keep the assumption that the ranges contain only proxies. [Recorded Express requests](https://github.com/adewale/rayner/blob/31dd1da2b429168218daaa5be3d42ea631638443/scenes/explainers/trust-proxy/model.test.ts) (the lesson is retired; this is its last version) and [proxy-addr’s walk](https://github.com/jshttp/proxy-addr/blob/v2.0.8/index.js) give the inputs and stopping rule.

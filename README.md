@@ -20,7 +20,7 @@ The original board stays beside your experiment on a wide screen. Choose **Open 
 
 A sorting animation can put every number in the right place for the wrong reason. Try sorting 4, 7 and 9. Comparing their text gives the same result as comparing their values. Add 10 and the rules disagree. A useful test checks the disputed position against JavaScript’s own `sort()`. A useful explanation shows the reader why it moved.
 
-The [three-way studies](https://github.com/adewale/rayner/tree/main/bench/three-ways) compare one mechanism from each lesson in Lantern, plain HTML and Rayner.
+The [three-way studies](https://github.com/adewale/rayner/tree/main/bench/three-ways) compare one mechanism from each lesson in Lantern, plain HTML and Rayner. A coding agent can write a good explainer on demand. [Why use Rayner anyway?](FAQ.md#why-not-ask-a-coding-agent-for-an-explainer) answers when an agent's page is enough, and [Peers](docs/PEERS.md) compares Rayner with other tools.
 
 ## Start with the story
 
@@ -160,4 +160,4 @@ Run `npm run check` and `npm test`. See [testing](docs/TESTING.md) for browser a
 
 ## License and attribution
 
-Rayner is [MIT](LICENSE), maintained by [Ade Oshineye](https://github.com/adewale), and forked from Ivar Vong’s [Lantern](https://github.com/ivarvong/lantern) at `2c7bad5`. [Compare the two approaches](docs/UPSTREAM.md#directing-a-performance-in-rayner-and-lantern). Embedded font and glyph notices ship in `vendor/licenses/`. Neither Lantern nor Agentic Mermaid endorses this fork.
+Rayner is [MIT](LICENSE), maintained by [Ade Oshineye](https://github.com/adewale), and a hard fork of Ivar Vong’s [Lantern](https://github.com/ivarvong/lantern) from `2c7bad5`. It no longer tracks Lantern. [Compare the two projects](docs/UPSTREAM.md#comparison-with-lantern-at-d65fd1d). Embedded font and glyph notices ship in `vendor/licenses/`. Neither Lantern nor Agentic Mermaid endorses this fork.

@@ -227,6 +227,14 @@ A representation can return named facts or named picture parts. The player track
 - `LetteringSnapshot` is not exported.
 - Members that are implementation details are `private`, `protected` or `@internal`, and the published declarations leave the internal ones out. Among them: `Mobject`'s caches and alignment, `Scene`'s sink and frame loop, `View`'s `placed`, `measure`, `commit` and `swap`, `Diagram`'s `build` and `frameBox`, the renderer's point buffers, and `Mobject.saved`, `Text.run` and `TraceSink.records` (read `steps()`). `Diagram`'s fields are read-only.
 
+### Project and documentation
+
+- Rayner is a hard fork of Lantern from `2c7bad5`. It keeps Lantern's licence and attribution but no longer tracks or merges Lantern. [Upstream](docs/UPSTREAM.md#comparison-with-lantern-at-d65fd1d) compares the two projects at Lantern's latest commit, `d65fd1d`, and the [design record](https://github.com/adewale/rayner/blob/main/specs/rayner.md#update-20-december-2026-explain-and-a-hard-fork) records the decision and the move to `explain()`.
+- The FAQ answers [why not ask a coding agent for an explainer](FAQ.md#why-not-ask-a-coding-agent-for-an-explainer), and [Peers](docs/PEERS.md) surveys the tools and products next to Rayner.
+- The reference's [Scene](docs/REFERENCE.md#scene) section leads with `explain()` and describes the hand-written `Scene` class as the engine layer. The direction and typed-state examples use `explain()`.
+- The agent Skill's short experiments name the current cache-route example. Tests check that every heading link in the guides resolves, and that the Skill's experiments name code and steps the worked examples have.
+- The three-way study covers reservoir sampling, bus bunching, Simpson's paradox and Foucault's pendulum, and no longer includes the retired trust-proxy lesson. `npm test` checks its inventory and the counts in its README.
+
 ### Known limits
 
 - `rayner review` checks the served narrative. Separate model tests cover other event sequences.

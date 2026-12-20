@@ -81,23 +81,28 @@ For specialist artwork only, `rayner/testing` exposes `studio(this)` to reach th
 
 ## Scene
 
-An explainer is a Rayner `Scene` exported from a TypeScript or ESM file, preferably as the default export. A module with exactly one exported `Scene` subclass also works.
+An explainer is the default export of a TypeScript or ESM file, usually `scene.ts`, made with `explain()` from `rayner/explain`. Every catalogued explainer is written this way.
 
 ```ts
-export default class Reads extends Scene {
-  override state: { reads?: number } = {};
-  static meta = { lang: 'en', sources: ['https://example.com/spec'] } satisfies ExplainerMeta;   // from rayner/explain
+import { explain } from 'rayner/explain';
+import { afterOneRead } from './model.ts';                     // a tested model function
 
-  override async construct() {
-    await this.step('stable-name', {
+export default explain({
+  meta: { lang: 'en', sources: ['https://example.com/spec'] },   // an ExplainerMeta, below
+  settings: [],                                                  // optional reader settings
+  model: () => ({ reads: 0 }),                                   // the facts each step starts from
+  narrative(say) {
+    say('stable-name', {
       title: 'A claim the picture can prove',
       line: 'The one thing to see, in a few words.',       // under the title, drawn on the picture
       caption: 'The value, part or mechanism on screen.',  // under the stage on the page
+      change: afterOneRead({ reads: 0 }),                  // program state, recorded at the step boundary
     });
-    this.state.reads = reads;   // program state, recorded at each step boundary
-  }
-}
+  },
+});
 ```
+
+`explain()` returns a `Scene` subclass. The engine runs, seeks, records and tests that class, and the rest of this section describes what it records. A module that exports exactly one `Scene` subclass also works, so a hand-written class with `static meta`, `static settings` and `override async construct()` still builds. That form is the engine layer, used by the engine's own tests and by a native scene run inside an explainer (as in the [Lantern explainer](https://github.com/adewale/rayner/blob/main/scenes/explainers/lantern/scene.ts)); start a new explainer with `explain()`. [Engine fundamentals](ENGINE-FUNDAMENTALS.md) covers the class form.
 
 - `script.md`, beside the scene, holds the explainer's intent. Its header is the `#` question, labelled lines (`- **Answer:** …`, `- **Checked against:** …` and any others the author wants) and a `## Check yourself` list of numbered questions, each with its answer on the indented lines under it: the reader questions. Rayner reads the question as `meta.title`, Answer as `meta.answer` (without a final full stop), the `## Check yourself` list as `meta.questions` and Checked against as `meta.checkedAgainst`, which the page shows under the sources; each file it names in backticks must be in the explainer's folder ([Checked against](#checks)), so the line says where the evidence is: `` model's answers in `model.test.ts`; XState's explored graph in `fixtures/statecharts-xstate.json` ``. An optional `- **Grounding:** …` line grades how the model was checked, as `meta.grounding`: one of `live` (a check runs the real system when available), `recorded` (a check compares with previously captured results), `read` (a specification or source was read and nothing was run) or `none` (nothing outside the model's own tests), then a colon and the system with its version or date, such as `` - **Grounding:** recorded: a Postgres 18.6 server, measured on 2026-10-25 ``. A grade describes the method. Check the test report for skips and failures on a particular run. The page’s Sources open with one sentence built from the grade and the system, and the full Checked against line, its file names as code, sits behind a "How it was checked" disclosure; `describeExplainer` gives the same `grounding`, with that sentence and a short label. Without it, the page shows the Checked against line. A header needs both Answer and Checked against; the rest of the script is the author's prose and is not read. A scene that declares any of these parts as well is refused. A script with no Answer line has no header, and the scene declares its own title, answer and questions. The answer, and the reader questions' answers, that come from the model can be computed beside the script in `answers.ts`, so `check` fails when the two drift apart ([Script answers](#checks)):
 
@@ -112,7 +117,7 @@ export default class Reads extends Scene {
   // export const answer = () => …, when the answer itself comes from the model.
   ```
 
-- `static meta` is an `ExplainerMeta` (from `rayner/explain`), and `satisfies ExplainerMeta` types it where it is declared, so a misspelt key does not compile. Its keys are `id`, `title`, `lang`, `sources`, `lettering`, `textContext`, `player` (a `PlayerMeta`), `watch`, `answer`, `questions`, `checkedAgainst`, `grounding` and `claims`, each below. Collection, and `loadProject` in `rayner/testing`, refuse any other key, and any `player` key but `accent`, `paper`, `corners`, `minStageWidth` and `outline`, naming the key and the keys it takes; that holds however the object was built, so a meta returned from a function or kept in a constant is held to it too. `static settings` is a list of `Setting`s; `as const satisfies readonly Setting[]` checks its shape and preserves its literal IDs and options ([settings](#settings)).
+- `meta` is an `ExplainerMeta` (from `rayner/explain`). `explain({ meta })` types it, so a misspelt key does not compile; a hand-written class declares `static meta` with `satisfies ExplainerMeta` for the same check. Its keys are `id`, `title`, `lang`, `sources`, `lettering`, `textContext`, `player` (a `PlayerMeta`), `watch`, `answer`, `questions`, `checkedAgainst`, `grounding` and `claims`, each below. Collection, and `loadProject` in `rayner/testing`, refuse any other key, and any `player` key but `accent`, `paper`, `corners`, `minStageWidth` and `outline`, naming the key and the keys it takes; that holds however the object was built, so a meta returned from a function or kept in a constant is held to it too. `settings` (`static settings` on a class) is a list of `Setting`s; `explain()` preserves their literal IDs and options, and on a class `as const satisfies readonly Setting[]` does the same ([settings](#settings)).
 - `meta.id` names the output files. It is the scene's folder name, or its file's name when the file is not `scene.ts`, unless the scene declares its own. Either way it must be one path segment of lowercase letters, digits and `-`, starting with a letter or digit, and not a name Windows keeps for a device (`con`, `prn`, `aux`, `nul`, `com0`–`com9`, `lpt0`–`lpt9`, in any case); collection refuses any other, and the site's catalog and evidence hold an id to the same rule (`isIdentifier('id', …)` in `explain/settings.ts`). `meta.title` is the page title, and `meta.sources` are listed under **Sources**.
 - `meta.player` styles this explainer's player; every field is optional. `meta.player.accent: true` colours the primary action and links with the current scenario's stage accent; `meta.player.paper: true` uses its paper for the page and the tile's surface; `meta.player.corners` is `'rounded'` (the default) or `'square'`; `meta.player.minStageWidth` is a standalone page's preferred minimum stage width in CSS pixels, at most 4096; and `meta.player.outline: true` names every step in the steps rail from the start. Without them the player is neutral greys with an ink primary action. [The tile](#the-tile) says how each applies and when a colour is refused.
 - `meta.textContext: 'explicit'` gives text the shaping of the scene that creates it, not of whichever scene is running. Pass `shaping: this.textShaping` (the scene's `TextShaping`) to `Text`, `Code`, `MathTex`, `Axes` and the other primitives that draw text; stage headings, cards, code blocks, annotations and diagram labels take the scene's shaping themselves. It matters for a scene with [requested lettering](#lettering-on-request) that may run beside a scene with other faces: without it, `new Text(...)` takes the running scene's shaping, so such scenes run one at a time across their awaits ([explicit lettering contexts](LETTERING.md)).
@@ -144,19 +149,25 @@ export default class Reads extends Scene {
 
 ### Typed state and shown
 
-A scene gives its model and presentation types through initialized fields. Named interfaces, chapter unions and inferred object literals are all supported. Views infer their draw arguments from those fields, a machine uses the model's type, and `stateAt` returns the same model type at every sample. A plain `Scene` starts with empty fields. For a dynamically keyed dictionary, declare `override state: SceneState = {}`. Tools receiving an erased scene can inspect the JSON copies with `stateJson()` and `shownJson()`. A helper that takes such a scene names its type as `SceneInputs<Model, Shown>` (from `rayner`): a `Scene` whose `state` is `Model` and whose `shown` is `Shown`, as `view`, `stage` and `new Machine` take it.
+An explanation gives its model and presentation types through `model` and `shown`. Named interfaces, chapter unions and inferred object literals are all supported. Drawings infer their arguments from those types, a machine uses the model's type, and `stateAt` returns the same model type at every sample. For a dynamically keyed dictionary, type the model as `SceneState`. Tools receiving an erased scene can inspect the JSON copies with `stateJson()` and `shownJson()`. A helper that takes such a scene names its type as `SceneInputs<Model, Shown>` (from `rayner`): a `Scene` whose `state` is `Model` and whose `shown` is `Shown`, as `view`, `stage` and `new Machine` take it.
 
 ```ts
+import { explain } from 'rayner/explain';
+import { card } from 'rayner/drawing';
+
 type Tokens = { tokens: number; rejected: string[] };
-export default class Bucket extends Scene {
-  override state: Tokens = { tokens: 5, rejected: [] };
-  override shown: { lit: string | null } = { lit: null };
-  override async construct() {
-    const s = stage(this);
-    await s.action({ add: (st, drawing, sh) => card(drawing, [['Tokens', st.tokens]], { lit: sh.lit ? { row: sh.lit } : null, key: 'card' }) });
-  }
-}
+export default explain({
+  model: (): Tokens => ({ tokens: 5, rejected: [] }),
+  shown: { lit: null as string | null },
+  draw: (st, drawing, sh) => ({ card: card(drawing, [['Tokens', st.tokens]], { lit: sh.lit ? { row: sh.lit } : null }) }),
+  narrative(say) {
+    say('full', { title: 'A full bucket', caption: 'Five tokens are ready to spend.' });
+    say('lit', { title: 'Look at the count', caption: 'The highlighted row is what the next request spends.', shown: { lit: 'Tokens' } });
+  },
+});
 ```
+
+A hand-written `Scene` class gives the same types through initialized fields: `override state: Tokens = { tokens: 5, rejected: [] }` and `override shown = { lit: null as string | null }`. A plain `Scene` starts with empty fields.
 
 - Initialize required fields before the first frame. With settings use `model: options => start(Number(options.disks))`. Rayner validates the model and presentation as JSON before handing frame zero to the sink.
 - A scene whose state changes shape by chapter types it honestly: a union of the shapes (a discriminant such as `chapter`, or keys only one shape has), or one record whose per-chapter parts are optional. A draw of one chapter narrows with a check of its own, or with `having(state, ...keys)` from `rayner/model`, which returns the state typed as the shapes that hold those keys (optional parts made present) and throws a `TypeError` for a state that lacks one. The same works for an optional part of what is shown: `having(sh, 'flow').flow`. `rayner check` draws every view from other steps' states and counts a draw that throws on a state of another shape as one that reads its state ([checks](#checks)), so a narrowing that throws is what it expects.
@@ -198,7 +209,7 @@ static meta = { id: 'alphabet', title: 'Αλφάβητο', lettering: { scripts:
 
 ### Maths
 
-An explainer that sets formulas asks for `math: true`, and draws each one with `MathTex`:
+An explainer that sets formulas asks for `math: true` in `meta.lettering`, and draws each one with `MathTex`. In an `explain()` explanation, put `lettering: { math: true }` in `meta`; [float-sum](https://github.com/adewale/rayner/blob/main/scenes/explainers/float-sum/scene.ts) then sets its formulas through the specialist `studio()` hook. The smallest complete example uses the engine's class form:
 
 ```ts
 import { Scene, MathTex } from 'rayner';
@@ -536,14 +547,25 @@ The great-circle explainer draws Mercator's map, the globe and the gnomonic map 
 ### Spatial direction
 
 ```ts
-const s = stage(this, { direction: 'rtl' });
-await s.card([['Count', 123]], { at: 'start' });
-await s.card([['Count', 123]], { at: 'end', direction: 'ltr' });
+import { explain } from 'rayner/explain';
+import { card } from 'rayner/drawing';
+
+export default explain({
+  direction: 'rtl',
+  model: () => ({ count: 123 }),
+  draw: ({ count }, s) => ({
+    first: card(s, [['Count', count]], { at: 'start' }),
+    second: card(s, [['Count', count]], { at: 'end', direction: 'ltr' }),
+  }),
+  narrative(say) {
+    say('both', { title: 'Two card orders', caption: 'The first card sits at the start of an RTL stage.' });
+  },
+});
 ```
 
 In an RTL stage, the first card goes on the right, with its label on the right and its value on the left. The second goes on the left, where its override puts the label on the left and the value on the right. Values such as `123` retain their digit order. Titles follow the label's edge; rows retain their authored top-to-bottom order. Updates and marks keep those positions. A card or code panel a view draws with the kit's `card(s, …)` or `code(s, …)` is placed and laid out the same way, so it follows the stage's direction too.
 
-Stage direction controls spatial placement separately from paragraph shaping. A Hebrew or Arabic paragraph can read right to left in an LTR card. A code panel placed at `start` moves with the region, while its code keeps its source order. Set Mermaid graph flow in its source (`graph RL`, for example); stage direction never rewrites or mirrors a diagram. The [layout-direction example](https://github.com/adewale/rayner/blob/main/scenes/explainers/layout-direction/scene.ts) shows both card orders together.
+Stage direction controls spatial placement separately from paragraph shaping. A Hebrew or Arabic paragraph can read right to left in an LTR card. A code panel placed at `start` moves with the region, while its code keeps its source order. Set Mermaid graph flow in its source (`graph RL`, for example); stage direction never rewrites or mirrors a diagram. [Its test](https://github.com/adewale/rayner/blob/main/test/layout-direction.test.ts) checks the painted ink of both card orders against a retained fixture; the fixture predates `explain()`, so copy the example above rather than the fixture.
 
 ### Regions
 

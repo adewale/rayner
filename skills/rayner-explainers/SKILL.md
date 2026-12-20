@@ -69,7 +69,7 @@ Choose the closest starting point. Make one change and check what the reader see
 | --- | --- | --- |
 | [Sort](../../docs/TUTORIAL.md) | Set `input` to `[4, 7, 9]` in `model.ts`. | Both comparison rules put 9 last at `result`. |
 | [Recorded trace](../../docs/WORKED-EXAMPLES.md#recorded-trace) | Change `rate` from 1 to 2. | At `r7` the status changes from 429 to 200. |
-| [Mermaid route](../../docs/WORKED-EXAMPLES.md#mermaid-route) | Change only `Reply` to `D1` in `const hop`. | At `next` the token reaches D1 and the miss link stays marked. |
+| [Cache route](../../docs/WORKED-EXAMPLES.md#cache-route) | Change `const hit = true` to `const hit = false`. | At `next` the last box reads Database instead of Reply, and the caption describes a miss. |
 | [Code diff](../../docs/WORKED-EXAMPLES.md#code-diff) | Try `n` at 4, 5.5 and 6. | Compare `before` and `after`. Only 5.5 changes among these three inputs. |
 
 The three short experiments demonstrate pictures. For a finished explanation, add the script and independent check. A drawn route alone cannot establish which store a request used.
@@ -111,7 +111,7 @@ Distinguish what changes in the subject from what moves in the argument. A proof
 Prefix commands with `npx rayner` in an installed project or `npm run --silent rayner --` in a checkout. This keeps npm’s banner out of the JSON.
 
 - Moment — `see <folder> --link '<copied link>' --json` runs local code. Match the revision. Inspect `step` for the authored moment. Omit private data from links and logs.
-- Diagram or diff — the picture can change while `step.state` stays empty. In the worked examples, read `step.derived.picture.entries[0]`. Compare `marked.travelled` for the route or `items` for the code lines. Without a first preview, capture the Mermaid diagram with `snapshots <folder>` before replay.
+- Route or diff — compare `step.state` and `step.derived.picture.entries[0]` between the two runs. In the worked examples, `what` holds the cache route's boxes in order and `items` the code panel's lines. A Mermaid diagram that has never been previewed needs `snapshots <folder>` before replay.
 - Rule — run the model test. For finite models, `exploreModel` from `rayner/testing` finds shortest paths to explored states. Replay failures against the real system.
 - Picture — `preview <folder> --watch` reloads the same step on save. Replay the transition. Use `film` for hard-to-see frames.
 - Shared change — inspect `describe` and run `check <folder> --json` across affected examples. Follow [test ownership](../../docs/TESTING.md).

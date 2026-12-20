@@ -1,6 +1,6 @@
 # Upstream
 
-This repository is a fork of [ivarvong/lantern](https://github.com/ivarvong/lantern) at `2c7bad533be25fbd56d26a9a2b6c5651743f011e`. Lantern's README and its engine notes (verification, performance, flowcharts, the JSON document format) are at that commit: [README](https://github.com/ivarvong/lantern/blob/2c7bad533be25fbd56d26a9a2b6c5651743f011e/README.md), [docs](https://github.com/ivarvong/lantern/tree/2c7bad533be25fbd56d26a9a2b6c5651743f011e/docs). Some of what they describe was deleted here: the development player, the Worker site, the nine original scenes, `DocScene` and the JSON format, Lantern's own Mermaid parser and layout, and the tools that served them. The explainers in `scenes/explainers/` rebuild Lantern's examples. Lantern's panels in `src/panels.ts` (`title`, `CodePanel` and `StateReadout`) were deleted too. `StateReadout` came back for a while as the readout a view of state draws, and is gone again: a readout is now a `Card` without a panel.
+This repository is a hard fork of [ivarvong/lantern](https://github.com/ivarvong/lantern) at `2c7bad533be25fbd56d26a9a2b6c5651743f011e`, declared on 20 December 2026 ([the decision](https://github.com/adewale/rayner/blob/main/specs/rayner.md#update-20-december-2026-explain-and-a-hard-fork)). Rayner keeps Lantern's MIT notice and attribution, does not track Lantern's main branch, and ports a later Lantern change only with its own regression test. Lantern's README and its engine notes (verification, performance, flowcharts, the JSON document format) are at that commit: [README](https://github.com/ivarvong/lantern/blob/2c7bad533be25fbd56d26a9a2b6c5651743f011e/README.md), [docs](https://github.com/ivarvong/lantern/tree/2c7bad533be25fbd56d26a9a2b6c5651743f011e/docs). Some of what they describe was deleted here: the development player, the Worker site, the nine original scenes, `DocScene` and the JSON format, Lantern's own Mermaid parser and layout, and the tools that served them. The explainers in `scenes/explainers/` rebuild Lantern's examples. Lantern's panels in `src/panels.ts` (`title`, `CodePanel` and `StateReadout`) were deleted too. `StateReadout` came back for a while as the readout a view of state draws, and is gone again: a readout is now a `Card` without a panel.
 
 From Lantern, with the changes below: `src/` (the engine), `tools/repo/fonts.sh`, `tools/repo/vendor-glyph.ts`, `tools/oracle/` (from Lantern, only `manim_math.py`; the fork added `glyph-math.ts`) and `tools/lib/browser.ts` (now only Chromium discovery and launch). The rest is the fork's: `explain/`, `integrations/agentic-mermaid/`, `app/`, the other tools and `scenes/explainers/`. The MIT notice in `LICENSE` is Lantern's.
 
@@ -40,20 +40,43 @@ The Worker/JSON service, Cloudflare tooling and Lantern's fixed portrait-camera 
 
 [The testing follow-up](https://github.com/adewale/rayner/blob/d3db60dc14124472903c0366ef64a819d57f2fe7/docs/evidence/upstream-backport/README.md) records why the earlier tests missed these bugs, the corrected contracts and the validation limits. WebKit's stroke fix is present; actual Safari execution remains separate platform evidence.
 
-## Merging
+## Porting a Lantern change
+
+Rayner no longer merges Lantern. To review what Lantern has added since the last review (`d65fd1d`, 27 October 2026):
 
 ```sh
-git remote add upstream https://github.com/ivarvong/lantern   # once per clone
-git fetch upstream
-git log --oneline 2c7bad5..upstream/main                        # what is new upstream
-git merge upstream/main
+git fetch https://github.com/ivarvong/lantern main
+git log --oneline d65fd1d..FETCH_HEAD
 ```
 
-A file this fork deleted (the player, `src/doc.ts`, `src/mermaid.ts` and the rest) comes back as a modify/delete conflict when upstream changed it; keep the deletion with `git rm` unless the change belongs in the engine. After a merge, run `npm run check`, `npm run test:full`, `npm run test:embeds` and `npm run demos:check`.
+Port a change by hand when Rayner has a demonstrated need for it, add a regression test that names the Lantern commit, and record it in the changelog, as the [October backport](#october-2026-backport) did. Many Lantern files have no counterpart here (the player, `src/doc.ts`, `src/mermaid.ts`, the Worker and the rest), so a change to one of them is usually out of scope. After a port, run `npm run check`, `npm run test:full`, `npm run test:embeds` and `npm run demos:check`.
+
+## Comparison with Lantern at d65fd1d
+
+Measured on 20 December 2026 against Lantern's main branch, whose last commit is `d65fd1d` (27 October 2026). Lantern has six commits in all: the initial import, two CI fixes, a phone-camera scene with layout rules (#3), JSON scenes served over HTTP (#4) and a move to the `cf` deploy tool (#5).
+
+| | Lantern at `d65fd1d` | Rayner 0.2.0 |
+| --- | --- | --- |
+| Purpose, in its own words | "Animated, steppable explainers for code changes"; a zero-dependency port of Manim's core model to SVG | A tested model and a story turned into an illustrated essay and an embeddable player |
+| What an author writes | A `Scene` class whose async `construct()` directs each animation; or a JSON scene of objects and timed plays | `explain({ model, draw, narrative(say) })`: a synchronous narrative of named stops; pictures are functions of state |
+| Engine (`src/`) | 24 modules, 5,800 lines | 33 modules, 10,562 lines. 6 of Lantern's modules deleted (1,846 lines: the JSON format, Lantern's Mermaid parser and layout, graph layout, panels); 15 added; about 1,960 of Lantern's lines unchanged |
+| Layer above the engine | Player and Worker, 2,525 lines in `app/` | `explain/` and `app/`, about 15,000 lines: the narrative interpreter, drawing kit, machines, words, the embed player, essay mode, compare |
+| Diagrams | Its own Mermaid flowchart parser and layout, drawn natively | Agentic Mermaid captured at build time (any family it renders), replayed as engine shapes keyed by id; optional add-on |
+| Truth checks | `test/fidelity.test.ts`: reference programs replay three scenes' step inputs and must reproduce the shown state; one scene's numbers are hand-derived | A model beside each explainer, tested against a recorded or live system (`Grounding:` line), captions and answers computed from it (`answers.ts`), claims linked to named tests |
+| Other checks | Determinism, seek equality, motion and playback gates, layout rules (`pierce`, `overlap`, `clip`, phone type sizes), golden traces; 97 tests | The same families of check, extended (seek, motion, overlap, legibility on phone close-ups, redraws, review at two widths), plus script, claims and page checks; about 2,370 tests |
+| Reader | Development player with `?scene=&step=` links; a 16:9 or portrait camera | One offline HTML file per explainer: stepper, reader settings (pre-built scenarios), essay mode, compare, phone close-ups, text descriptions, embed protocol |
+| Agents | `GET /llms.txt`, text and trace outputs, and a public HTTP API that renders a posted JSON scene to SVG, text, elements or a trace | `rayner describe` and `see` (JSON), `llms.txt` on the site, and an authoring Skill; no hosted service |
+| Distribution | Not on npm; deployed as a Cloudflare Worker | npm package `rayner` (0.2.0 prepared), static files |
+
+The two projects now answer different questions. Lantern is a rendering engine and service: an agent or author can describe a scene, as code or JSON, and get frames, text or a trace back on demand. Its correctness test checks that a scene shows what a reference program computes. Rayner is an authoring and publishing pipeline for explanations that must stay true to a particular version of a system. The model is the authority, the narrative is checked against it, and the result is a static page built ahead of time. Both share Lantern's founding principle, which Rayner inherited rather than invented: the animation shows what the program does.
+
+What Rayner could still learn from Lantern: the JSON-over-HTTP route makes Lantern usable from an agent without a shell, which Rayner's design record leaves to a later MCP server. Lantern's portrait camera and phone layout rules solve composition for phones by drawing for the phone; Rayner instead zooms a 16:9 stage into close-ups.
+
+What Lantern could take from Rayner: the engine fixes listed below, each with its regression test, remain available under the same licence.
 
 ## Engine changes
 
-Each engine change is general, not about explainers, and has a regression test. The [draft PR description](#offered-upstream-draft-pr-description) below lists them, 13 fixes and 11 features, each with its test and the fork branch that made it: `explainers-reader-pass` (the fork's PR #1, the product layer) or `claude/intelligent-mendel-8djvkt` (PR #2, the engine features, merged onto #1). Each PR #2 feature has a guide in [the engine map](ENGINE.md). None has been offered upstream; whether to offer them is an open decision in [the design record](https://github.com/adewale/rayner/blob/main/specs/rayner.md#decisions).
+Until the hard fork, each engine change was general, not about explainers, and had a regression test. Engine changes now need a test, a user and a changelog entry; they need not be general enough to offer upstream. The [draft PR description](#offered-upstream-draft-pr-description) below lists them, 13 fixes and 11 features, each with its test and the fork branch that made it: `explainers-reader-pass` (the fork's PR #1, the product layer) or `claude/intelligent-mendel-8djvkt` (PR #2, the engine features, merged onto #1). Each PR #2 feature has a guide in [the engine map](ENGINE.md). None has been offered upstream; whether to offer them is an open decision in [the design record](https://github.com/adewale/rayner/blob/main/specs/rayner.md#decisions).
 
 Later engine additions are not in the draft: `GrowFromEdge` and `PulseAlongPath` (now in `rayner/extras`), a view's `tween`, a choreography's `follow` and `Mobject.become`; `targets()` and `evidence()` on every animation; `matchByKey` (now `match: 'key'`); `Scene.addInvariant` and `InvariantSink`; `scene.shown`; `Machine` and `choreograph`. The [changelog](../CHANGELOG.md) records each. Views, `Machine` and `choreograph` have since moved out of `src/` into `explain/` (exported from `rayner/explain`), so `src/` holds the engine and its smaller additions.
 
@@ -61,7 +84,7 @@ Removed from the engine as unused (#1): `TextSink`, the `DomSink` frame-log hook
 
 ## Offered upstream (draft PR description)
 
-Drafted, not sent. It covers every engine change from PRs #1 and #2 and none of the removals. Before sending, cut a branch from upstream `main` that carries: `src/`, keeping what the fork removed (Lantern's `title` and `CodePanel` among it); the tests the body names; their helpers `test/lib/pbt.ts` (and `scenes/explainers/lib/pbt.ts`, which it re-exports) with the `fast-check` devDependency (the property tests in `test/lineage.test.ts`, `test/property.test.ts`, `test/matching-motion.test.ts`, `test/scene-hooks.property.test.ts` and `test/fonts.test.ts` need it), `test/lib/random-scene.ts`, and `assertViewFollowsState` from `explain/test-helpers.ts`; `tools/repo/lib/tokenize.ts`, which `test/code-spans.test.ts` imports, with `tools/repo/tokens.ts`; `tools/oracle/manim_math.py`; `tools/repo/fonts.sh` with the regenerated `src/font-data.ts`; and the engine guides. `test/timeline.test.ts` imports `test/lib/scenes.ts`, which loads the explainer catalog, so carry only its two stop tests. Then paste the body below.
+Drafted, not sent, and not planned since the hard fork; kept as a record of which engine changes are general. It covers every engine change from PRs #1 and #2 and none of the removals. Before sending, cut a branch from upstream `main` that carries: `src/`, keeping what the fork removed (Lantern's `title` and `CodePanel` among it); the tests the body names; their helpers `test/lib/pbt.ts` (and `scenes/explainers/lib/pbt.ts`, which it re-exports) with the `fast-check` devDependency (the property tests in `test/lineage.test.ts`, `test/property.test.ts`, `test/matching-motion.test.ts`, `test/scene-hooks.property.test.ts` and `test/fonts.test.ts` need it), `test/lib/random-scene.ts`, and `assertViewFollowsState` from `explain/test-helpers.ts`; `tools/repo/lib/tokenize.ts`, which `test/code-spans.test.ts` imports, with `tools/repo/tokens.ts`; `tools/oracle/manim_math.py`; `tools/repo/fonts.sh` with the regenerated `src/font-data.ts`; and the engine guides. `test/timeline.test.ts` imports `test/lib/scenes.ts`, which loads the explainer catalog, so carry only its two stop tests. Then paste the body below.
 
 ````markdown
 ## Engine fixes and zero-dependency features from the Rayner fork

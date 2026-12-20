@@ -487,6 +487,26 @@ test('the three short starts and their suggested edits change the recorded answe
   }
 });
 
+// The skill sends an agent to these same three examples with one edit each. Each edit must name
+// code the example has, and each check must name the step the example's test reads.
+test('the skill\'s short experiments name code and steps the worked examples have', () => {
+  const doc = readFileSync('docs/WORKED-EXAMPLES.md', 'utf8');
+  const snippets = new Map([...doc.matchAll(/<!-- try (\w+) -->\n```ts\n([\s\S]*?)```/g)].map(m => [m[1]!, m[2]!]));
+  const skill = readFileSync('skills/rayner-explainers/SKILL.md', 'utf8');
+  const rows = [...skill.matchAll(/^\| \[[^\]]+\]\(\.\.\/\.\.\/docs\/WORKED-EXAMPLES\.md#([\w-]+)\) \| (.+?) \| (.+?) \|$/gm)];
+  const tries: Record<string, string> = { 'recorded-trace': 'trace', 'cache-route': 'route', 'code-diff': 'diff' };
+  assert.deepEqual(rows.map(r => r[1]).sort(), Object.keys(tries).sort());
+  for (const [, anchor, change, check] of rows) {
+    const source = snippets.get(tries[anchor!]!)!;
+    for (const [, code] of change!.matchAll(/`([^`]+)`/g)) {
+      const declared = /^const (\w+) = /.exec(code!)?.[1], name = declared ?? (/^[A-Za-z_]\w*$/.test(code!) && !['true', 'false'].includes(code!) ? code : undefined);
+      if (name) assert.match(source, declared ? new RegExp(`const ${name} = `) : new RegExp(`\\b${name}\\b`), `${anchor}: the skill's edit names ${code}`);
+    }
+    // The recorded trace names its steps from the request number: `r${n}`.
+    for (const [, step] of check!.matchAll(/`([^`]+)`/g)) assert.ok(source.includes(`'${step}'`) || (/^r\d+$/.test(step!) && source.includes('`r${')), `${anchor}: the skill checks step ${step}`);
+  }
+});
+
 const comparisons = [
   [5, 5, false, true, undefined],
   [4, 5, true, true, ['const n = 5', 'const n = 4']],

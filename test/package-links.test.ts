@@ -5,9 +5,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, normalize } from 'node:path';
 import { ROOT } from '../tools/lib/explain-project.ts';
+import { slug } from '../tools/repo/lib/public-names.ts';
 
 export function relativeLinks(markdown: string): string[] {
   const links: string[] = [];
@@ -61,4 +62,48 @@ test('every link to a file on the repository\'s main branch names a file in the 
   }
   assert.ok(checked > 20, `checked ${checked} links`);
   assert.deepEqual(dead, [], 'links to files that are not in the checkout: point them at where the file is now');
+});
+
+/** The anchors GitHub gives a Markdown file's headings (repeats numbered from -1) and its explicit `<a id>` targets. */
+export function headingAnchors(markdown: string): Set<string> {
+  const out = new Set<string>(), seen = new Map<string, number>();
+  for (const [, heading] of markdown.replace(/```[\s\S]*?```/g, '').matchAll(/^#{1,6} (.+)$/gm)) {
+    const anchor = slug(heading!.replace(/`/g, '')), n = seen.get(anchor) ?? 0;
+    out.add(n ? `${anchor}-${n}` : anchor);
+    seen.set(anchor, n + 1);
+  }
+  for (const [, id] of markdown.matchAll(/<a (?:id|name)="([^"]+)"/g)) out.add(id!);
+  return out;
+}
+
+test('headingAnchors numbers repeated headings and keeps explicit ids', () => {
+  assert.deepEqual([...headingAnchors('# A b\n## `x()` and y\n## A b\n```\n# not\n```\n<a id="z"></a>')], ['a-b', 'x-and-y', 'a-b-1', 'z']);
+});
+
+// A renamed heading leaves every link to its old anchor opening the top of the file. The skill is
+// the guide most likely to be followed literally, so it is checked with the README, FAQ and docs/.
+test('every link to a heading in a guide names a heading that exists', () => {
+  const guides = ['README.md', 'FAQ.md', 'CHANGELOG.md', 'skills/rayner-explainers/SKILL.md', 'specs/rayner.md',
+    ...readdirSync(join(ROOT, 'docs')).filter((f) => f.endsWith('.md')).map((f) => `docs/${f}`)];
+  const dead: string[] = [];
+  let checked = 0;
+  for (const file of guides) {
+    const prose = readFileSync(join(ROOT, file), 'utf8').replace(/```[\s\S]*?```/g, '').replace(/`[^`\n]*`/g, '');
+    for (const [, target] of prose.matchAll(/\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g)) {
+      const onMain = target!.match(/^https:\/\/github\.com\/adewale\/rayner\/blob\/main\/([^#]+\.md)#(.+)$/);
+      let path: string, anchor: string | undefined;
+      if (onMain) [path, anchor] = [onMain[1]!, onMain[2]];
+      else if (/^[a-z][a-z0-9+.-]*:/i.test(target!)) continue;
+      else {
+        const [p, a] = target!.split('#');
+        if (a === undefined) continue;
+        [path, anchor] = [p ? normalize(join(dirname(file), p)) : file, a];
+      }
+      if (!path.endsWith('.md') || !existsSync(join(ROOT, path))) continue;
+      checked++;
+      if (!headingAnchors(readFileSync(join(ROOT, path), 'utf8')).has(decodeURIComponent(anchor!))) dead.push(`${file} → ${target}`);
+    }
+  }
+  assert.ok(checked > 50, `checked ${checked} heading links`);
+  assert.deepEqual(dead, [], 'links to headings that no longer exist: point them at the heading as it is now');
 });
