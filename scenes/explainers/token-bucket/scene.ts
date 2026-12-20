@@ -85,7 +85,10 @@ function draw(state: BucketState, drawing: DrawContext) {
   return keyed(new Group(
     drawShell(colours), drawGauge(state, colours), drawBucketLabel(colours, burst),
     ...(burst ? drawBurst(state, colours) : [
-      keyed(new Group(axes, need, needLabel), 'balance:axes'), drawChart(state, axes, TIMES.length - 1, colours),
+      new Group(
+        keyed(new Group(axes, need, needLabel), 'balance:axes'),
+        drawChart(state, axes, TIMES.length - 1, colours),
+      ),
     ]),
     ...drawArrivals(state, arrivals, burst ? 0 : 6, colours),
     ...(burst ? [] : [panelFor(state, drawing)]), keyed(drawReadout(drawing, state), 'bucket:readout'),
@@ -265,7 +268,7 @@ export default explain({
 
     say('refill', {
       send: requests.slice(6, 9),
-      opening: ['bucket:shell', 'balance:refill:R7', 'balance:found:R7', 'balance:spend:R7', 'balance:found:R7:value', 'balance:tag:R6'],
+      opening: ['bucket:shell', 'balance:found:R7', 'balance:found:R7:value'],
       title: 'Half a second later',
       predict: {
         prompt: `R9 leaves ${tokens(r9.after)}. After ${wait} seconds at ${perSecond(rate)}, how many tokens will R10 find?`,
@@ -283,7 +286,7 @@ export default explain({
     const slow = replay(0.1);
     say('later', {
       send: requests.slice(9), live: true,
-      opening: ['bucket:shell', 'balance:axes', 'balance:refill:R10', 'balance:found:R10', 'balance:spend:R10', ...(fullAt !== null ? ['balance:cap:note'] : [])],
+      opening: ['bucket:shell', 'balance:found:R10'],
       predict: {
         prompt: 'Keep the same arrivals. At 0.1 token per second, which request first changes from 200 to 429 compared with 1 per second?',
         options: ['R6', 'R7', 'R8', 'R10'],

@@ -9,7 +9,7 @@ import type { Project } from '../../tools/lib/explain-project.ts';
 import { buildExplainer } from '../../tools/lib/explain-build.ts';
 import { serve } from '../../tools/lib/explain-serve.ts';
 import { launch } from '../../tools/lib/browser.ts';
-import { SENT, acceptedLog, encodeLog, outcomes } from '../../app/embed-live.ts';
+import { SENT, acceptedLog, encodeLog, outcomes } from '../../tools/lib/explain-event-log.ts';
 import { logStart, runLive } from '../../explain/live.ts';
 import type { Live } from '../../explain/live.ts';
 

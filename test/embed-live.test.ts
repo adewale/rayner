@@ -1,4 +1,4 @@
-// The live machine's logic, as the player runs it (explain/live.ts and app/embed-live.ts): where a
+// The model probe's logic (explain/live.ts and tools/lib/explain-event-log.ts): where a
 // machine is live, which of a link's events are kept, how the log sits in a URL, and the picture a log lands on.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -11,8 +11,8 @@ import type { Sink } from '../src/index.ts';
 import { Machine } from '../explain/drawing.ts';
 import { refuse } from '../explain/model.ts';
 import { view } from '../explain/view.ts';
-import { acceptedLog, acceptedLogEnd, decodeLog, encodeLog, explore, exploreAndClose, outcomes } from '../app/embed-live.ts';
-import type { Exploration } from '../app/embed-live.ts';
+import { acceptedLog, acceptedLogEnd, decodeLog, encodeLog, outcomes } from '../tools/lib/explain-event-log.ts';
+import { explore, exploreAndClose, type Exploration } from './lib/model-session.ts';
 import { liveSteps, logStart, runLive } from '../explain/live.ts';
 import type { LiveSession } from '../explain/live.ts';
 import { Lru } from '../app/embed-lru.ts';

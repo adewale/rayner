@@ -10,7 +10,7 @@ import { collectProject } from '../../tools/lib/explain-project.ts';
 import { buildExplainer } from '../../tools/lib/explain-build.ts';
 import { serve, watchedPage } from '../../tools/lib/explain-serve.ts';
 import { launch } from '../../tools/lib/browser.ts';
-import { encodeLog, SENT } from '../../app/embed-live.ts';
+import { encodeLog, SENT } from '../../tools/lib/explain-event-log.ts';
 
 const enabled = !!process.env.EXPLAIN_BROWSER;
 const options = { skip: !enabled && 'set EXPLAIN_BROWSER=1 for domain-contract reader checks' };

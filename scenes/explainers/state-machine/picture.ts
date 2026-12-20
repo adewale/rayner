@@ -46,7 +46,7 @@ export function drawSocketCard(s: DrawContext, st: SocketState, at: Box): Card {
       ['Result', st.result ?? '–'],
       ['Test server got', messages(st.delivered)],
     ],
-    { at, title: 'send() queues only in OPEN', size: 0.36, panel: false, width: at[2] - at[0], lit: { row } },
+    { at, title: 'send() queues only in OPEN', size: 0.42, panel: false, width: at[2] - at[0], lit: { row } },
   );
   for (const [field, key] of [['readyState', 'ready'], ['Event', 'event'], ['Result', 'result'], ['Test server got', 'delivered']] as const)
     keyed(drawn.values.get(field)!, `socket:${key}`);
@@ -90,20 +90,10 @@ export const drawRing = (d: Diagram, st: SocketState) => {
   const ring = new SurroundingRectangle(d.get(st.ready), { buff: RING.buff, cornerRadius: RING.cornerRadius, stroke: NOW, strokeWidth: RING.strokeWidth });
   return new Group(keyed(emphasised(ring, meaning), `socket:ring:${st.ready}`));
 };
-const nextSend = ({ ready }: SocketState) =>
-  ready === 'OPEN' ? 'send() would queue' : ready === 'CONNECTING' ? 'send() would throw' : 'send() would send nothing';
-
 /** Keep the source and its outline in the same view so both use the fitted line positions. */
 export function drawBranch(st: SocketState, s: DrawContext, at: Box) {
-  const { ready } = st;
-  // After the handshake, leave the same return in view for the next send().
-  // Only an actual send lights the executed lines or gets a result box.
-  const branch = st.branch ?? (ready === 'CLOSED' ? 'return' : null);
-  if (!branch) {
-    return new Group(keyed(label(s, nextSend(st), {
-      at: [(at[0] + at[2]) / 2, (at[1] + at[3]) / 2], size: 0.56,
-    }), `send:next:${ready}`));
-  }
+  const { branch } = st;
+  if (!branch) throw new Error('An excerpt needs a send() result');
   const rows = excerpts[branch], lines = rows.map(i => {
     const line = SEND_CODE[i]!.text;
     // Keep the same 35-column measure for each excerpt so all three read at the same scale.
@@ -111,10 +101,9 @@ export function drawBranch(st: SocketState, s: DrawContext, at: Box) {
   });
   const ran = BRANCH_LINES[branch].map(i => rows.indexOf(i));
   const source = code(s, lines, {
-    at, size: 0.36, fitHeight: true, key: 'send:source',
-    lit: st.branch ? { lines: [ran[0]!, ran.at(-1)!], as: 'run' } : null,
+    at, size: 0.55, fitHeight: true, key: 'send:source',
+    lit: { lines: [ran[0]!, ran.at(-1)!], as: 'run' },
   });
-  if (!st.branch) return new Group(source);
   const spans = ran.map(i => {
     const line = lines[i]!;
     return source.code.span(i, line.length - line.trimStart().length, line.length);

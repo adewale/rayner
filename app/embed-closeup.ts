@@ -22,8 +22,8 @@
  * close-up's zoom then multiplies the camera's, and Whole picture is the author's frame.
  */
 import type { Box, Mobject, Scene, SceneClass, Sink } from '../src/index.ts';
-import { center, contains, intersect, overlaps, pad, unionBoxes, paints, paintsStroke, viewOf, dryRun, FRAME, STAGE_BOX, zoomOf } from '../src/internal.ts';
-import { liveSteps, labelOf, labelCompanions, labelPaintBox, labelFramingBox, readingLabelSize, emphasisOf, newlyEmphasised, openingOf, isFurniture, isHeading } from '../explain/internal.ts';
+import { isAxes, center, contains, intersect, overlaps, pad, unionBoxes, paints, paintsStroke, viewOf, dryRun, FRAME, STAGE_BOX, zoomOf } from '../src/internal.ts';
+import { labelOf, labelCompanions, labelPaintBox, labelFramingBox, readingLabelSize, emphasisOf, newlyEmphasised, openingOf, isFurniture, isHeading } from '../explain/internal.ts';
 import { IDENTITY, ZOOM_MAX, clampZoom } from './embed-zoom.ts';
 import type { Zoom } from './embed-zoom.ts';
 
@@ -51,7 +51,7 @@ export interface LayoutLabel {
 /** What a step's resting picture holds, for framing it; boxes and sizes in the camera's view units. */
 export interface StepLayout {
   /** Authored comparison, independent of incidental changed code or notes. */
-  opening?: { box: Box; labels: LayoutLabel[]; zoom?: number };
+  opening?: { box: Box; labels: LayoutLabel[]; zoom?: number; chart?: { box: Box; labels: LayoutLabel[] } };
   /**
    * What changed or received fresh helper emphasis, in the camera's view units, as
    * separate parts in reading order (rows top to bottom, each left to right); empty
@@ -62,8 +62,6 @@ export interface StepLayout {
   painted?: Box[];
   /** Geometry and stroke bounds of each marked object before nearby changes are joined. */
   markedParts?: Box[];
-  /** Reader events can change readings outside the last narrated edit. */
-  live?: boolean;
   /** The part the step opens on: the one whose lettering changed most (new words, new values), else the first. */
   lead: number;
   labels: LayoutLabel[];
@@ -303,20 +301,22 @@ export const focusOf = (layout: StepLayout): Box | null => unionBoxes(layout.par
  */
 export async function stepLayouts(Scene: SceneClass): Promise<Map<string, StepLayout>> {
   const { sink, layouts } = layoutSink();
-  const scene = await dryRun(Scene, sink);
-  includeLiveReadings(layouts, liveSteps(scene));
+  await dryRun(Scene, sink);
   return layouts;
 }
-// Implicit controls belong to the last event in the completed run. Both
-// the reader and the checker must wait for that decision before composing.
-export function includeLiveReadings(layouts: Map<string, StepLayout>, live: ReadonlyMap<string, unknown>) {
-  for (const key of live.keys()) {
-    const layout = layouts.get(key);
-    if (!layout) continue;
-    layout.live = true;
-    // A step may hand control to the reader without changing the picture.
-    if (!layout.parts.length && !layout.opening && layout.labels.length)
-      layout.parts = layout.labels.map(label => label.box);
+
+// A plotted value is easier to read with its scale. Only use the enclosing
+// plot, never a different chart elsewhere on the stage or an ambiguous pair.
+function plotOf(mark: Mobject): Mobject | undefined {
+  if (mark.family().some(isAxes)) return;
+  for (let group = mark.parent; group; group = group.parent) {
+    const axes = group.family().filter(isAxes);
+    if (!axes.length) continue;
+    if (axes.length !== 1) return;
+    const box = axes[0]!.box();
+    const [x, y] = mark.center();
+    if (box && x >= box[0] && x <= box[2] && y >= box[1] && y <= box[3]) return group;
+    return;
   }
 }
 
@@ -357,12 +357,22 @@ export function layoutSink(): { sink: LayoutSink; layouts: Map<string, StepLayou
       const subjectLabels = [...labelsOf(scene, subjects)];
       for (const label of labels) if (subjectBoxes.some(b => b[0] <= label.box[0] && b[1] <= label.box[1] && b[2] >= label.box[2] && b[3] >= label.box[3]) &&
           !subjectLabels.some(l => l.size === label.size && l.box.every((v, i) => v === label.box[i]))) subjectLabels.push(label);
+      const plots = openingOf(scene).flatMap(mark => plotOf(mark)?.family() ?? []);
+      const context = new Set(plots);
+      const chartBox = plots.length && box ? leaves.reduce<Box>((b, l) => context.has(l.m) ? union(b, l.box) : b, box) : null;
+      const chart = chartBox ? { box: toView(chartBox, view), labels: [...subjectLabels, ...labelsOf(scene, context)] } : undefined;
+      const parts = partsOf([...changes, ...intent]);
+      // A pause on a still drawing can be the moment to read it.
+      if (!parts.parts.length && !box && labels.length) {
+        parts.parts = labels.map(label => label.box);
+        parts.painted = parts.parts;
+      }
       layouts.set(step.name, {
         // A fresh focus can name unchanged artwork. Keep its painted bounds
         // in the tour even when only a nearby label changed this step.
-        ...partsOf([...changes, ...intent]),
+        ...parts,
         labels,
-        ...(box ? { opening: { box: toView(box, view), labels: subjectLabels, ...(openingOf(scene).zoom === undefined ? {} : {zoom: openingOf(scene).zoom}) } } : {}),
+        ...(box ? { opening: { box: toView(box, view), labels: subjectLabels, ...(chart && { chart }), ...(openingOf(scene).zoom === undefined ? {} : {zoom: openingOf(scene).zoom}) } } : {}),
         ...(stress.length ? { stress, markedParts: intent.flatMap(c => [c.box, c.painted]) } : {}),
       });
       before = leaves;
@@ -383,9 +393,8 @@ export function viewBox(z: Zoom, w: number, h: number): Box {
     y = (py: number) => STAGE_BOX[3] - (py / z.k - z.y / z.k - oy) / s;
   return [x(0), y(h), x(w), y(0)];
 }
-/** Read the changed parts. A live reader may need any rule on the stage. */
+/** Read the changed parts. On a still picture, read the whole rule. */
 export function labelsToRead(layout: StepLayout): LayoutLabel[] {
-  if (layout.live) return layout.labels;
   const near = layout.parts.map((p) => pad(p, PAD));
   const inside = layout.labels.filter((l) => near.some((n) => overlaps(l.box, n)));
   return inside.length ? inside : layout.labels;
@@ -514,12 +523,18 @@ function detailScale(layout: StepLayout | undefined, w: number, h: number, max: 
   if (!layout.parts.length && layout.opening) layout = { ...layout, parts: [layout.opening.box], lead: 0 };
   // Declared subjects can stay unchanged while another part of the picture changes.
   // Their smaller labels still determine whether the opening needs enlargement.
-  const read = [...labelsToRead(layout), ...(layout.opening?.labels ?? [])];
+  // A chart's detail tour also has to accommodate its stationary readings
+  // (for example the calculation beside a moving point). The opening itself
+  // is fitted separately, using just the comparison and its plot.
+  const read = layout.opening?.chart
+    ? [...layout.labels, ...layout.opening.chart.labels]
+    : [...labelsToRead(layout), ...(layout.opening?.labels ?? [])];
   if (!read.length && !layout.opening?.zoom) return;
   const { s, ox, oy } = stageScale(w, h);
   const smallest = Math.min(...read.map(l => l.size));
   const k = Math.min(max, Math.max(1, layout.opening?.zoom ?? 1, READ_PX / (smallest * s)));
-  if (k >= 1 + 1e-9) return { layout, read, k, s, ox, oy };
+  if (k >= 1 + 1e-9 || layout.labels.some(l => l.size * s < READ_PX - 1e-9))
+    return { layout, read, k, s, ox, oy };
 }
 
 /**
@@ -589,11 +604,13 @@ export function closeUps(step: StepLayout | undefined, w: number, h: number, max
   // the whole label fits a view. Keep the original opening and add a centred view
   // for each readable label that otherwise has no complete view.
   const extra: typeof views = [];
-  for (const { box, size } of read) {
-    // Large titles need a wider stop than small neighbouring labels. Keep the
-    // detailed grid and frame a large label at its own readable scale.
-    const scale = box[2] - box[0] > vw || box[3] - box[1] > vh
-      ? Math.min(k, Math.max(1, READ_PX / (size * s))) : k;
+  // An unchanged label may explain the change. Keep it reachable without
+  // letting it dictate the framing or scale of the change itself.
+  for (const { box, size } of new Set([...read, ...layout.labels])) {
+    // Keep a consistent scale across neighbouring details. Only widen
+    // the view for a label too large to fit at that scale.
+    const required = Math.min(max, Math.max(1, READ_PX / (size * s)));
+    const scale = box[2] - box[0] > vw || box[3] - box[1] > vh ? required : Math.max(k, required);
     const labelWidth = w / (scale * s), labelHeight = h / (scale * s);
     if (
       box[2] - box[0] > labelWidth ||
@@ -613,11 +630,14 @@ export function closeUps(step: StepLayout | undefined, w: number, h: number, max
     }
   }
   const opening: typeof views = [];
-  if (layout.opening) {
-    const box = meet(pad(layout.opening.box, PAD), STAGE_BOX) ?? layout.opening.box,
-      size = layout.opening.labels.length ? Math.min(...layout.opening.labels.map((l) => l.size)) : Infinity,
+  // If the full plot would shrink the type too far, keep the named
+  // comparison in the opening and the rest of the plot in the tour.
+  for (const candidate of [layout.opening?.chart, layout.opening]) {
+    if (!candidate || opening.length || (layout.opening?.chart && !candidate.labels.length)) continue;
+    const box = meet(pad(candidate.box, PAD), STAGE_BOX) ?? candidate.box,
+      size = Math.min(...candidate.labels.map(l => l.size)),
       fit = Math.min(w / ((box[2] - box[0]) * s), h / ((box[3] - box[1]) * s)),
-      minimum = Math.max(1, Math.min(layout.opening.zoom ?? 1, fit, max), READ_PX / (size * s));
+      minimum = Math.max(1, Math.min(layout.opening?.zoom ?? 1, fit, max), READ_PX / (size * s));
     if (minimum <= Math.min(max, fit) + 1e-9) {
       const [cx, cy] = center(box),
         x = ox + (cx - STAGE_BOX[0]) * s,

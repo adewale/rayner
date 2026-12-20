@@ -10,7 +10,7 @@ import { join } from 'node:path';
 import type { Frame, Page } from 'playwright-core';
 import { machinesOf, logStart, runLive, stepWords, stepQuery } from '../../explain/internal.ts';
 import type { Scene, Sink } from '../../src/index.ts';
-import { SENT, acceptedLog, outcomes } from '../../app/embed-live.ts';
+import { SENT, acceptedLog, outcomes } from '../../tools/lib/explain-event-log.ts';
 import type { LogStart } from '../../explain/live.ts';
 import { READ_PX } from '../../app/embed-closeup.ts';
 import { MIN_PX, PHONE_VIEWPORT, REVIEW_VIEWPORTS, STAGE_PX } from '../../tools/lib/review-sizes.ts';

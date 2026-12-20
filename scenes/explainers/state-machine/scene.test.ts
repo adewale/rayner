@@ -7,15 +7,15 @@ import { clientNext, socketReplay } from './model.ts';
 import StateMachine from './scene.ts';
 import {labelPaperPixels} from '../lib/oracle/diagram-paper-native.ts';
 
-test('state-machine: its socket card shows the traced state at every step after the opening, in every scenario', async () => {
+test('state-machine: its socket card shows the traced state at every step that uses it, in every scenario', async () => {
   const project = await loadProject(StateMachine, 'scenes/explainers/state-machine');
   for (const scenario of project.scenarios) {
     const opening = scenario.trace.steps[0]!.state as { lines: string[]; ask: number };
     assert.equal(opening.lines[opening.ask]!.trim(), 'ws.send("bye");', 'both predictions ask about the same message');
-    const expected = scenario.values.when === 'connecting' ? ['ask', 'answer', 'open', 'send'] : ['ask', 'answer', 'closed'];
+    const expected = scenario.values.when === 'connecting' ? ['ask', 'answer', 'open', 'send', 'source', 'queued-source'] : ['ask', 'answer', 'closed', 'source'];
     assert.deepEqual(scenario.trace.steps.map((s) => s.step), expected);
-    const checked = await viewFollowsState(scenario.Scene, (scene) => (scene as unknown as { readout?: StateView }).readout);
-    assert.equal(checked, expected.length - 1, `${JSON.stringify(scenario.values)}: the card is checked at every step it is on`);
+    const checked = await viewFollowsState(scenario.Scene, (scene) => scene.find('socket:ready') ? (scene as unknown as { readout?: StateView }).readout : undefined);
+    assert.equal(checked, expected.filter(id => id !== 'ask' && !id.endsWith('source')).length, `${JSON.stringify(scenario.values)}: the card is checked at every step it is on`);
   }
 });
 
@@ -60,16 +60,20 @@ test('the queued result is visible beside zero deliveries before the server coun
   assert.deepEqual([...counts], ['0 messages', '1 message']);
 });
 
-test('both programs keep the same four readings in place, with the source in a separate half of the picture', async () => {
+test('both programs keep the same four readings in place, with the source only in detail', async () => {
   const project = await loadProject(StateMachine, import.meta.dirname);
   let positions: number[][] | undefined;
-  let checked = 0;
+  let checked = 0, details = 0;
   for (const { Scene } of project.scenarios) {
     await new Scene({ skipUntil: Infinity, async frame() {}, async stepEnd(scene, step) {
       if (step.name === 'ask') return;
-      const card = (scene as unknown as { readout: StateView }).readout.current;
-      const branch = scene.find('send:branch')!;
-      assert.ok(card.box()![2] < 0 && branch.box()![0] > 0, 'one complete subject per half');
+      if (step.name.endsWith('source')) {
+        assert.ok(scene.find('send:source'));
+        assert.ok(!scene.find('socket:ready') && !scene.find('diagram'));
+        details++;
+        return;
+      }
+      assert.ok(!scene.find('send:source'));
       const anchors = ['ready', 'event', 'result', 'delivered'].map(field => {
         const text = scene.find('socket:' + field);
         assert.ok(text instanceof Text);
@@ -84,4 +88,5 @@ test('both programs keep the same four readings in place, with the source in a s
     }}).run();
   }
   assert.equal(checked, 5);
+  assert.equal(details, 3);
 });

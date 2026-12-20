@@ -10,7 +10,7 @@ import { gzipSync } from 'node:zlib';
 import { renderAsync } from '@resvg/resvg-js';
 import { loadFonts } from '../../explain/testing.ts';
 import { adoptExplainer, liveSteps, liveBase, LiveSink, runLive, scriptOf } from '../../explain/internal.ts';
-import { acceptedLog } from '../../app/embed-live.ts';
+import { acceptedLog } from '../../tools/lib/explain-event-log.ts';
 import { scenariosOf, withSettings } from '../../explain/settings.ts';
 import { machinesOf } from '../../explain/machine.ts';
 import { Text, type Mobject, type Scene } from '../../src/index.ts';

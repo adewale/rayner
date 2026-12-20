@@ -146,9 +146,9 @@ test('shipped explainers describe their steps: chart values, marks, focus, walks
   assert.match(open, /A ring around OPEN, the readyState the socket is in/);
   // The six-line excerpt starts at the CONNECTING guard. Its box and spoken line numbers must
   // agree on the complete throw, including the message and exception name.
-  const answer = machine.get('answer')!.summary;
+  const answer = machine.get('source')!.summary;
   assert.match(answer, /Code, 6 lines/);
-  assert.match(answer, /A red box around the throw in send\(\): readyState is CONNECTING\. Run: 3: throw new DOMException\(; 4: "Sent before connected\."; 5: "InvalidStateError"\);/);
+  assert.match(answer, /A red box around the throw in send\(\): readyState is CONNECTING\. Run: 3: throw new DOMException\(; 4: "Sent before connected\."; 5: "InvalidStateError"\)\.$/);
 
   const pkce = await steps('oauth-pkce');
   // Only the first message is revealed, and what it carries is a note on it.

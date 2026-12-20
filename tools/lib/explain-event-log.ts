@@ -1,9 +1,8 @@
 // Developer probes and recorded event logs. Neither reader presentation replays these logs.
 
-import { cloneJson } from '../src/internal.ts';
-import type { Machine } from '../explain/drawing.ts';
-import type { LiveSession } from '../explain/internal.ts';
-import { PAGE_QUERY } from '../explain/internal.ts';
+import { cloneJson } from '../../src/internal.ts';
+import type { Machine } from '../../explain/drawing.ts';
+import { PAGE_QUERY } from '../../explain/internal.ts';
 
 type AnyMachine = Machine<object, string>;
 
@@ -71,71 +70,4 @@ export function encodeLog(log: readonly string[]): string {
 /** The log a URL's (already decoded) `sent` value holds; empty for none. */
 export function decodeLog(value: string | null): string[] {
   return value ? value.split(',') : [];
-}
-
-/**
- * The reader's exploration of the step on show: none, or live at a step (`now`: the step, its
- * machine and where its log starts) with the events sent there (`log`) and the run held at their
- * picture (`session`, null when none is held). The player keeps one such value; `explore` is its
- * only transition, and `exploreAndClose` the one the player applies.
- */
-export type Exploration<N> = { kind: 'none' } | { kind: 'live'; now: N; log: readonly string[]; session: LiveSession | null };
-/**
- * What changes the exploration: the reader sends an event, takes the last one back (`undo`), takes
- * them all back (`reset`), a step opens live with a log (`link`, a link's kept events or none),
- * a run is held at the log's picture of the step it ran to (`held`, with that step's `now`), or the
- * reader leaves the step (`leave`: another step, Next, another scenario).
- */
-export type ExploreAction<N> =
-  | { kind: 'send'; event: string }
-  | { kind: 'undo' }
-  | { kind: 'reset' }
-  | { kind: 'link'; now: N; log: readonly string[] }
-  | { kind: 'held'; now: N; session: LiveSession }
-  | { kind: 'leave' };
-
-const sameLog = (a: readonly string[], b: readonly string[]) => a.length === b.length && a.every((e, i) => e === b[i]);
-
-/**
- * The exploration after `action`. A held run stays only while it can play the reader's next event:
- * a send keeps it when it is idle at the log before the event, and every other change drops it
- * (Undo and Reset go back past its picture; a send while it still plays, an animated finish cut
- * short, starts a fresh run). A run held for another step than the one live (`now`, compared by
- * identity), or for a log other than the one on show, is not taken.
- * Sending, Undo and Reset when nothing is live, and Undo and Reset with nothing sent, change nothing.
- */
-export function explore<N>(live: Exploration<N>, action: ExploreAction<N>): Exploration<N> {
-  switch (action.kind) {
-    case 'leave':
-      return { kind: 'none' };
-    case 'link':
-      return { kind: 'live', now: action.now, log: [...action.log], session: null };
-  }
-  if (live.kind === 'none') return live;
-  switch (action.kind) {
-    case 'send': {
-      const s = live.session,
-        keep = s && s.open && !s.busy && sameLog(s.log, live.log) ? s : null;
-      return { ...live, log: [...live.log, action.event], session: keep };
-    }
-    case 'undo':
-      return live.log.length ? { ...live, log: live.log.slice(0, -1), session: null } : live;
-    case 'reset':
-      return live.log.length ? { ...live, log: [], session: null } : live;
-    case 'held':
-      return action.now === live.now && action.session.open && sameLog(action.session.log, live.log) ? { ...live, session: action.session } : live;
-  }
-}
-
-/**
- * `explore`, then close every held run the result does not hold: the one held before, and one
- * handed in that was not taken. Each closed run's scene, paused in the step with its mobjects and
- * its suspended `construct`, can then be collected.
- */
-export function exploreAndClose<N>(live: Exploration<N>, action: ExploreAction<N>): Exploration<N> {
-  const next = explore(live, action),
-    kept = next.kind === 'live' ? next.session : null;
-  for (const s of [live.kind === 'live' ? live.session : null, action.kind === 'held' ? action.session : null])
-    if (s && s !== kept) s.close();
-  return next;
 }

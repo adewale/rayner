@@ -19,7 +19,7 @@ import { Machine } from '../explain/drawing.ts';
 import { view } from '../explain/view.ts';
 import { SetState } from '../explain/state.ts';
 import { exploreMachines } from '../tools/lib/explain-check.ts';
-import { acceptedLog, decodeLog, encodeLog } from '../app/embed-live.ts';
+import { acceptedLog, decodeLog, encodeLog } from '../tools/lib/explain-event-log.ts';
 import { liveBase, liveSteps, logStart, runLive } from '../explain/live.ts';
 import { whenReady, beginAnimation, interpolateAnimation, finishAnimation, matchRows } from '../src/animation.ts';
 import { describeScenario } from '../explain/describe.ts';
@@ -482,10 +482,10 @@ test('the phone check credits a stationary note only when a close-up contains th
   assert.equal(rescued.warnings.length, 3);
   assert.match(rescued.warnings[0]!, /^at the start: “the hall light” reads 8\.9 px on the whole picture/);
 
-  // Understate the note's width in the plan. The real word is still 12 px tall at this
-  // zoom, but its left end is cut off. Scale alone must not earn a pass.
+  // Misplace the note in the plan so the centred detail cuts off the real
+  // word's left end. Scale alone must not earn a pass.
   const [left, bottom, right, top] = note.box;
-  press.labels = press.labels.map(label => label === note ? { ...note, box: [left + 1, bottom, right, top] } : label);
+  press.labels = press.labels.map(label => label === note ? { ...note, box: [left + 6, bottom, right + 6, top] } : label);
   assert.ok(closeUps(press, w, h).some(z => note.size * w / 16 * z.k >= 12 - 1e-5));
   assert.equal(canRead(), false);
   const broken = await checkLamp(Lamp, layouts);

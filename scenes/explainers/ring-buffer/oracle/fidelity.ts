@@ -7,7 +7,7 @@ import type {Arrow, SceneClass} from '../../../../src/index.ts';
 import {NullSink, KeyedMotionSink} from '../../../../src/internal.ts';
 import {withIntent, withSettings} from '../../../../explain/testing.ts';
 import {liveBase, liveSteps, runLive} from '../../../../explain/internal.ts';
-import {acceptedLog} from '../../../../app/embed-live.ts';
+import {acceptedLog} from '../../../../tools/lib/explain-event-log.ts';
 import {rasterize} from '../../../../tools/lib/explain-raster.ts';
 
 interface Row {

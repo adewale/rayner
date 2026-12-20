@@ -349,6 +349,8 @@ On stages under 600 px wide, each step opens on a close-up. The reader can [tour
 
 `s.opening(...subjects)` names the mobjects a caption compares. Use the keys of visible parts or the objects themselves (`d.root` for a diagram). A second call in the same step replaces the first. A step boundary forgets its subjects, so an unchanged picture under a new caption needs a fresh opening.
 
+For a chart, group the axes with their marks. Name the value that matters in `opening`. Rayner includes the surrounding plot and its units if the comparison still fits at reading size. If space is tight, the named value comes first. With multiple axes in the same group, Rayner leaves the choice to you. Adding a model probe never changes this framing.
+
 The planner measures painted bounds, descendant labels and sibling labels wholly inside the subjects. It opens on the comparison when that fits readably; otherwise it frames the changed artwork. An absent or unpainted subject is an error. For keyed view parts, use `s.opening(...picture.current.family().filter(m => keys.includes(m.key)))`.
 
 `{keep:true}` retains these subjects for later steps until another kept opening replaces them. A step's own opening wins for that step. In a narrative, the same optional `opening` keys work on a local drawing, shared drawings and live steps. Rayner selects the parts across all the drawings after the step’s moves. Omit the keys to frame the whole drawing. See the two street views in [Manhattanhenge](https://github.com/adewale/rayner/blob/main/scenes/explainers/henge/scene.ts).

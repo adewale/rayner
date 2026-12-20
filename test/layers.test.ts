@@ -162,7 +162,7 @@ const INTERNAL_USES: Record<string, { files: string[]; why: string }> = {
   'Machine.identity': { files: ['tools/lib/explain-check.ts'], why: "check tells a scene's machines apart across runs" },
   'Machine.model': { files: ['tools/lib/explain-check.ts'], why: 'check asks the model alone whether an event beyond the story is refused' },
   'Machine.present': { files: ['tools/lib/explain-check.ts'], why: 'check adopts the same transient event result as a real reader press, outside durable state identity' },
-  'Machine.outcome': { files: ['app/embed-live.ts', 'tools/lib/explain-picture-inventory.ts'], why: 'developer probes and shared picture inventory read accepted, refused and beyond-story outcomes' },
+  'Machine.outcome': { files: ['tools/lib/explain-event-log.ts', 'tools/lib/explain-picture-inventory.ts'], why: 'developer probes and shared picture inventory read accepted, refused and beyond-story outcomes' },
   'Machine.playedUnder': { files: ['tools/lib/explain-check.ts'], why: 'check redraws under what the machine last played under' },
   'Machine.transitionPlay': { files: ['tools/lib/explain-check.ts'], why: "check plays each transition to compare where it ends with the state's picture" },
   MadeAtTurn: { files: ['explain/machine.ts'], why: "a machine's transition is made at its turn, from the pictures on screen then" },

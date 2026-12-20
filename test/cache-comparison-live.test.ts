@@ -1,12 +1,11 @@
-// The real player's log operations, using the independent-cache comparison as a concrete case.
+// Model probe log operations, using the independent-cache comparison as a concrete case.
 // App/internal imports belong here; the explainer's own scene tests use the public author API.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { collectProject } from '../tools/lib/explain-project.ts';
-import { livePlaces } from '../app/embed-trace.ts';
 import { runLive } from '../explain/live.ts';
-import { explore, outcomes } from '../app/embed-live.ts';
-import type { Exploration } from '../app/embed-live.ts';
+import { outcomes } from '../tools/lib/explain-event-log.ts';
+import { explore, livePlaces, type Exploration } from './lib/model-session.ts';
 import { worked, continued, ninthB, state, assertCurrent } from '../scenes/explainers/cache-policies/fixtures/comparisons.test.ts';
 import type { Row } from '../scenes/explainers/cache-policies/fixtures/comparisons.test.ts';
 const project = await collectProject('scenes/explainers/cache-policies', { write: false });

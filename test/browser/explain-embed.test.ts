@@ -3599,7 +3599,7 @@ test('source tours show the token-cap calculation and send()’s answer in every
       for(const scenario of project.scenarios){
         let nativeChecked=false;
         await new scenario.Scene({ skipUntil: Infinity, async frame(){},async stepEnd(scene,step){
-          if(step.name!==sourceStep)return;
+          if(step.name!==sourceStep && !(id==='state-machine' && step.name==='source'))return;
           const members=scene.familyMembers();
           const keyed=(key:string)=>{
             const found=members.filter(m=>m.key===key);
@@ -3624,12 +3624,17 @@ test('source tours show the token-cap calculation and send()’s answer in every
           }else{
             // A send() on a new socket throws; one after close() returns without sending.
             const early=scenario.values.when==='connecting', ready=early?'CONNECTING':'CLOSING';
+            if(step.name==='source'){
+              const box=keyed(`send:box:${early?'throw':'return'}`).box()!;
+              assert.ok(box[2]>box[0]&&box[3]>box[1]);
+              assert.equal(scene.stateJson().ready,ready);
+              return;
+            }
             text('socket:ready',ready);text('socket:event','send()');
             text('socket:result',early?'throws InvalidStateError':'returns, sends nothing');
             const ring=keyed(`socket:ring:${ready}`).box()!,state=keyed(ready).box()!;
             assert.ok(ring[0]<=state[0]&&ring[1]<=state[1]&&ring[2]>=state[2]&&ring[3]>=state[3]);
-            const box=keyed(`send:box:${early?'throw':'return'}`).box()!;
-            assert.ok(box[2]>box[0]&&box[3]>box[1]);
+            assert.equal(scene.find('send:source'),undefined);
             assert.equal(scene.stateJson().ready,ready);
           }
           nativeChecked=true;

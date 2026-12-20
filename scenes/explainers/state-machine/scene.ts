@@ -1,6 +1,6 @@
 import type { DrawContext } from '../../../explain/drawing.ts';
 import { programExample, RING, drawSocketCard, drawTrails, drawRing, drawBranch, walkToken } from './picture.ts';
-import { Create, AnimationGroup, Succession, keyed } from '../../../src/index.ts';
+import { Create, AnimationGroup, Succession } from '../../../src/index.ts';
 import { studio } from '../../../explain/testing.ts';
 import { explain, setting } from '../../../explain/index.ts';
 import { regionBox, Machine } from '../../../explain/drawing.ts';
@@ -16,8 +16,7 @@ const SOURCE = [
   ' CLOSING --> CLOSED: answered',
 ].join('\n');
 const DIAGRAM = regionBox('top', { left: -7.9, right: 7.9, bottom: 0.85 }),
-  CARD = regionBox('left', { right: -0.45, top: 0.7 }),
-  CODE = regionBox('right', { left: 0.45, top: 0.7 });
+  CARD = regionBox('bottom', { left: -4.9, right: 4.9, top: 0.7 });
 const OPTIONS = { throw: 'It throws an error', queue: 'It queues the message', return: 'It returns, sends nothing' };
 
 export default explain({
@@ -72,8 +71,10 @@ export default explain({
           ? `${said}.\n\nThe socket’s readyState still reads CONNECTING. The first check in Node’s send() throws before it can put “bye” in the outgoing queue. You can catch the exception and let the program keep running. What happens to “bye” when the server finally answers?`
           : `${said}.\n\nCalling close() changes readyState from OPEN to CLOSING immediately. “hi” reached the queue while the socket was OPEN. “bye” gets past the check for CONNECTING, then a second check returns before it reaches the queue. Both sends look successful to the caller.`,
     });
+    let queued: SocketState | undefined;
     if (which === 'connecting') {
-      const comparison = socketReplay(['server accepts', 'send()', 'close()', 'send()'], asked);
+      queued = socketReplay(['server accepts', 'send()'], asked);
+      const comparison = socketReplay(['close()', 'send()'], queued);
       say('open', {
         render: paintOpen,
         title: `The server accepts the connection`,
@@ -101,27 +102,38 @@ export default explain({
       });
     }
 
+    // Revisit the call itself, even if the connection has since changed state.
+    const excerpt = (state: SocketState) => ({
+      kind: 'detail' as const, example: state,
+      draw: (st: SocketState, drawing: DrawContext) => drawBranch(st, drawing, [-7, -3.8, 7, 3.5]),
+      title: `Inside Node’s send() in ${state.ready}`,
+    });
+    say('source', {
+      ...excerpt(asked),
+      describe: () => branch === 'throw' ? 'A red box around the throw in send(): readyState is CONNECTING'
+        : `A box around send()'s return: readyState is ${asked.ready}, not OPEN`,
+      caption: branch === 'throw'
+        ? 'Node checks for CONNECTING first. The exception ends the call before the message can reach the queue.'
+        : 'CLOSING passes the first check. The return in the second check skips the queue without throwing.',
+    });
+    if (queued) say('queued-source', {
+      ...excerpt(queued),
+      describe: () => 'A box around the line that queues the message: readyState is OPEN',
+      caption: 'With the socket OPEN, neither check stops the call. Node adds the message to its outgoing queue. The server still has to receive it.',
+    });
+
     const { scene: canvas, stage: s } = studio(this);
     let machine: Machine<SocketState, SocketEvent>;
 
     async function paintAnswer() {
       const d = await s.action({ draw: s.show({ source: SOURCE }, { box: DIAGRAM }) });
       canvas.state = start;
-      await s.action({ add: keyed((st: SocketState, drawing: DrawContext) => drawBranch(st, drawing, CODE), 'send:branch'), runTime: 0.3 });
       const readout = await s.action({ add: (st, drawing) => drawSocketCard(drawing, st, CARD), runTime: 0.35, shift: [0, -0.08] });
 
       Object.assign(canvas, { readout });
-      // Keep the diagram’s geometry while the socket traces its path, moves
-      // its ring and highlights the branch of send() that ran.
       const diagram = await s.action({ add: st => drawTrails(d, st), runTime: 0 });
-      await s.action({ add: st => drawRing(d, st), runTime: 0, describe: () => {
-          const st = canvas.state;
-          const ring = `A ring around ${st.ready}, the readyState the socket is in`;
-          if (st.branch === 'throw') return ring + '. A red box around the throw in send(): readyState is CONNECTING';
-          if (st.branch === 'return') return `${ring}. A box around send()'s return: readyState is ${st.ready}, not OPEN`;
-          if (st.branch === 'queue') return ring + '. A box around the line that queues the message: readyState is OPEN';
-          return ring;
-        },
+      await s.action({ add: st => drawRing(d, st), runTime: 0, describe: () =>
+        `A ring around ${canvas.state.ready}, the readyState the socket is in`,
       });
       d.showBy(diagram);
       await canvas.play(new Create(canvas.find(`socket:ring:${start.ready}`)!, { runTime: RING.runTime }));
@@ -135,7 +147,7 @@ export default explain({
         transition: t => {
           const { before, after } = t;
           const g = t.choreograph('diagram'), o = t.choreograph(`socket:ring:${before.ready}`),
-            c = t.choreograph('send:branch'), k = t.choreograph('socket:ready');
+            k = t.choreograph('socket:ready');
           // Read changes from the event, even when the card formats or translates its values.
           const resultChanged = before.result !== after.result;
           const swap = (field: 'event' | 'ready', duration: number) => {
@@ -143,10 +155,6 @@ export default explain({
             const id = `socket:${field}`, runTime = duration / 2;
             return [new Succession([k.leave(id, { runTime }), k.enter(id, {}, { runTime })])];
           };
-          const branchChanged = before.branch !== after.branch;
-          // The early return survives CLOSING → CLOSED. Keep its panel and text
-          // still, changing only the tint and outline when send() actually runs.
-          const keepSource = c.has('send:source', 'from') && c.has('send:source', 'to');
           const receipt = before.delivered === after.delivered ? [] : [
             new AnimationGroup([], { runTime: 0.4 }),
             k.leave('socket:delivered', { runTime: 0.3 }),
@@ -157,27 +165,12 @@ export default explain({
             ...swap('event', 0.45),
             ...(resultChanged ? [k.leave('socket:result', { runTime: 0.45 })] : []),
             k.morph('socket:bar', { runTime: 0.45 }),
-            ...(branchChanged || after.ready !== before.ready
-              ? c.keys('from').filter(key => !c.has(key, 'to')).map(key => c.leave(key, { runTime: 0.4 })) : []),
           ]);
           const result = (runTime: number) => [
             ...(resultChanged ? [k.enter('socket:result', {}, { runTime })] : []),
-            ...[g, o, c, k].map(part => part.rest({ runTime })),
+            ...[g, o, k].map(part => part.rest({ runTime })),
           ];
-          if (after.ready === before.ready) {
-            // send() stays in this state. Light its branch before revealing the result.
-            return new Succession([
-              event,
-              ...(after.branch && branchChanged
-                ? [new AnimationGroup([
-                    keepSource ? c.morph('send:source', { runTime: 0.35 }) : c.enter('send:source', {}, { runTime: 0.35 }),
-                    c.enter(`send:box:${after.branch}`, { create: true }, { runTime: 0.5 }),
-                  ])]
-                : []),
-              new AnimationGroup(result(0.4)),
-              ...receipt,
-            ]);
-          }
+          if (after.ready === before.ready) return new Succession([event, new AnimationGroup(result(0.4)), ...receipt]);
           // The socket moves: the event arrives on the card, the ring leaves its state, a token walks
           // the arrow and leaves a trail, and the ring lands where the socket now is.
           const link = d.link(before.ready, after.ready);
@@ -199,9 +192,7 @@ export default explain({
       });
 
       await machine.sendSequence(calls);
-      // Keep the same half of the stage in view. A reader can step between
-      // events and see the receipt change in place, then inspect Node’s code.
-      s.opening(readout, { keep: true, zoom: 2 });
+      s.opening(readout, { keep: true });
     }
 
     async function paintOpen() {

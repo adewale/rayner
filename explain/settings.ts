@@ -136,7 +136,7 @@ export type IdentifierKind = 'event' | 'id' | 'step';
 const DEVICE_NAME = /^(con|prn|aux|nul|com[0-9]|lpt[0-9])$/i;
 /** Each kind of name, and the rule it keeps. */
 const IDENTIFIERS: Readonly<Record<IdentifierKind, { valid: (name: string) => boolean; rule: string }>> = {
-  // A link lists the events a reader sent joined by commas (app/embed-live.ts encodeLog).
+  // A developer probe lists events joined by commas (tools/lib/explain-event-log.ts encodeLog).
   event: { valid: (name) => name.trim() !== '' && !name.includes(','), rule: 'words with no comma, as a link joins the events a reader sent with commas' },
   // It names the page's files, <id>.html, <id>.png and the folder of its share pages, and the site's
   // catalog and evidence, which hold it to this same rule: lower case, so no two differ only in case.

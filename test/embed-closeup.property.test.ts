@@ -6,12 +6,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { fc, params } from './lib/pbt.ts';
-import { Group, Rectangle, Scene, Text } from '../src/index.ts';
+import { Axes, Group, Rectangle, Scene, Text } from '../src/index.ts';
 import { stage, loadProject } from '../explain/testing.ts';
 import TokenBucketExplainer from '../scenes/explainers/token-bucket/scene.ts';
 import { join } from 'node:path';
 import { view } from '../explain/view.ts';
-import { card as cardPicture, code as codePicture, emphasised } from '../explain/drawing.ts';
+import { Machine, card as cardPicture, code as codePicture, emphasised } from '../explain/drawing.ts';
 import type { View } from '../explain/testing.ts';
 import { explainer, labelsSaying, restingBox, wordsOutsideCards } from './lib/scenes.ts';
 import type { Box } from '../src/index.ts';
@@ -24,7 +24,6 @@ import {
   closeUp,
   closeUps,
   focusOf,
-  includeLiveReadings,
   labelsToRead,
   narrowAspect,
   stageScale,
@@ -180,6 +179,31 @@ test('an opening includes readable sibling labels inside its named box', async (
   assert.ok(layout.opening!.labels.length > 0);
   const opening = closeUp(layout, 358, 448);
   assert.ok(layout.opening!.labels.every(l => l.size * stageScale(358, 448).s * opening.k >= READ_PX - 1e-6));
+});
+
+test('a dot brings its own axes and units, never an unrelated or ambiguous scale', async () => {
+  const chart = (ambiguous: boolean) => class Chart extends Scene {
+    override async construct() {
+      const s = stage(this, {heading: false});
+      await this.step('point');
+      const axes = new Axes({ width: 4, height: 2, xLabel: 'hours', yLabel: 'miles', axisLabelFontSize: .4 });
+      const value = axes.dot(2, 1);
+      const plot = new Group(axes, value);
+      const other = new Axes({ width: 2, height: 2, xLabel: 'litres', axisLabelFontSize: .15 }).shift([5, 0]);
+      if (ambiguous) plot.add(other);
+      this.add(...(ambiguous ? [plot] : [plot, other]));
+      s.opening(value);
+    }
+  };
+  const layout = (await stepLayouts(chart(false))).get('point')!;
+  const context = layout.opening!.chart!;
+  assert.equal(context.labels.length, 2);
+  const zoom = closeUp(layout, 320, 400);
+  const [left, bottom, right, top] = viewBox(zoom, 320, 400);
+  assert.ok(context.labels.every(({ size, box: [x,y,u,v] }) =>
+    size * stageScale(320, 400).s * zoom.k >= READ_PX - 1e-6 &&
+    x >= left && y >= bottom && u <= right && v <= top));
+  assert.equal((await stepLayouts(chart(true))).get('point')!.opening!.chart, undefined);
 });
 
 test('an author can request a close-up even when the whole picture already reads', async () => {
@@ -821,16 +845,16 @@ test('a tiny diagram label does not split a neighbouring readout that fits at it
   }
 });
 
-test('live WebSocket steps keep the unchanged rules available beside the result', async () => {
+test('WebSocket steps keep the unchanged rules available beside the result', async () => {
   const { default: Socket } = await import('../scenes/explainers/state-machine/scene.ts');
   const project = await loadProject(Socket, join(import.meta.dirname, '../scenes/explainers/state-machine'));
   const offered = [];
   for (const { Scene } of project.scenarios) {
     const layouts = await stepLayouts(Scene);
     for (const [step, layout] of layouts) {
-      if (!layout.live) continue;
+      if (step !== 'send' && step !== 'closed') continue;
       offered.push(step);
-      const changed = labelsToRead({ ...layout, live: false });
+      const changed = labelsToRead(layout);
       const rules = layout.labels.filter(label => !changed.includes(label));
       assert.ok(rules.length, 'there must be unchanged labels outside the last edit');
       const width = 288, height = width * narrowAspect(layouts.values(), width);
@@ -848,12 +872,21 @@ test('live WebSocket steps keep the unchanged rules available beside the result'
   assert.deepEqual(offered.sort(), ['closed', 'send']);
 });
 
-test('offering control over a still picture gives its labels a reachable close-up', () => {
-  const still: StepLayout = { parts: [], lead: 0, labels: [{ box: [5, 2, 6, 3], size: .2 }] };
-  const layout = new Map([['try', still]]);
-  assert.equal(closeUps(still, 320, 240)[0]!.k, 1);
-  includeLiveReadings(layout, new Map([['try', {}]]));
-  const first = closeUps(still, 320, 240)[0]!;
+test('a still rule is readable with or without a model probe', async () => {
+  const rule = (probe: boolean) => class Rule extends Scene {
+    override state = { value: 0 };
+    override async construct() {
+      await this.step('show');
+      this.add(new Text('Rule', { fontSize: .2 }).moveTo([5.5, 2.5]));
+      await this.wait(.1);
+      await this.step('pause');
+      if (probe) new Machine(this, { start: this.state, events: ['up'], views: [], next: s => ({ value: s.value + 1 }) }).offer();
+      await this.wait(.1);
+    }
+  };
+  const plain = await stepLayouts(rule(false));
+  assert.deepEqual(await stepLayouts(rule(true)), plain);
+  const first = closeUps(plain.get('pause'), 320, 240)[0]!;
   assert.ok(first.k >= 3);
   const [, bottom, right, top] = viewBox(first, 320, 240);
   assert.ok(bottom <= 2 && top >= 3 && right >= 6);

@@ -3,7 +3,7 @@ import { StateScope, wait } from './embed-scope.ts';
 import { traceRun, isHex, canonicalJson, STAGE_BOX } from '../src/internal.ts';
 import type { Palette } from '../src/index.ts';
 import { withSettings } from '../explain/testing.ts';
-import { bindSnapshots, liveSteps, settingsProblem, stepQuery, PAGE_QUERY, pictureHtml, pictureSummary, stepWords, paletteOf, paperOf, offPath } from '../explain/internal.ts';
+import { bindSnapshots, settingsProblem, stepQuery, PAGE_QUERY, pictureHtml, pictureSummary, stepWords, paletteOf, paperOf, offPath } from '../explain/internal.ts';
 import { StopScene } from '../src/internal.ts';
 import { sampler } from './embed-sample.ts';
 import { resolveSettings } from '../explain/internal.ts';
@@ -17,7 +17,7 @@ import { icon } from './embed-icons.ts';
 import type { IconName } from './embed-icons.ts';
 import { copyPicture, restingDrawing, ReaderSink, ReaderView, StageZoom, stageSize } from './embed-zoom.ts';
 import type { Zoom } from './embed-zoom.ts';
-import { NARROW_PX, closeUps, includeLiveReadings, layoutSink, narrowAspect, stageScale } from './embed-closeup.ts';
+import { NARROW_PX, closeUps, layoutSink, narrowAspect, stageScale } from './embed-closeup.ts';
 import type { StepLayout } from './embed-closeup.ts';
 import { Lru } from './embed-lru.ts';
 
@@ -1160,8 +1160,6 @@ export async function mountEmbed(root: HTMLElement, Source: ExplainerClass, snap
       await sink.stepEnd(at, step);
       drawings.set(step.path, restingDrawing(at));
     });
-    // Match the layout checker: retain the whole rule at former event sites. No event replay.
-    includeLiveReadings(layouts, liveSteps(scene));
     return { key, Scene, trace: playerTrace(trace, Source.meta?.watch, lang), palette: paletteOf(scene), paper: paperOf(scene),
       layouts, drawings };
   }

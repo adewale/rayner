@@ -2,7 +2,7 @@
 // the picture as text, then the step's title, caption, what the picture shows in words, and what
 // the step changed in scene.state. Lantern's `npm run see`, for one scenario. Every word comes from
 // describeExplainer's description of the scenario, so `see` and `describe` cannot disagree.
-import { acceptedLogEnd, decodeLog, outcomes } from '../../app/embed-live.ts';
+import { acceptedLogEnd, decodeLog, outcomes } from './explain-event-log.ts';
 import { canonicalJson } from '../../src/internal.ts';
 import { withoutHeading, describeScenario, liveBase, runLive, PAGE_QUERY, restingDrawing } from '../../explain/internal.ts';
 import type { ScenarioDescription } from '../../explain/testing.ts';
