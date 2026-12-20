@@ -2,7 +2,8 @@ import type { TextShaping } from '../../src/index.ts';
 import { loadFonts } from '../../explain/testing.ts';
 import { SVG_PX_PER_UNIT, importedText, outlineText } from '../../explain/internal.ts';
 import type { SnapshotShape, SnapshotTextRun } from '../../explain/internal.ts';
-// Build-only SVG lowering. Chromium resolves CSS variables, colour-mix and transforms;
+// Build-only SVG lowering. lowerShapes turns painted leaves into snapshot shapes for both capture
+// paths; readSvg (natural lettering only) first has Chromium resolve CSS, colour-mix and transforms.
 // svgpath normalizes curves. Runtime snapshots contain only Lantern cubic points.
 import svgpath from 'svgpath';
 import type { Page } from 'playwright-core';
@@ -16,7 +17,8 @@ export function importedFont(family: string, monospace = false): 'sans' | 'mono'
   return monospace || /mono|share\s*tech/i.test(first) ? 'mono' : 'sans';
 }
 
-interface RawShape {
+/** One painted leaf in root user space, before it becomes snapshot geometry: what Chromium or the resolved scene reports. */
+export interface RawShape {
   owner: number;
   d?: string;
   text?: string;
@@ -213,6 +215,11 @@ export async function readSvg(page: Page, svg: string, natural = false, shaping?
     visit(root, -1);
     return result;
   }, natural);
+  return lowerShapes(raw, natural, shaping);
+}
+
+/** Painted leaves as snapshot shapes, keyed by owning part (-1 for the frame): text as outlines, paths as Lantern cubics. */
+export function lowerShapes(raw: readonly RawShape[], natural = false, shaping?: TextShaping): Map<number, SnapshotShape[]> {
   const out = new Map<number, SnapshotShape[]>();
   for (const r of raw) {
     if (r.text != null) {

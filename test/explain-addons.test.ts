@@ -88,14 +88,22 @@ test('a diagram the snapshots lack, without the diagram add-on, fails naming the
   }
 });
 
-test('capturing a diagram with no Chromium to be found says how to install it', async () => {
+test('capturing a diagram needs no browser; one with natural lettering, with no Chromium to be found, says how to install it', async () => {
   // No Playwright build and no system install searched (CI runners have Chrome on PATH; tools/lib/browser.ts).
   const folder = await mkdtemp(join(tmpdir(), 'rayner-addons-'));
+  const noBrowser = { PATH: process.env.PATH ?? '', PLAYWRIGHT_BROWSERS_PATH: join(folder, 'no-browsers'), RAYNER_SYSTEM_CHROMIUM: '0' };
   try {
+    // Agentic Mermaid's resolved scene: capture runs in Node.
     await writeFile(join(folder, 'scene.ts'), DIAGRAM_SCENE);
-    const r = rayner(['snapshots', folder], { PATH: process.env.PATH ?? '', PLAYWRIGHT_BROWSERS_PATH: join(folder, 'no-browsers'), RAYNER_SYSTEM_CHROMIUM: '0' });
+    const plain = rayner(['snapshots', folder], noBrowser);
+    assert.equal(plain.status, 0, plain.stderr);
+    assert.ok(existsSync(join(folder, 'scene.snapshots', 'index.json')));
+    // Natural lettering still reads the rendered SVG in Chromium.
+    await rm(join(folder, 'scene.snapshots'), { recursive: true, force: true });
+    await writeFile(join(folder, 'scene.ts'), DIAGRAM_SCENE.replace("source: 'graph LR\\nA --> B'", "source: 'graph LR\\nA --> B', lettering: 'natural'"));
+    const r = rayner(['snapshots', folder], noBrowser);
     assert.equal(r.status, 1);
-    assert.equal(errorLine(r.stderr), 'rayner: Capturing a Mermaid diagram needs Chromium, and none was found. Install it once with npx playwright-core install chromium, or set CHROMIUM_EXECUTABLE_PATH to a Chromium or Chrome executable. Writing, checking and building a scene without new diagrams needs no browser.');
+    assert.equal(errorLine(r.stderr), 'rayner: Capturing a Mermaid diagram with natural lettering needs Chromium, and none was found. Install it once with npx playwright-core install chromium, or set CHROMIUM_EXECUTABLE_PATH to a Chromium or Chrome executable. Writing, checking and building a scene without new diagrams needs no browser.');
     const named = rayner(['snapshots', folder], { PATH: process.env.PATH ?? '', CHROMIUM_EXECUTABLE_PATH: join(folder, 'no-chromium') });
     assert.equal(named.status, 1);
     assert.match(errorLine(named.stderr), new RegExp(`needs Chromium, and none was found at CHROMIUM_EXECUTABLE_PATH \\(${join(folder, 'no-chromium').replace(/[.*+?^${}()|[\]\\/]/g, '\\$&')}\\)`));

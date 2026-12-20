@@ -1,4 +1,4 @@
-// Chromium for diagram capture and browser review, via the included playwright-core dependency.
+// Chromium for browser review and natural-lettering diagram capture, via the included playwright-core dependency.
 // Nothing else loads this module: check, build, describe, see, contact-sheet and init run without a browser.
 //
 // playwright-core looks only for the one Chromium revision it pins (browsers.json), so a machine
@@ -275,7 +275,7 @@ export function chromiumUsed(browser: Browser): ChromiumUsed | undefined {
 }
 
 /**
- * Start headless Chromium, for `rayner review`, diagram capture and the repository's browser checks:
+ * Start headless Chromium, for `rayner review`, natural-lettering diagram capture and the repository's browser checks:
  * every Chromium launch goes through here. `purpose` names the work in the error when no Chromium can
  * be used; `options` pass through to Playwright (its executablePath is chosen here).
  */

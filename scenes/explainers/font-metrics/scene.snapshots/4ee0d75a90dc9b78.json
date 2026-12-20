@@ -3,8 +3,8 @@
   "renderer": "agentic-mermaid@0.5.1",
   "spec": {
     "source": "graph LR\nA[\"Ink\"] --> B[\"Paper\"]",
-    "lettering": "natural",
-    "style": "pen-and-ink"
+    "style": "pen-and-ink",
+    "lettering": "natural"
   },
   "family": "flowchart",
   "width": 255.8719997406006,

@@ -72,7 +72,7 @@ One scene file drives everything. At build time it runs once per scenario so Age
 ```mermaid
 flowchart LR
   subgraph build["Build time: Node"]
-    scene["scene.ts"] -->|every scenario| capture["Agentic Mermaid in Chromium"]
+    scene["scene.ts"] -->|every scenario| capture["Agentic Mermaid, resolved in Node"]
     capture --> snaps["scene.snapshots/"]
   end
   subgraph run["Lantern only"]

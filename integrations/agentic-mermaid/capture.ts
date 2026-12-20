@@ -1,4 +1,5 @@
-// The only coupling to Agentic Mermaid's per-mark backend API. Pin until renderParts is public.
+// The backend capture, now used only for natural lettering: renderResolvedScene (resolve.ts) does
+// not accept a host text-measurement profile yet. Delete this and read-svg's Chromium reader once it does.
 import {
   createMermaidRenderer,
   DefaultBackend,

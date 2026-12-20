@@ -11,6 +11,7 @@ import type { AnyMutationOp } from 'agentic-mermaid/agent';
 import { mutate, serializeMermaid, verifyMermaid, WARNING_SEVERITY } from 'agentic-mermaid/agent';
 import { launch } from '../../tools/lib/browser.ts';
 import { capture } from './capture.ts';
+import { resolveDiagram } from './resolve.ts';
 import { readSvg } from './read-svg.ts';
 import { naturalMeasurementIdentity } from './measurement.ts';
 import type { NaturalMeasurementOptions } from './measurement.ts';
@@ -70,14 +71,22 @@ export async function snapshotBuilder(
       }, undefined, options.shaping).advance();
     },
   };
-  const browser = await launch('Capturing a Mermaid diagram');
-  const page = await browser.newPage();
-  await page.route('**/*', (r) => r.abort());
+  // Only natural lettering still reads a rendered SVG in Chromium; the browser starts on first need.
+  let browser: Awaited<ReturnType<typeof launch>> | undefined;
+  let page: Awaited<ReturnType<NonNullable<typeof browser>['newPage']>> | undefined;
+  const reader = async () => {
+    if (!page) {
+      browser = await launch('Capturing a Mermaid diagram with natural lettering');
+      page = await browser.newPage();
+      await page.route('**/*', (r) => r.abort());
+    }
+    return page;
+  };
   const pending = new Map<string, Promise<DiagramSnapshot>>();
   let serial: Promise<unknown> = Promise.resolve();
   return {
     async close() {
-      await browser.close();
+      await browser?.close();
     },
     async diagram(spec: DiagramSpec): Promise<DiagramSnapshot> {
       const key = diagramKey(spec);
@@ -104,8 +113,12 @@ export async function snapshotBuilder(
           layout: { edges: verified.layout.edges.map(({ from, to }) => ({ from, to })) },
         } : verified;
         if (!findings.ok) throw new Error(`Diagram verification failed: ${JSON.stringify(findings)}`);
-        const r = capture(spec, spec.lettering === 'natural' ? textMeasurement : undefined);
-        const lowered = await readSvg(page, r.marked, spec.lettering === 'natural', options.shaping);
+        const natural = spec.lettering === 'natural';
+        // Natural lettering: Agentic Mermaid's resolved scene does not accept a host measurement
+        // profile yet, so those diagrams keep the backend capture and Chromium's reading of its SVG.
+        const r = natural ? capture(spec, textMeasurement) : resolveDiagram(spec);
+        const lowered = 'marked' in r ? await readSvg(await reader(), r.marked, true, options.shaping) : r.shapes;
+        const doc = 'doc' in r ? r.doc : r;
         const parts: SnapshotPart[] = r.parts.map(({ node }, i) => {
           const connector = (n: SceneNode): Extract<SceneNode, { kind: 'connector' }> | undefined =>
             n.kind === 'connector'
@@ -167,15 +180,15 @@ export async function snapshotBuilder(
           version: 1,
           renderer: RENDERER,
           spec,
-          family: /^\s*stateDiagram/m.test(spec.source) ? 'state' : r.doc.family,
-          width: r.doc.width,
-          height: r.doc.height,
+          family: /^\s*stateDiagram/m.test(spec.source) ? 'state' : doc.family,
+          width: doc.width,
+          height: doc.height,
           palette: r.palette,
           parts,
           findings,
           ...(spec.lettering === 'natural' ? {
             textMeasurement: { id: textMeasurement.id, version: textMeasurement.version },
-            layoutCertification: r.receipt.layoutCertification,
+            layoutCertification: 'receipt' in r ? r.receipt.layoutCertification : undefined,
           } : {}),
           ...chartOf(spec),
         };

@@ -57,7 +57,7 @@
           "style": {
             "fill": "#faf6ec",
             "stroke": "none",
-            "strokeWidth": 0.009999999999999998,
+            "strokeWidth": 0.01,
             "fillOpacity": 1,
             "strokeOpacity": 1,
             "opacity": 1,
@@ -106,7 +106,7 @@
           "style": {
             "fill": "none",
             "stroke": "#2b241d",
-            "strokeWidth": 0.009999999999999998,
+            "strokeWidth": 0.01,
             "fillOpacity": 1,
             "strokeOpacity": 0,
             "opacity": 1,
@@ -133,7 +133,7 @@
               1.6656566858291626,
               -0.6401666402816772,
               1.638990044593811,
-              -0.6484999656677246,
+              -0.6485000252723694,
               1.638990044593811,
               -0.6318333148956299,
               1.638990044593811,
@@ -148,7 +148,7 @@
           "style": {
             "fill": "#2b241d",
             "stroke": "#2b241d",
-            "strokeWidth": 0.007499999999999999,
+            "strokeWidth": 0.0075,
             "fillOpacity": 1,
             "strokeOpacity": 1,
             "opacity": 1,
@@ -200,7 +200,7 @@
           "style": {
             "fill": "none",
             "stroke": "#2b241d",
-            "strokeWidth": 0.014999999999999998,
+            "strokeWidth": 0.015,
             "fillOpacity": 1,
             "strokeOpacity": 1,
             "opacity": 1,
@@ -257,7 +257,7 @@
           "style": {
             "fill": "none",
             "stroke": "#2b241d",
-            "strokeWidth": 0.009999999999999998,
+            "strokeWidth": 0.01,
             "fillOpacity": 1,
             "strokeOpacity": 0,
             "opacity": 1,
@@ -284,7 +284,7 @@
               2.91210675239563,
               -0.6401666402816772,
               2.8854401111602783,
-              -0.6484999656677246,
+              -0.6485000252723694,
               2.8854401111602783,
               -0.6318333148956299,
               2.8854401111602783,
@@ -299,7 +299,7 @@
           "style": {
             "fill": "#2b241d",
             "stroke": "#2b241d",
-            "strokeWidth": 0.007499999999999999,
+            "strokeWidth": 0.0075,
             "fillOpacity": 1,
             "strokeOpacity": 1,
             "opacity": 1,
@@ -329,7 +329,7 @@
           "style": {
             "fill": "none",
             "stroke": "#2b241d",
-            "strokeWidth": 0.014999999999999998,
+            "strokeWidth": 0.015,
             "fillOpacity": 1,
             "strokeOpacity": 1,
             "opacity": 1,
@@ -378,7 +378,7 @@
           "style": {
             "fill": "none",
             "stroke": "#2b241d",
-            "strokeWidth": 0.009999999999999998,
+            "strokeWidth": 0.01,
             "fillOpacity": 1,
             "strokeOpacity": 0,
             "opacity": 1,
@@ -401,13 +401,13 @@
               4.1561198234558105,
               -0.7080000042915344,
               4.129453182220459,
-              -0.7163333892822266,
+              -0.7163333296775818,
               4.102786540985107,
-              -0.7246667146682739,
+              -0.7246666550636292,
               4.076119899749756,
-              -0.7330000400543213,
+              -0.7329999804496765,
               4.076119899749756,
-              -0.7163333892822266,
+              -0.7163333296775818,
               4.076119899749756,
               -0.6996666789054871,
               4.076119899749756,
@@ -420,7 +420,7 @@
           "style": {
             "fill": "#2b241d",
             "stroke": "#2b241d",
-            "strokeWidth": 0.007499999999999999,
+            "strokeWidth": 0.0075,
             "fillOpacity": 1,
             "strokeOpacity": 1,
             "opacity": 1,
@@ -450,7 +450,7 @@
           "style": {
             "fill": "none",
             "stroke": "#2b241d",
-            "strokeWidth": 0.014999999999999998,
+            "strokeWidth": 0.015,
             "fillOpacity": 1,
             "strokeOpacity": 1,
             "opacity": 1,
@@ -511,7 +511,7 @@
           "style": {
             "fill": "none",
             "stroke": "#2b241d",
-            "strokeWidth": 0.009999999999999998,
+            "strokeWidth": 0.01,
             "fillOpacity": 1,
             "strokeOpacity": 0,
             "opacity": 1,
@@ -553,7 +553,7 @@
           "style": {
             "fill": "#2b241d",
             "stroke": "#2b241d",
-            "strokeWidth": 0.007499999999999999,
+            "strokeWidth": 0.0075,
             "fillOpacity": 1,
             "strokeOpacity": 1,
             "opacity": 1,
@@ -605,7 +605,7 @@
           "style": {
             "fill": "none",
             "stroke": "#2b241d",
-            "strokeWidth": 0.014999999999999998,
+            "strokeWidth": 0.015,
             "fillOpacity": 1,
             "strokeOpacity": 1,
             "opacity": 1,
@@ -662,7 +662,7 @@
           "style": {
             "fill": "none",
             "stroke": "#2b241d",
-            "strokeWidth": 0.009999999999999998,
+            "strokeWidth": 0.01,
             "fillOpacity": 1,
             "strokeOpacity": 0,
             "opacity": 1,
@@ -677,13 +677,13 @@
           "subpaths": [
             [
               4.076119899749756,
-              -1.4610000848770142,
+              -1.4609999656677246,
               4.102786540985107,
-              -1.4693334102630615,
+              -1.469333291053772,
               4.129453182220459,
-              -1.4776667356491089,
+              -1.4776666164398193,
               4.1561198234558105,
-              -1.4860000610351562,
+              -1.4859999418258667,
               4.129453182220459,
               -1.4943333864212036,
               4.102786540985107,
@@ -693,9 +693,9 @@
               4.076119899749756,
               -1.4943333864212036,
               4.076119899749756,
-              -1.4776667356491089,
+              -1.4776666164398193,
               4.076119899749756,
-              -1.4610000848770142
+              -1.4609999656677246
             ]
           ],
           "closed": [
@@ -704,7 +704,7 @@
           "style": {
             "fill": "#2b241d",
             "stroke": "#2b241d",
-            "strokeWidth": 0.007499999999999999,
+            "strokeWidth": 0.0075,
             "fillOpacity": 1,
             "strokeOpacity": 1,
             "opacity": 1,
@@ -734,7 +734,7 @@
           "style": {
             "fill": "none",
             "stroke": "#2b241d",
-            "strokeWidth": 0.014999999999999998,
+            "strokeWidth": 0.015,
             "fillOpacity": 1,
             "strokeOpacity": 1,
             "opacity": 1,
@@ -795,7 +795,7 @@
           "style": {
             "fill": "none",
             "stroke": "#2b241d",
-            "strokeWidth": 0.009999999999999998,
+            "strokeWidth": 0.01,
             "fillOpacity": 1,
             "strokeOpacity": 0,
             "opacity": 1,
@@ -837,7 +837,7 @@
           "style": {
             "fill": "#2b241d",
             "stroke": "#2b241d",
-            "strokeWidth": 0.007499999999999999,
+            "strokeWidth": 0.0075,
             "fillOpacity": 1,
             "strokeOpacity": 1,
             "opacity": 1,
@@ -889,7 +889,7 @@
           "style": {
             "fill": "none",
             "stroke": "#2b241d",
-            "strokeWidth": 0.014999999999999998,
+            "strokeWidth": 0.015,
             "fillOpacity": 1,
             "strokeOpacity": 1,
             "opacity": 1,
@@ -946,7 +946,7 @@
           "style": {
             "fill": "none",
             "stroke": "#2b241d",
-            "strokeWidth": 0.009999999999999998,
+            "strokeWidth": 0.01,
             "fillOpacity": 1,
             "strokeOpacity": 0,
             "opacity": 1,
@@ -964,11 +964,11 @@
               -1.0720000267028809,
               6.882336616516113,
               -1.0803333520889282,
-              6.909003734588623,
+              6.909003257751465,
               -1.0886666774749756,
-              6.935670375823975,
+              6.935669898986816,
               -1.097000002861023,
-              6.909003734588623,
+              6.909003257751465,
               -1.1053333282470703,
               6.882336616516113,
               -1.1136666536331177,
@@ -988,7 +988,7 @@
           "style": {
             "fill": "#2b241d",
             "stroke": "#2b241d",
-            "strokeWidth": 0.007499999999999999,
+            "strokeWidth": 0.0075,
             "fillOpacity": 1,
             "strokeOpacity": 1,
             "opacity": 1,
@@ -1018,7 +1018,7 @@
           "style": {
             "fill": "none",
             "stroke": "#2b241d",
-            "strokeWidth": 0.014999999999999998,
+            "strokeWidth": 0.015,
             "fillOpacity": 1,
             "strokeOpacity": 1,
             "opacity": 1,
@@ -1067,7 +1067,7 @@
           "style": {
             "fill": "none",
             "stroke": "#2b241d",
-            "strokeWidth": 0.009999999999999998,
+            "strokeWidth": 0.01,
             "fillOpacity": 1,
             "strokeOpacity": 0,
             "opacity": 1,
@@ -1109,7 +1109,7 @@
           "style": {
             "fill": "#2b241d",
             "stroke": "#2b241d",
-            "strokeWidth": 0.007499999999999999,
+            "strokeWidth": 0.0075,
             "fillOpacity": 1,
             "strokeOpacity": 1,
             "opacity": 1,
@@ -1139,7 +1139,7 @@
           "style": {
             "fill": "none",
             "stroke": "#2b241d",
-            "strokeWidth": 0.014999999999999998,
+            "strokeWidth": 0.015,
             "fillOpacity": 1,
             "strokeOpacity": 1,
             "opacity": 1,
@@ -1221,7 +1221,7 @@
           "style": {
             "fill": "none",
             "stroke": "#2b241d",
-            "strokeWidth": 0.011249999999999998,
+            "strokeWidth": 0.01125,
             "fillOpacity": 1,
             "strokeOpacity": 1,
             "opacity": 1,
@@ -1238,7 +1238,7 @@
           "style": {
             "fill": "#241f1a",
             "stroke": "#faf6ec",
-            "strokeWidth": 0.029999999999999995,
+            "strokeWidth": 0.03,
             "fillOpacity": 1,
             "strokeOpacity": 1,
             "opacity": 1,
@@ -1249,7 +1249,7 @@
             "paintOrder": "stroke"
           },
           "text": "Revenu net",
-          "fontSize": 0.12999999999999998,
+          "fontSize": 0.13,
           "textRun": {
             "text": "Revenu net",
             "x": 93.9495,
@@ -1257,10 +1257,10 @@
             "size": 13,
             "anchor": "middle",
             "matrix": [
-              0.9999999999999999,
+              1,
               0,
               0,
-              0.9999999999999999,
+              1,
               0,
               0
             ],
@@ -1273,7 +1273,7 @@
           "style": {
             "fill": "#241f1a",
             "stroke": "#faf6ec",
-            "strokeWidth": 0.029999999999999995,
+            "strokeWidth": 0.03,
             "fillOpacity": 1,
             "strokeOpacity": 1,
             "opacity": 1,
@@ -1284,7 +1284,7 @@
             "paintOrder": "stroke"
           },
           "text": "imposable",
-          "fontSize": 0.12999999999999998,
+          "fontSize": 0.13,
           "textRun": {
             "text": "imposable",
             "x": 93.9495,
@@ -1292,10 +1292,10 @@
             "size": 13,
             "anchor": "middle",
             "matrix": [
-              0.9999999999999999,
+              1,
               0,
               0,
-              0.9999999999999999,
+              1,
               0,
               0
             ],
@@ -1361,7 +1361,7 @@
           "style": {
             "fill": "none",
             "stroke": "#2b241d",
-            "strokeWidth": 0.011249999999999998,
+            "strokeWidth": 0.01125,
             "fillOpacity": 1,
             "strokeOpacity": 1,
             "opacity": 1,
@@ -1378,7 +1378,7 @@
           "style": {
             "fill": "#241f1a",
             "stroke": "#faf6ec",
-            "strokeWidth": 0.029999999999999995,
+            "strokeWidth": 0.03,
             "fillOpacity": 1,
             "strokeOpacity": 1,
             "opacity": 1,
@@ -1389,7 +1389,7 @@
             "paintOrder": "stroke"
           },
           "text": "÷ parts",
-          "fontSize": 0.12999999999999998,
+          "fontSize": 0.13,
           "textRun": {
             "text": "÷ parts",
             "x": 222.2215,
@@ -1397,10 +1397,10 @@
             "size": 13,
             "anchor": "middle",
             "matrix": [
-              0.9999999999999999,
+              1,
               0,
               0,
-              0.9999999999999999,
+              1,
               0,
               0
             ]
@@ -1465,7 +1465,7 @@
           "style": {
             "fill": "none",
             "stroke": "#2b241d",
-            "strokeWidth": 0.011249999999999998,
+            "strokeWidth": 0.01125,
             "fillOpacity": 1,
             "strokeOpacity": 1,
             "opacity": 1,
@@ -1482,7 +1482,7 @@
           "style": {
             "fill": "#241f1a",
             "stroke": "#faf6ec",
-            "strokeWidth": 0.029999999999999995,
+            "strokeWidth": 0.03,
             "fillOpacity": 1,
             "strokeOpacity": 1,
             "opacity": 1,
@@ -1493,7 +1493,7 @@
             "paintOrder": "stroke"
           },
           "text": "Barème",
-          "fontSize": 0.12999999999999998,
+          "fontSize": 0.13,
           "textRun": {
             "text": "Barème",
             "x": 348.485,
@@ -1501,10 +1501,10 @@
             "size": 13,
             "anchor": "middle",
             "matrix": [
-              0.9999999999999999,
+              1,
               0,
               0,
-              0.9999999999999999,
+              1,
               0,
               0
             ]
@@ -1569,7 +1569,7 @@
           "style": {
             "fill": "none",
             "stroke": "#2b241d",
-            "strokeWidth": 0.011249999999999998,
+            "strokeWidth": 0.01125,
             "fillOpacity": 1,
             "strokeOpacity": 1,
             "opacity": 1,
@@ -1586,7 +1586,7 @@
           "style": {
             "fill": "#241f1a",
             "stroke": "#faf6ec",
-            "strokeWidth": 0.029999999999999995,
+            "strokeWidth": 0.03,
             "fillOpacity": 1,
             "strokeOpacity": 1,
             "opacity": 1,
@@ -1597,7 +1597,7 @@
             "paintOrder": "stroke"
           },
           "text": "× parts",
-          "fontSize": 0.12999999999999998,
+          "fontSize": 0.13,
           "textRun": {
             "text": "× parts",
             "x": 474.7485,
@@ -1605,10 +1605,10 @@
             "size": 13,
             "anchor": "middle",
             "matrix": [
-              0.9999999999999999,
+              1,
               0,
               0,
-              0.9999999999999999,
+              1,
               0,
               0
             ]
@@ -1673,7 +1673,7 @@
           "style": {
             "fill": "none",
             "stroke": "#2b241d",
-            "strokeWidth": 0.011249999999999998,
+            "strokeWidth": 0.01125,
             "fillOpacity": 1,
             "strokeOpacity": 1,
             "opacity": 1,
@@ -1690,7 +1690,7 @@
           "style": {
             "fill": "#241f1a",
             "stroke": "#faf6ec",
-            "strokeWidth": 0.029999999999999995,
+            "strokeWidth": 0.03,
             "fillOpacity": 1,
             "strokeOpacity": 1,
             "opacity": 1,
@@ -1701,7 +1701,7 @@
             "paintOrder": "stroke"
           },
           "text": "Sans enfants",
-          "fontSize": 0.12999999999999998,
+          "fontSize": 0.13,
           "textRun": {
             "text": "Sans enfants",
             "x": 474.7485,
@@ -1709,10 +1709,10 @@
             "size": 13,
             "anchor": "middle",
             "matrix": [
-              0.9999999999999999,
+              1,
               0,
               0,
-              0.9999999999999999,
+              1,
               0,
               0
             ],
@@ -1725,7 +1725,7 @@
           "style": {
             "fill": "#241f1a",
             "stroke": "#faf6ec",
-            "strokeWidth": 0.029999999999999995,
+            "strokeWidth": 0.03,
             "fillOpacity": 1,
             "strokeOpacity": 1,
             "opacity": 1,
@@ -1736,7 +1736,7 @@
             "paintOrder": "stroke"
           },
           "text": "2 parts",
-          "fontSize": 0.12999999999999998,
+          "fontSize": 0.13,
           "textRun": {
             "text": "2 parts",
             "x": 474.7485,
@@ -1744,10 +1744,10 @@
             "size": 13,
             "anchor": "middle",
             "matrix": [
-              0.9999999999999999,
+              1,
               0,
               0,
-              0.9999999999999999,
+              1,
               0,
               0
             ],
@@ -1813,7 +1813,7 @@
           "style": {
             "fill": "none",
             "stroke": "#2b241d",
-            "strokeWidth": 0.011249999999999998,
+            "strokeWidth": 0.01125,
             "fillOpacity": 1,
             "strokeOpacity": 1,
             "opacity": 1,
@@ -1830,7 +1830,7 @@
           "style": {
             "fill": "#241f1a",
             "stroke": "#faf6ec",
-            "strokeWidth": 0.029999999999999995,
+            "strokeWidth": 0.03,
             "fillOpacity": 1,
             "strokeOpacity": 1,
             "opacity": 1,
@@ -1841,7 +1841,7 @@
             "paintOrder": "stroke"
           },
           "text": "Plafonnement",
-          "fontSize": 0.12999999999999998,
+          "fontSize": 0.13,
           "textRun": {
             "text": "Plafonnement",
             "x": 609.319,
@@ -1849,10 +1849,10 @@
             "size": 13,
             "anchor": "middle",
             "matrix": [
-              0.9999999999999999,
+              1,
               0,
               0,
-              0.9999999999999999,
+              1,
               0,
               0
             ],
@@ -1918,7 +1918,7 @@
           "style": {
             "fill": "none",
             "stroke": "#2b241d",
-            "strokeWidth": 0.011249999999999998,
+            "strokeWidth": 0.01125,
             "fillOpacity": 1,
             "strokeOpacity": 1,
             "opacity": 1,
@@ -1935,7 +1935,7 @@
           "style": {
             "fill": "#241f1a",
             "stroke": "#faf6ec",
-            "strokeWidth": 0.029999999999999995,
+            "strokeWidth": 0.03,
             "fillOpacity": 1,
             "strokeOpacity": 1,
             "opacity": 1,
@@ -1946,7 +1946,7 @@
             "paintOrder": "stroke"
           },
           "text": "Décote",
-          "fontSize": 0.12999999999999998,
+          "fontSize": 0.13,
           "textRun": {
             "text": "Décote",
             "x": 743.285,
@@ -1954,10 +1954,10 @@
             "size": 13,
             "anchor": "middle",
             "matrix": [
-              0.9999999999999999,
+              1,
               0,
               0,
-              0.9999999999999999,
+              1,
               0,
               0
             ]
@@ -2022,7 +2022,7 @@
           "style": {
             "fill": "none",
             "stroke": "#2b241d",
-            "strokeWidth": 0.011249999999999998,
+            "strokeWidth": 0.01125,
             "fillOpacity": 1,
             "strokeOpacity": 1,
             "opacity": 1,
@@ -2039,7 +2039,7 @@
           "style": {
             "fill": "#241f1a",
             "stroke": "#faf6ec",
-            "strokeWidth": 0.029999999999999995,
+            "strokeWidth": 0.03,
             "fillOpacity": 1,
             "strokeOpacity": 1,
             "opacity": 1,
@@ -2050,7 +2050,7 @@
             "paintOrder": "stroke"
           },
           "text": "Impôt",
-          "fontSize": 0.12999999999999998,
+          "fontSize": 0.13,
           "textRun": {
             "text": "Impôt",
             "x": 859.818,
@@ -2058,10 +2058,10 @@
             "size": 13,
             "anchor": "middle",
             "matrix": [
-              0.9999999999999999,
+              1,
               0,
               0,
-              0.9999999999999999,
+              1,
               0,
               0
             ]
