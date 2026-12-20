@@ -113,6 +113,15 @@ test('the uncached route stays in place as the selected comparison appears benea
     }
     assert.deepEqual(layout, originals.get(request));
     const route = named('cache-flow'), charge = named('cache-cost');
+    const x = (key: string) => named(key).center()[0];
+    assert.equal(x('reader-flow:Request'), x('cache-flow:Request'));
+    if (request === 'hit') {
+      assert.ok(x('cache-flow:Reply') < x('reader-flow:Database'), 'a hit returns before the database column');
+      assert.ok(!parts.some(m => m.key === 'cache-flow:D1'));
+    } else {
+      assert.equal(x('reader-flow:Database'), x('cache-flow:D1'));
+      assert.ok(x('cache-flow:D1') < x('cache-flow:KV write') && x('cache-flow:KV write') < x('cache-flow:Reply'));
+    }
     assert.ok(cost.box()![1] > route.box()![3]);
     assert.ok(route.box()![1] > charge.box()![3]);
     assert.equal((charge as Text).text, request === 'hit' ? 'Cache hit: 0 D1 reads' : 'Cache miss: 1 D1 read');

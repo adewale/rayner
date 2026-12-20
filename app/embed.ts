@@ -15,7 +15,7 @@ import { playerProperties } from './embed-style.ts';
 import { STEP_TYPE, connectHost, reportHeight } from './embed-protocol.ts';
 import { icon } from './embed-icons.ts';
 import type { IconName } from './embed-icons.ts';
-import { restingDrawing, ReaderSink, ReaderView, StageZoom, stageSize } from './embed-zoom.ts';
+import { copyPicture, restingDrawing, ReaderSink, ReaderView, StageZoom, stageSize } from './embed-zoom.ts';
 import type { Zoom } from './embed-zoom.ts';
 import { NARROW_PX, closeUps, includeLiveReadings, layoutSink, narrowAspect, stageScale } from './embed-closeup.ts';
 import type { StepLayout } from './embed-closeup.ts';
@@ -148,8 +148,7 @@ export async function mountEmbed(root: HTMLElement, Source: ExplainerClass, snap
   if (poster) stage.append(poster);
   stage.tabIndex = 0;
   // The step's heading as text on every width: where the reader is of how many, the step's
-  // title and its line. On a narrow stage the heading the stage draws is too small to read,
-  // and a close-up leaves it out.
+  // title and its line. The drawing never has to repeat them.
   const lede = el('p', undefined, 'lede'),
     ledeKicker = el('span', undefined, 'kicker'),
     ledeTitle = el('strong'),
@@ -457,35 +456,6 @@ export async function mountEmbed(root: HTMLElement, Source: ExplainerClass, snap
   wide.addEventListener('change', placeRail);
   if (floor) new ResizeObserver(() => requestAnimationFrame(placeRail)).observe(root);
   const narrow = () => stage.clientWidth > 0 && stage.clientWidth < NARROW_PX;
-  // A narrow stage draws its pictures without the stage's heading (ReaderSink), so pictures
-  // kept from the other width are stale when the stage crosses NARROW_PX (a phone turning):
-  // drop them and redraw the resting picture in place. That is not a new step: no step event,
-  // no host message, no history. A step playing finishes as drawn and rests anew.
-  let drawnNarrow: boolean | undefined;
-  function redrawIfNarrowChanged() {
-    const now = narrow();
-    if (stage.clientWidth <= 0 || now === drawnNarrow) return;
-    const first = drawnNarrow === undefined;
-    drawnNarrow = now;
-    if (first) return;
-    pictures.clear();
-    if (scenarioLoad.kind === 'ready' && !isPlaying()) void redrawResting(scenarioLoad.entry, selected);
-  }
-  function redrawResting(at: Entry, index: number) {
-    const step = at.trace.steps[index]!,
-      scope = playback.scope,
-      container = el('div');
-    // In the scope it draws for: a step, scenario or playback change that aborts it mid-draw ends the
-    // redraw quietly, rather than rejecting a promise no one holds (the sink refuses to draw once
-    // aborted; issue #96's property found it with a resize across NARROW_PX and a scenario switch).
-    return scope.run(function* () {
-      yield* wait(restingPicture(at, step, container, scope));
-      // Superseded while drawing: a step, scenario or playback change owns the stage now.
-      if (playback.scope !== scope || scenarioLoad.kind !== 'ready' || scenarioLoad.entry !== at || selected !== index) return;
-      stage.replaceChildren(...container.childNodes);
-      zoom.apply();
-    });
-  }
   const revealStage = () => {
     if (!narrow()) return;
     const box = stage.getBoundingClientRect();
@@ -535,7 +505,6 @@ export async function mountEmbed(root: HTMLElement, Source: ExplainerClass, snap
       on = narrow() && zoom.k > 1;
     stage.classList.toggle('narrow', narrow());
     player.classList.toggle('narrow', narrow());
-    redrawIfNarrowChanged();
     const multiple = tour.length > 1;
     // A reserved row also keeps the next close-up's slot (embed.css), so Next view never slides.
     const reserved = narrow() && (multiple || scenarioTours);
@@ -992,17 +961,16 @@ export async function mountEmbed(root: HTMLElement, Source: ExplainerClass, snap
         scope.signal.throwIfAborted();
         // The heading belongs to the destination. Even on a wide screen it
         // can give away a result that has not yet happened in this picture.
-        await new ReaderSink(container, sinkOptions(at, false), readerView, scope.signal, () => true).frame(scene, 0);
+        await new ReaderSink(container, sinkOptions(at, false), readerView, scope.signal).frame(scene, 0);
         return playerDerived(scene.derivedJson());
       });
     }
     const key = pictureKey(at, step);
-    // The narrow reader stores clipping information against actual SVG nodes.
-    const kept = !narrow() && pictures.get(key);
+    const kept = pictures.get(key);
     if (kept) container.append(...clones(kept));
     else {
-      new ReaderSink(container, sinkOptions(at, false), readerView, scope.signal, narrow).rest(at.drawings.get(step.step)!);
-      if (!narrow()) pictures.set(key, clones(container.childNodes));
+      new ReaderSink(container, sinkOptions(at, false), readerView, scope.signal).rest(at.drawings.get(step.step)!);
+      pictures.set(key, clones(container.childNodes));
     }
     return Promise.resolve(undefined);
   }
@@ -1031,7 +999,7 @@ export async function mountEmbed(root: HTMLElement, Source: ExplainerClass, snap
       if (isPlaying() && index === selected) bar.querySelector<HTMLButtonElement>(`button[data-index="${index}"]`)?.style.setProperty('--progress', String(Math.round(Math.min(1, Math.max(0, Number.isFinite(value) ? value : 1)) * 1000) / 1000));
     });
   }
-  const clones = (nodes: Iterable<Node>) => Array.from(nodes, n => n.cloneNode(true));
+  const clones = (nodes: Iterable<Node>) => Array.from(nodes, copyPicture);
   type Go = { scope: StateScope; target: Zoom | null };
   type Run = { at: Entry; index: () => number; release: (go: Go | null) => void; follow: () => boolean; cancel: () => void; done: Promise<boolean> };
   type Playback =
@@ -1060,7 +1028,7 @@ export async function mountEmbed(root: HTMLElement, Source: ExplainerClass, snap
     const aimAt = (index: number) => {
       const step = at.trace.steps[index]!,
         container = el('div'), scope = new StateScope(),
-        sink = new ReaderSink(container, sinkOptions(at, true), readerView, scope.signal, narrow);
+        sink = new ReaderSink(container, sinkOptions(at, true), readerView, scope.signal);
       return {
         index, scope, sink,
         frame0: index === first && resumeFrame !== undefined ? resumeFrame : step.frame0,
@@ -1105,7 +1073,7 @@ export async function mountEmbed(root: HTMLElement, Source: ExplainerClass, snap
         return go.scope.run(function* () {
           if (scene.frameCount > aim.still) {
             if (scene.frameCount < aim.frame1) return;
-            yield* wait(new ReaderSink(aim.container, sinkOptions(at, false), readerView, go.scope.signal, narrow).frame(scene, 0));
+            yield* wait(new ReaderSink(aim.container, sinkOptions(at, false), readerView, go.scope.signal).frame(scene, 0));
             attach(go, true);
             finish(true);
             throw new StopScene();
@@ -1176,7 +1144,7 @@ export async function mountEmbed(root: HTMLElement, Source: ExplainerClass, snap
       run.release({ scope, target: target ?? null });
       const rested = yield* wait(run.done);
       if (!rested) return show(selected, false);
-      if (!narrow()) pictures.set(pictureKey(at, step), clones(stage.querySelectorAll(':scope>svg')));
+      pictures.set(pictureKey(at, step), clones(stage.querySelectorAll(':scope>svg')));
       playback = { kind: 'resting', scope };
       chrome();
       yield* settle(step, null, at, scope);

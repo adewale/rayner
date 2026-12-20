@@ -183,7 +183,7 @@ test('the actual plate accepts its painted wide alias and rejects a hidden wide 
       assert.ok(seen.ink.find(ink => ink.index === wide)!.visible && seen.ink.find(ink => ink.index === wide)!.painted);
       assert.deepEqual([...verifyStoryTargets(expected, [seen], 'plate', 390)], ['plate ring']);
     }
-    const width = await page.locator('.stage').evaluate(stage => stage.clientWidth), slot = elementSlots(frame, width)[wide]!;
+    const slot = elementSlots(frame)[wide]!;
     assert.equal(await page.locator('.stage svg:not(.leaving)').evaluate((svg, index) => {
       const element = [...svg.children].filter(child => child.tagName.toLowerCase() !== 'defs')[index] as SVGElement;
       element.style.setProperty('visibility', 'hidden'); return getComputedStyle(element).visibility;
@@ -1506,7 +1506,7 @@ const picture=await s.present({add:st=>{const label=new Text(st.done?'SIX':'ONE'
 s.keep(picture,{describe:()=>picture.texts.join(' ')});
 const machine=new Machine(this,{start:this.state,views:[picture],events:['read'],next:st=>st.done?undefined:{done:true},runTime:.2});
 await this.step('offer',{caption:'Read the response.'});machine.offer();await this.wait(.1);}}`);
-    const {liveSubjects, reviewLiveStates} = await import('../../tools/lib/explain-live-review.ts');
+    const {liveSubjects, reviewLiveStates} = await import('../lib/explain-live-review.ts');
     const project = await collectProject(dir, {write:false});
     await buildExplainer(project, join(dir, 'scene.html')); await buildLoader(join(dir, 'loader.js'));
     server = await serve(dir, 0, 'scene.html');
@@ -1900,7 +1900,7 @@ this.add(word,new Text('MEASURE',{fontSize:.6}).moveTo([3,2]),new Rectangle({wid
       assert.ok(opening.reviewed&&opening.minimumLabelPx!>=12,'the complete keyed logical word passes the stronger opening');
     } finally {await openingPage.close();}
     const {elementSlots} = await import('../../tools/lib/explain-story-review.ts');
-    const slot = elementSlots(frame,320)[missing]!;
+    const slot = elementSlots(frame)[missing]!;
     for (const defect of ['visibility','fill','scale'] as const) {
       const poisoned = await browser.newPage();
       try {
@@ -1951,7 +1951,7 @@ export default class Sizes extends Scene{static meta={id:'painted-size',title:'R
 const picture=await s.present({add:st=>keyed(new Group(new Text(st.done?'Result 1':'Result 0',{fontSize:.2}).moveTo([-4,0]),new Text(st.done?'Result 1':'Result 0',{fontSize:.2}).moveTo([-4,0]),new Text('Context',{fontSize:.8}).moveTo([4,0]),new Rectangle({width:2.2,height:.7,fill:'#0000ff',stroke:'none'}).setOpacity(.2).moveTo([-4,0])),'picture'),runTime:0});
 s.keep(picture,{describe:()=>picture.texts.join(' ')});const machine=new Machine(this,{start:this.state,views:[picture],events:['read'],next:st=>st.done?undefined:{done:true},runTime:.2});
 await this.step('offer',{caption:'Read the result.'});machine.offer();await this.wait(.1);}}`);
-    const {liveSubjects,reviewLiveStates}=await import('../../tools/lib/explain-live-review.ts');
+    const {liveSubjects,reviewLiveStates}=await import('../lib/explain-live-review.ts');
     const project=await collectProject(dir,{write:false}),scenario=project.scenarios[0]!;
     await buildExplainer(project,join(dir,'scene.html'));server=await serve(dir,0,'scene.html');
     const subjects=await liveSubjects(scenario);assert.equal(subjects.length,1);
@@ -1961,13 +1961,13 @@ await this.step('offer',{caption:'Read the result.'});machine.offer();await this
     const liveFrame=subjects[0]!.frame,word=liveFrame.labels.find(label=>label.text==='Result 1')!;
     assert.ok(liveFrame.alternatives?.some(group=>group.includes(word.indices[0]!)),'the coincident word has an authored equivalent carrier');
     const {elementSlots}=await import('../../tools/lib/explain-story-review.ts');
-    const slots=Object.fromEntries([390,1180].map(width=>[width,word.indices.map(index=>elementSlots(liveFrame,width)[index]!)]));
+    const slots=word.indices.map(index=>elementSlots(liveFrame)[index]!);
     const alias=await browser.newPage();
     try{
       await alias.addInitScript(slots=>document.addEventListener('rayner:step',()=>{
         const svg=document.querySelector('.stage svg:not(.leaving)');if(!svg)return;
         const paths=[...svg.children].filter(element=>element.tagName.toLowerCase()!=='defs');
-        for(const slot of slots[innerWidth]??[])(paths[slot] as SVGElement).style.visibility='hidden';
+        for(const slot of slots)(paths[slot] as SVGElement).style.visibility='hidden';
         (window as unknown as {aliasHidden:boolean}).aliasHidden=true;
       }),slots);
       const equivalent=await reviewLiveStates(alias,server.url+'/scene.html',scenario,subjects);

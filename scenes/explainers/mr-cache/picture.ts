@@ -1,4 +1,4 @@
-import { Group, Text, Rectangle, Arrow, keyed } from '../../../src/index.ts';
+import { Group, Text, Dot, Rectangle, Arrow, keyed } from '../../../src/index.ts';
 import type { Box, Code } from '../../../src/index.ts';
 import type { DrawContext } from '../../../explain/drawing.ts';
 import { flow, label, table } from '../../../explain/drawing.ts';
@@ -8,9 +8,31 @@ import { counted } from '../lib/format.ts';
 
 export type CacheState = { beforeReads?: number; databaseReads?: string; request?: Request; reads?: number };
 
+// Keep the request and the storage locations on the same columns in both rows.
+// A hit ends before the database. The empty stretch below it is the saved trip.
+function trip(s: DrawContext, request?: Request) {
+  const key = request ? 'cache-flow' : 'reader-flow';
+  const y = request ? -1.6 : 1.8;
+  const stops: [string, number][] = [['Request', -6]];
+  if (request) stops.push(['KV read', -2.75]);
+  if (request !== 'hit') stops.push([request ? 'D1' : 'Database', 1.25]);
+  if (request === 'miss') stops.push(['KV write', 3.85]);
+  stops.push(['Reply', request === 'hit' ? -0.25 : 6.45]);
+  const rail = keyed(new Group(), key);
+  for (const [i, [name, x]] of stops.entries()) {
+    const from = stops[i - 1];
+    if (from) rail.add(new Arrow([from[1] + 0.18, y], [x - 0.18, y], {
+      stroke: s.look.emphasis, strokeWidth: 0.045, tipLength: 0.18, tipWidth: 0.18,
+    }));
+    rail.add(keyed(new Dot({ radius: 0.11, color: s.look.ink }).moveTo([x, y]), key + ':' + name),
+      label(s, name, { at: [x, y + 0.64], size: 0.68 }));
+  }
+  return rail;
+}
+
 function original(state: CacheState, s: DrawContext) {
   return new Group(
-    flow(s, ['Request', 'Database', 'Reply'], { at: [0, 2], key: 'reader-flow' }),
+    trip(s),
     keyed(label(s, `Without KV: ${counted(field(state, 'beforeReads'), 'D1 read')} per request`, { at: [0, 0.65], size: 0.74 }), 'original-cost'),
   );
 }
@@ -18,7 +40,7 @@ function original(state: CacheState, s: DrawContext) {
 function cached(state: CacheState, s: DrawContext) {
   const request = field(state, 'request');
   return new Group(
-    flow(s, request === 'hit' ? ['Request', 'KV read', 'Reply'] : ['KV read', 'D1', 'KV write', 'Reply'], { at: [0, -1.25], key: 'cache-flow' }),
+    trip(s, request),
     keyed(label(s, `Cache ${request}: ${counted(field(state, 'reads'), 'D1 read')}`, {
       at: [0, -2.7], color: s.look.emphasis, size: 0.74,
     }), 'cache-cost'),
@@ -36,15 +58,15 @@ export function* frames(which: Request, answer: string) {
   yield {
     kind: 'short' as const, id: 'reader-request',
     title: 'Does this request need the database?',
-    line: `Predict: how many database reads does a cache ${which} need?`,
+    line: 'Each refresh makes another trip to D1.',
     predict: { options: ['0', '1', '2'], answer: String(reads) },
     caption: `Ada opens her profile, then refreshes it. Without a cache the database (D1) fetches her row twice. Put a key-value store (KV) in front of D1. The first lookup finds an empty cache. By the second, a saved copy of Ada’s row is visible and fresh under user:7. Focus on the ${which === 'hit' ? 'second' : 'first'} lookup. Count database reads separately from cache operations.`,
     state: readCounts, draw: original,
   };
   yield {
     kind: 'short' as const, id: 'reader-outcome',
-    title: which === 'hit' ? 'Answer: the hit skips the database' : 'Answer: the miss still reads the database',
-    line: which === 'hit' ? 'The key already has a stored value.' : 'The key has no stored value yet.',
+    title: which === 'hit' ? 'A hit skips the database' : 'A miss still reads the database',
+    line: which === 'hit' ? 'The lower route ends before it reaches D1.' : 'The handler saves the row on its way back.',
     caption: `${answer}. The first lookup reads Ada’s row from D1 and saves it in KV under user:7 for 300 seconds. The second returns that saved row. Together they cost ${counted(readCount('miss') + readCount('hit'), 'database read', { words: true })} instead of two.`,
     predict: {
       prompt: 'D1 finds no user. KV saves null. How many D1 reads on the next lookup?',

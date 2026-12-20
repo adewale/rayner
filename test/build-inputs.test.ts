@@ -44,7 +44,7 @@ test('artifact identity changes for reader, builder, dependency and notice edits
 test('live obligation producers bind the build while paint and acceptance changes bind only review', async () => {
   const root = await mkdtemp(join(tmpdir(), 'rayner-live-plan-inputs-'));
   const producer = 'tools/lib/explain-live-plan.ts', inventory = 'tools/lib/explain-picture-inventory.ts';
-  const reviewers = ['tools/lib/explain-live-review.ts', 'tools/lib/explain-story-review.ts', 'tools/lib/explain-review-plan.ts'];
+  const reviewers = ['tools/lib/explain-reader-shell.ts', 'tools/lib/explain-story-review.ts', 'tools/lib/explain-review-plan.ts'];
   try {
     // Use actual source import edges; missing optional renderer/engine files need not execute
     // merely to establish these producer and reviewer fingerprint boundaries.

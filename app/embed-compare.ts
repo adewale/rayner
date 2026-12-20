@@ -17,7 +17,7 @@ export function element<K extends keyof HTMLElementTagNameMap>(tag: K, text = ''
   return el;
 }
 export function illustration(image: HTMLElement, signal: AbortSignal) {
-  return new ReaderSink(image, { realtime: false }, box => box, signal, () => true);
+  return new ReaderSink(image, { realtime: false }, box => box, signal);
 }
 
 /** Keep the authored illustration. Each comparison owns only its selection. */

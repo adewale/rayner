@@ -14,7 +14,6 @@ import { emphasisOf, newlyEmphasised, labelOf, readingLabelSize, isFurniture, is
 import type { Box } from '../../src/index.ts';
 import type { Scene, SceneClass, Mobject } from '../../src/index.ts';
 import type { ElementRecord } from '../../src/internal.ts';
-import { NARROW_PX } from '../../app/embed-closeup.ts';
 import { STEP_TYPE } from '../../app/embed-protocol.ts';
 import type { Project } from './explain-project.ts';
 import { join } from 'node:path';
@@ -43,7 +42,7 @@ export interface StoryFrame {
   camera: number[];
   labels: { text: string; size: number; indices: number[] }[];
   /**
-   * The records that draw the stage's heading. A narrow stage leaves them out
+   * The records that draw the stage's heading. The player leaves them out
    * (ReaderSink in app/embed-zoom.ts), so its elements skip them.
    */
   chrome: number[];
@@ -52,9 +51,9 @@ export interface StoryFrame {
   /** Geometry-only context measurements; these never add narrative paint obligations. */
   measure?: number[];
 }
-/** Where each record's element is on a stage `width` px wide: its index among the painted elements, or -1 when that stage leaves it out. */
-export function elementSlots(frame: Pick<StoryFrame, 'records' | 'chrome'>, width: number): number[] {
-  const skip = new Set(width > 0 && width < NARROW_PX ? frame.chrome : []);
+/** Where each record's element is on the player stage: its index among the painted elements, or -1 when that stage leaves it out. */
+export function elementSlots(frame: Pick<StoryFrame, 'records' | 'chrome'>): number[] {
+  const skip = new Set(frame.chrome);
   let next = 0;
   return frame.records.map((_, i) => (skip.has(i) ? -1 : next++));
 }
@@ -542,8 +541,7 @@ function storyIndices(frame: StoryFrame, targets = frame.targets): number[] {
 
 /** Inspect actual DOM paths, rather than projecting an expected box over potentially absent artwork. */
 export async function inspectStoryFrame(page: Page | Frame, frame: StoryFrame, composite = true) {
-  const width = await page.locator('.stage').evaluate((stage) => stage.clientWidth);
-  const slots = elementSlots(frame, width),
+  const slots = elementSlots(frame),
     required = new Set(storyIndices(frame).flatMap(index => frame.alternatives?.find(group => group.includes(index)) ?? [index])),
     indices = [...new Set([...required, ...(frame.measure ?? [])])];
   const strokeRecords = indices.filter(index => !frame.labels.some(label => label.indices.includes(index)) && orthogonalStrokeSupport(frame.records[index]!));
@@ -555,8 +553,7 @@ export async function inspectStoryFrame(page: Page | Frame, frame: StoryFrame, c
     const drawn = slots.filter((s) => s >= 0).length;
     if (painted.length !== drawn)
       throw new Error(`painted record count: ${painted.length}, expected ${drawn}`);
-    // Each record's element, by record index; a record the stage leaves out (its heading, on a
-    // narrow stage) has none, and no story subject may name one.
+    // Each record's element, by record index; a record the stage leaves out (its heading) has none, and no story subject may name one.
     const elements = slots.map((s, i) => {
       if (s >= 0) return painted[s]!;
       return new Proxy({} as SVGGraphicsElement, { get() { throw new Error(`record ${i} is not drawn on this stage`); } });
@@ -875,9 +872,8 @@ export function verifyStoryTargets(
  * glyph cores in the actual reader view. Small native-browser rasters preserve
  * clips, paint order and effective styles without per-glyph screenshots. */
 async function inspectStoryPaint(page: Page | Frame, frame: StoryFrame, named: { name: string; indices: number[]; label?: boolean }[], visibleScreen: Rect) {
-  // Record indices to painted-element indices: a narrow stage leaves its heading's records out.
-  const width = await page.locator('.stage').evaluate((stage) => stage.clientWidth),
-    slots = elementSlots(frame, width);
+  // Record indices to painted-element indices: the player leaves its heading's records out.
+  const slots = elementSlots(frame);
   const subjects = named.map((subject) => ({ ...subject, indices: subject.indices.map((index) => {
     assert.ok(slots[index]! >= 0, `${subject.name} names a record this stage does not draw`);
     return slots[index]!;

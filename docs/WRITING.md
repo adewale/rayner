@@ -767,10 +767,9 @@ These are this repository's own numbers, from its Git history and pull requests.
 | string-length | live | 30 | 133 | 172 | 182 | 80 | 921 |
 | python-dict | live | 26 | 117 | 111 | 192 | 151 | 770 |
 | pg-page | recorded | 28 | 206 | 161 | 408 | 201 | 1,141 |
-| trust-proxy | recorded | 28 | 226 | 268 | 834 | 189 | 1,663 |
 | seasons | none | 26 | 49 | 100 | 517 | 802 | 1,646 |
 
-The whole folder adds the oracle, fixtures, `answers.ts`, `fidelity.ts`, `scene.test.ts` and review subjects, and leaves out captured snapshots and lettering. sort-as-text has none of those: the tests that run its stages are in `test/explain-writing.test.ts`. The catalogued explainers above run from 745 to 1,663 lines, and in each the model's test is about as long as the model, or longer.
+The whole folder adds the oracle, fixtures, `answers.ts`, `fidelity.ts`, `scene.test.ts` and review subjects, and leaves out captured snapshots and lettering. sort-as-text has none of those: the tests that run its stages are in `test/explain-writing.test.ts`. The catalogued explainers above run from 745 to 1,646 lines, and in each the model's test is about as long as the model, or longer.
 
 **Four explainers in an afternoon.** galton-board, float-sum, unified-diff and string-length were added in [#106](https://github.com/adewale/rayner/pull/106), each with a live oracle (Python's `math` and `statistics`, CPython's floats and JavaScript's `+`, `git diff` and `git apply`, Node's `Intl.Segmenter` and CPython's `len()`). They were written by agents, on one branch whose history runs from its base at 13:00 UTC on 14 November 2026 to its last fix at 15:04: about two hours, with the four explainers committed together at 14:38, so Git does not time the writing of each one. Each folder is 745 to 921 lines.
 

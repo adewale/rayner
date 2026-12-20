@@ -14,7 +14,7 @@ export const PRODUCT = {
   home: HOME,
   /** The one summary and audience: README.md's opening paragraph is `${summary} ${audience}`, and the gallery's (test/explain-gallery.test.ts). */
   summary: 'Rayner turns a tested model and a story into an illustrated essay and an embeddable player.',
-  audience: 'Readers can compare two moments on the page, try a different move or watch the system change.',
+  audience: 'Readers can compare two moments on the page or step through the story, replay a change and compare selected cases in the player.',
   description: `Write a model and test it against the system it describes. Tell the story in TypeScript and choose what each picture reveals. Rayner animates the changes and records the state at each stop. A test can compare that trace with an independent prediction, even when the animation looks convincing. The result is ${PUBLISHES}.`,
   /** What a build publishes, as the description says it: catalog.json's `facts.publishes`. */
   publishes: PUBLISHES[0]!.toUpperCase() + PUBLISHES.slice(1) + '.',
@@ -51,7 +51,6 @@ export const EXPLAINERS: readonly { id: string; step: string; group: 'topic' | '
   { id: 'bloom-filter', step: 'false-positive', group: 'topic', tier: 'showcase' },
   { id: 'git-branches', step: 'merge', group: 'topic', tier: 'showcase' },
   { id: 'pg-page', step: 'swap', group: 'topic', tier: 'showcase' },
-  { id: 'trust-proxy', step: 'read', group: 'topic', tier: 'showcase' },
   { id: 'send-sync', step: 'arc-cell', group: 'topic', tier: 'showcase' },
   { id: 'ext4-space', step: 'reserve', group: 'topic', tier: 'showcase' },
   { id: 'token-bucket', step: 'later', group: 'topic', tier: 'showcase' },

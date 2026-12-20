@@ -2,7 +2,7 @@
   "version": 2,
   "subjects": [
     { "step": "checkout", "opening": true, "targets": [{ "key": "reader-picture" }, { "text": "Pay" }, { "text": "Cancel" }] },
-    { "step": "reader-focus", "opening": true, "targets": [{ "key": "reader-picture" }, { "text": "No visible focus" }, { "text": "Visible focus on Pay" }, { "text": "Cancel" }, { "text": "Pay" }] },
+    { "step": "reader-focus", "opening": true, "targets": [{ "key": "reader-picture" }, { "text": "No visible focus" }, { "text": "Visible focus on Pay" }, { "text": "2 Operable → 2.4 Navigable → 2.4.7 Focus Visible" }, { "text": "Cancel" }, { "text": "Pay" }] },
     { "step": "reader-levels", "opening": true, "targets": [{ "key": "reader-picture" }, { "text": "A" }, { "text": "AA" }, { "text": "AAA" }, { "text": "A + AA" }, { "text": "A + AA + AAA" }, { "text": "No title" }, { "key": "comparison:0:No title" }, { "key": "comparison:1:No title" }, { "key": "comparison:2:No title" }] },
     { "step": "reader-versions", "opening": true, "targets": [{ "key": "reader-picture" }, { "text": "2.0" }, { "text": "2.1" }, { "text": "2.2" }, { "text": "A" }, { "text": "4.1.1 Parsing" }, { "text": "Criteria" }, { "key": "versions-key" }] }
   ]

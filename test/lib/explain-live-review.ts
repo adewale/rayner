@@ -1,4 +1,4 @@
-import { openReviewReader } from './review-reader.ts';
+import { openReviewReader } from '../../tools/lib/review-reader.ts';
 // Offline model probes, separate from the served story inventory. The model runs in Node.
 // Playwright renders the resulting drawing with the same sink at the actual stage size.
 // This test harness is never included in the player or counted as reader navigation.
@@ -12,46 +12,33 @@ import { machinesOf, logStart, runLive, stepWords, stepQuery } from '../../expla
 import type { Scene, Sink } from '../../src/index.ts';
 import { SENT, acceptedLog, outcomes } from '../../app/embed-live.ts';
 import type { LogStart } from '../../explain/internal.ts';
-import { chromeFor } from '../../app/embed-strings.ts';
 import { READ_PX } from '../../app/embed-closeup.ts';
-import { MIN_PX, PHONE_VIEWPORT, REVIEW_VIEWPORTS, STAGE_PX } from './review-sizes.ts';
-import { covered, inspectStoryFrame, storyFrame, storyMemory, verifyStoryTargets } from './explain-story-review.ts';
-import type { StoryFrame, StoryMemory, StoryView } from './explain-story-review.ts';
-import type { Project } from './explain-project.ts';
-import { readableOpeningLabel } from './explain-review-plan.ts';
-import { liveVisits } from './explain-live-plan.ts';
-import type { LiveStateReview } from './explain-review-plan.ts';
-export { liveVisits, liveReviewPlan } from './explain-live-plan.ts';
+import { MIN_PX, PHONE_VIEWPORT, REVIEW_VIEWPORTS, STAGE_PX } from '../../tools/lib/review-sizes.ts';
+import { covered, inspectStoryFrame, storyFrame, storyMemory, verifyStoryTargets } from '../../tools/lib/explain-story-review.ts';
+import type { StoryFrame, StoryMemory, StoryView } from '../../tools/lib/explain-story-review.ts';
+import type { Project } from '../../tools/lib/explain-project.ts';
+import { readableOpeningLabel } from '../../tools/lib/explain-review-plan.ts';
+import { liveVisits } from '../../tools/lib/explain-live-plan.ts';
+import type { LiveStateReview } from '../../tools/lib/explain-review-plan.ts';
+export { liveVisits, liveReviewPlan } from '../../tools/lib/explain-live-plan.ts';
 
 type Scenario = Project['scenarios'][number];
 
-/** One button as the reader meets it, or as `outcome` says it must be. */
-export interface LiveButton {
-  event: string;
-  kind: string;
-  disabled: boolean;
-  reason: string;
-  name: string;
-}
-/** A live state to review: the step, where its events start, the events, and what the page must show. */
+/** Off-path state, shortest probe history and evidence for its drawing. */
 export interface LiveSubject {
   step: string;
   from: LogStart;
   sent: string[];
   frame: StoryFrame;
-  buttons: LiveButton[];
+  outcomes: ReturnType<typeof outcomes>;
 }
 
 /**
- * Every live state of `scenario` to visit (liveVisits), each with the picture the page must paint:
- * the scene run to the live step's end and the events played (runLive, as the page
- * runs it), read as a resting step is read, with what the events newly emphasised, else the
- * artwork they changed, compared with the step's own picture. An event that leaves the stage as
- * it was is reviewed on the machine's views. A step whose machine no event moves has no buttons
- * and nothing to visit.
+ * Plan off-path model probes. Run to the authored step in Node, apply each test
+ * sequence and compare the newly emphasised or changed artwork with the resting
+ * picture. If the stage is unchanged, inspect the machine's views instead.
  */
-export async function liveSubjects(scenario: Scenario, lang?: string): Promise<LiveSubject[]> {
-  const t = chromeFor(lang);
+export async function liveSubjects(scenario: Scenario): Promise<LiveSubject[]> {
   const subjects: LiveSubject[] = [];
   for (const [step, live] of scenario.live ?? []) {
     assert.ok(scenario.trace.steps.some((s) => s.step === step), `live step ${step} is not in the trace`);
@@ -72,14 +59,7 @@ export async function liveSubjects(scenario: Scenario, lang?: string): Promise<L
       await runLive(scenario.Scene, step, live, sent, { sink: capture, from: base.from, onRest: (scene) => (memory = storyMemory(scene)) });
       assert.ok(frame, `${name}: the run drew no picture`);
       const state = acceptedLog(live.machine, base.state, sent).states.at(-1)!;
-      const buttons = outcomes(live.machine, state).map((o) => ({
-        event: o.event,
-        kind: o.kind,
-        disabled: o.kind !== 'next',
-        reason: o.kind === 'next' ? '' : o.kind === 'beyond' ? t.storyStops(o.reason!) : o.reason ?? t.notPossible,
-        name: o.label,
-      }));
-      subjects.push({ step, from: base.from, sent, frame, buttons });
+      subjects.push({ step, from: base.from, sent, frame, outcomes: outcomes(live.machine, state) });
     }
   }
   return subjects;
@@ -115,7 +95,7 @@ function probeRenderer() {
         const view=new ReaderView(stage);
         const small=stage.clientWidth<NARROW_PX;
         const container=document.createElement('div');
-        const sink=new ReaderSink(container,{realtime:false},box=>view.view(box),new AbortController().signal,()=>small);
+        const sink=new ReaderSink(container,{realtime:false},box=>view.view(box),new AbortController().signal);
         sink.rest({...drawing,labels:new Map(drawing.labels)});
         stage.querySelector('svg').replaceWith(container.querySelector('svg'));
         const tour=small?closeUps(layout,...stageSize(stage)):[];
@@ -187,7 +167,7 @@ export async function reviewLiveStates(
       assert.deepEqual(small.map((l) => `“${l.text}” is ${l.px.toFixed(1)} px at a 1280 px stage`), [], `${where}: labels under ${MIN_PX} px`);
       const changed = new Set(frame.targets.flatMap((t) => t.indices)),
         changedLabels = labelPixels(frame.labels.filter((l) => l.indices.some((i) => changed.has(i))), views, true, frame.alternatives);
-      // On a phone, what a press changed must read at the phone's floor in the whole picture or a close-up.
+      // On a phone, what the probe changed must read at the phone's floor in the whole picture or a close-up.
       if (viewport.width === PHONE_VIEWPORT.width)
         assert.deepEqual(changedLabels.filter((l) => !readableOpeningLabel(l.px)).map((l) => `“${l.text}” is ${l.px.toFixed(1)} px at its best view`), [],
           `${where}: what the events changed reads under ${READ_PX} px on a phone`);

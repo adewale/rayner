@@ -8,6 +8,8 @@ import assert from 'node:assert/strict';
 import { Scene, Text, Group, Rectangle, Transform, Animation, AnimationGroup, Succession, keyed } from '../src/index.ts';
 import type { KeyMatch, Mobject } from '../src/index.ts';
 import { NullSink, renderFrame } from '../src/timeline.ts';
+import { contains } from '../src/box.ts';
+import { closeUps, stepLayouts, viewBox } from '../app/embed-closeup.ts';
 import { StringSink } from '../src/svg.ts';
 import { SnapshotSink } from '../src/svg.ts';
 import { stage, exploreModel, TraceSink, traceScene, loadFonts } from '../explain/testing.ts';
@@ -457,27 +459,55 @@ function notedLamp({ note, word, play = true }: { note: number; word: number; pl
     }
   };
 }
-const phoneProblems = async (S: ReturnType<typeof notedLamp>) =>
-  (await exploreMachines(await new S(new NullSink()).run(), S))[0]!.problems.filter((p) => p.includes('px phone'));
 
-test('at a live step, every label a reachable state shows reads 12 px on a phone: on the whole picture, or whole in one of the step’s close-ups', async () => {
-  // A note at 0.4 reads 8.9 px on the 358 px stage, and the step's close-ups are of the lamp it changed: it fails at every state, named.
-  const small = await phoneProblems(notedLamp({ note: 0.4, word: 0.6 }));
-  assert.equal(small.length, 3, JSON.stringify(small));
-  assert.match(small[0]!, /^at the start: “the hall light” reads 8.9 px on the whole picture at a 390 px phone, and no close-up of "press" shows it larger, under 12; the player shows a live step's whole picture after each press, so draw it at a size of at least 0\.54/);
-  // At 0.56, as the Poppy series draws every label, it reads 12.5 px on the whole picture.
-  assert.deepEqual(await phoneProblems(notedLamp({ note: 0.56, word: 0.6 })), []);
-  // The lamp's word at 0.5 reads 11.2 px whole, but it is what the step changed, so its close-up reads it at 12.
-  assert.deepEqual(await phoneProblems(notedLamp({ note: 0.56, word: 0.5 })), []);
-  const closeUpOnly = notedLamp({ note: 0.56, word: 0.5 });
-  const warned = (await exploreMachines(await new closeUpOnly(new NullSink()).run(), closeUpOnly))[0]!;
-  assert.ok(warned.phoneWarnings.length > 0);
-  assert.ok(warned.phoneWarnings.some(p => p.includes('whole picture') && p.includes('after a live event')));
-  const readable = notedLamp({ note: 0.56, word: 0.6 });
-  assert.deepEqual((await exploreMachines(await new readable(new NullSink()).run(), readable))[0]!.phoneWarnings, []);
+async function checkLamp(S: ReturnType<typeof notedLamp>, layouts?: Awaited<ReturnType<typeof stepLayouts>>) {
+  const [lamp] = await exploreMachines(await new S(new NullSink()).run(), S, layouts);
+  assert.equal(lamp!.states, 3);
+  return { failures: lamp!.problems.filter(p => p.includes('px phone')), warnings: lamp!.phoneWarnings };
+}
 
-  // A machine that never plays is live nowhere: the reader never drives it, so the phone floor does not apply.
-  assert.deepEqual(await phoneProblems(notedLamp({ note: 0.4, word: 0.6, play: false })), []);
+test('the phone check credits a stationary note only when a close-up contains the complete label at 12 px', async () => {
+  const Lamp = notedLamp({ note: 0.4, word: 0.6 });
+  const layouts = await stepLayouts(Lamp);
+  const press = layouts.get('press')!;
+  const note = press.labels.find(label => label.box[1] > 2);
+  assert.ok(note, 'the note above the lamp is still on stage');
+  // A 390 px phone gives the 16-unit picture 358 px. Check the geometry independently of the diagnostic.
+  const w = 358, h = w * 9 / 16;
+  const canRead = () => closeUps(press, w, h).some(z =>
+    contains(viewBox(z, w, h), note.box, 1e-6) && note.size * w / 16 * z.k >= 12 - 1e-5);
+  assert.ok(canRead());
+  const rescued = await checkLamp(Lamp, layouts);
+  assert.deepEqual(rescued.failures, []);
+  assert.equal(rescued.warnings.length, 3);
+  assert.match(rescued.warnings[0]!, /^at the start: “the hall light” reads 8\.9 px on the whole picture/);
+
+  // Understate the note's width in the plan. The real word is still 12 px tall at this
+  // zoom, but its left end is cut off. Scale alone must not earn a pass.
+  const [left, bottom, right, top] = note.box;
+  press.labels = press.labels.map(label => label === note ? { ...note, box: [left + 1, bottom, right, top] } : label);
+  assert.ok(closeUps(press, w, h).some(z => note.size * w / 16 * z.k >= 12 - 1e-5));
+  assert.equal(canRead(), false);
+  const broken = await checkLamp(Lamp, layouts);
+  assert.deepEqual(broken.failures.map(p => p.split(':')[0]), ['at the start', 'after UP', 'after UP, UP']);
+  assert.match(broken.failures[0]!, /^at the start: “the hall light” reads 8\.9 px on the whole picture at a 390 px phone, and no close-up of "press" shows it larger, under 12; draw it at a size of at least 0\.54/);
+});
+
+test('phone checks distinguish a capped zoom, a readable close-up and a readable whole picture', async () => {
+  // Even at 6× the complete 0.08-unit note reads only 10.7 px.
+  const tiny = await checkLamp(notedLamp({ note: 0.08, word: 0.6 }));
+  assert.equal(tiny.failures.length, 3);
+  for (const failure of tiny.failures)
+    assert.match(failure, /“the hall light” reads 1\.8 px .*10\.7 px in the best close-up of "press" that holds it, under 12/);
+
+  const word = await checkLamp(notedLamp({ note: 0.56, word: 0.5 }));
+  assert.deepEqual(word.failures, []);
+  assert.equal(word.warnings.length, 3);
+  assert.match(word.warnings[0]!, /“lamp off” reads 11\.2 px on the whole picture .*after a live event/);
+  assert.deepEqual(await checkLamp(notedLamp({ note: 0.56, word: 0.6 })), { failures: [], warnings: [] });
+
+  // There is no phone step to check when the machine never plays.
+  assert.deepEqual(await checkLamp(notedLamp({ note: 0.4, word: 0.6, play: false })), { failures: [], warnings: [] });
 });
 
 /** The lamp with an authored transition for UP, and (optionally) an invariant on the box. */

@@ -640,20 +640,14 @@ export class LegibilitySink implements Sink {
  * state), and a description no other reachable state shares, so a reader, or a screen reader, can
  * tell them apart. A problem is named by the shortest events reaching it.
  *
- * A machine's step is live (the player gives the reader its events there), and on a phone the player
- * shows the whole picture after each press, with the step's close-ups one Next view away. So at a live
- * step every label a reachable state shows must also read READ_PX on a 390 px phone, on the whole
- * picture or whole inside one of the step's close-ups (livePhoneProblems). `layouts` are the scene's
- * step layouts (stepLayouts), worked out here when not given.
+ * For every reachable state, labels at a machine step must read READ_PX on a 390 px phone
+ * in the whole picture or in a close-up that contains the complete label. The check uses the
+ * authored step's framing even when the model reaches a state outside the story.
  *
- * Each machine of `scene` (a run of `Source`, the scene's class) is explored on each stage the reader
- * drives it on: `Source` run again to the end of every step that offers its controls (`machine.offer()`),
- * or, with no offer, of the step it last played in (`machineSteps`), by the live player's own run
- * (`runLive`, which refuses a run that made a different machine there), and explored there, while
- * that scene can still play. Exploration starts from the machine's start and, for the machine whose
- * controls that step shows, also from the state the reader's events start from; each transition
- * plays in a play of its own, as a reader's event plays it. A machine that never played and is never
- * offered is explored on a fresh run of `Source` as it ends. One entry per explored stage. `diagrams` says
+ * For each step selected by `machineSteps`, `runLive` replays `Source` up to that step and
+ * checks machine identity. Exploration starts at the initial state and, for the active machine,
+ * also at the state reached by the narrative. A machine that never played and is never offered
+ * is explored on a fresh run of `Source` as it ends. One entry per explored stage. `diagrams` says
  * whether exploring the machine made a diagram, which a page without diagram code could not draw.
  * `only.events` plays the transitions of those events alone (the motion corpus's focused runs);
  * `rayner check` plays every event's.
@@ -766,13 +760,9 @@ async function exploreMachine(host: Scene, machine: ReturnType<typeof machinesOf
 }
 
 /**
- * At live step `step`, the labels a phone reader cannot read: each must read READ_PX at a 390 px
- * phone on the whole picture, which the player shows after every press, or whole inside one of the
- * step's close-ups, which Next view brings back. A label no close-up holds whole counts at its
- * whole-picture size, as the served review counts what a press changed: a view must show it whole,
- * not a pan across it from a close-up planned for another part of the picture. The stage's
- * heading is left out, as a phone's stage leaves it out (LegibilitySink). `sizes` measured one
- * resting picture with the step's close-ups.
+ * Count only complete labels in the step's close-ups. A reader should not have to pan to
+ * reconstruct a word. The separate whole-picture warning reports what would be too small
+ * without zooming. LegibilitySink omits the stage heading on phones.
  */
 function livePhoneProblems(sizes: LegibilitySink, step: string, wholeOnly = false): string[] {
   const records = [...[...sizes.labels].filter(([m]) => !isHeading(m)).map(([, r]) => r), ...sizes.staticLabels.values()];
@@ -787,7 +777,7 @@ function livePhoneProblems(sizes: LegibilitySink, step: string, wholeOnly = fals
       continue;
     }
     const closest = r.inView && r.phone > whole + 1e-9 ? `, ${round1(r.phone)} px in the best close-up of "${step}" that holds it` : `, and no close-up of "${step}" shows it larger`;
-    problems.push(`“${r.text}” reads ${round1(whole)} px on the whole picture at a ${PHONE_PAGE} px phone${closest}, under ${READ_PX}; the player shows a live step's whole picture after each press, so draw it at a size of at least ${PHONE_WHOLE_MIN_SIZE.toFixed(2)} with the camera at home, or bring it into one of the step's close-ups`);
+    problems.push(`“${r.text}” reads ${round1(whole)} px on the whole picture at a ${PHONE_PAGE} px phone${closest}, under ${READ_PX}; draw it at a size of at least ${PHONE_WHOLE_MIN_SIZE.toFixed(2)} with the camera at home, or bring it into one of the step's close-ups`);
   }
   return problems;
 }

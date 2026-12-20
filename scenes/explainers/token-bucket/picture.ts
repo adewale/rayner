@@ -37,9 +37,7 @@ export const balanceLine = (axes: Axes, points: [number, number][], color: strin
   return p.length < 2 ? null : axes.lineGraph(p, { color, strokeWidth: width });
 };
 
-// ---- request chips: one per call, filled in as each answer comes back. The answer is all a
-// chip holds, large enough to read on a phone in the whole picture, since a reader's press can
-// change any of the ten; each request's name and arrival time are written around its box.
+// Keep the outline for refusals. Waiting calls use a dashed outline and successes use a plain fill.
 const PITCH = 1.46;
 export const CHIP_Y = 2.3;
 export const chipX = (i: number) => (i - 4.5) * PITCH;
@@ -49,12 +47,12 @@ export function drawRequest(i: number, result: boolean | null, { ink, soft, mute
   const color = result == null ? muted : result ? good : bad;
   const box = new Rectangle({
     width: 1.3,
-    height: 0.95,
+    height: 0.9,
     cornerRadius: 0.1,
     fill: result == null ? paper : color,
-    fillOpacity: result == null ? 1 : 0.22,
+    fillOpacity: result == null ? 1 : result ? 0.11 : 0.22,
     stroke: color,
-    strokeWidth: result == null ? 0.02 : 0.035,
+    strokeWidth: result == null ? 0.02 : result ? 0 : 0.035,
     ...(result == null ? { dashArray: '0.08 0.06' } : {}),
   });
   const answer = new Text(result == null ? '…' : result ? '200' : '429', {
@@ -73,7 +71,12 @@ export function drawArrivals(state: BucketState, times: readonly number[], first
   times.forEach((t, offset) => {
     const i = first + offset, x = chipX(i);
     chips.add(drawRequest(i, state.calls[i]?.ok ?? null, colours));
-    if (t > 0) labels.push(keyed(new Text('t = ' + t, { fontSize: 0.32, color: colours.soft }).moveTo([x, CHIP_Y + 0.665]), `arrival:${name(i)}`));
+    // Simultaneous calls share a single timestamp centred on their run.
+    if (t > 0 && times[offset + 1] !== t) {
+      const start = chipX(first + times.indexOf(t));
+      labels.push(keyed(new Text('t = ' + t, { fontSize: 0.32, color: colours.soft })
+        .moveTo([(start + x) / 2, CHIP_Y + 0.65]), `arrival:${name(i)}`));
+    }
     labels.push(keyed(new Text(name(i), { fontSize: 0.55, color: colours.soft }).moveTo([x, CHIP_Y - 0.87]), `name:${name(i)}`));
   });
   return [chips, ...labels];
@@ -169,7 +172,7 @@ const SHELL_W = 1.1;
 export function drawAxes(end: number, capacity: number, { soft, muted }: Pick<Ink, 'soft' | 'muted'>) {
   const axes = new Axes({
     xRange: [0, end, 1],
-    yRange: [0, capacity, 1],
+    yRange: [0, capacity, capacity],
     width: 7.2,
     height: Y5 - Y0,
     axisStyle: { stroke: muted, labelColor: soft, labelFontSize: 0.32, includeNumbers: true },
@@ -180,11 +183,11 @@ export function drawAxes(end: number, capacity: number, { soft, muted }: Pick<In
   axes.shift([-5.6 - axes.c2p(0, 0)[0], Y0 - axes.c2p(0, 0)[1]]);
   const need = axes.horizontalLine(1, {
     stroke: soft,
-    strokeWidth: 0.02,
+    strokeWidth: 0.036,
     dashArray: '0.1 0.08',
     to: end - 1.05,
   });
-  const needLabel = new Text('1 token', { fontSize: 0.41, color: soft }).moveTo(
+  const needLabel = new Text('1 token', { fontSize: 0.43, color: soft }).moveTo(
     axes.c2p(end - 1, 1),
     [-1, 0],
   );

@@ -1,8 +1,5 @@
-// The served review of live states (tools/lib/explain-live-review.ts): which states it visits,
-// and that a picture reached only by pressing an event is held to the review's rules. A lamp whose
-// word is drawn tiny only when an event makes it bright fails the review (the deliberate defect);
-// the same lamp drawn at its normal size passes. `rayner check` is not run here, so the failure is
-// the served review's own.
+// Off-path probes render model states in a test harness. A step URL
+// still opens the authored picture even when the probe would find a defect.
 import { test } from 'node:test';
 import { Machine } from '../../explain/drawing.ts';
 import assert from 'node:assert/strict';
@@ -16,15 +13,15 @@ import { collectProject, ROOT } from '../../tools/lib/explain-project.ts';
 import { buildExplainer, buildLoader } from '../../tools/lib/explain-build.ts';
 import { serve } from '../../tools/lib/explain-serve.ts';
 import { launch } from '../../tools/lib/browser.ts';
-import { liveSubjects, liveVisits, liveReviewPlan } from '../../tools/lib/explain-live-review.ts';
+import { liveSubjects, liveVisits, liveReviewPlan, reviewLiveStates } from '../lib/explain-live-review.ts';
 import { LIVE_STATES } from '../../tools/lib/explain-review-plan.ts';
 import {liveVisits as plannedVisits, liveReviewPlan as plannedReview, LIVE_STATES as PLANNED_STATES} from '../../tools/lib/explain-live-plan.ts';
 import { reviewScene } from '../../tools/lib/explain-review-scene.ts';
 
 /**
- * A lamp a reader switches at its step `press`; with `defect`, a setting draws its word tiny when
+ * A lamp switched by a model probe at step `press`; with `defect`, a setting draws its word tiny when
  * bright, and another adds a note when bright, readable at a 1280 px stage but small and far from
- * the lamp, so on a phone neither the whole picture nor the step's close-up reads it.
+ * the lamp, so the phone probe requires a legible view that is missing.
  */
 const lamp = (defect: boolean) => `import{Scene,Text,Group,Rectangle,keyed}from'rayner';import { Machine } from 'rayner/drawing';
 import { refuse } from 'rayner/model';import { stage, settingsOf } from 'rayner/testing';
@@ -128,7 +125,7 @@ await this.step('offer');machine.offer();await this.wait(.1);}}`);
   } finally { await browser.close(); server?.close(); await rm(dir, {recursive: true, force: true}); }
 });
 
-test('probe-only labels do not become reader controls or change the authored lamp', options, async () => {
+test('model probes catch unreadable labels without adding controls or changing the authored lamp', options, async () => {
   const dir = await mkdtemp(join(tmpdir(), 'rayner-live-review-'));
   const browser = await launch();
   let server: Awaited<ReturnType<typeof serve>> | undefined;
@@ -145,12 +142,25 @@ test('probe-only labels do not become reader controls or change the authored lam
     // From dim, one press away are bright (Brighter) and off (DOWN): both are visited.
     const keptSubjects = await liveSubjects(kept!);
     assert.deepEqual(keptSubjects.map((s) => [s.step, s.sent]), [['press', ['UP']], ['press', ['DOWN']]]);
-    assert.deepEqual(keptSubjects[0]!.buttons.map((b) => [b.event, b.kind, b.reason]), [['UP', 'refused', 'It is as bright as it goes'], ['DOWN', 'next', '']]);
+    assert.deepEqual(keptSubjects[0]!.outcomes, [
+      {event: 'UP', label: 'Brighter', kind: 'refused', reason: 'It is as bright as it goes'},
+      {event: 'DOWN', label: 'DOWN', kind: 'next'},
+    ]);
+    // The same UP probe reaches the same bright lamp in each drawing.
+    const url = server.url + '/lamp.html';
+    const probeBright = async (scenario: typeof project.scenarios[number]) => {
+      const bright = (await liveSubjects(scenario)).filter(s => s.sent.length === 1 && s.sent[0] === 'UP');
+      assert.equal(bright.length, 1);
+      return reviewLiveStates(page, url, scenario, bright);
+    };
+    assert.deepEqual((await probeBright(kept!)).map(row => row.width), [390, 1180]);
+    await assert.rejects(probeBright(tiny!), /press after \[UP\] at 390px: labels under 14 px/);
+    await assert.rejects(probeBright(far!), /press after \[UP\] at 390px: what the events changed reads under 12 px on a phone/);
     for(const label of [kept!,tiny!,far!]){
-      const url=server.url+'/lamp.html?'+new URLSearchParams({...label.values,step:'press'});
-      await page.goto(url);await page.waitForSelector('[data-ready=true]');
+      const stepUrl=url+'?'+new URLSearchParams({...label.values,step:'press'});
+      await page.goto(stepUrl);await page.waitForSelector('[data-ready=true]');
       const ink=await page.locator('.stage svg').innerHTML();
-      await page.goto(url+'&sent=UP');await page.waitForSelector('[data-ready=true]');
+      await page.goto(stepUrl+'&sent=UP');await page.waitForSelector('[data-ready=true]');
       assert.equal(await page.locator('.stage svg').innerHTML(),ink);
       assert.equal(await page.locator('[data-event]').count(),0);
     }
@@ -206,7 +216,7 @@ test('liveStart cannot rewind the authored picture', options, async () => {
     assert.equal(new URL(page.url()).searchParams.has('sent'),false);
   } finally { await browser.close();server?.close();await rm(dir,{recursive:true,force:true}); }
 });
-test('statecharts live pictures read whole on phones in both standalone and framed reviews', options, async () => {
+test('statecharts authored pictures read whole on phones in both standalone and framed reviews', options, async () => {
   const directory = await mkdtemp(join(tmpdir(), 'rayner-statecharts-phone-'));
   try {
     const project = await collectProject(join(ROOT, 'scenes/explainers/statecharts'), { write: false });

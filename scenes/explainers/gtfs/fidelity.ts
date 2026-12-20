@@ -55,6 +55,12 @@ export function check(trace: Trace, values: Record<string, string>): void {
   assertStepState(trace, 'day', { day: { date, running: running.map((t) => t.trip_id), edits: ganttEdits(feed, before, date).length } });
   assertStepState(trace, 'day-chart-before', { day: { date: before, running: tripsOn(feed, before).map(t => t.trip_id) } });
   assertStepState(trace, 'day-chart', { day: { date, running: running.map(t => t.trip_id), edits: ganttEdits(feed, before, date).length } });
+  for (const [step, on] of [['day-before', before], ['day', date]] as const) {
+    const words = pictureWordsAt(trace, step).full;
+    assert.ok(words.includes('08:00 → AB1 → FULLW'), words);
+    const runs = tripsOn(feed, on).some(trip => trip.trip_id === 'AB1');
+    assert.match(words, runs ? /\bRuns\b/ : /\bOff\b/, words);
+  }
   const day = stopDay(feed, stop, date);
   const leaves = day.departures.length + day.headways.length > 0;
   // A staged step drawn from its state alone, so it also holds the date the card is titled with.

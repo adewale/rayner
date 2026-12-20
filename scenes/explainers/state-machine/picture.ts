@@ -1,4 +1,4 @@
-import { Group, Dot, SurroundingRectangle, keyed } from '../../../src/index.ts';
+import { Group, Dot, Line, SurroundingRectangle, keyed } from '../../../src/index.ts';
 import type { CodeSpan, Box } from '../../../src/index.ts';
 import { SEND_CODE, BRANCH_LINES } from './model.ts';
 import type { SocketState, Branch } from './model.ts';
@@ -46,20 +46,26 @@ export function drawSocketCard(s: DrawContext, st: SocketState, at: Box): Card {
       ['Result', st.result ?? '–'],
       ['Test server got', messages(st.delivered)],
     ],
-    { at, title: 'send() queues only in OPEN', size: 0.36, width: at[2] - at[0], lit: { row } },
+    { at, title: 'send() queues only in OPEN', size: 0.36, panel: false, width: at[2] - at[0], lit: { row } },
   );
   for (const [field, key] of [['readyState', 'ready'], ['Event', 'event'], ['Result', 'result'], ['Test server got', 'delivered']] as const)
     keyed(drawn.values.get(field)!, `socket:${key}`);
+  // The return belongs to the client. Leave a physical gap before the
+  // independent receipt, even when send() returns normally on both sides.
+  const count = drawn.values.get('Test server got')!;
+  count.shift([0, -0.42]);
+  drawn.labels.get('Test server got')!.shift([0, -0.42]);
+  const y = count.anchorPoint()[1] + 0.58;
+  drawn.add(keyed(new Line([at[0], y], [at[2], y], { stroke: s.look.rule, strokeWidth: 0.025 }), 'socket:boundary'));
   keyed(drawn.bar, 'socket:bar');
   return drawn;
 }
 
-// Use indices into the source verified against Node. Each excerpt keeps the method
-// header and the omission mark, then only the guard and body relevant to this send.
+// Show just the executed guard and its consequence from the verified Node source.
 const excerpts: Record<Branch, readonly number[]> = {
-  throw: [0, 1, 2, 3, ...BRANCH_LINES.throw, 7],
-  return: [0, 1, 8, 9, 10, 11, ...BRANCH_LINES.return, 13],
-  queue: [0, 1, ...BRANCH_LINES.queue],
+  throw: [2, 3, ...BRANCH_LINES.throw, 7],
+  return: [8, 9, 10, 11, ...BRANCH_LINES.return, 13],
+  queue: BRANCH_LINES.queue,
 };
 
 /** The box around every span: from the leftmost glyph to the rightmost, the top line to the bottom. */
@@ -100,8 +106,8 @@ export function drawBranch(st: SocketState, s: DrawContext, at: Box) {
   }
   const rows = excerpts[branch], lines = rows.map(i => {
     const line = SEND_CODE[i]!.text;
-    // The single queue statement has no surrounding condition in this excerpt.
-    return branch === 'queue' && i === BRANCH_LINES.queue[0] ? line.slice(3) : line;
+    // Keep the same 35-column measure for each excerpt so all three read at the same scale.
+    return line.slice(branch === 'queue' ? 4 : 1);
   });
   const ran = BRANCH_LINES[branch].map(i => rows.indexOf(i));
   const source = code(s, lines, {

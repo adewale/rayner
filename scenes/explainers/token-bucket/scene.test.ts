@@ -235,6 +235,13 @@ test('six simultaneous requests give way to the retry ledger while the gauge and
       }
       if (step.name === 'refill') retry = history(scene);
       else assert.deepEqual(history(scene), retry, 'updating R10 leaves the axes, ledger and request box fixed');
+      // R8 and R9 are simultaneous. One clock spans the two response boxes.
+      const time = scene.find('arrival:R9');
+      assert.ok(time instanceof Text);
+      assert.equal(time.text, 't = 1');
+      assert.equal(scene.find('arrival:R8'), undefined);
+      const mid = (scene.find('request:R8')!.center()[0] + scene.find('request:R9')!.center()[0]) / 2;
+      assert.ok(Math.abs(time.center()[0] - mid) < 0.01);
       const cap = scene.find('balance:cap');
       assert.ok(cap instanceof Text && cap.style.opacity === 1);
       assert.equal(cap.text, '  tokens = min(5,');

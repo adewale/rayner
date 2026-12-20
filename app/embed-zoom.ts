@@ -7,13 +7,29 @@
  */
 import { DomSink, mobjectId, userBox, intersect } from '../src/internal.ts';
 import { VIEWBOX, applyRecords, renderElements, viewBoxOf } from '../src/internal.ts';
-import { isHeading, withoutHeading, labelOf, labelCompanions, labelPaintBox } from '../explain/internal.ts';
+import { withoutHeading, labelOf, labelCompanions, labelPaintBox } from '../explain/internal.ts';
 import type { Scene } from '../src/index.ts';
 import type { ElementRecord } from '../src/internal.ts';
 import type { Box } from '../src/index.ts';
 
 interface ReaderLabel { box: Box; text: string }
 const readerLabels = new WeakMap<SVGSVGElement, Map<Element, ReaderLabel>>();
+/** DOM cloning doesn't carry the label bounds used to hide words split by a crop. */
+export function copyPicture(node: Node): Node {
+  const copy = node.cloneNode(true);
+  if (node instanceof SVGSVGElement && copy instanceof SVGSVGElement) {
+    const labels = readerLabels.get(node);
+    if (labels) {
+      const copied = new Map<Element, ReaderLabel>();
+      for (const [index, child] of [...node.children].entries()) {
+        const label = labels.get(child);
+        if (label) copied.set(copy.children[index]!, label);
+      }
+      readerLabels.set(copy, copied);
+    }
+  }
+  return copy;
+}
 /** A crop may omit context, but must never show half a word. Whole picture always restores it.
  * Required subjects still have to be painted completely at a tour stop in browser review. */
 function clipReaderLabels(svg: SVGSVGElement, view: string): void {
@@ -184,10 +200,8 @@ function labelsOf(scene: Scene) {
 
 /** Freeze just the drawing. The scene can go on changing without changing this stop. */
 export function restingDrawing(scene: Scene) {
-  const all = renderElements(scene, { relative: false });
-  const heading = new Set(scene.mobjects.filter(isHeading).flatMap(m => m.family().map(mobjectId)));
   return {
-    all, body: heading.size ? all.filter(record => !heading.has(record.id)) : all,
+    body: withoutHeading(scene, () => renderElements(scene, { relative: false })),
     camera: viewBoxOf(scene), paper: scene.colors.paper, labels: labelsOf(scene),
   };
 }
@@ -198,31 +212,26 @@ export function restingDrawing(scene: Scene) {
  * and the reader's zoom is read then, so a camera move and a reader zoom both land in
  * that frame's one viewBox write.
  *
- * `withoutHeading`, when it says so, leaves the stage's heading (its number, title and line)
- * out of the picture: on a narrow stage the player sets them as page text under the stepper
- * row, and the stage's own copy would be drawn too small to read.
+ * The player already sets the heading as page text. Resizing changes the
+ * reader's view of the same drawing, including halfway through a movement.
  */
 export class ReaderSink extends DomSink {
   private labels = new Map<number, ReaderLabel>();
   private readonly reader: (author: string) => string;
   private readonly signal:AbortSignal;
-  private readonly withoutHeading: () => boolean;
-  constructor(container: Element, options: ConstructorParameters<typeof DomSink>[1], reader: (author: string) => string, signal:AbortSignal, withoutHeading: () => boolean = () => false) {
+  constructor(container: Element, options: ConstructorParameters<typeof DomSink>[1], reader: (author: string) => string, signal:AbortSignal) {
     super(container, options);
     this.reader = reader;
     this.signal = signal;
-    this.withoutHeading = withoutHeading;
     this.svg.setAttribute('data-camera', this.svg.getAttribute('viewBox') ?? HOME_VIEW);
   }
   rest(drawing: ReturnType<typeof restingDrawing>) {
-    const small = this.withoutHeading();
-    if (small) this.labels = drawing.labels;
+    this.labels = drawing.labels;
     if (!this.svg.style.background) this.svg.style.background = drawing.paper;
-    this[applyRecords](small ? drawing.body : drawing.all, drawing.camera);
+    this[applyRecords](drawing.body, drawing.camera);
   }
   override async frame(scene: Scene, dt = 0): Promise<void> {
-    this.labels = this.withoutHeading() ? labelsOf(scene) : new Map();
-    if (!this.withoutHeading()) return super.frame(scene, dt);
+    this.labels = labelsOf(scene);
     // The scene waits for its sink, so its objects stay put while this frame is drawn without them.
     await withoutHeading(scene, () => super.frame(scene, dt));
   }

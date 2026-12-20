@@ -252,7 +252,7 @@ test('authored phone openings keep comparison ink readable, and a narrow stage p
         // The scene draws a heading and its chrome, but a narrow stage paints none of it: the
         // player sets the step's number, title and line as page text instead. inspectStoryFrame
         // matched every other record to a painted element, so no heading ink can be clipped.
-        assert.ok(frame.chrome.length > 1, `${id}/${step}: the scene draws a heading on a wide stage`);
+        assert.ok(frame.chrome.length > 1, `${id}/${step}: the source contains a heading`);
         const painted = await page.locator('.stage svg:not(.leaving)').evaluate((node) => [...node.children].filter((e) => e.tagName.toLowerCase() !== 'defs').length);
         assert.equal(painted, frame.records.length - frame.chrome.length, `${id}/${step}: the narrow stage paints no heading`);
         const subjects = frame.targets.filter((t) => t.opening);
@@ -273,6 +273,13 @@ test('authored phone openings keep comparison ink readable, and a narrow stage p
         assert.ok(labels.length > 0);
         for (const label of labels)
           assert.ok(label.size * scale >= 12 - 1e-5, `${id}/${step}: ${label.size * scale}px declared label`);
+        await page.setViewportSize({width:1180,height:900});
+        await page.waitForFunction(() => !document.querySelector('.stage.narrow'));
+        await inspectStoryFrame(page, frame);
+        assert.equal(await page.locator('.stage svg:not(.leaving)').evaluate(svg =>
+          [...svg.children].filter(e => e.tagName.toLowerCase() !== 'defs').length), painted, 'same picture at desktop width');
+        assert.ok(await page.locator('.lede strong').isVisible(), 'the heading stays in the text');
+        await page.setViewportSize({width:320,height:568});
         openings++;
       }
     }
@@ -1900,10 +1907,6 @@ interface PlayerModel {
   tourStop: number;
   /** Every step shown so far, by name: the rail and step bar name a teaching step once it, or a later one, is reached. */
   reached: Set<string>;
-  /** Resting pictures redrawn in place because the stage crossed NARROW_PX (a narrow stage draws no heading): an attachment, not a settle. */
-  redraws: number;
-  /** Whether the stage was narrow when last verified; undefined before the first verification. */
-  narrow?: boolean;
 }
 interface PlayerReal {
   page: Page;
@@ -2115,18 +2118,6 @@ async function verify(m: PlayerModel, r: PlayerReal, what: string) {
     .catch(() => {});
   await twoFrames(r.page);
   await settledZoom(r.page);
-  // Whatever moved the stage across NARROW_PX (a resize, or a scrollbar appearing when the
-  // Sources opens at a width on the boundary), the player redraws the resting picture in
-  // place, with or without the stage's heading: one more attachment, not a settle.
-  const narrowNow = (await stageSize(r)).narrow;
-  if (m.narrow !== undefined && narrowNow !== m.narrow) {
-    m.redraws++;
-    await r.page
-      .waitForFunction((n) => (window as unknown as { __attaches: number }).__attaches >= n, r.parsed + m.settles + m.redraws, { timeout: 10_000 })
-      .catch(() => {});
-    await twoFrames(r.page);
-  }
-  m.narrow = narrowNow;
   const seen = await r.page.evaluate(observe, ids);
   const entry = current(m),
     list = steps(m),
@@ -2141,7 +2132,7 @@ async function verify(m: PlayerModel, r: PlayerReal, what: string) {
   eq('page errors', r.errors, []);
   eq('settled steps (rayner:step events)', seen.settles, m.settles);
   // Reduced motion: the only pictures ever attached are the resting frames shown on settling.
-  eq('pictures attached to the stage', seen.attaches - r.parsed, m.settles + m.redraws);
+  eq('pictures attached to the stage', seen.attaches - r.parsed, m.settles);
   eq('URL step', seen.urlStep, entry.step);
   eq('URL scenario', seen.urlScenario, Object.fromEntries(ids.map((id) => [id, entry.values[id]])));
   eq('checked scenario', seen.checked, Object.fromEntries(ids.map((id) => [id, entry.values[id]])));
@@ -2194,9 +2185,10 @@ async function verify(m: PlayerModel, r: PlayerReal, what: string) {
   eq('Zoom in disabled', seen.zoomInDisabled, m.k >= ZOOM_MAX);
   eq('Whole picture hidden', seen.wholeHidden, m.k <= 1);
   const narrow = seen.stageClientW > 0 && seen.stageClientW < NARROW_PX;
-  eq('Close-up hidden', seen.closeUpHidden, !(narrow && !m.follow));
   const tour = await tourOf(m, seen.stageW, seen.stageH),
     multipleViews = narrow && tour.length > 1;
+  // On a phone tour the two buttons share a slot. Only one can be offered at a time.
+  eq('Close-up hidden', seen.closeUpHidden, !canResume(m, narrow, tour.length));
   eq('overview hidden', seen.overviewHidden, !(multipleViews && m.k > 1));
   const wholeFrameOutsideTour = m.k <= 1 && (!m.follow || tour[m.tourStop]?.k !== 1);
   eq('view count', seen.viewCount, multipleViews && wholeFrameOutsideTour ? 'Whole picture' : `View ${m.tourStop + 1} of ${tour.length}`);
@@ -2403,10 +2395,13 @@ const ZoomButton = (which: 'Zoom in' | 'Zoom out' | 'Whole picture') =>
       if (which === 'Whole picture' && narrow) m.follow = false;
     },
   );
-/** Close-up: shown on a narrow stage once Whole picture has turned close-ups off; it turns them on and frames this step. */
+function canResume(m: PlayerModel, narrow: boolean, views: number) {
+  return narrow && !m.follow && (views === 1 || m.k === 1);
+}
+/** Resume automatic framing from the whole picture, or from the separate control on a single-view step. */
 const CloseUpButton = command('CloseUpButton', (m) => !m.follow, async (m, r) => {
   const { w, h, narrow } = await stageSize(r);
-  if (!narrow) return; // hidden, so there is nothing to press
+  if (!canResume(m, narrow, (await tourOf(m, w, h)).length)) return;
   await button(r, 'Close-up of each step').click();
   m.follow = true;
   m.tourStop = 0;
@@ -2584,7 +2579,7 @@ async function openPlayer(name: string, initial: { values: (string | undefined)[
     const {page,errors}=await counted(context,`${embed}/${name}.html${query.size ? '?' + query : ''}`);
     const base = (await page.evaluate(() => history.length)) - 1;
     const parsed = (await page.evaluate(() => (window as unknown as { __attaches: number }).__attaches)) - 1;
-    const model: PlayerModel = { project: p, entries: [entry], index: 0, notice, k: 1, sources: false, settles: 1, follow: true, tourStop: 0, reached: new Set(), redraws: 0 };
+    const model: PlayerModel = { project: p, entries: [entry], index: 0, notice, k: 1, sources: false, settles: 1, follow: true, tourStop: 0, reached: new Set() };
     const real: PlayerReal = { page, errors, base, parsed };
     await reframe(model, real);
     await verify(model, real, `opening ${page.url()}`);
@@ -2609,17 +2604,18 @@ test('Left at the first story step leaves its picture, URL and settle count unch
     assert.equal(model.entries.length, 1);
   });
 });
-test('crossing the narrow width redraws the resting picture in place, including when a scrollbar moves the stage across it', options, async () => {
-  // Found by the property test (seed 1364731003): at 632 px the stage is exactly 600 px wide, so
-  // the scrollbar narrows it again and the heading-less picture is redrawn.
-  // Since oauth-pkce has no notes, no step change alters the heading reserve. At 704 px tall the
-  // header and heading measured at the phone width keep the stage under 600 px; at 800 px the
-  // resize reaches the full 600 px, so it crosses NARROW_PX itself.
+test('crossing the narrow width keeps the same drawing through resize and a scrollbar change', options, async () => {
   await withPlayer('oauth-pkce', {
     values: [undefined], viewport: {width: 200, height: 400},
   }, async (model, real) => {
-    await fc.asyncModelRun(() => ({model, real}), [ClickStep(3), Resize(632, 800), ToggleSources, ClickStep(0)]);
-    assert.ok(model.redraws >= 1, 'the stage crossed NARROW_PX at least once');
+    await fc.asyncModelRun(() => ({model, real}), [ClickStep(3)]);
+    assert.ok((await stageSize(real)).narrow);
+    const picture = await real.page.locator('.stage svg:not(.leaving)').elementHandle();
+    await fc.asyncModelRun(() => ({model, real}), [Resize(632, 800)]);
+    assert.ok(!(await stageSize(real)).narrow);
+    await fc.asyncModelRun(() => ({model, real}), [ToggleSources]);
+    assert.ok(await picture!.evaluate(svg => svg.isConnected), 'the SVG remains attached across the breakpoint');
+    await fc.asyncModelRun(() => ({model, real}), [ClickStep(0)]);
   });
 });
 test('turning narrow again plans the close-up tour for the size the stage settles at, as a fresh load at that size does', options, async () => {
@@ -2649,6 +2645,17 @@ test('Next view uses each detail view’s scale after a comparison opening', opt
     const {w, h} = await stageSize(real), tour = await tourOf(model, w, h);
     assert.ok(tour.length > 1 && tour[0]!.k !== tour[1]!.k, 'the fixture changes scale between the opening and first detail view');
     await fc.asyncModelRun(() => ({model, real}), [OverviewButton]);
+  });
+});
+
+test('a manual zoom after Whole picture leaves a way back to automatic close-ups', options, async () => {
+  await withPlayer('oauth-pkce', {values:['yes'],step:'stolen',viewport:{width:200,height:400}}, async (model,real) => {
+    const { w, h } = await stageSize(real);
+    assert.ok((await tourOf(model, w, h)).length > 1 && model.k > 1);
+    await fc.asyncModelRun(() => ({model,real}), [ZoomButton('Whole picture'), DoubleClick(0,0)]);
+    assert.ok(!model.follow && model.k > 1);
+    await fc.asyncModelRun(() => ({model,real}), [ZoomButton('Whole picture'), CloseUpButton]);
+    assert.ok(model.follow && model.k > 1);
   });
 });
 
@@ -3039,7 +3046,7 @@ test(
     const list = v.trace.steps.filter(s => (s.meta.kind === 'detail') === reference).slice(start);
     assert.ok(list.length >= 2);
     if (name === 'mr-cache' && !reference) assert.equal(list[1]!.step, start === 0 ? 'reader-outcome' : 'cached-null');
-    // Only wide stages cache DOM copies. Narrow stages re-evaluate clipping.
+    // Resting copies retain the label geometry needed to recompute clipping.
     await readerContext({ viewport: { width: 1280, height: 1100 }, reducedMotion: 'no-preference' }, async context => {
       await context.addInitScript(() => {
         const born = new WeakMap<Node, number>(),

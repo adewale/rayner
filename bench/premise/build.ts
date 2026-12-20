@@ -10,14 +10,6 @@ const here = dirname(fileURLToPath(import.meta.url));
 
 const PAGES = [
   {
-    dir: 'trust-proxy',
-    title: 'Which address should Express call the client?',
-    intro:
-      'For an Express app behind a CDN and a load balancer. Pick a trust proxy setting and a request, then step through. Every number on this page is computed from a model of Express 5.3.0 that is tested against req.ip values recorded from real Express 5.3.0; the last step shows those recorded values.',
-    leaves:
-      'Leaves out: IPv6 and IPv4-mapped addresses; proxies that replace or strip X-Forwarded-For instead of appending; network rules that stop requests reaching the load balancer directly.',
-  },
-  {
     dir: 'pg-page',
     title: 'Why can int4 and int8 rows take the same space?',
     intro:

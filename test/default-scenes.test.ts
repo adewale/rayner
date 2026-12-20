@@ -40,7 +40,7 @@ async function rendered(Source: SceneClass, relative: boolean) {
   return {frames, sha256: hash.digest('hex')};
 }
 
-for (const id of ['python-dict', 'trust-proxy', 'font-metrics']) test(`${id}: default-only setup preserves traced state, snapshots, lettering and every rendered frame in both modes`, async () => {
+for (const id of ['python-dict', 'pg-page', 'font-metrics']) test(`${id}: default-only setup preserves traced state, snapshots, lettering and every rendered frame in both modes`, async () => {
   const input = join(ROOT, 'scenes/explainers', id);
   const project = await collectProject(input, {write: false});
   const old = defaultScenario(project), Bound = await defaultScene(input);

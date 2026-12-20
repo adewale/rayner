@@ -77,7 +77,7 @@ This extends the [November premise experiment](../premise/README.md). The invent
 
 [Reviewers](review/PROTOCOL.md) saw shuffled desktop text, including diagram text or descriptions where available. Extraction differs by arm and may reveal style. The first six reviewers checked one claim per reading after freezing preferences. Six fresh reviewers repeated preferences under two rotations. This scales November's three-way comparison but samples one important claim per page instead of auditing every assertion. Independent web drafts and existing Rayner stories necessarily came before the revised 60 prose and picture drafts. Only the two matched performance studies rebuild directly from the revised reasoning. Neither author time nor human learning was measured.
 
-Run from the repository root with the existing build prerequisites, Node 24, Python 3 and local Chromium. Keep historical results separate from later source. For the exact Rayner comparison use the baseline checkout with this benchmark directory copied in. For the revised Hanoi build use the updated checkout.
+Run from the repository root with the existing build prerequisites, Node 24, Python 3 and local Chromium. Keep historical results separate from later source. For the exact 60-subject comparison, use the baseline checkout `a6bbdb905` with `bench/argument` from `31dd1da2` copied in. That revision still includes the method page for the retired trust-proxy example. For the revised Hanoi build use the updated checkout.
 
 ```sh
 export RESULTS=out/argument-repeat

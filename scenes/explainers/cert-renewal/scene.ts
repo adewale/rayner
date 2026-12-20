@@ -547,7 +547,7 @@ export default explain({
       };
       await s.action({ draw: [
         (st: CertState) => drawAxis(yearRun(st), colours),
-        (st: CertState) => drawStrip(yearRun(st), 1.2, RULES[yearRun(st).rule].name, colours),
+        (st: CertState) => drawStrip(yearRun(st), 1.68, RULES[yearRun(st).rule].name, colours),
       ],
         describe: () =>
           `A ${yearRun(canvas.state).lifetime === '160h' ? 'two weeks' : 'a year'} axis from 1 March 2028 with one strip of ticks. ${words(yearRun(canvas.state))}`,
@@ -561,7 +561,7 @@ export default explain({
         renewalsPerYear: theirs.renewalsPerYear,
       };
       // The lower strip is drawn to the year's axis: the lifetime and window come from the year step's run.
-      await s.action({ add: (st) => drawStrip(otherRun(st), -0.55, RULES[otherRun(st).rule].name, colours), describe: () => `A second strip. ${words(otherRun(canvas.state))}` });
+      await s.action({ add: (st) => drawStrip(otherRun(st), -0.78, RULES[otherRun(st).rule].name, colours), describe: () => `A second strip. ${words(otherRun(canvas.state))}` });
       // The step compares the two rules, so a phone's tour reads both strips, not only the new one.
       s.opening('strip:' + rule, 'strip:' + otherRun(canvas.state).rule);
       windows = gantt(adjective, [

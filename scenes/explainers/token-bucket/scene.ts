@@ -228,7 +228,7 @@ export default explain({
     say('balance', {
       opening: burstOpening,
       title: 'Six requests arrive together',
-      line: 'Predict: R1–R6 arrive at the same instant. How many get 200?',
+      line: 'Six panels need a token each. The bucket holds five.',
       // No time elapses during the burst. Only the initial tokens can be spent.
       predict: { options: ['4', '5', '6'], answer: String(Math.min(this.state.tokens, 6)) },
       caption: 'A client opens a dashboard after lunch. Six panels request data at once. You want them to load quickly, but what if a broken client keeps sending six more requests?\n\nGive this client a bucket that can hold five tokens. It starts full. Each request needs one token. If there’s enough, your server spends one and replies 200 (OK). Otherwise it replies 429 (Too Many Requests) immediately and spends nothing.',
@@ -258,7 +258,7 @@ export default explain({
     say('burst', {
       send: requests.slice(0, 6), opening: burstOpening,
       title: 'The sixth panel gets a refusal',
-      line: 'Predict: R7 arrives half a second later, at 0.5 s. 200 or 429?',
+      line: 'The sixth request spends nothing. The clock still reads zero.',
       caption: `The clock beside R1 through R6 stays at 0 s as the bucket empties. R1 leaves four tokens, R2 leaves three, and R5 spends the last one. R6 finds zero and gets 429.\n\nA burst can spend only the tokens saved up, and only elapsed time adds more. Here the client earns ${perSecond(rate)}. On each arrival, multiply the seconds since the last spend by the rate, add the balance left then and stop at five.`,
       predict: { options: ['200', '429'], answer: String(code7) },
     });

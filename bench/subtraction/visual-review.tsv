@@ -59,6 +59,5 @@ string-length	Preserve	The letterforms are the artwork. Keep the original line v
 tailwind-gamut	Refine	Enlarge the boundary and isolate one outlying swatch. Show its clipped counterpart right next to it before restoring the colour family.
 token-bucket	Recompose	Begin with one refill line and the arriving request. Hold the one-token threshold fixed. A rejected request should leave the line perfectly still. Reveal the status codes and trace afterwards.
 traffic-policy	Preserve	The widths of the streams already tell the story. Keep the source width fixed as the split changes. Put percentages on the exits and lose the floating legend.
-trust-proxy	Recompose	Draw the path as addresses separated by trust boundaries. Walk from the nearest hop until the rule stops. Show the two code snippets only after the chosen address diverges.
 unified-diff	Refine	Use the unchanged context lines as hinges. Keep them aligned as the replaced lines split apart. Leave one strong cue each for removal and insertion.
 wcag-map	Recompose	Open on the precise obstacle a keyboard user faces. Draw a single path up to its governing principle. Show the tree only when it locates this example within the larger standard.

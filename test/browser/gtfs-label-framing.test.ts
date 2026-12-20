@@ -93,7 +93,7 @@ test('GTFS service frames the entire certified paper at short and tall phone hei
           'the complete paper-and-word stop also meets the narrow reading floor');
         t.diagnostic(JSON.stringify({viewport, framed, stage: views[0]!.stage, views: views.length, subjects: frame.targets.length}));
         positives++;
-        const slots = elementSlots(frame, viewport.width);
+        const slots = elementSlots(frame);
         const poison = () => reader.evaluate(({paper, slots}) => {
           const state = window as unknown as {gtfsPaper?: Map<SVGElement, {value: string; priority: string; effective: string; hadStyle: boolean}>};
           const saved = state.gtfsPaper ??= new Map();

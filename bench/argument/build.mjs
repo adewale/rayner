@@ -9,7 +9,7 @@ if(!arms.length || arms.some(a=>!['method','rayner'].includes(a)))throw Error('S
 for(const arm of arms)mkdirSync(resolve(out,arm),{recursive:true});
 const files=subjects.map(id=>{
   const scene=['scenes/explainers','scenes/tutorial','recipes'].map(base=>base+'/'+id+'/scene.ts').find(f=>existsSync(f));
-  if(!scene)throw Error(id);
+  if(!scene)throw Error('Missing subject '+id+'. The 60-subject study needs its historical checkout. See bench/argument/README.md.');
   return {id,scene};
 });
 for(const {id,scene} of files){

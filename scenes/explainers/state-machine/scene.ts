@@ -54,7 +54,7 @@ export default explain({
     say('ask', {
       ...programExample(which),
       title: `Where did “bye” go?`,
-      line: 'Predict what happens to "bye", then try the other timing.',
+      line: which === 'connecting' ? 'The object exists before the connection opens.' : 'Both calls return normally. Only “hi” arrives.',
       caption:
         which === 'connecting'
           ? 'Your chat client has one last word for the server. You create a WebSocket and immediately call ws.send("bye"). The program has a socket object. The server hasn’t even answered yet.\n\nWill the socket hold on to that word until the connection is ready?'
@@ -66,7 +66,7 @@ export default explain({
     say('answer', {
       render: paintAnswer,
       title: `What send() finds in ${asked.ready}`,
-      line: 'Check the result and server count, then read the boxed code.',
+      line: which === 'connecting' ? 'The exception leaves nothing to deliver.' : 'The return ends the call. The count stays at one.',
       caption:
         which === 'connecting'
           ? `${said}.\n\nThe socket’s readyState still reads CONNECTING. The first check in Node’s send() throws before it can put “bye” in the outgoing queue. You can catch the exception and let the program keep running. What happens to “bye” when the server finally answers?`

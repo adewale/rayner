@@ -357,7 +357,10 @@ export default explain({
       canvas.state.day = priorDay;
       await s.action({ add: (st, drawing) => {
         const day = field(st, 'day');
-        return drawDaySummary(day.date, FEED.routes.length, day.running.length, FEED.trips.length, drawing);
+        return drawDaySummary(day.date, FEED.routes.length, day.running.length, FEED.trips.length, {
+          time: clock(seconds(ab1First.departure_time!)).padStart(5, '0'),
+          id: ab1Row.trip_id!, service: ab1Row.service_id!, runs: day.running.includes(ab1Row.trip_id!),
+        }, drawing);
       } });
     }
 
@@ -381,7 +384,7 @@ export default explain({
       // The calendar the trip's service_id points to is in view too, whole, for the next step.
       await er.enlarge(['entity:ROUTE', 'entity:TRIP', 'entity:CALENDAR'], { zoom: ZOOM });
       s.diagramView(er, drawEr);
-      await s.action({ shown: { ...canvas.shown, marks: { 'rel:ROUTE-TRIP#0': er.emphasis } } as DiagramPicture });
+      await s.action({ shown: { ...canvas.shown, dim: ['entity:ROUTE', 'entity:TRIP', 'entity:CALENDAR'], marks: { 'rel:ROUTE-TRIP#0': er.emphasis } } as DiagramPicture });
       // `ab1`: the trip the column follows, as trips.txt has it.
       canvas.state.tripsByRoute = Object.fromEntries(tripsByRoute);
       canvas.state.ab1 = { route_id: ab1Row.route_id, service_id: ab1Row.service_id };
@@ -406,7 +409,7 @@ export default explain({
       await s.action({ shown: {} });
       await s.liveDiagram(er, () => er.enlarge(['entity:CALENDAR', 'entity:CALENDAR_DATE', 'entity:TRIP'], { zoom: ZOOM }));
       const either = { color: er.emphasis, as: 'either table' };
-      await s.action({ shown: { ...canvas.shown, marks: { 'rel:CALENDAR-TRIP#0': either, 'rel:CALENDAR_DATE-TRIP#0': either } } as DiagramPicture });
+      await s.action({ shown: { ...canvas.shown, dim: ['entity:CALENDAR', 'entity:CALENDAR_DATE', 'entity:TRIP'], marks: { 'rel:CALENDAR-TRIP#0': either, 'rel:CALENDAR_DATE-TRIP#0': either } } as DiagramPicture });
       canvas.state.services = services;
       await column((st) => field(st, 'services').flatMap((x) => [{ head: `${x.id}, ${x.trips} trips` }, `In ${where(x)}`]));
     }
@@ -443,7 +446,7 @@ export default explain({
       await s.action({ draw: er.reveal('rest') });
       await er.enlarge(['entity:TRIP', 'entity:STOP_TIME', 'entity:STOP', 'entity:FREQUENCY'], { zoom: ZOOM });
       s.diagramView(er, drawEr);
-      await s.action({ shown: { ...canvas.shown, marks: { 'rel:TRIP-STOP_TIME#0': er.emphasis, 'rel:STOP-STOP_TIME#0': er.emphasis } } as DiagramPicture });
+      await s.action({ shown: { ...canvas.shown, dim: ['entity:TRIP', 'entity:STOP_TIME', 'entity:STOP', 'entity:FREQUENCY'], marks: { 'rel:TRIP-STOP_TIME#0': er.emphasis, 'rel:STOP-STOP_TIME#0': er.emphasis } } as DiagramPicture });
       // `bands`: the frequencies.txt rows of the two repeating trips, which the column gives as headways.
       canvas.state.stopTimes = {
         AB1: ab1,

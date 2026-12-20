@@ -935,7 +935,7 @@
       "uses": "Draw `code(drawing, lines, { lit })` with the highlighted line selected from state.",
       "guide": "[Code spans](CODE.md)",
       "scenes": [
-        "trust-proxy"
+        "isdigit"
       ],
       "names": [
         "code"

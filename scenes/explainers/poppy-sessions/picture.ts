@@ -316,7 +316,7 @@ export function drawWorld(w: SealWorld, s: DrawContext, shown: Shown): Group {
   // Bottom left: the Company's answer, appearing only once the ticket has been checked.
   if (last) {
     const a = last.verdict.answer;
-    text('verdict:code', String(a.status), { at: [CO.left - 0.06, 1.25], size: TYPE.display, mono: true, bold: true });
+    text('verdict:code', String(a.status), { at: [CO.left - 0.06, 1.25], size: TYPE.display, color: TONE.soft, mono: true, bold: true });
     emphasised(text('verdict:title', titleOf(w), { at: [CO.left, -0.28], size: TYPE.title, bold: true }), `the answer: ${a.status} ${PHRASE[a.status]}, ${titleOf(w)}`);
     if (a.status === 401) {
       // The seal is accepted, and grants no account access: the answer names the scope a key would need.
@@ -341,10 +341,7 @@ export function drawWorld(w: SealWorld, s: DrawContext, shown: Shown): Group {
   // Bottom left, under the answer: what the Company may remember, as a small ruled ledger.
   const width = CO.right - CO.left, mid = (CO.left + CO.right) / 2;
   text('memory:title', 'Optional memory', { at: [CO.left, -2.1], bold: true });
-  parts.add(new Group(
-    new Rectangle({ width, height: 0.045, fill: TONE.ink, stroke: 'none' }).moveTo([mid, -2.54]),
-    new Rectangle({ width, height: 0.025, fill: TONE.ink, stroke: 'none' }).moveTo([mid, -2.63]),
-  ), 'memory:rule');
+  parts.add(new Rectangle({ width, height: STROKE.hair, fill: TONE.steel, stroke: 'none' }).moveTo([mid, -2.59]), 'memory:rule');
   const remembers = w.policy === 'remembers', jtis = w.memory.jtis, user = Object.values(w.memory.keyUser)[0];
   const row = (k: string, label: string, value: string, quiet: boolean, y: number) => {
     text(`memory:${k}:label`, label, { at: [CO.left, y], color: TONE.soft });

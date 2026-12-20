@@ -2,7 +2,7 @@
 
 An outside review made two points. First, Rayner exists because unchecked explainers get things wrong, yet neither round in [`bench/explainers/README.md`](../explainers/README.md) recorded an error in a plain page, and the topic (statecharts) was one models already know. It proposed fact-checking pages on topics that have an oracle, and adding a third page built with Rayner's method (script, model, oracle) but without the engine. Second, it asked how many of Rayner's checks would still apply to a page drawn as pure state-to-SVG functions.
 
-This directory answers both for two catalogued explainers whose models are tested against a real system:
+This study used two explainers whose models were tested against a real system. The catalog has since retired trust-proxy. Its recorded pages and findings remain here. Use checkout `31dd1da2` to rebuild that variant and run its original checks.
 
 - `trust-proxy`, "Which address should Express call the client?", checked against req.ip and req.ips recorded from real Express 5.3.0 (proxy-addr 2.0.8, forwarded 0.2.0) for eight trust settings on three requests.
 - `pg-page`, "Why can int4 and int8 rows take the same space?", checked against pageinspect output, rows per page and table sizes measured on a real Postgres 18.6 server (64-bit, 8192-byte blocks, maximum alignment 8).

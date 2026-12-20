@@ -75,6 +75,9 @@ test('both programs keep the same four readings in place, with the source in a s
         assert.ok(text instanceof Text);
         return [...text.anchorPoint()];
       });
+      const boundary = scene.find('socket:boundary')!.center()[1];
+      assert.ok(scene.find('socket:result')!.box()![1] > boundary);
+      assert.ok(scene.find('socket:delivered')!.box()![3] < boundary);
       positions ??= anchors;
       assert.deepEqual(anchors, positions, step.name);
       checked++;
