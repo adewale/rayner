@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "renderer": "agentic-mermaid@0.5.1",
+  "renderer": "agentic-mermaid@0.5.6",
   "spec": {
     "source": "sequenceDiagram\n participant C as Client\n participant S as Auth server\n participant M as Malicious app\n C->>S: Authorize request\n S-->>C: Redirect with code\n S-->>M: Redirect via the shared URI scheme\n M->>S: Token request: code\n S-->>M: Access token",
     "style": "github-light"
@@ -1445,9 +1445,9 @@
       "checks": {
         "primitives": 22,
         "labels": 3,
-        "occlusionPairs": 9,
+        "occlusionPairs": 0,
         "maxOcclusionPairs": 100000,
-        "operations": 162,
+        "operations": 138,
         "maxOperations": 400000,
         "markers": 5
       },

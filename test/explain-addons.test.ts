@@ -79,7 +79,7 @@ test('a diagram the snapshots lack, without the diagram add-on, fails naming the
       assert.equal(r.status, 1, command);
       const line = errorLine(r.stderr);
       assert.ok(line.startsWith(`rayner: ${join(folder, 'scene.ts')}: capturing the diagram "graph LR", which scene.snapshots/ does not hold, needs the diagram add-on, and agentic-mermaid is not installed.`), line);
-      assert.match(line, /Install it with: npm install --save-dev agentic-mermaid@0\.5\.1 svgpath@2\.6\.0\./);
+      assert.match(line, /Install it with: npm install --save-dev agentic-mermaid@0\.5\.6 svgpath@2\.6\.0\./);
       assert.match(line, /npx playwright-core install chromium/);
     }
     assert.equal(existsSync(join(folder, 'page.html')), false);
@@ -121,5 +121,5 @@ test('pinned diagrams replay without the diagram add-on; checking a morph\'s edi
   // mr-cache morphs a diagram with edits, which collection replays through Agentic Mermaid.
   const morph = rayner(['describe', 'scenes/explainers/mr-cache'], env);
   assert.equal(morph.status, 1);
-  assert.match(errorLine(morph.stderr), /scenes\/explainers\/mr-cache\/scene\.ts: checking the edits d\.morph\(\) makes to the diagram "graph LR" needs the diagram add-on, and agentic-mermaid is not installed\. Install it with: npm install --save-dev agentic-mermaid@0\.5\.1 svgpath@2\.6\.0\./);
+  assert.match(errorLine(morph.stderr), /scenes\/explainers\/mr-cache\/scene\.ts: checking the edits d\.morph\(\) makes to the diagram "graph LR" needs the diagram add-on, and agentic-mermaid is not installed\. Install it with: npm install --save-dev agentic-mermaid@0\.5\.6 svgpath@2\.6\.0\./);
 });

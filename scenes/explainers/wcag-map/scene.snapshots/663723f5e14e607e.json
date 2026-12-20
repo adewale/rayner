@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "renderer": "agentic-mermaid@0.5.1",
+  "renderer": "agentic-mermaid@0.5.6",
   "spec": {
     "source": "---\nconfig:\n  mindmap:\n    padding: 4\n    maxNodeWidth: 300\n---\nmindmap\n  g2_5((2.5 Input Modalities · 8))\n    c2_5_1[2.5.1 Pointer Gestures · A, 2.1]\n    c2_5_2[2.5.2 Pointer Cancellation · A, 2.1]\n    c2_5_3[2.5.3 Label in Name · A, 2.1]\n    c2_5_4[2.5.4 Motion Actuation · A, 2.1]\n    c2_5_5[2.5.5 Target Size (Enhanced) · AAA, 2.1]\n    c2_5_6[2.5.6 Concurrent Input Mechanisms · AAA, 2.1]\n    c2_5_7[2.5.7 Dragging Movements · AA, 2.2]\n    c2_5_8[2.5.8 Target Size (Minimum) · AA, 2.2]",
     "style": "github-light"
@@ -2059,9 +2059,9 @@
       "checks": {
         "primitives": 29,
         "labels": 9,
-        "occlusionPairs": 97,
+        "occlusionPairs": 56,
         "maxOcclusionPairs": 100000,
-        "operations": 724,
+        "operations": 686,
         "maxOperations": 400000,
         "markers": 0
       },

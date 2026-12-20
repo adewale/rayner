@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "renderer": "agentic-mermaid@0.5.1",
+  "renderer": "agentic-mermaid@0.5.6",
   "spec": {
     "source": "gitGraph TB:\n commit id: \"source\"\n commit id: \"typed edit\"\n commit id: \"checked snapshot\"",
     "style": "blueprint"
@@ -2064,9 +2064,9 @@
       "checks": {
         "primitives": 17,
         "labels": 3,
-        "occlusionPairs": 80,
+        "occlusionPairs": 48,
         "maxOcclusionPairs": 100000,
-        "operations": 142,
+        "operations": 116,
         "maxOperations": 400000,
         "markers": 0
       },

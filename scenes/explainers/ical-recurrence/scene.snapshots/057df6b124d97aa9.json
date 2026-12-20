@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "renderer": "agentic-mermaid@0.5.1",
+  "renderer": "agentic-mermaid@0.5.6",
   "spec": {
     "source": "---\nconfig:\n  er:\n    rankSpacing: 40\n    nodeSpacing: 30\n---\nerDiagram\n  CALENDAR_OBJECT {\n    text UID\n  }\n  MASTER {\n    datetime DTSTART\n  }\n  OVERRIDE {\n    datetime RECURRENCE-ID\n    datetime DTSTART\n  }\n  RRULE {\n    text FREQ\n    int COUNT\n  }\n  EXDATE {\n    datetime excluded\n  }\n  CALENDAR_OBJECT ||--o| MASTER : holds\n  CALENDAR_OBJECT ||--o{ OVERRIDE : holds\n  MASTER |o--o{ OVERRIDE : \"is overridden by\"\n  MASTER ||--o{ EXDATE : skips\n  MASTER ||--o{ RRULE : \"repeats by\"",
     "style": "github-light"
@@ -3740,9 +3740,9 @@
       "checks": {
         "primitives": 62,
         "labels": 5,
-        "occlusionPairs": 445,
+        "occlusionPairs": 174,
         "maxOcclusionPairs": 100000,
-        "operations": 813,
+        "operations": 512,
         "maxOperations": 400000,
         "markers": 0
       },

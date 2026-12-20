@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "renderer": "agentic-mermaid@0.5.1",
+  "renderer": "agentic-mermaid@0.5.6",
   "spec": {
     "source": "journey\n  section Menu structure\n    5 Change the sort order: 5: P3\n    6 Grid view to list view: 5: P3\n  section List view layout\n    11 New folder in list view: 5: P3\n  section Search\n    10 Search with filters: 5: P3",
     "style": "github-light"
@@ -2934,9 +2934,9 @@
       "checks": {
         "primitives": 60,
         "labels": 4,
-        "occlusionPairs": 90,
+        "occlusionPairs": 0,
         "maxOcclusionPairs": 100000,
-        "operations": 340,
+        "operations": 238,
         "maxOperations": 400000,
         "markers": 1
       },

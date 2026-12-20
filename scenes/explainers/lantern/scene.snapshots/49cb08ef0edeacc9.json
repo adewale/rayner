@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "renderer": "agentic-mermaid@0.5.1",
+  "renderer": "agentic-mermaid@0.5.6",
   "spec": {
     "source": "---\nconfig:\n  flowchart:\n    rankSpacing: 24\n    nodeSpacing: 16\n---\ngraph LR\nAuthor[Native Scene] --> Clock[Fixed dt loop]\nClock --> Browser[Browser sink]\nClock --> SVG[SVG frames]\nClock --> Trace[State trace]\nSVG --> PNG[PNG stills]",
     "style": "hand-drawn"
@@ -2254,9 +2254,9 @@
       "checks": {
         "primitives": 20,
         "labels": 6,
-        "occlusionPairs": 120,
+        "occlusionPairs": 59,
         "maxOcclusionPairs": 100000,
-        "operations": 1114,
+        "operations": 1125,
         "maxOperations": 400000,
         "markers": 5
       },

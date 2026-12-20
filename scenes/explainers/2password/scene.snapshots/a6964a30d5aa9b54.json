@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "renderer": "agentic-mermaid@0.5.1",
+  "renderer": "agentic-mermaid@0.5.6",
   "spec": {
     "source": "graph LR\nAgent[Agent] --> Find[2password find]\nFind --> Op[op CLI]\nOp --> Vault[1Password vault]",
     "style": "excalidraw"
@@ -2896,9 +2896,9 @@
       "checks": {
         "primitives": 14,
         "labels": 4,
-        "occlusionPairs": 40,
+        "occlusionPairs": 15,
         "maxOcclusionPairs": 100000,
-        "operations": 612,
+        "operations": 619,
         "maxOperations": 400000,
         "markers": 3
       },

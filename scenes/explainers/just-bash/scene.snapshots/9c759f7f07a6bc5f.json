@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "renderer": "agentic-mermaid@0.5.1",
+  "renderer": "agentic-mermaid@0.5.6",
   "spec": {
     "source": "graph LR\nName[command name] --> Builtin[look up the builtin]\nBuiltin --> Run[found: run on values]\nBuiltin --> Error[missing: refuse]",
     "style": "chalkboard"
@@ -1380,9 +1380,9 @@
       "checks": {
         "primitives": 14,
         "labels": 4,
-        "occlusionPairs": 56,
+        "occlusionPairs": 31,
         "maxOcclusionPairs": 100000,
-        "operations": 634,
+        "operations": 641,
         "maxOperations": 400000,
         "markers": 3
       },

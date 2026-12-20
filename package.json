@@ -34,7 +34,7 @@
     "@resvg/resvg-js": "2.6.2"
   },
   "peerDependencies": {
-    "agentic-mermaid": "0.5.1",
+    "agentic-mermaid": "0.5.6",
     "svgpath": "2.6.0"
   },
   "peerDependenciesMeta": {
@@ -47,7 +47,7 @@
   },
   "devDependencies": {
     "@types/node": "24.19.2",
-    "agentic-mermaid": "0.5.1",
+    "agentic-mermaid": "0.5.6",
     "fast-check": "4.10.2",
     "shiki": "4.5.0",
     "svgpath": "2.6.0"

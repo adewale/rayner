@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "renderer": "agentic-mermaid@0.5.1",
+  "renderer": "agentic-mermaid@0.5.6",
   "spec": {
     "source": "---\nconfig:\n  xyChart:\n    width: 540\n    height: 210\n---\nxychart-beta\n x-axis [\"0 %\", \"11 %\", \"30 %\", \"41 %\", \"45 %\"]\n y-axis \"Parts (barres), entier (ligne), €\" 0 --> 20000\n bar [0.00, 3919.96, 2113.16, 0.00, 0.00]\n line [0.00, 1959.98, 10907.66, 0.00, 0.00]",
     "style": "pen-and-ink"
@@ -3027,7 +3027,7 @@
         "labels": 19,
         "occlusionPairs": 0,
         "maxOcclusionPairs": 100000,
-        "operations": 142,
+        "operations": 130,
         "maxOperations": 400000,
         "markers": 0
       },

@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "renderer": "agentic-mermaid@0.5.1",
+  "renderer": "agentic-mermaid@0.5.6",
   "spec": {
     "source": "---\nconfig:\n  radar:\n    tickLabels: true\n    width: 290\n    height: 290\n---\nradar-beta\n  axis red[\"red 25°\"], orange[\"orange 48°\"], amber[\"amber 70°\"], yellow[\"yellow 86°\"], lime[\"lime 131°\"], green[\"green 150°\"], emerald[\"emerald 162°\"], teal[\"teal 183°\"], cyan[\"cyan 215°\"], sky[\"sky 237°\"], blue[\"blue 260°\"], indigo[\"indigo 277°\"], violet[\"violet 293°\"], purple[\"purple 304°\"], fuchsia[\"fuchsia 322°\"], pink[\"pink 354°\"], rose[\"rose 16°\"]\n  curve srgb[\"sRGB edge\"]{100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100}\n  curve tw[\"Tailwind 500\"]{95.4, 110.3, 112.9, 113.1, 111.3, 108.9, 112.2, 111.3, 113.1, 112.4, 105, 101.5, 105.8, 106, 96.1, 90.4, 100.9}\n  curve p3[\"Display P3 edge\"]{117.3, 113.6, 114.7, 115.3, 117.1, 139.6, 137.4, 135.3, 132.9, 131, 107.6, 107.5, 107.9, 108.2, 109.1, 113.7, 119.4}\n  max 160\n  min 0\n  ticks 4\n  graticule polygon\n  showLegend false",
     "style": "hand-drawn"
@@ -8981,9 +8981,9 @@
       "checks": {
         "primitives": 112,
         "labels": 21,
-        "occlusionPairs": 186,
+        "occlusionPairs": 0,
         "maxOcclusionPairs": 100000,
-        "operations": 621,
+        "operations": 253,
         "maxOperations": 400000,
         "markers": 0
       },

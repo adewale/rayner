@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "renderer": "agentic-mermaid@0.5.1",
+  "renderer": "agentic-mermaid@0.5.6",
   "spec": {
     "source": "graph LR\nRequest[Request] --> H[Handler]\nH --> D1[(D1)]",
     "style": "hand-drawn"
@@ -1390,9 +1390,9 @@
       "checks": {
         "primitives": 11,
         "labels": 3,
-        "occlusionPairs": 21,
+        "occlusionPairs": 8,
         "maxOcclusionPairs": 100000,
-        "operations": 395,
+        "operations": 400,
         "maxOperations": 400000,
         "markers": 2
       },

@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "renderer": "agentic-mermaid@0.5.1",
+  "renderer": "agentic-mermaid@0.5.6",
   "spec": {
     "source": "graph LR\nHEAD([HEAD])\nMain([main])\nC2[\"commit<br/>dfef583\"]\nC1[\"commit<br/>161f392\"]\nT2[\"tree a3424b7<br/>hello.txt\"]\nT1[\"tree aaa96ce<br/>hello.txt\"]\nNew[\"blob<br/>13ab7f7\"]\nHello[\"blob<br/>ce01362\"]\nC1 --> T1\nT1 --> Hello\nC2 --> C1\nC2 --> T2\nT2 --> New\nHEAD --> Main\nMain --> C2",
     "style": "catppuccin-mocha"
@@ -2083,9 +2083,9 @@
       "checks": {
         "primitives": 26,
         "labels": 8,
-        "occlusionPairs": 208,
+        "occlusionPairs": 95,
         "maxOcclusionPairs": 100000,
-        "operations": 1627,
+        "operations": 1642,
         "maxOperations": 400000,
         "markers": 7
       },

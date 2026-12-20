@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "renderer": "agentic-mermaid@0.5.1",
+  "renderer": "agentic-mermaid@0.5.6",
   "spec": {
     "source": "---\nconfig:\n  gantt:\n    barHeight: 6\n---\ngantt\n  dateFormat HHmm\n  axisFormat %H:%M\n  section service_id FULLW\n    AB1, route 10 :ab1, 0800, 0810\n    AB2, route 10 :ab2, 1205, 1215\n    BFC1, route 20 :bfc1, 0820, 0920\n    BFC2, route 20 :bfc2, 1100, 1200\n    STBA, route 30 every 30 min :stba, 0600, 2200\n    CITY1, route 40 every 10 or 30 min :city1, 0600, 2200\n    CITY2, route 40 every 10 or 30 min :city2, 0600, 2200\n  section service_id WE\n    AAMV1, route 50 :aamv1, 0800, 0900\n    AAMV2, route 50 :aamv2, 1000, 1100\n    AAMV3, route 50 :aamv3, 1300, 1400\n    AAMV4, route 50 :aamv4, 1500, 1600",
     "style": "github-light"
@@ -2139,7 +2139,7 @@
         "labels": 11,
         "occlusionPairs": 0,
         "maxOcclusionPairs": 100000,
-        "operations": 82,
+        "operations": 53,
         "maxOperations": 400000,
         "markers": 0
       },

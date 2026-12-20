@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "renderer": "agentic-mermaid@0.5.1",
+  "renderer": "agentic-mermaid@0.5.6",
   "spec": {
     "source": "stateDiagram-v2\n direction LR\n CONNECTING --> OPEN: accepted\n OPEN --> CLOSING: close()\n CLOSING --> CLOSED: answered",
     "style": "dracula"
@@ -1567,9 +1567,9 @@
       "checks": {
         "primitives": 23,
         "labels": 4,
-        "occlusionPairs": 75,
+        "occlusionPairs": 23,
         "maxOcclusionPairs": 100000,
-        "operations": 675,
+        "operations": 682,
         "maxOperations": 400000,
         "markers": 3
       },

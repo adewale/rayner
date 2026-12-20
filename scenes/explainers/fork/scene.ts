@@ -222,7 +222,7 @@ export default production({
       kind: 'detail',
       title: 'The build draws the diagrams ahead of the page',
       line: 'Diagrams are captured at build time, so the page runs no diagram renderer.',
-      caption: 'The build captures Agentic Mermaid’s diagrams and saves their geometry. The finished page draws those snapshots without a diagram renderer. Chromium is needed for capture, while stored snapshots can be used to build a page without recapturing them.',
+      caption: 'The build captures Agentic Mermaid’s diagrams and saves their geometry. The finished page draws those snapshots without a diagram renderer. Capture runs in Node; only a diagram with natural lettering needs Chromium. Stored snapshots build a page without recapturing.',
     };
     const flow = await s.action({ draw: s.show({ source: LANTERN }, { box: ABOVE }) });
     this.shown = {};
@@ -243,7 +243,7 @@ export default production({
     const shown = { marks: flow.trail(path), notes: [{ id: 'Page', text: 'no diagram renderer', side: 'above' as const }] };
     yield { state: { ...this.state, families: FAMILIES }, shown, runTime: 0.35 };
     yield { add: (st, drawing) =>
-        flow.notePicture('Capture', `${field(st, 'families')} diagram families, Chromium at build`, {
+        flow.notePicture('Capture', `${field(st, 'families')} diagram families, captured at build`, {
           side: 'below',
           color: drawing.look.emphasis,
           key: 'fork-families-note',

@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "renderer": "agentic-mermaid@0.5.1",
+  "renderer": "agentic-mermaid@0.5.6",
   "spec": {
     "source": "---\nconfig:\n  radar:\n    tickLabels: true\n    width: 290\n    height: 290\n---\nradar-beta\n  axis red[\"red 28°\"], orange[\"orange 38°\"], amber[\"amber 49°\"], yellow[\"yellow 66°\"], lime[\"lime 132°\"], green[\"green 150°\"], emerald[\"emerald 166°\"], teal[\"teal 186°\"], cyan[\"cyan 223°\"], sky[\"sky 243°\"], blue[\"blue 264°\"], indigo[\"indigo 277°\"], violet[\"violet 293°\"], purple[\"purple 302°\"], fuchsia[\"fuchsia 324°\"], pink[\"pink 4°\"], rose[\"rose 17°\"]\n  curve srgb[\"sRGB edge\"]{0.206, 0.179, 0.149, 0.123, 0.147, 0.145, 0.106, 0.089, 0.097, 0.12, 0.289, 0.283, 0.274, 0.262, 0.244, 0.211, 0.206}\n  curve tw[\"Tailwind 700\"]{0.213, 0.195, 0.163, 0.135, 0.157, 0.154, 0.118, 0.096, 0.105, 0.134, 0.243, 0.24, 0.27, 0.265, 0.253, 0.223, 0.222}\n  max 0.35\n  min 0\n  ticks 7\n  graticule polygon\n  showLegend false",
     "style": "hand-drawn"
@@ -7748,9 +7748,9 @@
       "checks": {
         "primitives": 97,
         "labels": 21,
-        "occlusionPairs": 194,
+        "occlusionPairs": 0,
         "maxOcclusionPairs": 100000,
-        "operations": 609,
+        "operations": 223,
         "maxOperations": 400000,
         "markers": 0
       },

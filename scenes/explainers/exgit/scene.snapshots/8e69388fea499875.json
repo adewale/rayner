@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "renderer": "agentic-mermaid@0.5.1",
+  "renderer": "agentic-mermaid@0.5.6",
   "spec": {
     "source": "graph LR\nT1[\"tree aaa96ce<br/>hello.txt\"]\nHello[\"blob<br/>ce01362\"]\nT1 --> Hello",
     "style": "catppuccin-mocha"
@@ -513,9 +513,9 @@
       "checks": {
         "primitives": 8,
         "labels": 2,
-        "occlusionPairs": 8,
+        "occlusionPairs": 3,
         "maxOcclusionPairs": 100000,
-        "operations": 200,
+        "operations": 203,
         "maxOperations": 400000,
         "markers": 1
       },

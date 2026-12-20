@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "renderer": "agentic-mermaid@0.5.1",
+  "renderer": "agentic-mermaid@0.5.6",
   "spec": {
     "source": "---\nconfig:\n  mindmap:\n    padding: 4\n    maxNodeWidth: 300\n---\nmindmap\n  g4_1((4.1 Compatible · 1))\n    c4_1_1[4.1.1 Parsing · A, 2.0 to 2.1]\n    c4_1_2[4.1.2 Name, Role, Value · A, 2.0]",
     "style": "github-light"
@@ -632,9 +632,9 @@
       "checks": {
         "primitives": 11,
         "labels": 3,
-        "occlusionPairs": 15,
+        "occlusionPairs": 6,
         "maxOcclusionPairs": 100000,
-        "operations": 176,
+        "operations": 162,
         "maxOperations": 400000,
         "markers": 0
       },

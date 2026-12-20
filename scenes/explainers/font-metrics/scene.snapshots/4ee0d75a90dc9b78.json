@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "renderer": "agentic-mermaid@0.5.1",
+  "renderer": "agentic-mermaid@0.5.6",
   "spec": {
     "source": "graph LR\nA[\"Ink\"] --> B[\"Paper\"]",
     "style": "pen-and-ink",
@@ -421,7 +421,7 @@
     }
   },
   "textMeasurement": {
-    "id": "rayner:shaped:0a0be0963f8067efd825f916b75124de0525f3056d5950dac760da9fe3340ea0",
+    "id": "rayner:shaped:79cc0bff17276ab3b63c1d4dd7d9d6a9df157d6dac25814736ef5e633a02fae5",
     "version": "1.0.0"
   },
   "layoutCertification": {
@@ -447,9 +447,9 @@
     "checks": {
       "primitives": 8,
       "labels": 2,
-      "occlusionPairs": 8,
+      "occlusionPairs": 3,
       "maxOcclusionPairs": 100000,
-      "operations": 79,
+      "operations": 82,
       "maxOperations": 400000,
       "markers": 1
     },

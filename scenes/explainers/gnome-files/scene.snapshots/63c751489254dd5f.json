@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "renderer": "agentic-mermaid@0.5.1",
+  "renderer": "agentic-mermaid@0.5.6",
   "spec": {
     "source": "journey\n  section Menu structure\n    1 Change the icon size: 3: P1\n    2 Folder size in Properties: 5: P1\n    3 Select All: 5: P1\n    4 Undo the move: 1: P1",
     "style": "github-light"
@@ -2640,9 +2640,9 @@
       "checks": {
         "primitives": 54,
         "labels": 4,
-        "occlusionPairs": 102,
+        "occlusionPairs": 0,
         "maxOcclusionPairs": 100000,
-        "operations": 342,
+        "operations": 210,
         "maxOperations": 400000,
         "markers": 1
       },

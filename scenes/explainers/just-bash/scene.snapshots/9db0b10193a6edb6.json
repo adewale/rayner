@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "renderer": "agentic-mermaid@0.5.1",
+  "renderer": "agentic-mermaid@0.5.6",
   "spec": {
     "source": "graph TD\nScript[Script] --> Pipeline[Pipeline]\nPipeline --> Echo[echo hello]\nPipeline --> Tr[tr a-z A-Z]\nScript --> Redirect[redirect to shout.txt]",
     "style": "chalkboard"
@@ -1841,9 +1841,9 @@
       "checks": {
         "primitives": 17,
         "labels": 5,
-        "occlusionPairs": 105,
+        "occlusionPairs": 64,
         "maxOcclusionPairs": 100000,
-        "operations": 886,
+        "operations": 895,
         "maxOperations": 400000,
         "markers": 4
       },

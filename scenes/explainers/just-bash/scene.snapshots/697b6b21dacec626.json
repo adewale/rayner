@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "renderer": "agentic-mermaid@0.5.1",
+  "renderer": "agentic-mermaid@0.5.6",
   "spec": {
     "source": "graph LR\nInput[empty stdin] --> Echo[echo hello]\nEcho --> Tr[tr a-z A-Z]\nTr --> Output[stdout]",
     "style": "chalkboard"
@@ -1236,9 +1236,9 @@
       "checks": {
         "primitives": 14,
         "labels": 4,
-        "occlusionPairs": 40,
+        "occlusionPairs": 15,
         "maxOcclusionPairs": 100000,
-        "operations": 610,
+        "operations": 617,
         "maxOperations": 400000,
         "markers": 3
       },

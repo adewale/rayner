@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "renderer": "agentic-mermaid@0.5.1",
+  "renderer": "agentic-mermaid@0.5.6",
   "spec": {
     "source": "---\nconfig:\n  xyChart:\n    width: 540\n    height: 210\n---\nxychart-beta\n x-axis [\"0 enfant\", \"1 enfant\", \"2 enfants\", \"3 enfants\"]\n y-axis \"Avantage (barres), plafond (ligne), €\" 0 --> 10000\n bar [0.00, 632.34, 770.66, 770.66]\n line [0.00, 1791.00, 3582.00, 7164.00]",
     "style": "pen-and-ink"
@@ -2845,7 +2845,7 @@
         "labels": 18,
         "occlusionPairs": 0,
         "maxOcclusionPairs": 100000,
-        "operations": 135,
+        "operations": 122,
         "maxOperations": 400000,
         "markers": 0
       },

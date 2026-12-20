@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "renderer": "agentic-mermaid@0.5.1",
+  "renderer": "agentic-mermaid@0.5.6",
   "spec": {
     "source": "---\nconfig:\n  xyChart:\n    width: 540\n    height: 210\n---\nxychart-beta\n x-axis [\"0 %\", \"11 %\", \"30 %\", \"41 %\", \"45 %\"]\n y-axis \"Impôt sur une part (€)\" 0 --> 500\n bar [0.00, 385.33, 0.00, 0.00, 0.00]",
     "style": "pen-and-ink"
@@ -2557,7 +2557,7 @@
         "labels": 17,
         "occlusionPairs": 0,
         "maxOcclusionPairs": 100000,
-        "operations": 123,
+        "operations": 115,
         "maxOperations": 400000,
         "markers": 0
       },

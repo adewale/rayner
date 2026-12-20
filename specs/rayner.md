@@ -98,7 +98,7 @@ A diagram therefore looks as it does in Agentic Mermaid's own renderer, and is m
 **Known limits.**
 
 - Some families come out narrow or tall in a 16:9 stage, and their text gets small. Authors choose a direction (`LR` or `TB`) per diagram and use `d.enlarge()` to enlarge parts, or `s.focus()` to move the camera; `check` fails labels too small to read at a 1280 px stage. A 390 px phone draws the whole stage at 28% of that size, so the player opens each step there on a close-up of what changed, and `check` reports label sizes in those close-ups.
-- The capture wraps a style backend's `drawNode` (part of the published `StyleBackend` type) and finds each mark's fragment in the rendered SVG. Since 0.5, Agentic Mermaid also exports `renderResolvedScene`, a documented parts API with resolved paint and geometry that needs no browser. Moving capture onto it is open work ([upstream](../docs/UPSTREAM.md#agentic-mermaid)). It does not yet accept a host text-measurement profile, which natural lettering needs.
+- Diagrams are captured in Node from Agentic Mermaid's `renderResolvedScene`, a documented parts API with resolved paint and geometry. Natural lettering still wraps a style backend's `drawNode` and reads the SVG in Chromium, because the resolved scene does not yet accept a host text-measurement profile ([upstream](../docs/UPSTREAM.md#agentic-mermaid)).
 
 ## The helper library
 
@@ -182,7 +182,7 @@ MCP suits live access to a system, like a vault or a ticket queue. An explainer 
 | Publishing the npm package | The `rayner` CLI for authors outside this repository | The package is named `rayner` (chosen 25 October 2026); 0.2.0 is prepared, with the CLI named `rayner` |
 | Upstream relationship | Decided 20 December 2026: a hard fork (update above) | [Upstream](../docs/UPSTREAM.md) lists the fixes with their tests and the comparison at `d65fd1d` |
 | First outside author, and their topic | Evidence that the docs and skill work for someone other than the owner | A clean-machine trial can run once the topic is chosen |
-| Moving diagram capture to Agentic Mermaid's `renderResolvedScene` | Deleting the `drawNode` tap, the SVG fragment search and Chromium from capture | 0.5.1, the pinned release, exports it; it lacks a host text-measurement profile for natural lettering. The 0.4.1 label and state-family limits were fixed upstream ([upstream](../docs/UPSTREAM.md#agentic-mermaid)) |
+| Moving natural-lettering capture to Agentic Mermaid's `renderResolvedScene` | Deleting the `drawNode` tap, the SVG fragment search and Chromium from capture | Other diagrams moved on 20 December 2026; the resolved scene lacks a host text-measurement profile ([#649](https://github.com/adewale/agentic-mermaid/issues/649)). The 0.4.1 label and state-family limits were fixed upstream ([upstream](../docs/UPSTREAM.md#agentic-mermaid)) |
 
 ## Risks and scope
 
@@ -202,7 +202,7 @@ MCP suits live access to a system, like a vault or a ticket queue. An explainer 
 ## Sources
 
 - [Lantern repository](https://github.com/ivarvong/lantern), and the pinned [self-explainer](https://github.com/ivarvong/lantern/blob/2c7bad533be25fbd56d26a9a2b6c5651743f011e/scenes/lantern.ts), [player](https://github.com/ivarvong/lantern/blob/2c7bad533be25fbd56d26a9a2b6c5651743f011e/app/player.ts), [state machine](https://github.com/ivarvong/lantern/blob/2c7bad533be25fbd56d26a9a2b6c5651743f011e/scenes/state-machine.ts), [token bucket](https://github.com/ivarvong/lantern/blob/2c7bad533be25fbd56d26a9a2b6c5651743f011e/scenes/token-bucket.ts) and [merge request](https://github.com/ivarvong/lantern/blob/2c7bad533be25fbd56d26a9a2b6c5651743f011e/scenes/mr-cache.ts) examples
-- [Agentic Mermaid repository](https://github.com/adewale/agentic-mermaid), version 0.4.1 on npm in October; the package now pins 0.5.1
+- [Agentic Mermaid repository](https://github.com/adewale/agentic-mermaid), version 0.4.1 on npm in October; the package now pins 0.5.6
 - [RFC 6749: OAuth 2.0](https://www.rfc-editor.org/rfc/rfc6749) and [RFC 7636: PKCE](https://www.rfc-editor.org/rfc/rfc7636)
 - [NASA Space Place: What causes the seasons?](https://spaceplace.nasa.gov/seasons/en/)
 - [kitlangton/2password](https://github.com/kitlangton/2password/tree/e011177d3e35f97a580b8903df6fff7e02593d16) at `e011177`

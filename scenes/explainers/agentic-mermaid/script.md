@@ -4,8 +4,8 @@
 - **Answer:** Verify fails a diagram that Agentic Mermaid’s renderer cannot draw, warns about structural gaps such as an unlabelled branch out of a decision, and leaves what the labels mean unchecked
 - **Changed condition:** the agent's first edit. With the branch labels left out, verify keeps ok true and warns once per unlabelled exit of the decision; with yes sent to Database, or to Reply, it reports ok true with no warnings either way, although only one sends a cache hit to Reply. Cutting the end off the last edge fails verify in every scenario.
 - **Reader's own work:** predict the verifier’s report, predict both destinations and follow the hit and miss paths in each diagram.
-- **Checked against:** the pinned verifier, agentic-mermaid 0.5.1: every report shown is its verify result, captured with the diagram's snapshot; `scene.test.ts` runs verifyMermaid on each scenario's broken source, which cannot be captured, and requires the report the scene writes for it, and on each check question's diagram and requires the answer given here.
-- **Grounding:** live: agentic-mermaid 0.5.1’s verifier
+- **Checked against:** the pinned verifier, agentic-mermaid 0.5.6: every report shown is its verify result, captured with the diagram's snapshot; `scene.test.ts` runs verifyMermaid on each scenario's broken source, which cannot be captured, and requires the report the scene writes for it, and on each check question's diagram and requires the answer given here.
+- **Grounding:** live: agentic-mermaid 0.5.6’s verifier
 - **Leaves out:** what Mermaid implementations in general accept; general task verification (the cache tests check the two immediate destinations in these snapshots); diagrams beyond three-node flowcharts and the verifier's other warnings.
 
 ## Check yourself

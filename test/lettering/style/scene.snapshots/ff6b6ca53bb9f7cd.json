@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "renderer": "agentic-mermaid@0.5.1",
+  "renderer": "agentic-mermaid@0.5.6",
   "spec": {
     "source": "graph LR\nA[Ink] --> B[Paper]",
     "style": "pen-and-ink"
@@ -503,9 +503,9 @@
       "checks": {
         "primitives": 8,
         "labels": 2,
-        "occlusionPairs": 8,
+        "occlusionPairs": 3,
         "maxOcclusionPairs": 100000,
-        "operations": 200,
+        "operations": 203,
         "maxOperations": 400000,
         "markers": 1
       },

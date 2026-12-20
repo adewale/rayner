@@ -5,7 +5,7 @@ import { explain, setting } from '../../../explain/index.ts';
 import { studio } from '../../../explain/testing.ts';
 import { regionBox, code } from '../../../explain/drawing.ts';
 import { having } from '../../../explain/model.ts';
-// This explainer has no model of its own: its reports are agentic-mermaid 0.5.1's, for small three-node
+// This explainer has no model of its own: its reports are agentic-mermaid 0.5.6's, for small three-node
 // flowcharts, captured with each diagram's snapshot (the broken source's is written below). It does not
 // establish what Mermaid implementations in general accept, and the cache-hit check is our own
 // test of these two examples. DECISION_BRANCH_UNLABELED applies to a decision with two or more exits, not to
@@ -31,7 +31,7 @@ export const BROKEN: Record<Edit, string> = Object.fromEntries(
   Object.entries(FIRST).map(([edit, source]) => [edit, source.replace(/ C\[Database\]$/, '')]),
 ) as Record<Edit, string>;
 /**
- * What the pinned verifier, agentic-mermaid 0.5.1, returns for every BROKEN source. A diagram that fails verify
+ * What the pinned verifier, agentic-mermaid 0.5.6, returns for every BROKEN source. A diagram that fails verify
  * cannot be captured, so this report is written here, and scene.test.ts runs verifyMermaid on each
  * BROKEN source and requires exactly this.
  */
@@ -88,7 +88,7 @@ export default explain({
   meta: {
     sources: [
       'https://github.com/adewale/agentic-mermaid',
-      'https://www.npmjs.com/package/agentic-mermaid/v/0.5.1',
+      'https://www.npmjs.com/package/agentic-mermaid/v/0.5.6',
       'https://github.com/adewale/agentic-mermaid/blob/main/AGENT_NATIVE.md',
     ],
   },
@@ -119,7 +119,7 @@ export default explain({
         options: ['Accept', 'Accept with warnings', 'Reject'],
         answer: missing ? 'Accept with warnings' : 'Accept',
       },
-      caption: `An agent asks you to review a flowchart for a cache. A cache hit means we already have the answer. The request should go straight to Reply. A miss needs a trip to Database first. Otherwise there’s nothing to send back.\n\nThe decision says “Cached”. ${swapped ? "The yes arrow goes to Database. The no arrow goes straight to Reply. Both routes are backwards." : missing ? "One arrow goes to Reply and the other to Database. Neither says which answer to follow." : "The yes arrow goes to Reply and the no arrow goes to Database. That looks right."} Before approving the edit, you run verify(flow) in Agentic Mermaid 0.5.1.` });
+      caption: `An agent asks you to review a flowchart for a cache. A cache hit means we already have the answer. The request should go straight to Reply. A miss needs a trip to Database first. Otherwise there’s nothing to send back.\n\nThe decision says “Cached”. ${swapped ? "The yes arrow goes to Database. The no arrow goes straight to Reply. Both routes are backwards." : missing ? "One arrow goes to Reply and the other to Database. Neither says which answer to follow." : "The yes arrow goes to Reply and the no arrow goes to Database. That looks right."} Before approving the edit, you run verify(flow) in Agentic Mermaid 0.5.6.` });
     say('verify', {
       render: paintVerify,
       predict: {

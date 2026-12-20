@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "renderer": "agentic-mermaid@0.5.1",
+  "renderer": "agentic-mermaid@0.5.6",
   "spec": {
     "source": "graph LR\nMain([main])\nC1[\"commit<br/>161f392\"]\nT1[\"tree aaa96ce<br/>hello.txt\"]\nHello[\"blob<br/>ce01362\"]\nMain --> C1\nC1 --> T1\nT1 --> Hello",
     "style": "catppuccin-mocha"
@@ -1030,9 +1030,9 @@
       "checks": {
         "primitives": 14,
         "labels": 4,
-        "occlusionPairs": 40,
+        "occlusionPairs": 15,
         "maxOcclusionPairs": 100000,
-        "operations": 614,
+        "operations": 621,
         "maxOperations": 400000,
         "markers": 3
       },
