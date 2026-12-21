@@ -132,7 +132,7 @@ async function performReview(project: Project, directory: string, subjectsFile: 
     await mkdir(dirname(retained), { recursive: true });
     for (const suffix of ['', '.headers.json', '.receipt.json'])
       await copyFile(join(temporary, 'scene.html' + suffix), retained + suffix);
-    if (runtime) await copyFile(join(temporary, runtime.file), join(dirname(retained), runtime.file));
+    if (runtime) for (const name of [runtime.file, runtime.file + '.headers.json']) await copyFile(join(temporary, name), join(dirname(retained), name));
     assert.equal(hash(await readFile(retained)), receipt.artifactHash, 'retain the exact reviewed page');
     await buildLoader(join(dirname(retained), 'loader.js'));
     const embedFile = retained.replace(/\.html$/, '') + '.embed.json';
@@ -141,7 +141,7 @@ async function performReview(project: Project, directory: string, subjectsFile: 
       reportFile: receiptFile, embedFile, embedSize,
       version: 1, scene: project.Scene.meta?.id ?? 'scene', sourceHash: project.sourceHash,
       buildHash: inputs.hash, reviewCodeHash: reviewer, artifact: retained, artifactHash: receipt.artifactHash, subjectsHash: hash(JSON.stringify(subjects)),
-      ...(runtime ? { runtime: { file: runtime.file, integrity: runtime.integrity } } : {}),
+      ...(runtime ? { runtime: { file: runtime.file, id: runtime.id } } : {}),
       scenarios: results.length, stepWidths: results.reduce((n, c) => n + c.steps.length, 0),
       framedStepWidths: results.reduce((n, c) => n + c.framedSteps.length, 0),
       framedLiveStateWidths: 0,

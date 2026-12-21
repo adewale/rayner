@@ -13,7 +13,7 @@ import { describeExplainer } from '../explain/testing.ts';
 import { describeScenario } from '../explain/describe.ts';
 import type { ScenarioDescription } from '../explain/testing.ts';
 import { assertCommandHelp, assertPinnedCommandInputs, captureCommand } from './lib/cli-contract.ts';
-import { run, watchAndRebuild } from '../tools/explain.ts';
+import { run, unsupportedNode, watchAndRebuild } from '../tools/explain.ts';
 
 /** The error a child process failed with, or undefined when it succeeded. */
 const failure = (run: () => unknown) => {
@@ -403,4 +403,14 @@ test('the same reader events reveal stale publication under only one rule, from 
     assert.deepEqual(data.live.state.log, ['start A', 'start B', 'A lands']);
     assert.equal(data.live.state.page, step === 'overwrite' ? 'A' : null);
   }
+});
+
+test('on a Node release older than 24, every command refuses at once and names the release it needs', async () => {
+  assert.equal(unsupportedNode('24.0.0'), undefined);
+  assert.equal(unsupportedNode('25.1.0'), undefined);
+  const out: string[] = [], err: string[] = [];
+  const io = { stdout: (t: string) => { out.push(t); }, stderr: (t: string) => { err.push(t); } };
+  assert.equal(await run(['--version'], io, '22.12.0'), 1);
+  assert.deepEqual(out, []);
+  assert.equal(err.join(''), 'rayner: Node 24 or newer is required; this is Node 22.12.0. Install Node 24+ (https://nodejs.org) and run the command again.\n');
 });

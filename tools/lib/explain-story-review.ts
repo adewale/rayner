@@ -1493,9 +1493,12 @@ export async function reviewStoryScenario(
         }
       const verified = verifyStoryTargets(frame, views, step.step, viewport.width);
       assert.ok(verified.size, `${step.step}: no story subject is painted in a reader view`);
-      let wholePicture = opening;
+      // The smallest label on the whole picture: after Whole picture, on a phone that offers it;
+      // otherwise the step's opening view, which is all of the picture a reader is shown.
+      let wholePicture = opening, measuredOn: 'whole picture' | 'opening view' = 'opening view';
       const wholeButton = reader.locator('button[aria-keyshortcuts="0"]');
       if (viewport.width === PHONE_VIEWPORT.width && await wholeButton.isVisible()) {
+        measuredOn = 'whole picture';
         await wholeButton.click();
         await reader.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
         wholePicture = await inspectStoryFrame(reader, measured);
@@ -1528,6 +1531,7 @@ export async function reviewStoryScenario(
         step: step.step,
         maximumTourOverlap,
         minimumLabelPxWholeStage: wholeLabelPixels.length ? Math.min(...wholeLabelPixels) : null,
+        wholeStageMeasuredOn: measuredOn,
         partiallyVisibleLabels,
         omittedContextLabels: views.flatMap((view,index) => view.omittedLabels.length ? [{view:index+1,labels:view.omittedLabels}] : []),
         width: viewport.width,

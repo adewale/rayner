@@ -36,7 +36,9 @@ export function watchedPage(initial: Build) {
       const policy = (current.receipt.headers as Record<string, string>)['Content-Security-Policy']!;
       res.setHeader('Content-Security-Policy', policy.replace('script-src ', `script-src 'sha256-${hash}' `).replace("connect-src 'none'", "connect-src 'self'"));
       res.setHeader('Cache-Control', 'no-store');
-      res.end(current.html.replace(/<\/body>(?=<\/html>\s*$)/, () => `<script>${script}</script></body>`));
+      // The preview's header widens the page's policy for this script and its event stream; the page's
+      // own <meta> copy, which a browser would enforce as well, gives way to it.
+      res.end(current.html.replace(/<meta http-equiv="Content-Security-Policy" content="[^"]*">/, '').replace(/<\/body>(?=<\/html>\s*$)/, () => `<script>${script}</script></body>`));
     },
     close() { for (const client of listeners) client.end(); },
   };

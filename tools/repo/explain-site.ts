@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Copy the built collection into a static site, with the response headers it needs.
 //   npm run demos:build && npm run site:export -- <site-root> [--path /projects/rayner] [--origin https://example.org]
-// Writes <site-root><path>/{<id>.html, <id>.png, loader.js, rayner-runtime-<hash>.js}, each step's resting
+// Writes <site-root><path>/{<id>.html, <id>.png, loader.js, rayner-runtime-<id>.js}, each step's resting
 // picture as <id>/<step>.png, and the `_headers` block for those files to out/site-headers.txt (each
 // page's CSP pins its own inline script and style). With --origin (https), also a share page per
 // step, <id>/<step>.html, whose link preview is that step, and the same Open Graph and Twitter card
@@ -113,7 +113,7 @@ try {
   for (const { id } of items) {
     const page = join(built, id + '.html');
     if (!(await exists(page))) throw new Error(`Missing ${page}: run npm run demos:build first`);
-    if (!(await readFile(page, 'utf8')).includes(`<script src="${runtime}" `)) throw new Error(`${page} does not load ${runtime}: run npm run demos:build`);
+    if (!(await readFile(page, 'utf8')).includes(`<script src="${runtime}"></script>`)) throw new Error(`${page} does not load ${runtime}: run npm run demos:build`);
     const share = JSON.parse(await readFile(join(built, id, 'steps.json'), 'utf8')) as ShareManifest;
     // With an origin, the page carries the same preview tags as its share pages, for its cover step.
     if (origin)

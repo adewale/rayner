@@ -4,6 +4,22 @@ Rayner turns a tested model and a story into an illustrated essay and an embedda
 
 Write a model and test it against the system it describes. Tell the story in TypeScript and choose what each picture reveals. Rayner animates the changes and records the state at each stop. A test can compare that trace with an independent prediction, even when the animation looks convincing. The result is one interactive HTML page, with no runtime network requests.
 
+**Who it is for.** People and coding agents explaining how a mechanism works, such as an algorithm, a protocol or a data structure, who want the explanation checked against a tested model rather than trusted because the animation looks right. For a one-off page nobody will check, an agent's own page is often enough ([why use Rayner anyway?](FAQ.md#why-not-ask-a-coding-agent-for-an-explainer)).
+
+**What you need.** Node 24 or later on Ubuntu or macOS, and Chromium for `review`. Until 0.2.0 is on npm, work from a clone ([quick start](#quick-start)).
+
+**The five commands.**
+
+```sh
+npm run rayner -- init sort                          # a working explainer: model, test and narrative
+npm run rayner -- check sort                         # model tests and scene checks, in Node
+npm run rayner -- see sort                           # one step as text, for you or an agent
+npm run rayner -- preview sort --watch               # the page, rebuilt as you edit
+npm run rayner -- review sort --out public/sort.html # check, build, and review the page in Chromium
+```
+
+Then read the [tutorial](docs/TUTORIAL.md), keep the [reference](docs/REFERENCE.md) open, give an agent the [authoring skill](skills/rayner-explainers/SKILL.md), and [publish](docs/PUBLISHING.md) the reviewed page.
+
 A step is a point in the argument. In the [token bucket](https://github.com/adewale/rayner/blob/main/scenes/explainers/token-bucket/scene.ts), six requests arrive at once. Watch five of them spend the available tokens. The sixth fails even though the clock hasn’t moved. Step back to count the tokens, or go forward half a second to see whether the bucket has earned another one. On a phone, **Next view** lets you inspect another part of the same picture. **Next** moves the story on.
 
 **Why does Python leave a marker when you delete a dictionary entry?** Without it, a search for key 8 would stop at slot 0 and miss the pear in slot 1. [Try the lookup](https://oshineye.dev/projects/rayner/python-dict) and switch to key 16. The [model test](https://github.com/adewale/rayner/blob/main/scenes/explainers/python-dict/model.test.ts) compares the model with CPython’s actual storage.

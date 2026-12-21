@@ -998,7 +998,7 @@ sibling text in `s.opening()` when their labels are separate keyed parts, for ex
 under `framed/`, and writes each additional tour stop as a `.viewN.png` file. Each step's receipt
 reports `maximumTourOverlap`, the greatest intersection-over-union area between two distinct
 viewports in its tour. Values approaching 1 expose nearly repeated crops for an author to inspect.
-The receipt also lists partially visible labels per stop and the smallest whole-picture label in CSS pixels. The command summarizes these measurements and the maximum view count and overlap across standalone and framed phone steps.
+The receipt also lists partially visible labels per stop and `minimumLabelPxWholeStage`, the smallest whole-picture label in CSS pixels. `wholeStageMeasuredOn` says where that was measured: `whole picture`, after the phone's Whole picture button, or `opening view` when the phone offers no such button and the opening view is all of the picture a reader sees. `check`'s `minLabelPx390WholeStage` is a different, more conservative number: an estimate for the author's whole frame on the smallest phone stage, without close-ups, which a reader may never be shown. The command summarizes these measurements and the maximum view count and overlap across standalone and framed phone steps.
 
 ## Command line
 
@@ -1069,7 +1069,8 @@ The authoring workflow is **init → edit → snapshots when preparation is need
 | --- | --- | --- |
 | `--out <path>` | `check`, `review`, `build`, `preview`, `describe`, `see`, `contact-sheet`, `film` | The output file; for `check`, the report's directory; for `review`, a report directory or an `.html` destination; for `see`, the resting picture as SVG (nothing is written without it). `describe` prints JSON unless given a file. Other defaults are under `out/` in the current directory |
 | `--refresh` | `snapshots`, `preview` | Recapture every diagram |
-| `--shared-runtime` | `build`, `review` | Load the runtime from `rayner-runtime-<hash>.js`, written beside the page, instead of carrying it ([shared runtime](#shared-runtime)) |
+| `--shared-runtime` | `build`, `review` | Load the runtime from `rayner-runtime-<id>.js`, written beside the page, instead of carrying it ([shared runtime](#shared-runtime)) |
+| `--still` | `build` | Write a [still page](#still-page): each step's resting picture drawn at build time, with no engine |
 | `--scenario id=value` | `contact-sheet`, `see` | One scenario; repeat for several settings |
 | `--port <n>` | `preview` | Integer from 0 to 65535; default 5174, or 0 to choose a free port |
 | `--watch` | `preview` | Rebuild on changes to `.ts`, `.mts`, `.js`, `.mjs`, `.json` data or `script.md` under the scene folder. The watcher ignores snapshots, generated sidecars and the output page. Each rebuild reads the script afresh. Saves during a build trigger one more build. On success the local preview reloads the current step, settings and replayable events. The saved HTML stays offline |
@@ -1108,16 +1109,32 @@ Diagram payloads are compressed losslessly inside the page and decoded with the 
 
 ### Shared runtime
 
-Every page carries the same engine, player, shaper and embedded faces, about 500 KB of its 620 KB–1.1 MB. `build --shared-runtime` moves them into one file beside the page, `rayner-runtime-<hash>.js`, named by its contents, so every page built by one Rayner version loads the same file and a browser fetches it once. The page keeps its scene code, data, poster, style, sources and licence notices. The collection build and `site:export` build every page this way.
+Every page carries the same engine, player, shaper and embedded faces, about 500 KB of its 620 KB–1.1 MB. `build --shared-runtime` moves them into one file beside the page, `rayner-runtime-<id>.js`, named by a hash of its contents, so every page built by one Rayner version loads the same file and a browser fetches it once. The page keeps its scene code, data, poster, style, sources and licence notices. The collection build and `site:export` build every page this way.
 
 | | Portable page | Shared-runtime page |
 | --- | --- | --- |
 | Files | One HTML file | The HTML file and the runtime beside it |
-| Opened offline, from disk | Works | Shows the poster and caption only; serve it over HTTP |
-| Script policy | Each inline script by its hash | Also `'self'`; the runtime's tag carries its SHA-384 `integrity` |
+| Opened offline, from disk | Works | Works, with the runtime in the same folder |
+| Without its runtime, or beside another version's | Not applicable | Shows the poster, the caption and the page's failure message |
+| Script policy | Each inline script by its hash | Also `'self'`, for the runtime beside it |
 | Bytes a reader fetches | The page | The page, and the runtime on their first page (about 280 KB gzipped); afterwards the page alone, 20–176 KB gzipped across the collection |
 
-The page and its runtime together must fit the page budget. The receipt's `runtime` records the file, its `integrity`, `bytes` and `gzipBytes`, the combined `firstVisit` and the header to serve it with: `Cache-Control: public, max-age=31536000, immutable`, safe because a changed runtime has a new name. The pictures are the same: the runtime holds one copy of every library module, and the page reads its classes and state from it.
+The page and its runtime together must fit the page budget. The receipt's `runtime` records the file, its `id`, `bytes` and `gzipBytes`, the combined `firstVisit` and the header to serve it with, which the runtime's own `<file>.headers.json` also holds: `Cache-Control: public, max-age=31536000, immutable`, safe because a changed runtime has a new name. A build removes any other runtime in the output folder that no page there loads. The pictures are the same: the runtime holds one copy of every library module, and the page reads its classes and state from it.
+
+The runtime declares its id, the hash its file is named by, and the page checks it before it starts. The tag carries no Subresource Integrity attribute, because browsers refuse integrity checks on a file opened from disk. The id check still means a page runs only beside the runtime it was built with. Anyone who can replace the runtime on your host can replace the page too, so integrity on a same-origin sibling file would add little.
+
+### Still page
+
+`build --still` writes a page with no engine. The build plays every scenario, draws each step's resting picture as SVG, and keeps the words `describe` gives for it: title, caption and picture description. A script of about 4 KB steps through them. Pictures that are identical in any two steps are stored once.
+
+| | Player page | Still page |
+| --- | --- | --- |
+| Motion, close-ups, predictions, Try it here, Compare, essay | Yes | No: resting pictures only |
+| Settings, links to a step (`?step=` and the settings), keyboard, the host API and `loader.js` | Yes | Yes |
+| Without JavaScript | The first picture and caption | The same |
+| Size | At least about 570 KB, 225 KB gzipped, mostly the engine and faces | Grows with its pictures |
+
+A still page suits a short explainer. The tutorial starters come out at 190–580 KB, 30–81 KB gzipped, against about 225 KB gzipped for their player pages. A long explainer's pictures outweigh the engine: `token-bucket` is 250 KB gzipped either way, and `bloom-filter`'s still page is over the page budget, which the build says. Its receipt has `"kind": "still"` and counts `pictures` and `pictureBytes`. `review` checks the player page; check a still page by opening it.
 
 ### URL parameters
 

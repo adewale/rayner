@@ -7,6 +7,27 @@ description: Author, check and publish Rayner explainers as reader-paced HTML em
 
 Rayner connects explanations to executable, testable accounts of reality. [Try the starter](../../docs/TUTORIAL.md).
 
+## Procedure
+
+Run each command as `npx rayner <command>` in an installed project, or `npm run --silent rayner -- <command>` in a checkout. Rayner needs Node 24 or later; `review` needs Chromium.
+
+1. Start from `init <folder>`, `init --machine <folder>` or `init --blank <folder>`, or copy the nearest example in [the table below](#start-from-an-example).
+2. Write `script.md`: what the reader should understand, `Checked against` (the independent source) and `Grounding`. On a blank project, `check <folder>` prints what is still missing, in order.
+3. Write the model in `model.ts` as ordinary functions, or `satisfies Model<State, Event>` from `rayner/model` for events. In `model.test.ts`, compare it with the independent source, and include a deliberately wrong rule that the test catches.
+4. Write the narrative in `scene.ts`: `export default explain({ model, draw, narrative(say) { … } })` from `rayner/explain`. Each step is `say(id, { caption, state | change | stateAt | send, draw, … })`; `setting` offers the reader another scenario.
+5. Run `check <folder> --json` until it reports 0 problems. Read a step with `see <folder> <step>`, and every step with `describe <folder>`.
+6. Run `review <folder> --out public/<id>.html --json` to check, build and review the page at phone and desktop widths.
+
+## Definition of done
+
+- `check` passes with 0 problems, and each phone warning is fixed or its reason is written down.
+- The model test compares against the source named in `Checked against`, and a deliberately wrong rule fails it.
+- Numbers in captions come from the model's state, not typed by hand.
+- `review` passes, with no console errors.
+- You return the reviewed page, one replay (`see <folder> --link '<copied link>'`) and what the evidence does not cover.
+
+The testing helpers are in `rayner/testing`: `loadProject`, `assertStepState`, `assertSteps`, `exploreModel`, `describeExplainer`, and `stage` for a native scene. [The reference](../../docs/REFERENCE.md) lists everything else. The sections below are advice on choosing the story and its pictures.
+
 ## Start with three decisions
 
 Separate the rules of the system from the route through it. Test ordinary functions first. For events, use `satisfies Model<State, Event>` from `rayner/model`. Write the narrative as code with `explain` from `rayner/explain`. Give each representation the state it needs and let the player keep the pictures together. Use `Representation` from `rayner/drawing` for a custom picture.

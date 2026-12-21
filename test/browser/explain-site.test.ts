@@ -83,7 +83,7 @@ test(
       const runtimes = files.filter((f) => /^rayner-runtime-[0-9a-f]{16}\.js$/.test(f));
       assert.equal(runtimes.length, 1, files.join(' '));
       for (const id of ['exgit', 'python-dict'])
-        assert.ok((await readFile(join(site, id + '.html'), 'utf8')).includes(`<script src="${runtimes[0]}" integrity="sha384-`), id);
+        assert.ok((await readFile(join(site, id + '.html'), 'utf8')).includes(`<script src="${runtimes[0]}"></script>`), id);
       assert.ok(headers.includes(`/projects/rayner/${runtimes[0]}\n  Cache-Control: public, max-age=31536000, immutable`), headers);
       await writeFile(join(built, 'exgit.html'), 'damaged selected page');
       await assert.rejects(promisify(execFile)(process.execPath, [join(ROOT, 'tools/repo/explain-site.ts'), join(folder, 'export'), '--from', built, '--only', 'exgit,python-dict'], {cwd: ROOT}), /Built output changed/);

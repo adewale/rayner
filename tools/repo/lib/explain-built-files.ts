@@ -13,7 +13,7 @@ async function outputNames(dir: string, ids: readonly string[], collection: bool
   // The shared runtime the pages load, by its content-addressed name (demos:build removes any other).
   const runtimes = (await readdir(dir)).filter(isRuntimeFile);
   if (runtimes.length > 1) throw new Error(`${dir} holds ${runtimes.length} shared runtimes: run npm run demos:build`);
-  const paths = [...rootFiles, ...runtimes, ...(collection ? ['embed-lab.html'] : [])];
+  const paths = [...rootFiles, ...runtimes.flatMap((runtime) => [runtime, runtime + '.headers.json']), ...(collection ? ['embed-lab.html'] : [])];
   for (const id of ids) {
     if (!isIdentifier('id', id)) throw new Error(`Invalid explainer id: ${id}`);
     paths.push(`${id}.html`, `${id}.html.headers.json`, `${id}.png`, `${id}/inputs.json`, `${id}/describe.json`, `${id}/steps.json`, `${id}/embed.json`);
