@@ -19,7 +19,7 @@ const options = { skip: enabled ? false : 'set EXPLAIN_BROWSER=1 to compare shar
 // A scene with no diagram, and one with diagrams that imports rayner/testing.
 const SCENES = { 'lru-mru': 'scenes/tutorial/lru-mru', 'agentic-mermaid': 'scenes/explainers/agentic-mermaid' };
 let browser: Browser, folder: string;
-const servers: Record<'portable' | 'shared' | 'host', Awaited<ReturnType<typeof serve>>> = {} as never;
+const servers: Record<'portable' | 'shared' | 'host' | 'pinned' | 'altered', Awaited<ReturnType<typeof serve>>> = {} as never;
 const steps = new Map<string, string[]>();
 before(async () => {
   if (!enabled) return;
@@ -31,6 +31,12 @@ before(async () => {
     await buildExplainer(project, join(folder, 'portable', id + '.html'));
     await buildExplainer(project, join(folder, 'shared', id + '.html'), { runtime });
   }
+  // With integrity: the same page and runtime, and beside a copy whose bytes differ but whose id does not.
+  const lru = await collectProject(SCENES['lru-mru'], { write: false });
+  for (const name of ['pinned', 'altered'] as const) await buildExplainer(lru, join(folder, name, 'lru-mru.html'), { runtime, integrity: true });
+  await writeFile(join(folder, 'altered', runtime.file), runtime.text + '\n;globalThis.altered=true;\n');
+  servers.pinned = await serve(join(folder, 'pinned'), 0, 'lru-mru.html');
+  servers.altered = await serve(join(folder, 'altered'), 0, 'lru-mru.html');
   servers.portable = await serve(join(folder, 'portable'), 0, 'lru-mru.html');
   servers.shared = await serve(join(folder, 'shared'), 0, 'lru-mru.html');
   await buildLoader(join(folder, 'host', 'loader.js'));
@@ -113,4 +119,26 @@ test('without its runtime, or beside a different one, a shared-runtime page show
     assert.ok(errors.some((e) => e.includes(`The shared runtime ${runtime.file} did not load`)), errors.join('\n'));
     await page.close();
   }
+});
+
+test('with integrity, a served page starts beside its runtime, refuses a runtime whose bytes differ, and does not start from disk', options, async () => {
+  const pinned = await watched();
+  await pinned.page.goto(servers.pinned.url + '/lru-mru.html');
+  await ready(pinned.page);
+  assert.equal(await pinned.page.locator('#content [role="alert"]').count(), 0);
+  assert.deepEqual(pinned.errors, []);
+  // Browsers refuse integrity on a file opened from disk, so the same page there shows its failure message.
+  await pinned.page.goto(pathToFileURL(join(folder, 'pinned', 'lru-mru.html')).href);
+  await pinned.page.waitForFunction(() => document.readyState === 'complete');
+  assert.ok(await pinned.page.isVisible('#content [role="alert"]'), 'the failure message from disk');
+  await pinned.page.close();
+  // The altered file declares the right id, which the id check alone would accept.
+  const altered = await watched();
+  await altered.page.goto(servers.altered.url + '/lru-mru.html');
+  await altered.page.waitForFunction(() => document.readyState === 'complete');
+  assert.ok(await altered.page.isVisible('#content [role="alert"]'), 'the failure message');
+  assert.equal(await altered.page.evaluate(() => 'altered' in window), false, 'the altered runtime ran');
+  assert.equal(await altered.page.evaluate(() => document.getElementById('content')!.dataset.ready), undefined);
+  assert.ok(altered.errors.some((e) => /integrity/i.test(e)), altered.errors.join('\n'));
+  await altered.page.close();
 });

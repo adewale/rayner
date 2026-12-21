@@ -80,6 +80,8 @@ export async function main(args: string[], io: CommandIO): Promise<void> {
       : `Created ${dir}. Edit the inputs in model.ts and the steps in scene.ts. Run rayner preview ${JSON.stringify(input)} --watch.`);
     return;
   }
+  // Subresource Integrity is on the tag that loads a shared runtime, so it needs one.
+  if (flags.integrity && !flags['shared-runtime']) throw new Error('--integrity checks the bytes of a shared runtime: use it with --shared-runtime');
   const preparing = command === 'snapshots' || command === 'preview';
   const collection = { refresh: flags.refresh, write: preparing, capture: preparing, captureLettering: preparing };
   // Explicit destinations identify the previous success before authored code can fail to load.
@@ -104,7 +106,7 @@ export async function main(args: string[], io: CommandIO): Promise<void> {
     const artifact = flags.out?.endsWith('.html') ? resolve(flags.out) : undefined;
     const directory = artifact ? resolve('out/review', slug) : flags.out ?? resolve('out/review', slug);
     const runtime = flags['shared-runtime'] ? await (await import('./lib/shared-runtime.ts')).sharedRuntime() : undefined;
-    const report = await reviewScene(project, directory, flags.subjects, artifact, (line) => warn(line), runtime);
+    const report = await reviewScene(project, directory, flags.subjects, artifact, (line) => warn(line), runtime, flags.integrity);
     if (flags.json) print(JSON.stringify(report, null, 2));
     const phone = report.results.flatMap(s => [...s.steps, ...s.framedSteps]).filter(s => s.width === 390);
     const maximumViews = Math.max(0, ...phone.map(s => s.views));
@@ -202,7 +204,7 @@ export async function main(args: string[], io: CommandIO): Promise<void> {
     return;
   }
   const runtime = flags['shared-runtime'] ? await (await import('./lib/shared-runtime.ts')).sharedRuntime() : undefined;
-  const result = await buildExplainer(project, out, { runtime });
+  const result = await buildExplainer(project, out, { runtime, integrity: flags.integrity });
   await buildLoader(join(dirname(resolve(out)), 'loader.js'));
   if (flags['embed-sizes']) {
     const {measureEmbed} = await import('./lib/explain-embed-size.ts');
@@ -216,7 +218,7 @@ export async function main(args: string[], io: CommandIO): Promise<void> {
   }
   print(
     `Built ${out} (${Math.round(Buffer.byteLength(result.html) / 1024)} KiB; ${project.scenarios.length} scenarios)` +
-      (runtime ? `, loading ${join(dirname(out), runtime.file)} (${Math.round(runtime.bytes / 1024)} KiB, shared)` : ''),
+      (runtime ? `, loading ${join(dirname(out), runtime.file)} (${Math.round(runtime.bytes / 1024)} KiB, shared${flags.integrity ? '; with integrity, so serve it over HTTP' : ''})` : ''),
   );
   if (command === 'preview') {
     const watched = flags.watch ? watchedPage(result) : undefined;

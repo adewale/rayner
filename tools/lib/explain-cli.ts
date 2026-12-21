@@ -20,6 +20,7 @@ const OPTIONS = {
   json: { type: 'boolean' },
   'embed-sizes': { type: 'boolean' },
   'shared-runtime': { type: 'boolean' },
+  integrity: { type: 'boolean' },
   still: { type: 'boolean' },
 } as const;
 type Option = Exclude<keyof typeof OPTIONS, 'help' | 'version'>;
@@ -36,6 +37,7 @@ const OPTION_HELP: Record<Option, string> = {
   json: '--json               Print the selected step or the check/review report as JSON',
   'embed-sizes': '--embed-sizes        Measure framed heights at 390/640/900px with Chromium',
   'shared-runtime': '--shared-runtime     Load the runtime from a cacheable file beside the page',
+  integrity: '--integrity          With --shared-runtime, pin the runtime by its SRI hash (HTTP only)',
   still: '--still              Write a still page: resting pictures drawn at build time, no engine',
   question: '--question <text>    With --blank, set the reader’s question in script.md',
 };
@@ -65,13 +67,13 @@ const COMMANDS = {
   },
   build: {
     args: '<scene>', summary: 'Write the HTML page and its receipt',
-    details: 'Writes HTML, its build receipt, a response-header recipe and loader.js.\nDefaults to out/explainers/<id>.html; --out names the HTML file. Consumes pinned\nassets. build does not run check or the browser review. To save a page after both,\nuse review --out page.html. --shared-runtime writes rayner-runtime-<id>.js beside\nthe page, which loads it instead of carrying it; pages built by one Rayner version\nshare that file. Keep it beside the page, on a host or in a folder on disk.\n--still writes a page with no engine: each step\'s resting picture, drawn now, with\nits caption, the settings and links to a step, but no motion, close-ups or reader\nexperiments. It is far smaller for a short explainer.',
-    options: ['out', 'embed-sizes', 'shared-runtime', 'still'], examples: ['rayner build my-explainer/scene.ts --out public/my-explainer.html', 'rayner build my-explainer/scene.ts --out public/my-explainer.html --shared-runtime', 'rayner build my-explainer/scene.ts --out public/my-explainer.html --still', 'rayner review my-explainer/scene.ts --out public/my-explainer.html'],
+    details: 'Writes HTML, its build receipt, a response-header recipe and loader.js.\nDefaults to out/explainers/<id>.html; --out names the HTML file. Consumes pinned\nassets. build does not run check or the browser review. To save a page after both,\nuse review --out page.html. --shared-runtime writes rayner-runtime-<id>.js beside\nthe page, which loads it instead of carrying it; pages built by one Rayner version\nshare that file. Keep it beside the page, on a host or in a folder on disk.\n--integrity adds its Subresource Integrity hash to the tag, so a browser refuses\na runtime whose bytes differ; the page then works only over HTTP, not from disk.\n--still writes a page with no engine: each step\'s resting picture, drawn now, with\nits caption, the settings and links to a step, but no motion, close-ups or reader\nexperiments. It is far smaller for a short explainer.',
+    options: ['out', 'embed-sizes', 'shared-runtime', 'integrity', 'still'], examples: ['rayner build my-explainer/scene.ts --out public/my-explainer.html', 'rayner build my-explainer/scene.ts --out public/my-explainer.html --shared-runtime', 'rayner build my-explainer/scene.ts --out public/my-explainer.html --still', 'rayner review my-explainer/scene.ts --out public/my-explainer.html'],
   },
   review: {
     args: '<scene>', summary: 'Run check, build, and review the served page in Chromium',
     details: 'Runs check, builds the page and checks its served reader at phone and desktop\nwidths. Consumes pinned assets. Keeps HTML, screenshots and review.json under\nout/review/<id>/. --out <directory> moves those artifacts; --out page.html saves\nthe exact reviewed HTML there and keeps reports in the default directory.\n--shared-runtime reviews and keeps the page that loads rayner-runtime-<id>.js\n(see build). A passing review covers these checks; the author still checks the\nexplanation against its sources. Chromium is required.',
-    options: ['out', 'subjects', 'json', 'shared-runtime'], examples: ['rayner review my-explainer/scene.ts', 'rayner review my-explainer/scene.ts --out public/my-explainer.html'],
+    options: ['out', 'subjects', 'json', 'shared-runtime', 'integrity'], examples: ['rayner review my-explainer/scene.ts', 'rayner review my-explainer/scene.ts --out public/my-explainer.html'],
   },
   preview: {
     args: '<scene>', summary: 'Prepare assets, build, and serve locally',

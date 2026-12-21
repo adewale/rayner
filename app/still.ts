@@ -41,6 +41,8 @@ const stage = root.querySelector<HTMLElement>('.stage')!,
 const values: Record<string, string> = Object.fromEntries(data.settings.map((s) => [s.id, s.default]));
 const scenarioOf = () => Math.max(0, data.scenarios.findIndex((s) => data.settings.every((d) => s.values[d.id] === values[d.id])));
 let scenario = 0, index = 0;
+/** The steps the list shows buttons for. */
+let listed: StillStep[] | undefined;
 
 /** Take each known setting and step from a query or a host's request; ignore anything else. */
 function adopt(settings: Record<string, string | null | undefined>, step: string | null | undefined): void {
@@ -68,16 +70,28 @@ function show(): void {
   stage.setAttribute('aria-label', current.picture);
   caption.replaceChildren(...current.caption.split(/\n{2,}/).map((text) => Object.assign(document.createElement('p'), { textContent: text })));
   place.textContent = current.place;
+  // A button that is disabled while it has focus drops it to the page body, so focus moves to the
+  // other one first: a keyboard reader who presses Next to the last step stays on the controls.
+  const focused = document.activeElement;
   previous.disabled = index === 0;
   next.disabled = index === steps.length - 1;
-  list.replaceChildren(...steps.map((s, i) => {
-    const button = Object.assign(document.createElement('button'), { type: 'button', textContent: s.title || s.step });
+  if (focused === next && next.disabled && !previous.disabled) previous.focus();
+  else if (focused === previous && previous.disabled && !next.disabled) next.focus();
+  // The list is rebuilt only for another scenario's steps, so the step button a reader chose keeps focus.
+  if (listed !== steps) {
+    listed = steps;
+    list.replaceChildren(...steps.map((s, i) => {
+      const button = Object.assign(document.createElement('button'), { type: 'button', textContent: s.title || s.step });
+      button.addEventListener('click', () => go(i));
+      const item = document.createElement('li');
+      item.append(button);
+      return item;
+    }));
+  }
+  list.querySelectorAll('button').forEach((button, i) => {
     if (i === index) button.setAttribute('aria-current', 'step');
-    button.addEventListener('click', () => go(i));
-    const item = document.createElement('li');
-    item.append(button);
-    return item;
-  }));
+    else button.removeAttribute('aria-current');
+  });
   for (const select of selects) select.value = values[select.dataset.setting!]!;
   // The address names the step and the scenario, as the player's does, so a copied link opens here.
   try {

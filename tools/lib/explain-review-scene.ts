@@ -57,10 +57,10 @@ export async function reviewSubjects(project: Project, file?: string): Promise<S
  * one line naming the Chromium the review runs in; the receipt records its path and version.
  */
 export async function reviewScene(project: Project, directory: string, subjectsFile?: string, artifact?: string,
-  log: (line: string) => void = () => {}, runtime?: SharedRuntime) {
+  log: (line: string) => void = () => {}, runtime?: SharedRuntime, integrity = false) {
   const markers = [resolve(directory, 'review.json'), ...(artifact ? [resolve(artifact) + '.review.json'] : [])];
   await Promise.all(markers.map(file => rm(file, { force: true })));
-  try { return await performReview(project, directory, subjectsFile, artifact, log, runtime); }
+  try { return await performReview(project, directory, subjectsFile, artifact, log, runtime, integrity); }
   catch (error) {
     // Publication writes two individually atomic markers, not a filesystem transaction.
     await Promise.all(markers.map(file => rm(file, { force: true })));
@@ -69,7 +69,7 @@ export async function reviewScene(project: Project, directory: string, subjectsF
 }
 
 async function performReview(project: Project, directory: string, subjectsFile: string | undefined, artifact: string | undefined,
-  log: (line: string) => void, runtime: SharedRuntime | undefined) {
+  log: (line: string) => void, runtime: SharedRuntime | undefined, integrity: boolean) {
   directory = resolve(directory);
   await mkdir(directory, { recursive: true });
   const receiptFile = join(directory, 'review.json');
@@ -83,7 +83,7 @@ async function performReview(project: Project, directory: string, subjectsFile: 
   let browser: Awaited<ReturnType<typeof launch>> | undefined;
   try {
     // With a shared runtime the reviewed page is the one that loads it, served beside it as a host would.
-    const { receipt } = await buildExplainer(project, join(temporary, 'scene.html'), { runtime });
+    const { receipt } = await buildExplainer(project, join(temporary, 'scene.html'), { runtime, integrity });
     await buildLoader(join(temporary, 'loader.js'));
     server = await serve(temporary, 0, 'scene.html');
     browser = await launch('rayner review');
@@ -141,7 +141,7 @@ async function performReview(project: Project, directory: string, subjectsFile: 
       reportFile: receiptFile, embedFile, embedSize,
       version: 1, scene: project.Scene.meta?.id ?? 'scene', sourceHash: project.sourceHash,
       buildHash: inputs.hash, reviewCodeHash: reviewer, artifact: retained, artifactHash: receipt.artifactHash, subjectsHash: hash(JSON.stringify(subjects)),
-      ...(runtime ? { runtime: { file: runtime.file, id: runtime.id } } : {}),
+      ...(runtime ? { runtime: { file: runtime.file, id: runtime.id, ...(integrity ? { integrity: runtime.integrity } : {}) } } : {}),
       scenarios: results.length, stepWidths: results.reduce((n, c) => n + c.steps.length, 0),
       framedStepWidths: results.reduce((n, c) => n + c.framedSteps.length, 0),
       framedLiveStateWidths: 0,

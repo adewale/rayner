@@ -69,6 +69,35 @@ test('a still page steps by button, list and keyboard, and its address names the
   await page.close();
 });
 
+test('a keyboard reader keeps focus on the controls: on a chosen step, and as Next reaches the end', options, async () => {
+  const { page, errors } = await watched();
+  const steps = described.scenarios[0]!.steps;
+  await page.goto(fileUrl());
+  await page.waitForSelector('#content[data-ready=true]');
+  const focused = () => page.evaluate(() => {
+    const element = document.activeElement as HTMLElement | null;
+    return element === document.body || !element ? 'body' : `${element.tagName.toLowerCase()}${element.className ? '.' + element.className : ''}:${element.textContent}`;
+  });
+  // Choosing a step in the list keeps that step's button focused, so Tab goes on from there.
+  await page.locator('.steps button').nth(1).focus();
+  await page.keyboard.press('Enter');
+  assert.equal(await current(page), steps[1]!.title);
+  assert.equal(await focused(), `button:${steps[1]!.title}`);
+  await page.keyboard.press('ArrowRight');
+  assert.equal(await current(page), steps[2]!.title);
+  assert.equal(await focused(), `button:${steps[1]!.title}`, 'the arrow keys leave focus where it was');
+  // Next, pressed to the last step, hands focus to Previous instead of dropping it.
+  await page.keyboard.press('Home');
+  await page.locator('button.next').focus();
+  for (let i = 0; i < steps.length; i++) if (!(await page.locator('button.next').isDisabled())) await page.keyboard.press('Enter');
+  assert.equal(await current(page), steps.at(-1)!.title);
+  assert.match(await focused(), /^button\.previous:/);
+  await page.keyboard.press('Enter');
+  assert.equal(await current(page), steps.at(-2)!.title);
+  assert.deepEqual(errors, []);
+  await page.close();
+});
+
 test('a setting switches scenario and keeps the step; a link opens a step of a scenario', options, async () => {
   const { page, errors } = await watched();
   const setting = described.settings[0]!, other = setting.options.find((o) => o.value !== setting.default)!;

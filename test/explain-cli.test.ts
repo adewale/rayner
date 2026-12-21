@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, writeFile, readFile, rm, mkdir } from 'node:fs/promises';
+import { mkdtemp, writeFile, readFile, readdir, rm, mkdir } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { execFileSync, spawnSync } from 'node:child_process';
@@ -413,4 +413,22 @@ test('on a Node release older than 24, every command refuses at once and names t
   assert.equal(await run(['--version'], io, '22.12.0'), 1);
   assert.deepEqual(out, []);
   assert.equal(err.join(''), 'rayner: Node 24 or newer is required; this is Node 22.12.0. Install Node 24+ (https://nodejs.org) and run the command again.\n');
+});
+
+test('--integrity pins a shared runtime, so build and review refuse it without --shared-runtime and write nothing', async () => {
+  const folder = await mkdtemp(join(tmpdir(), 'rayner-integrity-cli-'));
+  try {
+    for (const command of ['build', 'review']) {
+      const err: string[] = [];
+      const io = { stdout: () => {}, stderr: (t: string) => { err.push(t); } };
+      assert.equal(await run([command, 'scenes/tutorial/sort/scene.ts', '--integrity', '--out', join(folder, 'page.html')], io), 1, command);
+      assert.match(err.join(''), /--integrity checks the bytes of a shared runtime: use it with --shared-runtime/, command);
+    }
+    const err: string[] = [];
+    assert.equal(await run(['check', 'scenes/tutorial/sort/scene.ts', '--integrity'], { stdout: () => {}, stderr: (t: string) => { err.push(t); } }), 1);
+    assert.match(err.join(''), /--integrity is not an option of rayner check; use it with rayner build or rayner review/);
+    assert.deepEqual(await readdir(folder), []);
+  } finally {
+    await rm(folder, { recursive: true, force: true });
+  }
 });

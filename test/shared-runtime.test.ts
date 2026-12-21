@@ -15,6 +15,27 @@ import { isRuntimeFile, RUNTIME_GLOBAL, RUNTIME_HEADERS, sharedRuntime, writeRun
 const DIAGRAM_ONLY = 'is not a link of this diagram';
 const SCENES = ['scenes/tutorial/lru-mru/scene.ts', 'scenes/explainers/agentic-mermaid/scene.ts'];
 
+test('with integrity, the runtime tag carries the SRI hash of the file beside it, and the receipt records it', async () => {
+  const out = await mkdtemp(join(tmpdir(), 'rayner-runtime-integrity-'));
+  try {
+    const runtime = await sharedRuntime();
+    const project = await collectProject(join(ROOT, SCENES[0]!), { write: false });
+    const pinned = await buildExplainer(project, join(out, 'page.html'), { runtime, integrity: true });
+    const text = await readFile(join(out, runtime.file));
+    assert.equal(runtime.integrity, 'sha384-' + createHash('sha384').update(text).digest('base64'));
+    const tags = [...pinned.html.matchAll(/<script([^>]*)>/g)].map((m) => m[1]!).filter((t) => t.includes('src='));
+    assert.deepEqual(tags, [` src="${runtime.file}" integrity="${runtime.integrity}"`]);
+    assert.equal((pinned.receipt.runtime as { integrity?: string }).integrity, runtime.integrity);
+    // Without it the tag and receipt name no hash, so the page also opens from disk.
+    const plain = await buildExplainer(project, join(out, 'plain.html'), { runtime });
+    assert.ok(!plain.html.includes('integrity='));
+    assert.equal((plain.receipt.runtime as { integrity?: string }).integrity, undefined);
+    await assert.rejects(buildExplainer(project, join(out, 'portable.html'), { integrity: true }), /integrity applies to a page that loads a shared runtime/);
+  } finally {
+    await rm(out, { recursive: true, force: true });
+  }
+});
+
 test('a shared-runtime page loads the one runtime file its id names, carries none of the library, and keeps the page budget with it', async () => {
   const out = await mkdtemp(join(tmpdir(), 'rayner-shared-runtime-'));
   try {
