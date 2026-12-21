@@ -13,7 +13,8 @@
 // runs only beside the runtime it was built with. By default there is no Subresource Integrity,
 // because a browser refuses SRI on a file:// script, and the page and its runtime opened from a
 // folder on disk start as a portable page does. A page built with `integrity` carries SRI as
-// well: the browser then refuses a runtime whose bytes differ, and the page works only over HTTP.
+// well: the browser then refuses a runtime whose bytes differ, and the page works only from a web
+// server (HTTP or HTTPS), not opened from disk.
 import { build } from 'esbuild';
 import type { Plugin } from 'esbuild';
 import { createHash } from 'node:crypto';
@@ -41,7 +42,7 @@ export interface SharedRuntime {
   /** 16 hex digits of the SHA-256 of its text before the id was written in: the runtime declares it, and the page checks it. */
   id: string;
   text: string;
-  /** Subresource Integrity for its bytes, for a page built with `integrity` (served over HTTP only). */
+  /** Subresource Integrity for its bytes, for a page built with `integrity` (served by a web server, HTTP or HTTPS, not opened from disk). */
   integrity: string;
   bytes: number;
   gzipBytes: number;

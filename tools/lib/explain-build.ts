@@ -37,7 +37,7 @@ const rightToLeftPage = (project: Project) =>
  * carries only its scene code, data and poster; it then works wherever that file is beside it.
  * With `integrity` as well, the tag carries the runtime's Subresource Integrity: the browser refuses
  * a runtime whose bytes differ, and, as browsers refuse SRI on file:// scripts, the page works only
- * over HTTP.
+ * from a web server (HTTP or HTTPS), not opened from disk.
  */
 export async function buildExplainer(
   project: Project,

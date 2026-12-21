@@ -218,7 +218,7 @@ export async function main(args: string[], io: CommandIO): Promise<void> {
   }
   print(
     `Built ${out} (${Math.round(Buffer.byteLength(result.html) / 1024)} KiB; ${project.scenarios.length} scenarios)` +
-      (runtime ? `, loading ${join(dirname(out), runtime.file)} (${Math.round(runtime.bytes / 1024)} KiB, shared${flags.integrity ? '; with integrity, so serve it over HTTP' : ''})` : ''),
+      (runtime ? `, loading ${join(dirname(out), runtime.file)} (${Math.round(runtime.bytes / 1024)} KiB, shared${flags.integrity ? '; with integrity, so serve it from a web server (HTTP or HTTPS), not from disk' : ''})` : ''),
   );
   if (command === 'preview') {
     const watched = flags.watch ? watchedPage(result) : undefined;
