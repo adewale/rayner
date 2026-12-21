@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "renderer": "agentic-mermaid@0.5.1",
+  "renderer": "agentic-mermaid@0.5.6",
   "spec": {
     "source": "gantt\n  dateFormat YYYY-MM-DD HH:mm\n  axisFormat %d %b\n  section One 64-day certificate\n    First :c1, 2028-03-01 00:00, 1536h\n    30-day rule, day 34 :fixed30, 2028-04-04 00:00, 1536h\n    Default, day 43 :fraction, 2028-04-13 00:00, 1536h",
     "style": "excalidraw"
@@ -6162,7 +6162,7 @@
         "labels": 3,
         "occlusionPairs": 0,
         "maxOcclusionPairs": 100000,
-        "operations": 59,
+        "operations": 43,
         "maxOperations": 400000,
         "markers": 0
       },

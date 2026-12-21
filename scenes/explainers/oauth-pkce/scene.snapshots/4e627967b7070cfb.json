@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "renderer": "agentic-mermaid@0.5.1",
+  "renderer": "agentic-mermaid@0.5.6",
   "spec": {
     "source": "sequenceDiagram\n participant C as Client\n participant S as Auth server\n C->>S: Authorize request + code_challenge\n S-->>C: Redirect with code\n C->>S: Token request: code + code_verifier\n S-->>C: Access token",
     "style": "github-light"
@@ -57,7 +57,7 @@
           "style": {
             "fill": "#ffffff",
             "stroke": "none",
-            "strokeWidth": 0.009999999999999998,
+            "strokeWidth": 0.01,
             "fillOpacity": 1,
             "strokeOpacity": 1,
             "opacity": 1,
@@ -94,7 +94,7 @@
           "style": {
             "fill": "#000000",
             "stroke": "#8f959c",
-            "strokeWidth": 0.007499999999999999,
+            "strokeWidth": 0.0075,
             "fillOpacity": 1,
             "strokeOpacity": 1,
             "opacity": 1,
@@ -103,7 +103,7 @@
             "fillRule": "nonzero",
             "miterLimit": 4,
             "paintOrder": "normal",
-            "dashArray": "0.05999999999999999 0.039999999999999994",
+            "dashArray": "0.06 0.04",
             "dashOffset": 0
           }
         }
@@ -143,7 +143,7 @@
           "style": {
             "fill": "#000000",
             "stroke": "#8f959c",
-            "strokeWidth": 0.007499999999999999,
+            "strokeWidth": 0.0075,
             "fillOpacity": 1,
             "strokeOpacity": 1,
             "opacity": 1,
@@ -152,7 +152,7 @@
             "fillRule": "nonzero",
             "miterLimit": 4,
             "paintOrder": "normal",
-            "dashArray": "0.05999999999999999 0.039999999999999994",
+            "dashArray": "0.06 0.04",
             "dashOffset": 0
           }
         }
@@ -192,7 +192,7 @@
           "style": {
             "fill": "#000000",
             "stroke": "#8f959c",
-            "strokeWidth": 0.009999999999999998,
+            "strokeWidth": 0.01,
             "fillOpacity": 1,
             "strokeOpacity": 1,
             "opacity": 1,
@@ -206,25 +206,25 @@
         {
           "subpaths": [
             [
-              2.5072197914123535,
+              2.5072200298309326,
               -0.9350000023841858,
-              2.533886432647705,
+              2.533886671066284,
               -0.9433333277702332,
-              2.5605530738830566,
+              2.5605533123016357,
               -0.9516666531562805,
               2.5872199535369873,
               -0.9599999785423279,
-              2.5605530738830566,
+              2.5605533123016357,
               -0.9683333039283752,
-              2.533886432647705,
+              2.533886671066284,
               -0.9766666889190674,
-              2.5072197914123535,
+              2.5072200298309326,
               -0.9850000143051147,
-              2.5072197914123535,
+              2.5072200298309326,
               -0.9683333039283752,
-              2.5072197914123535,
+              2.5072200298309326,
               -0.9516666531562805,
-              2.5072197914123535,
+              2.5072200298309326,
               -0.9350000023841858
             ]
           ],
@@ -234,7 +234,7 @@
           "style": {
             "fill": "#0969da",
             "stroke": "none",
-            "strokeWidth": 0.009999999999999998,
+            "strokeWidth": 0.01,
             "fillOpacity": 1,
             "strokeOpacity": 1,
             "opacity": 1,
@@ -251,7 +251,7 @@
           "style": {
             "fill": "#59636e",
             "stroke": "none",
-            "strokeWidth": 0.009999999999999998,
+            "strokeWidth": 0.01,
             "fillOpacity": 1,
             "strokeOpacity": 1,
             "opacity": 1,
@@ -262,7 +262,7 @@
             "paintOrder": "normal"
           },
           "text": "Authorize request + code_challenge",
-          "fontSize": 0.10999999999999999,
+          "fontSize": 0.11,
           "textRun": {
             "text": "Authorize request + code_challenge",
             "x": 164.361,
@@ -270,10 +270,10 @@
             "size": 11,
             "anchor": "middle",
             "matrix": [
-              0.9999999999999999,
+              1,
               0,
               0,
-              0.9999999999999999,
+              1,
               0,
               0
             ],
@@ -318,7 +318,7 @@
           "style": {
             "fill": "#000000",
             "stroke": "#8f959c",
-            "strokeWidth": 0.009999999999999998,
+            "strokeWidth": 0.01,
             "fillOpacity": 1,
             "strokeOpacity": 1,
             "opacity": 1,
@@ -327,7 +327,7 @@
             "fillRule": "nonzero",
             "miterLimit": 4,
             "paintOrder": "normal",
-            "dashArray": "0.05999999999999999 0.039999999999999994",
+            "dashArray": "0.06 0.04",
             "dashOffset": 0
           }
         },
@@ -362,7 +362,7 @@
           "style": {
             "fill": "#0969da",
             "stroke": "none",
-            "strokeWidth": 0.009999999999999998,
+            "strokeWidth": 0.01,
             "fillOpacity": 1,
             "strokeOpacity": 1,
             "opacity": 1,
@@ -379,7 +379,7 @@
           "style": {
             "fill": "#59636e",
             "stroke": "none",
-            "strokeWidth": 0.009999999999999998,
+            "strokeWidth": 0.01,
             "fillOpacity": 1,
             "strokeOpacity": 1,
             "opacity": 1,
@@ -390,7 +390,7 @@
             "paintOrder": "normal"
           },
           "text": "Redirect with code",
-          "fontSize": 0.10999999999999999,
+          "fontSize": 0.11,
           "textRun": {
             "text": "Redirect with code",
             "x": 164.361,
@@ -398,10 +398,10 @@
             "size": 11,
             "anchor": "middle",
             "matrix": [
-              0.9999999999999999,
+              1,
               0,
               0,
-              0.9999999999999999,
+              1,
               0,
               0
             ],
@@ -446,7 +446,7 @@
           "style": {
             "fill": "#000000",
             "stroke": "#8f959c",
-            "strokeWidth": 0.009999999999999998,
+            "strokeWidth": 0.01,
             "fillOpacity": 1,
             "strokeOpacity": 1,
             "opacity": 1,
@@ -460,25 +460,25 @@
         {
           "subpaths": [
             [
-              2.5072197914123535,
+              2.5072200298309326,
               -1.7350000143051147,
-              2.533886432647705,
+              2.533886671066284,
               -1.743333339691162,
-              2.5605530738830566,
+              2.5605533123016357,
               -1.7516666650772095,
               2.5872199535369873,
               -1.7599999904632568,
-              2.5605530738830566,
+              2.5605533123016357,
               -1.7683333158493042,
-              2.533886432647705,
+              2.533886671066284,
               -1.7766666412353516,
-              2.5072197914123535,
+              2.5072200298309326,
               -1.784999966621399,
-              2.5072197914123535,
+              2.5072200298309326,
               -1.7683333158493042,
-              2.5072197914123535,
+              2.5072200298309326,
               -1.7516666650772095,
-              2.5072197914123535,
+              2.5072200298309326,
               -1.7350000143051147
             ]
           ],
@@ -488,7 +488,7 @@
           "style": {
             "fill": "#0969da",
             "stroke": "none",
-            "strokeWidth": 0.009999999999999998,
+            "strokeWidth": 0.01,
             "fillOpacity": 1,
             "strokeOpacity": 1,
             "opacity": 1,
@@ -505,7 +505,7 @@
           "style": {
             "fill": "#59636e",
             "stroke": "none",
-            "strokeWidth": 0.009999999999999998,
+            "strokeWidth": 0.01,
             "fillOpacity": 1,
             "strokeOpacity": 1,
             "opacity": 1,
@@ -516,7 +516,7 @@
             "paintOrder": "normal"
           },
           "text": "Token request: code + code_verifier",
-          "fontSize": 0.10999999999999999,
+          "fontSize": 0.11,
           "textRun": {
             "text": "Token request: code + code_verifier",
             "x": 164.361,
@@ -524,10 +524,10 @@
             "size": 11,
             "anchor": "middle",
             "matrix": [
-              0.9999999999999999,
+              1,
               0,
               0,
-              0.9999999999999999,
+              1,
               0,
               0
             ],
@@ -572,7 +572,7 @@
           "style": {
             "fill": "#000000",
             "stroke": "#8f959c",
-            "strokeWidth": 0.009999999999999998,
+            "strokeWidth": 0.01,
             "fillOpacity": 1,
             "strokeOpacity": 1,
             "opacity": 1,
@@ -581,7 +581,7 @@
             "fillRule": "nonzero",
             "miterLimit": 4,
             "paintOrder": "normal",
-            "dashArray": "0.05999999999999999 0.039999999999999994",
+            "dashArray": "0.06 0.04",
             "dashOffset": 0
           }
         },
@@ -616,7 +616,7 @@
           "style": {
             "fill": "#0969da",
             "stroke": "none",
-            "strokeWidth": 0.009999999999999998,
+            "strokeWidth": 0.01,
             "fillOpacity": 1,
             "strokeOpacity": 1,
             "opacity": 1,
@@ -633,7 +633,7 @@
           "style": {
             "fill": "#59636e",
             "stroke": "none",
-            "strokeWidth": 0.009999999999999998,
+            "strokeWidth": 0.01,
             "fillOpacity": 1,
             "strokeOpacity": 1,
             "opacity": 1,
@@ -644,7 +644,7 @@
             "paintOrder": "normal"
           },
           "text": "Access token",
-          "fontSize": 0.10999999999999999,
+          "fontSize": 0.11,
           "textRun": {
             "text": "Access token",
             "x": 164.361,
@@ -652,10 +652,10 @@
             "size": 11,
             "anchor": "middle",
             "matrix": [
-              0.9999999999999999,
+              1,
               0,
               0,
-              0.9999999999999999,
+              1,
               0,
               0
             ],
@@ -742,7 +742,7 @@
           "style": {
             "fill": "#f8f8f9",
             "stroke": "#939598",
-            "strokeWidth": 0.009999999999999998,
+            "strokeWidth": 0.01,
             "fillOpacity": 1,
             "strokeOpacity": 1,
             "opacity": 1,
@@ -759,7 +759,7 @@
           "style": {
             "fill": "#1f2328",
             "stroke": "none",
-            "strokeWidth": 0.009999999999999998,
+            "strokeWidth": 0.01,
             "fillOpacity": 1,
             "strokeOpacity": 1,
             "opacity": 1,
@@ -770,7 +770,7 @@
             "paintOrder": "normal"
           },
           "text": "Client",
-          "fontSize": 0.12999999999999998,
+          "fontSize": 0.13,
           "textRun": {
             "text": "Client",
             "x": 70,
@@ -778,10 +778,10 @@
             "size": 13,
             "anchor": "middle",
             "matrix": [
-              0.9999999999999999,
+              1,
               0,
               0,
-              0.9999999999999999,
+              1,
               0,
               0
             ],
@@ -859,7 +859,7 @@
           "style": {
             "fill": "#f8f8f9",
             "stroke": "#939598",
-            "strokeWidth": 0.009999999999999998,
+            "strokeWidth": 0.01,
             "fillOpacity": 1,
             "strokeOpacity": 1,
             "opacity": 1,
@@ -876,7 +876,7 @@
           "style": {
             "fill": "#1f2328",
             "stroke": "none",
-            "strokeWidth": 0.009999999999999998,
+            "strokeWidth": 0.01,
             "fillOpacity": 1,
             "strokeOpacity": 1,
             "opacity": 1,
@@ -887,7 +887,7 @@
             "paintOrder": "normal"
           },
           "text": "Auth server",
-          "fontSize": 0.12999999999999998,
+          "fontSize": 0.13,
           "textRun": {
             "text": "Auth server",
             "x": 258.722,
@@ -895,10 +895,10 @@
             "size": 13,
             "anchor": "middle",
             "matrix": [
-              0.9999999999999999,
+              1,
               0,
               0,
-              0.9999999999999999,
+              1,
               0,
               0
             ],
@@ -1103,9 +1103,9 @@
       "checks": {
         "primitives": 17,
         "labels": 2,
-        "occlusionPairs": 4,
+        "occlusionPairs": 0,
         "maxOcclusionPairs": 100000,
-        "operations": 124,
+        "operations": 106,
         "maxOperations": 400000,
         "markers": 4
       },

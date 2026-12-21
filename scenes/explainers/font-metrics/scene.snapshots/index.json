@@ -1,6 +1,6 @@
 {
   "version": 2,
-  "renderer": "agentic-mermaid@0.5.1",
+  "renderer": "agentic-mermaid@0.5.6",
   "diagrams": {
     "[\"graph LR\\nA[\\\"Ink\\\"] --> B[\\\"Paper\\\"]\",\"pen-and-ink\",\"natural\"]": "4ee0d75a90dc9b78.json",
     "[\"graph LR\\nA[\\\"Ink\\\"] --> B[\\\"Paper\\\"]\",\"pen-and-ink\"]": "d4e8b92930bc4409.json"

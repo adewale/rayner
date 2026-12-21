@@ -34,7 +34,7 @@ Use three questions when investigating a miss.
 
 1. **Did the edit reproduce the reported effect?** The [archived primary-route review](https://github.com/adewale/rayner/blob/6bc9bfc86be87f4a3da3c0e23a23b8c4a9c918ef/docs/evidence/motion-consumer-binding-2026-11-23/independent/REPORT.md) found four edits with identical frames, two with another visual effect, five matters of pacing or layout judgment and seven with at least part of the reported effect. That classification describes those reviewed routes.
 2. **Did a check reject it?** A smooth movement can imply that the wrong participant supplied a card. The geometry alone cannot tell us who ought to have supplied it.
-3. **Did the diagnostic identify the relationship that failed?** Test the relevant objects through the transition. In the [cache example](https://github.com/adewale/rayner/blob/main/scenes/explainers/mr-cache/scene.test.ts), the original route has to remain visible while the second route appears. Two correct resting pictures would also pass if the reference vanished between them.
+3. **Did the diagnostic identify the relationship that failed?** Test the relevant objects through the transition. In the [retained cache fixture's test](https://github.com/adewale/rayner/blob/main/scenes/explainers/mr-cache/scene.test.ts) (a test fixture, not a catalogued lesson), the original route has to remain visible while the second route appears. Two correct resting pictures would also pass if the reference vanished between them.
 
 ## Current construction and native proof, 23 November 2026
 

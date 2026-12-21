@@ -22,6 +22,8 @@ How to put a built page on a website. The contracts it relies on (URL parameters
    - The page that embeds it needs the artifact's origin in its own `frame-src`, and the loader's in `script-src` if it uses the loader.
    - The recipe's `Cache-Control` revalidates on every load. Long-lived caching is safe only for a URL that changes when the content does, such as one with the receipt's `artifactHash` in it.
 
+4. Publishing several pages on one site? Review each with `rayner review scene.ts --out public/cache.html --shared-runtime` (or build it with `rayner build --shared-runtime`), and upload the `rayner-runtime-<hash>.js` written beside them. Each page then loads that file instead of carrying its own copy of the runtime, and a reader downloads it once ([shared runtime](REFERENCE.md#shared-runtime)). Serve it with the receipt's `runtime.headers` (`Cache-Control: public, max-age=31536000, immutable`). Such a page needs its host: opened from disk it shows only its poster and caption.
+
 ## Export the collection
 
 Run `npm run demos:check` and `npm run demos:review` to build and review the complete collection in `scenes/explainers/catalog.ts`. The gallery leads with the `showcase` tier and lists the `gallery` tier behind “More”. Both tiers appear in `llms.txt`. The exported catalog records each lesson’s `tier`. Scenes retained solely as [test fixtures](TESTING.md#an-explainers-own-evidence) have no catalog entry. They cannot be selected with `--only`.
@@ -46,7 +48,7 @@ Each page is written as `<id>.html`, so the build and the export refuse two cata
 
 `--entry` must name a selected lesson. If omitted, export keeps the catalog entry when selected, otherwise it uses the first requested id. No particular subject is mandatory. The exported catalog, evidence and `llms.txt` report only the selected lessons; complete collection checks remain separate.
 
-Export verifies source and built-file fingerprints before writing. It validates a staging directory, replaces the Rayner subtree, replaces only its own sections of the site's `_headers` and `llms.txt` (see [several collections on one site](#several-collections-on-one-site)) and writes a deployment manifest with file hashes. Each selected lesson gets HTML, a poster, JSON description and embed sizes. Public teaching steps get generated cards and, with `--origin https://example.org`, share pages. Detailed steps retain ordinary query links. Step cards are rendered during export, so excluded lessons incur no card-rendering work.
+Every exported page loads the collection's one shared runtime, `rayner-runtime-<hash>.js`, from beside it; export copies that file and gives it a long-lived `Cache-Control` rule in the collection's `_headers` section. Export verifies source and built-file fingerprints before writing. It validates a staging directory, replaces the Rayner subtree, replaces only its own sections of the site's `_headers` and `llms.txt` (see [several collections on one site](#several-collections-on-one-site)) and writes a deployment manifest with file hashes. Each selected lesson gets HTML, a poster, JSON description and embed sizes. Public teaching steps get generated cards and, with `--origin https://example.org`, share pages. Detailed steps retain ordinary query links. Step cards are rendered during export, so excluded lessons incur no card-rendering work.
 
 Export prepares files in the directory you supply. Uploading or deploying those files is a separate step.
 
@@ -214,7 +216,9 @@ labels and accent colours too. Review the page with both `theme=light` and `them
 `meta.player.paper` optionally carries the palette into the chrome when contrast permits it.
 
 Portable pages carry their runtime and embedded faces. The Poppy pages reported in issue 101
-were 610–690 KB raw each; loading eight at once cost about 5.2 MB before compression. Actual
+were 610–690 KB raw each; loading eight at once cost about 5.2 MB before compression. A
+[shared runtime](REFERENCE.md#shared-runtime) moves about 500 KB of each page into one cached
+file; the exported collection uses one. Actual
 sizes vary with scenes, captured diagrams and lettering. The receipt's `bytes`, `gzipBytes`
 and `lettering` report distinguish page weight from requested font subsets. `components` additionally records minified script, style, poster and embedded default-face bytes; the face bytes are already included in the script total. HTTP gzip or
 Brotli reduces transfer size but does not remove parsing and memory costs.

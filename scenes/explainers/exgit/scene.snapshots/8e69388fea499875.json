@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "renderer": "agentic-mermaid@0.5.1",
+  "renderer": "agentic-mermaid@0.5.6",
   "spec": {
     "source": "graph LR\nT1[\"tree aaa96ce<br/>hello.txt\"]\nHello[\"blob<br/>ce01362\"]\nT1 --> Hello",
     "style": "catppuccin-mocha"
@@ -57,7 +57,7 @@
           "style": {
             "fill": "#1e1e2e",
             "stroke": "none",
-            "strokeWidth": 0.009999999999999998,
+            "strokeWidth": 0.01,
             "fillOpacity": 1,
             "strokeOpacity": 1,
             "opacity": 1,
@@ -94,7 +94,7 @@
           "style": {
             "fill": "none",
             "stroke": "#65697f",
-            "strokeWidth": 0.009999999999999998,
+            "strokeWidth": 0.01,
             "fillOpacity": 1,
             "strokeOpacity": 1,
             "opacity": 1,
@@ -113,7 +113,7 @@
               2.024216651916504,
               -0.6523333191871643,
               2.0508832931518555,
-              -0.6606667041778564,
+              -0.6606666445732117,
               2.077549934387207,
               -0.6690000295639038,
               2.0508832931518555,
@@ -125,7 +125,7 @@
               1.9975500106811523,
               -0.6773333549499512,
               1.9975500106811523,
-              -0.6606667041778564,
+              -0.6606666445732117,
               1.9975500106811523,
               -0.6439999938011169
             ]
@@ -136,7 +136,7 @@
           "style": {
             "fill": "#cba6f7",
             "stroke": "#cba6f7",
-            "strokeWidth": 0.007499999999999999,
+            "strokeWidth": 0.0075,
             "fillOpacity": 1,
             "strokeOpacity": 1,
             "opacity": 1,
@@ -203,7 +203,7 @@
           "style": {
             "fill": "#232434",
             "stroke": "#65697e",
-            "strokeWidth": 0.007499999999999999,
+            "strokeWidth": 0.0075,
             "fillOpacity": 1,
             "strokeOpacity": 1,
             "opacity": 1,
@@ -220,7 +220,7 @@
           "style": {
             "fill": "#cdd6f4",
             "stroke": "none",
-            "strokeWidth": 0.009999999999999998,
+            "strokeWidth": 0.01,
             "fillOpacity": 1,
             "strokeOpacity": 1,
             "opacity": 1,
@@ -231,7 +231,7 @@
             "paintOrder": "normal"
           },
           "text": "tree aaa96ce",
-          "fontSize": 0.12999999999999998,
+          "fontSize": 0.13,
           "textRun": {
             "text": "tree aaa96ce",
             "x": 99.8775,
@@ -239,10 +239,10 @@
             "size": 13,
             "anchor": "middle",
             "matrix": [
-              0.9999999999999999,
+              1,
               0,
               0,
-              0.9999999999999999,
+              1,
               0,
               0
             ],
@@ -255,7 +255,7 @@
           "style": {
             "fill": "#cdd6f4",
             "stroke": "none",
-            "strokeWidth": 0.009999999999999998,
+            "strokeWidth": 0.01,
             "fillOpacity": 1,
             "strokeOpacity": 1,
             "opacity": 1,
@@ -266,7 +266,7 @@
             "paintOrder": "normal"
           },
           "text": "hello.txt",
-          "fontSize": 0.12999999999999998,
+          "fontSize": 0.13,
           "textRun": {
             "text": "hello.txt",
             "x": 99.8775,
@@ -274,10 +274,10 @@
             "size": 13,
             "anchor": "middle",
             "matrix": [
-              0.9999999999999999,
+              1,
               0,
               0,
-              0.9999999999999999,
+              1,
               0,
               0
             ],
@@ -328,7 +328,7 @@
           "style": {
             "fill": "#232434",
             "stroke": "#65697e",
-            "strokeWidth": 0.007499999999999999,
+            "strokeWidth": 0.0075,
             "fillOpacity": 1,
             "strokeOpacity": 1,
             "opacity": 1,
@@ -345,7 +345,7 @@
           "style": {
             "fill": "#cdd6f4",
             "stroke": "none",
-            "strokeWidth": 0.009999999999999998,
+            "strokeWidth": 0.01,
             "fillOpacity": 1,
             "strokeOpacity": 1,
             "opacity": 1,
@@ -356,7 +356,7 @@
             "paintOrder": "normal"
           },
           "text": "blob",
-          "fontSize": 0.12999999999999998,
+          "fontSize": 0.13,
           "textRun": {
             "text": "blob",
             "x": 252.442,
@@ -364,10 +364,10 @@
             "size": 13,
             "anchor": "middle",
             "matrix": [
-              0.9999999999999999,
+              1,
               0,
               0,
-              0.9999999999999999,
+              1,
               0,
               0
             ],
@@ -380,7 +380,7 @@
           "style": {
             "fill": "#cdd6f4",
             "stroke": "none",
-            "strokeWidth": 0.009999999999999998,
+            "strokeWidth": 0.01,
             "fillOpacity": 1,
             "strokeOpacity": 1,
             "opacity": 1,
@@ -391,7 +391,7 @@
             "paintOrder": "normal"
           },
           "text": "ce01362",
-          "fontSize": 0.12999999999999998,
+          "fontSize": 0.13,
           "textRun": {
             "text": "ce01362",
             "x": 252.442,
@@ -399,10 +399,10 @@
             "size": 13,
             "anchor": "middle",
             "matrix": [
-              0.9999999999999999,
+              1,
               0,
               0,
-              0.9999999999999999,
+              1,
               0,
               0
             ],
@@ -513,9 +513,9 @@
       "checks": {
         "primitives": 8,
         "labels": 2,
-        "occlusionPairs": 8,
+        "occlusionPairs": 3,
         "maxOcclusionPairs": 100000,
-        "operations": 200,
+        "operations": 203,
         "maxOperations": 400000,
         "markers": 1
       },

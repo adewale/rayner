@@ -1,4 +1,5 @@
 import { measureEmbed, embedSizeProblems } from './explain-embed-size.ts';
+import type { SharedRuntime } from './shared-runtime.ts';
 import assert from 'node:assert/strict';
 import { readFile, writeFile, readdir, mkdir, mkdtemp, rm, copyFile, rename } from 'node:fs/promises';
 import { join, resolve, dirname } from 'node:path';
@@ -56,10 +57,10 @@ export async function reviewSubjects(project: Project, file?: string): Promise<S
  * one line naming the Chromium the review runs in; the receipt records its path and version.
  */
 export async function reviewScene(project: Project, directory: string, subjectsFile?: string, artifact?: string,
-  log: (line: string) => void = () => {}) {
+  log: (line: string) => void = () => {}, runtime?: SharedRuntime) {
   const markers = [resolve(directory, 'review.json'), ...(artifact ? [resolve(artifact) + '.review.json'] : [])];
   await Promise.all(markers.map(file => rm(file, { force: true })));
-  try { return await performReview(project, directory, subjectsFile, artifact, log); }
+  try { return await performReview(project, directory, subjectsFile, artifact, log, runtime); }
   catch (error) {
     // Publication writes two individually atomic markers, not a filesystem transaction.
     await Promise.all(markers.map(file => rm(file, { force: true })));
@@ -68,7 +69,7 @@ export async function reviewScene(project: Project, directory: string, subjectsF
 }
 
 async function performReview(project: Project, directory: string, subjectsFile: string | undefined, artifact: string | undefined,
-  log: (line: string) => void) {
+  log: (line: string) => void, runtime: SharedRuntime | undefined) {
   directory = resolve(directory);
   await mkdir(directory, { recursive: true });
   const receiptFile = join(directory, 'review.json');
@@ -81,7 +82,8 @@ async function performReview(project: Project, directory: string, subjectsFile: 
   let server: Awaited<ReturnType<typeof serve>> | undefined;
   let browser: Awaited<ReturnType<typeof launch>> | undefined;
   try {
-    const { receipt } = await buildExplainer(project, join(temporary, 'scene.html'));
+    // With a shared runtime the reviewed page is the one that loads it, served beside it as a host would.
+    const { receipt } = await buildExplainer(project, join(temporary, 'scene.html'), { runtime });
     await buildLoader(join(temporary, 'loader.js'));
     server = await serve(temporary, 0, 'scene.html');
     browser = await launch('rayner review');
@@ -130,6 +132,7 @@ async function performReview(project: Project, directory: string, subjectsFile: 
     await mkdir(dirname(retained), { recursive: true });
     for (const suffix of ['', '.headers.json', '.receipt.json'])
       await copyFile(join(temporary, 'scene.html' + suffix), retained + suffix);
+    if (runtime) await copyFile(join(temporary, runtime.file), join(dirname(retained), runtime.file));
     assert.equal(hash(await readFile(retained)), receipt.artifactHash, 'retain the exact reviewed page');
     await buildLoader(join(dirname(retained), 'loader.js'));
     const embedFile = retained.replace(/\.html$/, '') + '.embed.json';
@@ -138,6 +141,7 @@ async function performReview(project: Project, directory: string, subjectsFile: 
       reportFile: receiptFile, embedFile, embedSize,
       version: 1, scene: project.Scene.meta?.id ?? 'scene', sourceHash: project.sourceHash,
       buildHash: inputs.hash, reviewCodeHash: reviewer, artifact: retained, artifactHash: receipt.artifactHash, subjectsHash: hash(JSON.stringify(subjects)),
+      ...(runtime ? { runtime: { file: runtime.file, integrity: runtime.integrity } } : {}),
       scenarios: results.length, stepWidths: results.reduce((n, c) => n + c.steps.length, 0),
       framedStepWidths: results.reduce((n, c) => n + c.framedSteps.length, 0),
       framedLiveStateWidths: 0,

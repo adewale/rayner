@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "renderer": "agentic-mermaid@0.5.1",
+  "renderer": "agentic-mermaid@0.5.6",
   "spec": {
     "source": "timeline\n  title Longest a public TLS certificate may last\n  Before 2026-03-15 : 398 days\n  2026-03-15 : 200 days\n  2027-03-15 : 100 days\n  2029-03-15 : 47 days",
     "style": "excalidraw"
@@ -6303,7 +6303,7 @@
       "version": 1,
       "unit": "px",
       "scope": "native-scene",
-      "status": "passed",
+      "status": "unverified",
       "viewport": {
         "x": 0,
         "y": 0,
@@ -6317,18 +6317,23 @@
         "unmeasured": 0,
         "preparedText": 9,
         "fallbackText": 0,
-        "conditional": 0
+        "conditional": 28
       },
       "checks": {
         "primitives": 33,
         "labels": 8,
-        "occlusionPairs": 88,
+        "occlusionPairs": 0,
         "maxOcclusionPairs": 100000,
-        "operations": 241,
+        "operations": 36,
         "maxOperations": 400000,
         "markers": 0
       },
-      "issues": [],
+      "issues": [
+        {
+          "code": "CONDITIONAL_PAINT",
+          "message": "28 primitives depend on unresolved paint or interaction state"
+        }
+      ],
       "limitations": [
         "Prepared occupied text regions bound native geometry; exact glyph ink depends on the resolved font.",
         "Declared transparency, intentional data-mark overlap and externally modified CSS are outside this proof."

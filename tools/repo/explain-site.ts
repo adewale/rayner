@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Copy the built collection into a static site, with the response headers it needs.
 //   npm run demos:build && npm run site:export -- <site-root> [--path /projects/rayner] [--origin https://example.org]
-// Writes <site-root><path>/{<id>.html, <id>.png, loader.js}, each step's resting
+// Writes <site-root><path>/{<id>.html, <id>.png, loader.js, rayner-runtime-<hash>.js}, each step's resting
 // picture as <id>/<step>.png, and the `_headers` block for those files to out/site-headers.txt (each
 // page's CSP pins its own inline script and style). With --origin (https), also a share page per
 // step, <id>/<step>.html, whose link preview is that step, and the same Open Graph and Twitter card
@@ -17,7 +17,8 @@
 // discovery link in the page. Fails, before writing anything, if
 // demos:build has not run since a scene, its folder or the engine changed, if two page ids are
 // equal ignoring case, or if a scene's meta.id is not its catalog id.
-import { copyFile, mkdir, readFile, writeFile, mkdtemp, rename, rm } from 'node:fs/promises';
+import { copyFile, mkdir, readdir, readFile, writeFile, mkdtemp, rename, rm } from 'node:fs/promises';
+import { isRuntimeFile, RUNTIME_HEADERS } from '../lib/shared-runtime.ts';
 import { sharePage, publishedPage, checkCards, writeEmbedFiles } from '../lib/explain-share.ts';
 import type { ShareManifest } from '../lib/explain-share.ts';
 import { join, resolve, dirname } from 'node:path';
@@ -103,9 +104,16 @@ try {
   await mkdir(target, { recursive: true });
   const blocks: string[] = [];
   let shared = 0;
+  // The pages load one shared runtime from beside them (demos:build writes it); it is cached for good.
+  const runtimes = (await readdir(built)).filter(isRuntimeFile);
+  if (runtimes.length !== 1) throw new Error(`${built} should hold one shared runtime, not ${runtimes.length}: run npm run demos:build`);
+  const runtime = runtimes[0]!;
+  await copyFile(join(built, runtime), join(target, runtime));
+  blocks.push(`${path}/${runtime}\n${Object.entries(RUNTIME_HEADERS).map(([k, v]) => `  ${k}: ${v}`).join('\n')}`);
   for (const { id } of items) {
     const page = join(built, id + '.html');
     if (!(await exists(page))) throw new Error(`Missing ${page}: run npm run demos:build first`);
+    if (!(await readFile(page, 'utf8')).includes(`<script src="${runtime}" `)) throw new Error(`${page} does not load ${runtime}: run npm run demos:build`);
     const share = JSON.parse(await readFile(join(built, id, 'steps.json'), 'utf8')) as ShareManifest;
     // With an origin, the page carries the same preview tags as its share pages, for its cover step.
     if (origin)
@@ -176,7 +184,7 @@ try {
     });
   }
   const hostHeaders = (await readOptional(join(destination, '_headers'), 'utf8')) ?? '';
-  const ownedPaths = items.flatMap(({ id }) => [`${path}/${id}`, `${path}/${id}.html`]);
+  const ownedPaths = [`${path}/${runtime}`, ...items.flatMap(({ id }) => [`${path}/${id}`, `${path}/${id}.html`])];
   const publishedHeaders = replaceHeaderBlocks(hostHeaders, path, rules, ownedPaths);
   await writeFile(join(staging, '_headers'), publishedHeaders);
   // Version 2: the shared _headers and llms.txt are pinned by this collection's own section of each,

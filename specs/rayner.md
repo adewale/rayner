@@ -4,16 +4,36 @@ Oct 24, 2026 · @Ade Oshineye
 
 This is the dated design record, with later updates called out below. Current authoring contracts are in the reference. Contracts are in [the reference](../docs/REFERENCE.md), history in [the changelog](../CHANGELOG.md), and the fork base and engine changes in [upstream](../docs/UPSTREAM.md).
 
+## Update, 20 December 2026: `explain()`, and a hard fork
+
+Two decisions supersede parts of this record. The rest stands as the October design, with the reversed commitments marked where they appear.
+
+**Authors write `explain()`, not Lantern scenes.** Every catalogued explainer and tutorial is now `export default explain({ model, draw, narrative(say) { … } })` from `rayner/explain`. A step is a declarative call, `say(id, { state | change | stateAt | send, draw, shown, opening, runTime, … })`, and `explain/stage.ts` interprets those calls into a generated `Scene` subclass. That is the "scene language" commitments 1 and 2 ruled out, and the risks table's "no interpreter, no config-driven steps" no longer holds. The change is recorded in the [0.2.0 changelog](../CHANGELOG.md) and the [rethink studies](../bench/rethink/README.md), which rewrote the collection around three author decisions: model, narrative and representation. The gains they record are these. A narrative is ordinary synchronous TypeScript that records the argument before any motion is prepared. Each step selects the pictures it needs, and every picture reads the same state, so a pause or a reordering is one edit and scrubbing back needs no undo code. Rayner, not the author, owns entry, transitions, seeking and the trace. In the October form an author directed each animation in `construct()` and kept pictures, state and seeking consistent by hand. The cost is the one this record predicted: a second layer with its own semantics (about 1.9k lines in `stage.ts`) that authors must learn instead of Lantern's. The hand-written `Scene` class remains the engine layer, used by the engine's tests and by native scenes run inside an explainer ([the reference](../docs/REFERENCE.md#scene)).
+
+**Rayner is a hard fork of Lantern.** The October case for a fork was to own releases while keeping engine divergence small, so that fixes could flow upstream and upstream work could be merged. Neither has happened, and neither is now expected:
+
+- No engine change was offered upstream. The draft description in [upstream](../docs/UPSTREAM.md#offered-upstream-draft-pr-description) is kept as a record, not as a pending offer.
+- Lantern's main branch is at `d65fd1d` (27 October 2026), three commits after the fork base. Those three commits were reviewed and selectively ported in the [October backport](../docs/UPSTREAM.md#october-2026-backport), not merged.
+- The engines have diverged. Measured against Lantern at `d65fd1d`, Rayner deleted 6 of Lantern's 24 `src/` modules (1,846 of 5,800 lines). About 1,960 of Lantern's lines survive unchanged, which is under a fifth of Rayner's 10,562-line engine, and 15 new engine modules were added. Authors no longer touch the engine API directly.
+- The products point in different directions. Lantern's later work adds a JSON scene format served over HTTP for agents that render on demand. Rayner removed that format and builds checked, offline pages ahead of time ([the comparison](../docs/UPSTREAM.md#comparison-with-lantern-at-d65fd1d)).
+
+What the hard fork means in practice:
+
+- Rayner keeps Lantern's MIT notice and its attribution in the README, the licence and [upstream](../docs/UPSTREAM.md). It does not track Lantern's main branch or plan merges. A later Lantern change is ported like any other outside source, with its own regression test, when a demonstrated need calls for it.
+- Engine changes no longer need to stay "general enough to go upstream". They need a test, a user and a reason recorded in the changelog.
+- The engine is an implementation detail behind `explain()`. The [premise study](../bench/premise/README.md) found that correctness comes from the model, oracle and computed captions, not from the timeline. Of the 33 checks, 21 apply to a page without the engine. A future decision may make the timeline one renderer among others. This update does not make that decision.
+- Lantern's fixes from Rayner remain available to Lantern under the same licence. Writing to Ivar Vong is a courtesy, not a dependency of any release.
+
 ## Decision and purpose
 
 Create a separately maintained, openly attributed fork of Lantern for one complete workflow:
 
 > Write an explanation once as a native Lantern scene, publish it as a step-through website embed.
 
-Five commitments define the project:
+Five commitments defined the October design. The first two, and part of the fifth (every scenario built ahead of time still holds), were superseded on 20 December 2026; see the update above.
 
-1. **Native scenes stay the authoring model.** An explainer is a Lantern `Scene` with named steps and captions. There is no JSON format, scene language or second runtime.
-2. **A helper library does the repetitive work.** Small functions for common explanation techniques: show a diagram and build it in, send a token along its links, move it to its next version, focus on a part, show a card. Scenes call them like any other Lantern code and mix them freely with native drawing.
+1. **Native scenes stay the authoring model.** *(Superseded: authors write `explain()`.)* An explainer is a Lantern `Scene` with named steps and captions. There is no JSON format, scene language or second runtime.
+2. **A helper library does the repetitive work.** *(Superseded: the helpers became the `explain()` layer and the drawing kit.)* Small functions for common explanation techniques: show a diagram and build it in, send a token along its links, move it to its next version, focus on a part, show a card. Scenes call them like any other Lantern code and mix them freely with native drawing.
 3. **Agentic Mermaid's styles are honoured.** A diagram keeps Agentic Mermaid's marks and colours. Default labels use embedded Inter; scenes can explicitly request replacement faces, including a style's face, through the lettering workflow. Labels still fit the captured layout's widths, and styles do not choose a font automatically. Every mark is addressable by its Mermaid id.
 4. **The stepper comes first.** A reader moves through the explanation one step at a time, at their own pace, and can go back or link to any step.
 5. **Reader settings offer another scenario to step through.** A scene may declare a few named options, such as whether an attacker is present, or a city. Each choice is a complete, stepped scenario, built and tested ahead of time.
@@ -29,7 +49,7 @@ A good explanation has requirements that cross tool boundaries, and no single pr
 
 Lantern supplies the execution and rendering model. Agentic Mermaid supplies layout, styles and a typed model of every diagram. The fork owns the workflow between them: the helpers, the player, the build, and the documentation and releases.
 
-**Why a fork, not only upstream changes.** General engine fixes can go upstream, and [upstream](../docs/UPSTREAM.md) lists them with their regression tests; scene registration and publishing tooling stay in the fork. A fork is justified only by the wider commitment: owning releases of the combined engine, helpers, player and tools, and supporting their users. That cost is real. Divergence should stay in the product and tooling layers, and the engine should change only for demonstrated needs. The project should not have started without a named maintainer; it did, and Ade Oshineye was named on 25 October 2026.
+**Why a fork, not only upstream changes (October 2026; superseded by the hard fork above).** General engine fixes can go upstream, and [upstream](../docs/UPSTREAM.md) lists them with their regression tests; scene registration and publishing tooling stay in the fork. A fork is justified only by the wider commitment: owning releases of the combined engine, helpers, player and tools, and supporting their users. That cost is real. Divergence should stay in the product and tooling layers, and the engine should change only for demonstrated needs. The project should not have started without a named maintainer; it did, and Ade Oshineye was named on 25 October 2026.
 
 ## What is inherited, and what changes
 
@@ -52,7 +72,7 @@ One scene file drives everything. At build time it runs once per scenario so Age
 ```mermaid
 flowchart LR
   subgraph build["Build time: Node"]
-    scene["scene.ts"] -->|every scenario| capture["Agentic Mermaid in Chromium"]
+    scene["scene.ts"] -->|every scenario| capture["Agentic Mermaid, resolved in Node"]
     capture --> snaps["scene.snapshots/"]
   end
   subgraph run["Lantern only"]
@@ -78,7 +98,7 @@ A diagram therefore looks as it does in Agentic Mermaid's own renderer, and is m
 **Known limits.**
 
 - Some families come out narrow or tall in a 16:9 stage, and their text gets small. Authors choose a direction (`LR` or `TB`) per diagram and use `d.enlarge()` to enlarge parts, or `s.focus()` to move the camera; `check` fails labels too small to read at a 1280 px stage. A 390 px phone draws the whole stage at 28% of that size, so the player opens each step there on a close-up of what changed, and `check` reports label sizes in those close-ups.
-- The capture relies on `drawNode`, which is reachable but undocumented. [Upstream](../docs/UPSTREAM.md#agentic-mermaid) lists the Agentic Mermaid release that would replace it.
+- Diagrams are captured in Node from Agentic Mermaid's `renderResolvedScene`, a documented parts API with resolved paint and geometry. Natural lettering still wraps a style backend's `drawNode` and reads the SVG in Chromium, because the resolved scene does not yet accept a host text-measurement profile ([upstream](../docs/UPSTREAM.md#agentic-mermaid)).
 
 ## The helper library
 
@@ -133,7 +153,7 @@ The command line is the contract: `init`, `preview`, `snapshots`, `check`, `buil
 
 The lessons from [embed.oshineye.dev](https://embed.oshineye.dev/) and its [implementation notes](https://github.com/adewale/embed.oshineye.dev/blob/main/docs/LESSONS_LEARNED.md) are release requirements. An embed is a portable artifact with a stable interface:
 
-- One self-contained HTML file per explainer, with the poster, opening caption and sources available without JavaScript, with no runtime network, fonts, storage or cookies.
+- One self-contained HTML file per explainer, with the poster, opening caption and sources available without JavaScript, with no runtime network, fonts, storage or cookies. This stays the default. Since 20 December 2026 a site of several pages may instead load one shared runtime, a content-addressed file beside them, which a browser fetches once ([shared runtime](../docs/REFERENCE.md#shared-runtime)); the exported collection does. Such a page still needs no other origin, and opened from disk keeps its poster and caption.
 - A raw iframe is the baseline; an optional self-hostable loader sizes it to its content.
 - Step and settings live in the URL, so a link opens one picture, and history restores it.
 - The resize message carries only a height, and the step message only the step, its place and the settings; the parent accepts them only from the expected origin **and** window, and the page accepts a goto message only from its parent at `parentOrigin`, so two embeds on one page cannot resize, hear or move each other.
@@ -159,17 +179,17 @@ MCP suits live access to a system, like a vault or a ticket queue. An explainer 
 
 | Decision | What it unblocks | Prepared so far |
 | --- | --- | --- |
-| Publishing the npm package | The `rayner` CLI for authors outside this repository | The package is named `rayner` (chosen 25 October 2026); 0.1.0 is prepared, with the CLI named `rayner` |
-| Upstream relationship: write to Ivar Vong, then offer the engine fixes or declare a hard fork | Merging future upstream work without guesswork | [Upstream](../docs/UPSTREAM.md) lists the fixes with their tests |
+| Publishing the npm package | The `rayner` CLI for authors outside this repository | The package is named `rayner` (chosen 25 October 2026); 0.2.0 is prepared, with the CLI named `rayner` |
+| Upstream relationship | Decided 20 December 2026: a hard fork (update above) | [Upstream](../docs/UPSTREAM.md) lists the fixes with their tests and the comparison at `d65fd1d` |
 | First outside author, and their topic | Evidence that the docs and skill work for someone other than the owner | A clean-machine trial can run once the topic is chosen |
-| The next Agentic Mermaid release with the four changes | Deleting the undocumented `drawNode` coupling and the label workaround | The four changes are listed in [upstream](../docs/UPSTREAM.md#agentic-mermaid) |
+| Moving natural-lettering capture to Agentic Mermaid's `renderResolvedScene` | Deleting the `drawNode` tap, the SVG fragment search and Chromium from capture | Other diagrams moved on 20 December 2026; the resolved scene lacks a host text-measurement profile ([#649](https://github.com/adewale/agentic-mermaid/issues/649)). The 0.4.1 label and state-family limits were fixed upstream ([upstream](../docs/UPSTREAM.md#agentic-mermaid)) |
 
 ## Risks and scope
 
 | Risk | Response |
 | --- | --- |
-| Fork drift | Keep engine changes small and general; record the base; test upstream updates before merging |
-| The helpers grow into a second language | Helpers stay functions a scene calls. No interpreter, no config-driven steps. A helper earns its place by being used in two examples |
+| Fork drift | Accepted: a hard fork (20 December 2026). Record the base and port a Lantern change only with its own test |
+| The helpers grow into a second language | Happened: `explain()` is that language (update, 20 December 2026). Keep it small and documented in one place ([the reference](../docs/REFERENCE.md#scene)), keep narratives ordinary synchronous TypeScript, and let a step option earn its place by being used in two examples |
 | Agentic Mermaid's output changes | It changes when its owner releases it: pin versions, keep one snapshot file per diagram so a release's effect is a reviewable diff |
 | Styles drift from the real renderer | Capture asserts byte equality with `renderMermaidSVG` and fails on unread SVG |
 | Small text in tall or wide diagrams | Direction per diagram, `enlarge()`, the legibility check, and close-ups on phones |
@@ -177,12 +197,12 @@ MCP suits live access to a system, like a vault or a ticket queue. An explainer 
 | An explainer that looks right but is wrong | Walks travel real links; morph ops are replayed; scenes ask the real program; cite sources; have an expert read it |
 | Duplicate engine copies | Resolve scenes, helpers and player to one engine instance; the package smoke test checks it |
 
-**Out of scope for the first release:** a JSON format or scene language; a new engine; pasted or typed diagrams, which would need Agentic Mermaid in the browser; continuous numeric inputs (typing a latitude) for scenes that draw only native geometry from a model, a later candidate once sampled checks exist; a visual editor; a hosted service that runs other people's scenes; narration; framework components.
+**Out of scope for the first release:** a JSON format or scene language (the scene language arrived later as `explain()`); a new engine; pasted or typed diagrams, which would need Agentic Mermaid in the browser; continuous numeric inputs (typing a latitude) for scenes that draw only native geometry from a model, a later candidate once sampled checks exist; a visual editor; a hosted service that runs other people's scenes; narration; framework components.
 
 ## Sources
 
 - [Lantern repository](https://github.com/ivarvong/lantern), and the pinned [self-explainer](https://github.com/ivarvong/lantern/blob/2c7bad533be25fbd56d26a9a2b6c5651743f011e/scenes/lantern.ts), [player](https://github.com/ivarvong/lantern/blob/2c7bad533be25fbd56d26a9a2b6c5651743f011e/app/player.ts), [state machine](https://github.com/ivarvong/lantern/blob/2c7bad533be25fbd56d26a9a2b6c5651743f011e/scenes/state-machine.ts), [token bucket](https://github.com/ivarvong/lantern/blob/2c7bad533be25fbd56d26a9a2b6c5651743f011e/scenes/token-bucket.ts) and [merge request](https://github.com/ivarvong/lantern/blob/2c7bad533be25fbd56d26a9a2b6c5651743f011e/scenes/mr-cache.ts) examples
-- [Agentic Mermaid repository](https://github.com/adewale/agentic-mermaid), version 0.4.1 on npm
+- [Agentic Mermaid repository](https://github.com/adewale/agentic-mermaid), version 0.4.1 on npm in October; the package now pins 0.5.6
 - [RFC 6749: OAuth 2.0](https://www.rfc-editor.org/rfc/rfc6749) and [RFC 7636: PKCE](https://www.rfc-editor.org/rfc/rfc7636)
 - [NASA Space Place: What causes the seasons?](https://spaceplace.nasa.gov/seasons/en/)
 - [kitlangton/2password](https://github.com/kitlangton/2password/tree/e011177d3e35f97a580b8903df6fff7e02593d16) at `e011177`

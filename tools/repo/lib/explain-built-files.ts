@@ -1,6 +1,7 @@
 // Byte pins for the built files site:export consumes. Source-input pins alone cannot detect
 // a changed HTML page or picture in out/explainers after demos:build finished.
-import { readFile } from 'node:fs/promises';
+import { readdir, readFile } from 'node:fs/promises';
+import { isRuntimeFile } from '../../lib/shared-runtime.ts';
 import { join } from 'node:path';
 import { sha256 } from '../../lib/hash.ts';
 import { isIdentifier } from '../../../explain/settings.ts';
@@ -9,7 +10,10 @@ const rootFiles = ['loader.js', 'index.html', 'catalog.json', 'evidence.json'];
 const digest = sha256;
 
 async function outputNames(dir: string, ids: readonly string[], collection: boolean): Promise<string[]> {
-  const paths = [...rootFiles, ...(collection ? ['embed-lab.html'] : [])];
+  // The shared runtime the pages load, by its content-addressed name (demos:build removes any other).
+  const runtimes = (await readdir(dir)).filter(isRuntimeFile);
+  if (runtimes.length > 1) throw new Error(`${dir} holds ${runtimes.length} shared runtimes: run npm run demos:build`);
+  const paths = [...rootFiles, ...runtimes, ...(collection ? ['embed-lab.html'] : [])];
   for (const id of ids) {
     if (!isIdentifier('id', id)) throw new Error(`Invalid explainer id: ${id}`);
     paths.push(`${id}.html`, `${id}.html.headers.json`, `${id}.png`, `${id}/inputs.json`, `${id}/describe.json`, `${id}/steps.json`, `${id}/embed.json`);

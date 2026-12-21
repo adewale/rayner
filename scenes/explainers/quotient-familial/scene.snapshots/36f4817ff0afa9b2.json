@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "renderer": "agentic-mermaid@0.5.1",
+  "renderer": "agentic-mermaid@0.5.6",
   "spec": {
     "source": "---\nconfig:\n  xyChart:\n    width: 540\n    height: 210\n---\nxychart-beta\n x-axis [\"0 %\", \"11 %\", \"30 %\", \"41 %\", \"45 %\"]\n y-axis \"Impôt sur une part (€)\" 0 --> 10000\n bar [0.00, 1959.98, 9205.50, 0.00, 0.00]",
     "style": "pen-and-ink"
@@ -2128,12 +2128,12 @@
             "size": 16,
             "anchor": "middle",
             "matrix": [
-              0,
+              6.123233995736766e-17,
               -1,
               1,
-              0,
-              -55.20000076293945,
-              130.79999923706055
+              6.123233995736766e-17,
+              -55.2,
+              130.8
             ]
           }
         },
@@ -2162,12 +2162,12 @@
             "size": 16,
             "anchor": "middle",
             "matrix": [
-              0,
+              6.123233995736766e-17,
               -1,
               1,
-              0,
-              -55.20000076293945,
-              130.79999923706055
+              6.123233995736766e-17,
+              -55.2,
+              130.8
             ]
           }
         }
@@ -2563,7 +2563,7 @@
         "labels": 17,
         "occlusionPairs": 0,
         "maxOcclusionPairs": 100000,
-        "operations": 123,
+        "operations": 115,
         "maxOperations": 400000,
         "markers": 0
       },

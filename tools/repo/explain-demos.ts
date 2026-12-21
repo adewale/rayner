@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import assert from 'node:assert/strict';
-import { mkdir, readFile, writeFile, rm } from 'node:fs/promises';
+import { mkdir, readdir, readFile, writeFile, rm } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { EXPLAINERS, PRODUCT } from '../../scenes/explainers/catalog.ts';
@@ -10,6 +10,7 @@ import { htmlEscape, pictureSummary, stepWords } from '../../explain/trace.ts';
 import { teaching } from '../../explain/script.ts';
 import { groundingLabel } from '../../explain/grounding.ts';
 import { buildExplainer, buildLoader } from '../lib/explain-build.ts';
+import { isRuntimeFile, sharedRuntime } from '../lib/shared-runtime.ts';
 import { restingPngs } from '../lib/explain-shots.ts';
 import { checkProject } from '../lib/explain-check.ts';
 import { shareable } from '../lib/explain-share.ts';
@@ -40,6 +41,9 @@ const inputs = await buildInputs(ROOT);
 await mkdir(directory, { recursive: true });
 // An interrupted rebuild must not leave an old output pin vouching for changed bytes.
 await rm(join(directory, 'output-hashes.json'), { force: true });
+// Every page loads one shared runtime, written beside it; a runtime an earlier build left is removed.
+const runtime = await sharedRuntime();
+for (const name of await readdir(directory)) if (isRuntimeFile(name) && name !== runtime.file) await rm(join(directory, name));
 // What the gallery and docs point at, with source and snapshot fingerprints.
 const evidence: import('../lib/explain-artifacts.ts').EvidenceScene[] = [];
 // Each explainer's Grounding line, for its gallery card.
@@ -55,7 +59,7 @@ for (const item of items) {
   // For agents: what site:export publishes as <id>.json, described right after the run, as
   // `rayner describe` does.
   const described = await describeProject(project);
-  const { html, receipt } = await buildExplainer(project, join(directory, item.id + '.html'));
+  const { html, receipt } = await buildExplainer(project, join(directory, item.id + '.html'), { runtime });
   assert.equal(
     'lettering' in receipt,
     !!project.lettering,

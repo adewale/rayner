@@ -1202,7 +1202,7 @@
     },
     {
       "feature": "A formula set from TeX",
-      "uses": "`lettering: { math: true }` in `static meta`, `new MathTex(tex)`",
+      "uses": "`lettering: { math: true }` in `meta`, `new MathTex(tex)`",
       "guide": "[Maths](REFERENCE.md#maths)",
       "scenes": [
         "float-sum"

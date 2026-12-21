@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "renderer": "agentic-mermaid@0.5.1",
+  "renderer": "agentic-mermaid@0.5.6",
   "spec": {
     "source": "timeline\n  title Let’s Encrypt’s certificate lifetimes\n  2026-05-13 : tlsserver profile, 45 days\n  2027-02-10 : classic profile, 64 days\n  2028-02-16 : classic profile, 45 days\n  2029-03-15 : every public CA, 47 days at most",
     "style": "excalidraw"
@@ -6594,7 +6594,7 @@
       "version": 1,
       "unit": "px",
       "scope": "native-scene",
-      "status": "passed",
+      "status": "unverified",
       "viewport": {
         "x": 0,
         "y": 0,
@@ -6608,18 +6608,23 @@
         "unmeasured": 0,
         "preparedText": 9,
         "fallbackText": 0,
-        "conditional": 0
+        "conditional": 28
       },
       "checks": {
         "primitives": 33,
         "labels": 8,
-        "occlusionPairs": 104,
+        "occlusionPairs": 0,
         "maxOcclusionPairs": 100000,
-        "operations": 259,
+        "operations": 36,
         "maxOperations": 400000,
         "markers": 0
       },
-      "issues": [],
+      "issues": [
+        {
+          "code": "CONDITIONAL_PAINT",
+          "message": "28 primitives depend on unresolved paint or interaction state"
+        }
+      ],
       "limitations": [
         "Prepared occupied text regions bound native geometry; exact glyph ink depends on the resolved font.",
         "Declared transparency, intentional data-mark overlap and externally modified CSS are outside this proof."

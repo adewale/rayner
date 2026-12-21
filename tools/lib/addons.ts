@@ -3,8 +3,9 @@
 // it checks, builds, describes and sees with Node alone (docs/REFERENCE.md, "Add-ons").
 //
 // - Diagram capture: the agentic-mermaid and svgpath packages (optional peers of rayner), and
-//   Chromium to capture a diagram that scene.snapshots/ does not hold. Pinned snapshots replay
-//   without Chromium; checking a diagram's morph edits needs agentic-mermaid.
+//   Chromium only to capture a diagram with natural lettering that scene.snapshots/ does not hold.
+//   Other diagrams capture in Node; pinned snapshots replay without either; checking a diagram's
+//   morph edits needs agentic-mermaid.
 // - Lettering capture: Python with fonttools, brotli, uharfbuzz and python-bidi, and the source fonts
 //   (docs/LETTERING.md). A committed lettering snapshot replays without them.
 import { manifest } from './roots.ts';
@@ -36,7 +37,7 @@ export async function diagramAddOn<T>(need: string, load: () => Promise<T>): Pro
     if (!name || !(DIAGRAM_PACKAGES as readonly string[]).includes(name)) throw error;
     throw new Error(
       `${need} needs the diagram add-on, and ${name} is not installed. Install it with: ${installCommand(DIAGRAM_PACKAGES)}. ` +
-        'Capturing a diagram also needs Chromium (npx playwright-core install chromium, or set CHROMIUM_EXECUTABLE_PATH). ' +
+        'Capturing a diagram with natural lettering also needs Chromium (npx playwright-core install chromium, or set CHROMIUM_EXECUTABLE_PATH). ' +
         'Scenes that draw no Mermaid diagram need neither.',
       { cause: error },
     );

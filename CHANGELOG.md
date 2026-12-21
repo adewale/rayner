@@ -2,7 +2,7 @@
 
 ## 0.2.0 (unreleased)
 
-This is the first release meant for authors; 0.1.0 and 0.1.1 were previews. It requires Node 24 or later. Authoring targets Ubuntu and macOS; `rayner review` and diagram capture need Chromium. Start with [the tutorial](docs/TUTORIAL.md). [The reference](docs/REFERENCE.md) covers the API and the command line.
+This is the first release meant for authors; 0.1.0 and 0.1.1 were previews. It requires Node 24 or later. Authoring targets Ubuntu and macOS; `rayner review` and capturing a diagram with natural lettering need Chromium. Start with [the tutorial](docs/TUTORIAL.md). [The reference](docs/REFERENCE.md) covers the API and the command line.
 
 A representation can return named facts or named picture parts. The player tracks those names through model changes.
 
@@ -168,7 +168,7 @@ A representation can return named facts or named picture parts. The player track
 
 - 0.2.0 is one package, `rayner`, as 0.1.0 was: the vocabulary and runtime that scenes import, and the `rayner` command with the player and its dependencies (esbuild, TypeScript, Playwright's library and resvg). [Quick start](README.md#quick-start)
 - Diagram capture and lettering capture are add-ons. A scene that draws no Mermaid diagram and asks for no lettering runs `init`, `check`, `see`, `describe`, `build`, `snapshots`, `preview` and `contact-sheet` with Node alone: the command loads no Agentic Mermaid, no Playwright browser and no Python for it. `review` still opens the page in Chromium. [Add-ons](docs/REFERENCE.md#add-ons)
-  - `agentic-mermaid` and `svgpath` are optional peer dependencies of `rayner`, so `npm install rayner` no longer installs them. To draw Mermaid diagrams, run `npm install --save-dev agentic-mermaid@0.5.1 svgpath@2.6.0`, and install Chromium to capture them. A diagram that `scene.snapshots/` does not hold, or a morph whose edits must be replayed, fails with the scene, the diagram and that install line when the packages are missing. Pinned snapshots, natural-lettering ones included, replay without the add-on or Chromium.
+  - `agentic-mermaid` and `svgpath` are optional peer dependencies of `rayner`, so `npm install rayner` no longer installs them. To draw Mermaid diagrams, run `npm install --save-dev agentic-mermaid@0.5.6 svgpath@2.6.0`. Capturing a diagram with natural lettering also needs Chromium. A diagram that `scene.snapshots/` does not hold, or a morph whose edits must be replayed, fails with the scene, the diagram and that install line when the packages are missing. Pinned snapshots, natural-lettering ones included, replay without the add-on or Chromium.
   - When no Chromium can be found, `review` and diagram capture say how to install it (`npx playwright-core install chromium`, or `CHROMIUM_EXECUTABLE_PATH`) instead of Playwright's own error.
   - `review`, diagram capture and the repository's browser checks no longer need playwright-core's exact pinned Chromium revision. Without it they use another installed Playwright build, newest first, or a system Chrome or Chromium, once it has launched, rendered a page and reported a major version within four of the pinned build's; `CHROMIUM_EXECUTABLE_PATH` still overrides the search, and `RAYNER_SYSTEM_CHROMIUM=0` leaves system installs out. `review` prints which Chromium it used, and its receipt records it as `browser: { name, path, version, source }`. [Finding Chromium](docs/REFERENCE.md#finding-chromium)
   - `contact-sheet` draws its contact sheet with resvg and needs no browser.
@@ -226,6 +226,17 @@ A representation can return named facts or named picture parts. The player track
 - `Card` and `CodeBlock` are types only: the kit's `card()` and `code()` build them.
 - `LetteringSnapshot` is not exported.
 - Members that are implementation details are `private`, `protected` or `@internal`, and the published declarations leave the internal ones out. Among them: `Mobject`'s caches and alignment, `Scene`'s sink and frame loop, `View`'s `placed`, `measure`, `commit` and `swap`, `Diagram`'s `build` and `frameBox`, the renderer's point buffers, and `Mobject.saved`, `Text.run` and `TraceSink.records` (read `steps()`). `Diagram`'s fields are read-only.
+
+### Project and documentation
+
+- Rayner is a hard fork of Lantern from `2c7bad5`. It keeps Lantern's licence and attribution but no longer tracks or merges Lantern. [Upstream](docs/UPSTREAM.md#comparison-with-lantern-at-d65fd1d) compares the two projects at Lantern's latest commit, `d65fd1d`, and the [design record](https://github.com/adewale/rayner/blob/main/specs/rayner.md#update-20-december-2026-explain-and-a-hard-fork) records the decision and the move to `explain()`.
+- The FAQ answers [why not ask a coding agent for an explainer](FAQ.md#why-not-ask-a-coding-agent-for-an-explainer), and [Peers](docs/PEERS.md) surveys the tools and products next to Rayner.
+- The reference's [Scene](docs/REFERENCE.md#scene) section leads with `explain()` and describes the hand-written `Scene` class as the engine layer. The direction and typed-state examples use `explain()`.
+- The agent Skill's short experiments name the current cache-route example. Tests check that every heading link in the guides resolves, and that the Skill's experiments name code and steps the worked examples have.
+- Diagrams are captured in Node from Agentic Mermaid's resolved scene (`renderResolvedScene`), so capture no longer needs Chromium. Only a diagram with natural lettering still reads its SVG in a browser, until Agentic Mermaid accepts a host text-measurement profile there ([#649](https://github.com/adewale/agentic-mermaid/issues/649)).
+- Agentic Mermaid is pinned at 0.5.6 (was 0.5.1), and every snapshot was recaptured with it. Geometry changed in 7 of 25 snapshot folders: arrowheads on flowchart, class, architecture and state routes gain a straight run before the marker, and the Mr Cache miss route loses two bends. The other 18 changed only their renderer name. The PostgreSQL page's legacy pie fixture was recaptured with the same renderer, so its test compares like with like.
+- `rayner build --shared-runtime` and `rayner review --shared-runtime` write a page that loads `rayner-runtime-<hash>.js` from beside it instead of carrying the engine, player, shaper and faces. Every page built by one Rayner version names the same file, so a site's readers fetch it once. Across the collection a page drops from 620–1,070 KB to 87–520 KB raw, or 240–400 KB to 20–176 KB gzipped, and the runtime is 678 KB (277 KB gzipped). The pictures are identical. The page and runtime together keep the page budget; such a page must be served over HTTP. The collection build and `site:export` use it and give the runtime a long-lived `Cache-Control` rule ([shared runtime](docs/REFERENCE.md#shared-runtime)).
+- The three-way study covers reservoir sampling, bus bunching, Simpson's paradox and Foucault's pendulum, and no longer includes the retired trust-proxy lesson. `npm test` checks its inventory and the counts in its README.
 
 ### Known limits
 

@@ -9,7 +9,7 @@ import * as L from '../../out/lantern-study/src/index.ts';
 const here = dirname(fileURLToPath(import.meta.url));
 const dir = resolve(process.argv[2] ?? resolve(here, '../../out/three/gallery'));
 const ids = readdirSync(here).filter(f => f.endsWith('.mjs') && !['check.mjs', 'run.mjs'].includes(f)).map(f => f.slice(0, -4));
-assert.equal(ids.length, 54);
+// build.ts asserts that the modules match the published lessons; the inventory it wrote must match them too (below).
 const executablePath = process.env.CHROMIUM_EXECUTABLE_PATH || ['/usr/bin/chromium', '/usr/bin/google-chrome'].find(existsSync);
 const browser = await chromium.launch({executablePath});
 const failures = [];

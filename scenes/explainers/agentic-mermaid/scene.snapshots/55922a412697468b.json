@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "renderer": "agentic-mermaid@0.5.1",
+  "renderer": "agentic-mermaid@0.5.6",
   "spec": {
     "source": "graph LR\nA{Cached} --> B[Reply]\nA --> C[Database]",
     "style": "blueprint"
@@ -1466,9 +1466,9 @@
       "checks": {
         "primitives": 11,
         "labels": 3,
-        "occlusionPairs": 21,
+        "occlusionPairs": 8,
         "maxOcclusionPairs": 100000,
-        "operations": 400,
+        "operations": 405,
         "maxOperations": 400000,
         "markers": 2
       },

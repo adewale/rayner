@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "renderer": "agentic-mermaid@0.5.1",
+  "renderer": "agentic-mermaid@0.5.6",
   "spec": {
     "source": "---\nconfig:\n  mindmap:\n    padding: 4\n    maxNodeWidth: 300\n---\nmindmap\n  root((WCAG 2.1 · 78))\n    p1[1 Perceivable · 29]\n      g1_1[1.1 Text Alternatives · 1]\n      g1_2[1.2 Time-based Media · 9]\n      g1_3[1.3 Adaptable · 6]\n      g1_4[1.4 Distinguishable · 13]\n    p2[2 Operable · 29]\n      g2_1[2.1 Keyboard Accessible · 4]\n      g2_2[2.2 Enough Time · 6]\n      g2_3[2.3 Seizures and Physical Reactions · 3]\n      g2_4[2.4 Navigable · 10]\n      g2_5[2.5 Input Modalities · 6]\n    p3[3 Understandable · 17]\n      g3_1[3.1 Readable · 6]\n      g3_2[3.2 Predictable · 5]\n      g3_3[3.3 Input Assistance · 6]\n    p4[4 Robust · 3]\n      g4_1[4.1 Compatible · 3]",
     "style": "github-light"
@@ -57,7 +57,7 @@
           "style": {
             "fill": "#ffffff",
             "stroke": "none",
-            "strokeWidth": 0.010000000000000002,
+            "strokeWidth": 0.01,
             "fillOpacity": 1,
             "strokeOpacity": 1,
             "opacity": 1,
@@ -94,7 +94,7 @@
           "style": {
             "fill": "none",
             "stroke": "#0969da",
-            "strokeWidth": 0.025000000000000005,
+            "strokeWidth": 0.025,
             "fillOpacity": 1,
             "strokeOpacity": 1,
             "opacity": 1,
@@ -175,7 +175,7 @@
           "style": {
             "fill": "none",
             "stroke": "#0969da",
-            "strokeWidth": 0.025000000000000005,
+            "strokeWidth": 0.025,
             "fillOpacity": 1,
             "strokeOpacity": 1,
             "opacity": 1,
@@ -272,7 +272,7 @@
           "style": {
             "fill": "none",
             "stroke": "#0969da",
-            "strokeWidth": 0.025000000000000005,
+            "strokeWidth": 0.025,
             "fillOpacity": 1,
             "strokeOpacity": 1,
             "opacity": 1,
@@ -361,7 +361,7 @@
           "style": {
             "fill": "none",
             "stroke": "#0969da",
-            "strokeWidth": 0.025000000000000005,
+            "strokeWidth": 0.025,
             "fillOpacity": 1,
             "strokeOpacity": 1,
             "opacity": 1,
@@ -450,7 +450,7 @@
           "style": {
             "fill": "none",
             "stroke": "#0969da",
-            "strokeWidth": 0.025000000000000005,
+            "strokeWidth": 0.025,
             "fillOpacity": 1,
             "strokeOpacity": 1,
             "opacity": 1,
@@ -547,7 +547,7 @@
           "style": {
             "fill": "none",
             "stroke": "#005e9b",
-            "strokeWidth": 0.025000000000000005,
+            "strokeWidth": 0.025,
             "fillOpacity": 1,
             "strokeOpacity": 1,
             "opacity": 1,
@@ -628,7 +628,7 @@
           "style": {
             "fill": "none",
             "stroke": "#005e9b",
-            "strokeWidth": 0.025000000000000005,
+            "strokeWidth": 0.025,
             "fillOpacity": 1,
             "strokeOpacity": 1,
             "opacity": 1,
@@ -709,7 +709,7 @@
           "style": {
             "fill": "none",
             "stroke": "#005e9b",
-            "strokeWidth": 0.025000000000000005,
+            "strokeWidth": 0.025,
             "fillOpacity": 1,
             "strokeOpacity": 1,
             "opacity": 1,
@@ -790,7 +790,7 @@
           "style": {
             "fill": "none",
             "stroke": "#005e9b",
-            "strokeWidth": 0.025000000000000005,
+            "strokeWidth": 0.025,
             "fillOpacity": 1,
             "strokeOpacity": 1,
             "opacity": 1,
@@ -843,7 +843,7 @@
           "style": {
             "fill": "none",
             "stroke": "#005e9b",
-            "strokeWidth": 0.025000000000000005,
+            "strokeWidth": 0.025,
             "fillOpacity": 1,
             "strokeOpacity": 1,
             "opacity": 1,
@@ -924,7 +924,7 @@
           "style": {
             "fill": "none",
             "stroke": "#005e9b",
-            "strokeWidth": 0.025000000000000005,
+            "strokeWidth": 0.025,
             "fillOpacity": 1,
             "strokeOpacity": 1,
             "opacity": 1,
@@ -1005,7 +1005,7 @@
           "style": {
             "fill": "none",
             "stroke": "#5f85f2",
-            "strokeWidth": 0.025000000000000005,
+            "strokeWidth": 0.025,
             "fillOpacity": 1,
             "strokeOpacity": 1,
             "opacity": 1,
@@ -1086,7 +1086,7 @@
           "style": {
             "fill": "none",
             "stroke": "#5f85f2",
-            "strokeWidth": 0.025000000000000005,
+            "strokeWidth": 0.025,
             "fillOpacity": 1,
             "strokeOpacity": 1,
             "opacity": 1,
@@ -1167,7 +1167,7 @@
           "style": {
             "fill": "none",
             "stroke": "#5f85f2",
-            "strokeWidth": 0.025000000000000005,
+            "strokeWidth": 0.025,
             "fillOpacity": 1,
             "strokeOpacity": 1,
             "opacity": 1,
@@ -1220,7 +1220,7 @@
           "style": {
             "fill": "none",
             "stroke": "#5f85f2",
-            "strokeWidth": 0.025000000000000005,
+            "strokeWidth": 0.025,
             "fillOpacity": 1,
             "strokeOpacity": 1,
             "opacity": 1,
@@ -1301,7 +1301,7 @@
           "style": {
             "fill": "none",
             "stroke": "#004764",
-            "strokeWidth": 0.025000000000000005,
+            "strokeWidth": 0.025,
             "fillOpacity": 1,
             "strokeOpacity": 1,
             "opacity": 1,
@@ -1382,7 +1382,7 @@
           "style": {
             "fill": "none",
             "stroke": "#004764",
-            "strokeWidth": 0.025000000000000005,
+            "strokeWidth": 0.025,
             "fillOpacity": 1,
             "strokeOpacity": 1,
             "opacity": 1,
@@ -1419,31 +1419,43 @@
         {
           "subpaths": [
             [
-              4.405429840087891,
-              -2.4614999294281006,
-              4.405429840087891,
-              -2.8431618213653564,
-              4.714828014373779,
-              -3.152560234069824,
-              5.096489906311035,
-              -3.152560234069824,
-              5.478151798248291,
-              -3.152560234069824,
-              5.78754997253418,
-              -2.8431618213653564,
               5.78754997253418,
               -2.4614999294281006,
               5.78754997253418,
-              -2.0798380374908447,
+              -2.8431618213653564,
               5.478151798248291,
+              -3.152560234069824,
+              5.096489906311035,
+              -3.152560234069824,
+              4.714828014373779,
+              -3.152560234069824,
+              4.405429840087891,
+              -2.8431618213653564,
+              4.405429840087891,
+              -2.4614999294281006,
+              4.405429840087891,
+              -2.27821946144104,
+              4.478238105773926,
+              -2.102445602416992,
+              4.607836723327637,
+              -1.9728468656539917,
+              4.737435817718506,
+              -1.843247890472412,
+              4.913209438323975,
               -1.7704401016235352,
               5.096489906311035,
               -1.7704401016235352,
-              4.714828014373779,
+              5.279770374298096,
               -1.7704401016235352,
-              4.405429840087891,
-              -2.0798380374908447,
-              4.405429840087891,
+              5.455544471740723,
+              -1.843247890472412,
+              5.585143566131592,
+              -1.9728468656539917,
+              5.7147417068481445,
+              -2.102445602416992,
+              5.78754997253418,
+              -2.27821946144104,
+              5.78754997253418,
               -2.4614999294281006
             ]
           ],
@@ -1453,7 +1465,7 @@
           "style": {
             "fill": "#0969da",
             "stroke": "#0969da",
-            "strokeWidth": 0.015000000000000005,
+            "strokeWidth": 0.015,
             "fillOpacity": 1,
             "strokeOpacity": 1,
             "opacity": 1,
@@ -1470,7 +1482,7 @@
           "style": {
             "fill": "#ffffff",
             "stroke": "none",
-            "strokeWidth": 0.010000000000000002,
+            "strokeWidth": 0.01,
             "fillOpacity": 1,
             "strokeOpacity": 1,
             "opacity": 1,
@@ -1481,7 +1493,7 @@
             "paintOrder": "normal"
           },
           "text": "WCAG 2.1 · 78",
-          "fontSize": 0.13000000000000003,
+          "fontSize": 0.13,
           "textRun": {
             "text": "WCAG 2.1 · 78",
             "x": 509.64875,
@@ -1489,10 +1501,10 @@
             "size": 13,
             "anchor": "middle",
             "matrix": [
-              1.0000000000000002,
+              1,
               0,
               0,
-              1.0000000000000002,
+              1,
               0,
               0
             ]
@@ -1545,7 +1557,7 @@
           "style": {
             "fill": "#b5d2f4",
             "stroke": "#0969da",
-            "strokeWidth": 0.015000000000000005,
+            "strokeWidth": 0.015,
             "fillOpacity": 1,
             "strokeOpacity": 1,
             "opacity": 1,
@@ -1562,7 +1574,7 @@
           "style": {
             "fill": "#1f2328",
             "stroke": "none",
-            "strokeWidth": 0.010000000000000002,
+            "strokeWidth": 0.01,
             "fillOpacity": 1,
             "strokeOpacity": 1,
             "opacity": 1,
@@ -1573,7 +1585,7 @@
             "paintOrder": "normal"
           },
           "text": "1 Perceivable · 29",
-          "fontSize": 0.13000000000000003,
+          "fontSize": 0.13,
           "textRun": {
             "text": "1 Perceivable · 29",
             "x": 683.665,
@@ -1581,10 +1593,10 @@
             "size": 13,
             "anchor": "middle",
             "matrix": [
-              1.0000000000000002,
+              1,
               0,
               0,
-              1.0000000000000002,
+              1,
               0,
               0
             ]
@@ -1638,7 +1650,7 @@
           "style": {
             "fill": "#cee1f8",
             "stroke": "#0969da",
-            "strokeWidth": 0.015000000000000005,
+            "strokeWidth": 0.015,
             "fillOpacity": 1,
             "strokeOpacity": 1,
             "opacity": 1,
@@ -1655,7 +1667,7 @@
           "style": {
             "fill": "#1f2328",
             "stroke": "none",
-            "strokeWidth": 0.010000000000000002,
+            "strokeWidth": 0.01,
             "fillOpacity": 1,
             "strokeOpacity": 1,
             "opacity": 1,
@@ -1666,7 +1678,7 @@
             "paintOrder": "normal"
           },
           "text": "1.1 Text Alternatives · 1",
-          "fontSize": 0.13000000000000003,
+          "fontSize": 0.13,
           "textRun": {
             "text": "1.1 Text Alternatives · 1",
             "x": 919.1355,
@@ -1674,10 +1686,10 @@
             "size": 13,
             "anchor": "middle",
             "matrix": [
-              1.0000000000000002,
+              1,
               0,
               0,
-              1.0000000000000002,
+              1,
               0,
               0
             ]
@@ -1731,7 +1743,7 @@
           "style": {
             "fill": "#cee1f8",
             "stroke": "#0969da",
-            "strokeWidth": 0.015000000000000005,
+            "strokeWidth": 0.015,
             "fillOpacity": 1,
             "strokeOpacity": 1,
             "opacity": 1,
@@ -1748,7 +1760,7 @@
           "style": {
             "fill": "#1f2328",
             "stroke": "none",
-            "strokeWidth": 0.010000000000000002,
+            "strokeWidth": 0.01,
             "fillOpacity": 1,
             "strokeOpacity": 1,
             "opacity": 1,
@@ -1759,7 +1771,7 @@
             "paintOrder": "normal"
           },
           "text": "1.2 Time-based Media · 9",
-          "fontSize": 0.13000000000000003,
+          "fontSize": 0.13,
           "textRun": {
             "text": "1.2 Time-based Media · 9",
             "x": 927.60825,
@@ -1767,10 +1779,10 @@
             "size": 13,
             "anchor": "middle",
             "matrix": [
-              1.0000000000000002,
+              1,
               0,
               0,
-              1.0000000000000002,
+              1,
               0,
               0
             ]
@@ -1824,7 +1836,7 @@
           "style": {
             "fill": "#cee1f8",
             "stroke": "#0969da",
-            "strokeWidth": 0.015000000000000005,
+            "strokeWidth": 0.015,
             "fillOpacity": 1,
             "strokeOpacity": 1,
             "opacity": 1,
@@ -1841,7 +1853,7 @@
           "style": {
             "fill": "#1f2328",
             "stroke": "none",
-            "strokeWidth": 0.010000000000000002,
+            "strokeWidth": 0.01,
             "fillOpacity": 1,
             "strokeOpacity": 1,
             "opacity": 1,
@@ -1852,7 +1864,7 @@
             "paintOrder": "normal"
           },
           "text": "1.3 Adaptable · 6",
-          "fontSize": 0.13000000000000003,
+          "fontSize": 0.13,
           "textRun": {
             "text": "1.3 Adaptable · 6",
             "x": 895.404,
@@ -1860,10 +1872,10 @@
             "size": 13,
             "anchor": "middle",
             "matrix": [
-              1.0000000000000002,
+              1,
               0,
               0,
-              1.0000000000000002,
+              1,
               0,
               0
             ]
@@ -1917,7 +1929,7 @@
           "style": {
             "fill": "#cee1f8",
             "stroke": "#0969da",
-            "strokeWidth": 0.015000000000000005,
+            "strokeWidth": 0.015,
             "fillOpacity": 1,
             "strokeOpacity": 1,
             "opacity": 1,
@@ -1934,7 +1946,7 @@
           "style": {
             "fill": "#1f2328",
             "stroke": "none",
-            "strokeWidth": 0.010000000000000002,
+            "strokeWidth": 0.01,
             "fillOpacity": 1,
             "strokeOpacity": 1,
             "opacity": 1,
@@ -1945,7 +1957,7 @@
             "paintOrder": "normal"
           },
           "text": "1.4 Distinguishable · 13",
-          "fontSize": 0.13000000000000003,
+          "fontSize": 0.13,
           "textRun": {
             "text": "1.4 Distinguishable · 13",
             "x": 919.272,
@@ -1953,10 +1965,10 @@
             "size": 13,
             "anchor": "middle",
             "matrix": [
-              1.0000000000000002,
+              1,
               0,
               0,
-              1.0000000000000002,
+              1,
               0,
               0
             ]
@@ -2010,7 +2022,7 @@
           "style": {
             "fill": "#b3cfe1",
             "stroke": "#005e9b",
-            "strokeWidth": 0.015000000000000005,
+            "strokeWidth": 0.015,
             "fillOpacity": 1,
             "strokeOpacity": 1,
             "opacity": 1,
@@ -2027,7 +2039,7 @@
           "style": {
             "fill": "#1f2328",
             "stroke": "none",
-            "strokeWidth": 0.010000000000000002,
+            "strokeWidth": 0.01,
             "fillOpacity": 1,
             "strokeOpacity": 1,
             "opacity": 1,
@@ -2038,7 +2050,7 @@
             "paintOrder": "normal"
           },
           "text": "2 Operable · 29",
-          "fontSize": 0.13000000000000003,
+          "fontSize": 0.13,
           "textRun": {
             "text": "2 Operable · 29",
             "x": 345.2265,
@@ -2046,10 +2058,10 @@
             "size": 13,
             "anchor": "middle",
             "matrix": [
-              1.0000000000000002,
+              1,
               0,
               0,
-              1.0000000000000002,
+              1,
               0,
               0
             ]
@@ -2103,7 +2115,7 @@
           "style": {
             "fill": "#ccdfeb",
             "stroke": "#005e9b",
-            "strokeWidth": 0.015000000000000005,
+            "strokeWidth": 0.015,
             "fillOpacity": 1,
             "strokeOpacity": 1,
             "opacity": 1,
@@ -2120,7 +2132,7 @@
           "style": {
             "fill": "#1f2328",
             "stroke": "none",
-            "strokeWidth": 0.010000000000000002,
+            "strokeWidth": 0.01,
             "fillOpacity": 1,
             "strokeOpacity": 1,
             "opacity": 1,
@@ -2131,7 +2143,7 @@
             "paintOrder": "normal"
           },
           "text": "2.1 Keyboard Accessible · 4",
-          "fontSize": 0.13000000000000003,
+          "fontSize": 0.13,
           "textRun": {
             "text": "2.1 Keyboard Accessible · 4",
             "x": 126.955,
@@ -2139,10 +2151,10 @@
             "size": 13,
             "anchor": "middle",
             "matrix": [
-              1.0000000000000002,
+              1,
               0,
               0,
-              1.0000000000000002,
+              1,
               0,
               0
             ]
@@ -2196,7 +2208,7 @@
           "style": {
             "fill": "#ccdfeb",
             "stroke": "#005e9b",
-            "strokeWidth": 0.015000000000000005,
+            "strokeWidth": 0.015,
             "fillOpacity": 1,
             "strokeOpacity": 1,
             "opacity": 1,
@@ -2213,7 +2225,7 @@
           "style": {
             "fill": "#1f2328",
             "stroke": "none",
-            "strokeWidth": 0.010000000000000002,
+            "strokeWidth": 0.01,
             "fillOpacity": 1,
             "strokeOpacity": 1,
             "opacity": 1,
@@ -2224,7 +2236,7 @@
             "paintOrder": "normal"
           },
           "text": "2.2 Enough Time · 6",
-          "fontSize": 0.13000000000000003,
+          "fontSize": 0.13,
           "textRun": {
             "text": "2.2 Enough Time · 6",
             "x": 158.467,
@@ -2232,10 +2244,10 @@
             "size": 13,
             "anchor": "middle",
             "matrix": [
-              1.0000000000000002,
+              1,
               0,
               0,
-              1.0000000000000002,
+              1,
               0,
               0
             ]
@@ -2289,7 +2301,7 @@
           "style": {
             "fill": "#ccdfeb",
             "stroke": "#005e9b",
-            "strokeWidth": 0.015000000000000005,
+            "strokeWidth": 0.015,
             "fillOpacity": 1,
             "strokeOpacity": 1,
             "opacity": 1,
@@ -2306,7 +2318,7 @@
           "style": {
             "fill": "#1f2328",
             "stroke": "none",
-            "strokeWidth": 0.010000000000000002,
+            "strokeWidth": 0.01,
             "fillOpacity": 1,
             "strokeOpacity": 1,
             "opacity": 1,
@@ -2317,7 +2329,7 @@
             "paintOrder": "normal"
           },
           "text": "2.3 Seizures and Physical Reactions",
-          "fontSize": 0.13000000000000003,
+          "fontSize": 0.13,
           "textRun": {
             "text": "2.3 Seizures and Physical Reactions",
             "x": 129.49,
@@ -2325,10 +2337,10 @@
             "size": 13,
             "anchor": "middle",
             "matrix": [
-              1.0000000000000002,
+              1,
               0,
               0,
-              1.0000000000000002,
+              1,
               0,
               0
             ]
@@ -2340,7 +2352,7 @@
           "style": {
             "fill": "#1f2328",
             "stroke": "none",
-            "strokeWidth": 0.010000000000000002,
+            "strokeWidth": 0.01,
             "fillOpacity": 1,
             "strokeOpacity": 1,
             "opacity": 1,
@@ -2351,7 +2363,7 @@
             "paintOrder": "normal"
           },
           "text": "· 3",
-          "fontSize": 0.13000000000000003,
+          "fontSize": 0.13,
           "textRun": {
             "text": "· 3",
             "x": 129.49,
@@ -2359,10 +2371,10 @@
             "size": 13,
             "anchor": "middle",
             "matrix": [
-              1.0000000000000002,
+              1,
               0,
               0,
-              1.0000000000000002,
+              1,
               0,
               0
             ]
@@ -2416,7 +2428,7 @@
           "style": {
             "fill": "#ccdfeb",
             "stroke": "#005e9b",
-            "strokeWidth": 0.015000000000000005,
+            "strokeWidth": 0.015,
             "fillOpacity": 1,
             "strokeOpacity": 1,
             "opacity": 1,
@@ -2433,7 +2445,7 @@
           "style": {
             "fill": "#1f2328",
             "stroke": "none",
-            "strokeWidth": 0.010000000000000002,
+            "strokeWidth": 0.01,
             "fillOpacity": 1,
             "strokeOpacity": 1,
             "opacity": 1,
@@ -2444,7 +2456,7 @@
             "paintOrder": "normal"
           },
           "text": "2.4 Navigable · 10",
-          "fontSize": 0.13000000000000003,
+          "fontSize": 0.13,
           "textRun": {
             "text": "2.4 Navigable · 10",
             "x": 166.4815,
@@ -2452,10 +2464,10 @@
             "size": 13,
             "anchor": "middle",
             "matrix": [
-              1.0000000000000002,
+              1,
               0,
               0,
-              1.0000000000000002,
+              1,
               0,
               0
             ]
@@ -2509,7 +2521,7 @@
           "style": {
             "fill": "#ccdfeb",
             "stroke": "#005e9b",
-            "strokeWidth": 0.015000000000000005,
+            "strokeWidth": 0.015,
             "fillOpacity": 1,
             "strokeOpacity": 1,
             "opacity": 1,
@@ -2526,7 +2538,7 @@
           "style": {
             "fill": "#1f2328",
             "stroke": "none",
-            "strokeWidth": 0.010000000000000002,
+            "strokeWidth": 0.01,
             "fillOpacity": 1,
             "strokeOpacity": 1,
             "opacity": 1,
@@ -2537,7 +2549,7 @@
             "paintOrder": "normal"
           },
           "text": "2.5 Input Modalities · 6",
-          "fontSize": 0.13000000000000003,
+          "fontSize": 0.13,
           "textRun": {
             "text": "2.5 Input Modalities · 6",
             "x": 145.25575,
@@ -2545,10 +2557,10 @@
             "size": 13,
             "anchor": "middle",
             "matrix": [
-              1.0000000000000002,
+              1,
               0,
               0,
-              1.0000000000000002,
+              1,
               0,
               0
             ]
@@ -2602,7 +2614,7 @@
           "style": {
             "fill": "#cfdafb",
             "stroke": "#5f85f2",
-            "strokeWidth": 0.015000000000000005,
+            "strokeWidth": 0.015,
             "fillOpacity": 1,
             "strokeOpacity": 1,
             "opacity": 1,
@@ -2619,7 +2631,7 @@
           "style": {
             "fill": "#1f2328",
             "stroke": "none",
-            "strokeWidth": 0.010000000000000002,
+            "strokeWidth": 0.01,
             "fillOpacity": 1,
             "strokeOpacity": 1,
             "opacity": 1,
@@ -2630,7 +2642,7 @@
             "paintOrder": "normal"
           },
           "text": "3 Understandable · 17",
-          "fontSize": 0.13000000000000003,
+          "fontSize": 0.13,
           "textRun": {
             "text": "3 Understandable · 17",
             "x": 697.705,
@@ -2638,10 +2650,10 @@
             "size": 13,
             "anchor": "middle",
             "matrix": [
-              1.0000000000000002,
+              1,
               0,
               0,
-              1.0000000000000002,
+              1,
               0,
               0
             ]
@@ -2695,7 +2707,7 @@
           "style": {
             "fill": "#dfe7fc",
             "stroke": "#5f85f2",
-            "strokeWidth": 0.015000000000000005,
+            "strokeWidth": 0.015,
             "fillOpacity": 1,
             "strokeOpacity": 1,
             "opacity": 1,
@@ -2712,7 +2724,7 @@
           "style": {
             "fill": "#1f2328",
             "stroke": "none",
-            "strokeWidth": 0.010000000000000002,
+            "strokeWidth": 0.01,
             "fillOpacity": 1,
             "strokeOpacity": 1,
             "opacity": 1,
@@ -2723,7 +2735,7 @@
             "paintOrder": "normal"
           },
           "text": "3.1 Readable · 6",
-          "fontSize": 0.13000000000000003,
+          "fontSize": 0.13,
           "textRun": {
             "text": "3.1 Readable · 6",
             "x": 892.947,
@@ -2731,10 +2743,10 @@
             "size": 13,
             "anchor": "middle",
             "matrix": [
-              1.0000000000000002,
+              1,
               0,
               0,
-              1.0000000000000002,
+              1,
               0,
               0
             ]
@@ -2788,7 +2800,7 @@
           "style": {
             "fill": "#dfe7fc",
             "stroke": "#5f85f2",
-            "strokeWidth": 0.015000000000000005,
+            "strokeWidth": 0.015,
             "fillOpacity": 1,
             "strokeOpacity": 1,
             "opacity": 1,
@@ -2805,7 +2817,7 @@
           "style": {
             "fill": "#1f2328",
             "stroke": "none",
-            "strokeWidth": 0.010000000000000002,
+            "strokeWidth": 0.01,
             "fillOpacity": 1,
             "strokeOpacity": 1,
             "opacity": 1,
@@ -2816,7 +2828,7 @@
             "paintOrder": "normal"
           },
           "text": "3.2 Predictable · 5",
-          "fontSize": 0.13000000000000003,
+          "fontSize": 0.13,
           "textRun": {
             "text": "3.2 Predictable · 5",
             "x": 904.023,
@@ -2824,10 +2836,10 @@
             "size": 13,
             "anchor": "middle",
             "matrix": [
-              1.0000000000000002,
+              1,
               0,
               0,
-              1.0000000000000002,
+              1,
               0,
               0
             ]
@@ -2881,7 +2893,7 @@
           "style": {
             "fill": "#dfe7fc",
             "stroke": "#5f85f2",
-            "strokeWidth": 0.015000000000000005,
+            "strokeWidth": 0.015,
             "fillOpacity": 1,
             "strokeOpacity": 1,
             "opacity": 1,
@@ -2898,7 +2910,7 @@
           "style": {
             "fill": "#1f2328",
             "stroke": "none",
-            "strokeWidth": 0.010000000000000002,
+            "strokeWidth": 0.01,
             "fillOpacity": 1,
             "strokeOpacity": 1,
             "opacity": 1,
@@ -2909,7 +2921,7 @@
             "paintOrder": "normal"
           },
           "text": "3.3 Input Assistance · 6",
-          "fontSize": 0.13000000000000003,
+          "fontSize": 0.13,
           "textRun": {
             "text": "3.3 Input Assistance · 6",
             "x": 923.3475,
@@ -2917,10 +2929,10 @@
             "size": 13,
             "anchor": "middle",
             "matrix": [
-              1.0000000000000002,
+              1,
               0,
               0,
-              1.0000000000000002,
+              1,
               0,
               0
             ]
@@ -2974,7 +2986,7 @@
           "style": {
             "fill": "#b3c8d1",
             "stroke": "#004764",
-            "strokeWidth": 0.015000000000000005,
+            "strokeWidth": 0.015,
             "fillOpacity": 1,
             "strokeOpacity": 1,
             "opacity": 1,
@@ -2991,7 +3003,7 @@
           "style": {
             "fill": "#1f2328",
             "stroke": "none",
-            "strokeWidth": 0.010000000000000002,
+            "strokeWidth": 0.01,
             "fillOpacity": 1,
             "strokeOpacity": 1,
             "opacity": 1,
@@ -3002,7 +3014,7 @@
             "paintOrder": "normal"
           },
           "text": "4 Robust · 3",
-          "fontSize": 0.13000000000000003,
+          "fontSize": 0.13,
           "textRun": {
             "text": "4 Robust · 3",
             "x": 358.5255,
@@ -3010,10 +3022,10 @@
             "size": 13,
             "anchor": "middle",
             "matrix": [
-              1.0000000000000002,
+              1,
               0,
               0,
-              1.0000000000000002,
+              1,
               0,
               0
             ]
@@ -3067,7 +3079,7 @@
           "style": {
             "fill": "#ccdae0",
             "stroke": "#004764",
-            "strokeWidth": 0.015000000000000005,
+            "strokeWidth": 0.015,
             "fillOpacity": 1,
             "strokeOpacity": 1,
             "opacity": 1,
@@ -3084,7 +3096,7 @@
           "style": {
             "fill": "#1f2328",
             "stroke": "none",
-            "strokeWidth": 0.010000000000000002,
+            "strokeWidth": 0.01,
             "fillOpacity": 1,
             "strokeOpacity": 1,
             "opacity": 1,
@@ -3095,7 +3107,7 @@
             "paintOrder": "normal"
           },
           "text": "4.1 Compatible · 3",
-          "fontSize": 0.13000000000000003,
+          "fontSize": 0.13,
           "textRun": {
             "text": "4.1 Compatible · 3",
             "x": 167.9635,
@@ -3103,10 +3115,10 @@
             "size": 13,
             "anchor": "middle",
             "matrix": [
-              1.0000000000000002,
+              1,
               0,
               0,
-              1.0000000000000002,
+              1,
               0,
               0
             ]
@@ -3932,9 +3944,9 @@
       "checks": {
         "primitives": 56,
         "labels": 18,
-        "occlusionPairs": 216,
+        "occlusionPairs": 120,
         "maxOcclusionPairs": 100000,
-        "operations": 1580,
+        "operations": 1506,
         "maxOperations": 400000,
         "markers": 0
       },

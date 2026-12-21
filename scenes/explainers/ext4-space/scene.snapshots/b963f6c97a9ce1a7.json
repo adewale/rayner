@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "renderer": "agentic-mermaid@0.5.1",
+  "renderer": "agentic-mermaid@0.5.6",
   "spec": {
     "source": "---\nconfig:\n  pie:\n    legendPosition: right\n    textPosition: 0.68\n  themeVariables:\n    pie1: '#6e7781'\n    pie2: '#4ac26b'\n    pie3: '#fb8f44'\n    pie4: '#cf222e'\n    pieLegendTextSize: 17px\n    pieSectionTextSize: 15px\n    pieTitleTextSize: 18px\n---\npie\n  title Every 4 KiB block of 1 GiB\n  \"Metadata\" : 13019\n  \"Users can write\" : 245029\n  \"Kernel reserve\" : 4096\n",
     "style": "github-light"
@@ -23,7 +23,7 @@
         {
           "subpaths": [
             [
-              8.67361718601358e-21,
+              0,
               0,
               1.572933316230774,
               0,
@@ -41,13 +41,13 @@
               -2.813999891281128,
               1.572933316230774,
               -2.813999891281128,
-              8.67361718601358e-21,
+              0,
               -2.813999891281128,
-              8.67361718601358e-21,
+              0,
               -1.875999927520752,
-              8.67361718601358e-21,
+              0,
               -0.937999963760376,
-              8.67361718601358e-21,
+              0,
               0
             ]
           ],
@@ -282,7 +282,7 @@
               0,
               0,
               1,
-              8.673617379884035e-19,
+              0,
               0
             ],
             "width": 29.61
@@ -412,7 +412,7 @@
               0,
               0,
               1,
-              8.673617379884035e-19,
+              0,
               0
             ],
             "width": 124.1595
@@ -542,7 +542,7 @@
               0,
               0,
               1,
-              8.673617379884035e-19,
+              0,
               0
             ],
             "width": 179.877
@@ -672,7 +672,7 @@
               0,
               0,
               1,
-              8.673617379884035e-19,
+              0,
               0
             ],
             "width": 163.404
@@ -719,7 +719,7 @@
               0,
               0,
               1,
-              8.673617379884035e-19,
+              0,
               0
             ],
             "width": 214.38
@@ -834,9 +834,9 @@
       "checks": {
         "primitives": 13,
         "labels": 3,
-        "occlusionPairs": 6,
+        "occlusionPairs": 0,
         "maxOcclusionPairs": 100000,
-        "operations": 37,
+        "operations": 31,
         "maxOperations": 400000,
         "markers": 0
       },

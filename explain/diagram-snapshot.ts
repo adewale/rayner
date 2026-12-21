@@ -47,7 +47,7 @@ export interface SnapshotPart {
 /** Agentic Mermaid's SVG pixels per scene unit: imported geometry and text divide by this. */
 export const SVG_PX_PER_UNIT = 100;
 /** The renderer every snapshot was captured with; receipts and indexes name it from here. */
-export const RENDERER = 'agentic-mermaid@0.5.1';
+export const RENDERER = 'agentic-mermaid@0.5.6';
 /** The one remedy for a missing, stale or damaged snapshot. */
 const RECAPTURE = 'run `rayner snapshots <scene> --refresh`';
 export interface DiagramSnapshot {

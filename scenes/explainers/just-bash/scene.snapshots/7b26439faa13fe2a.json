@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "renderer": "agentic-mermaid@0.5.1",
+  "renderer": "agentic-mermaid@0.5.6",
   "spec": {
     "source": "graph LR\nInput[empty stdin] --> Echo[echo hello]\nEcho --> Tr[tr a-z A-Z]\nTr --> File[shout.txt]",
     "style": "chalkboard"
@@ -57,7 +57,7 @@
           "style": {
             "fill": "#17362f",
             "stroke": "none",
-            "strokeWidth": 0.009999999999999998,
+            "strokeWidth": 0.01,
             "fillOpacity": 1,
             "strokeOpacity": 1,
             "opacity": 1,
@@ -94,7 +94,7 @@
           "style": {
             "fill": "none",
             "stroke": "#f5f1df",
-            "strokeWidth": 0.018,
+            "strokeWidth": 0.018000000000000002,
             "fillOpacity": 1,
             "strokeOpacity": 0,
             "opacity": 1,
@@ -111,7 +111,7 @@
               2.075200080871582,
               -0.5789999961853027,
               2.123199939727783,
-              -0.5940000414848328,
+              -0.593999981880188,
               2.1712000370025635,
               -0.609000027179718,
               2.2191998958587646,
@@ -136,7 +136,7 @@
           "style": {
             "fill": "#f5f1df",
             "stroke": "#f5f1df",
-            "strokeWidth": 0.01349999964237213,
+            "strokeWidth": 0.013500000000000002,
             "fillOpacity": 1,
             "strokeOpacity": 1,
             "opacity": 1,
@@ -177,7 +177,7 @@
           "style": {
             "fill": "none",
             "stroke": "#f5f1df",
-            "strokeWidth": 0.034199999999999994,
+            "strokeWidth": 0.0342,
             "fillOpacity": 1,
             "strokeOpacity": 1,
             "opacity": 1,
@@ -226,7 +226,7 @@
           "style": {
             "fill": "none",
             "stroke": "#f5f1df",
-            "strokeWidth": 0.018,
+            "strokeWidth": 0.018000000000000002,
             "fillOpacity": 1,
             "strokeOpacity": 0,
             "opacity": 1,
@@ -240,25 +240,25 @@
         {
           "subpaths": [
             [
-              3.8367998600006104,
+              3.8368000984191895,
               -0.5789999961853027,
               3.8847999572753906,
-              -0.5940000414848328,
-              3.932799816131592,
+              -0.593999981880188,
+              3.932800054550171,
               -0.609000027179718,
               3.980799913406372,
               -0.6240000128746033,
-              3.932799816131592,
+              3.932800054550171,
               -0.6389999985694885,
               3.8847999572753906,
               -0.6539999842643738,
-              3.8367998600006104,
+              3.8368000984191895,
               -0.6690000295639038,
-              3.8367998600006104,
+              3.8368000984191895,
               -0.6389999985694885,
-              3.8367998600006104,
+              3.8368000984191895,
               -0.609000027179718,
-              3.8367998600006104,
+              3.8368000984191895,
               -0.5789999961853027
             ]
           ],
@@ -268,7 +268,7 @@
           "style": {
             "fill": "#f5f1df",
             "stroke": "#f5f1df",
-            "strokeWidth": 0.01349999964237213,
+            "strokeWidth": 0.013500000000000002,
             "fillOpacity": 1,
             "strokeOpacity": 1,
             "opacity": 1,
@@ -309,7 +309,7 @@
           "style": {
             "fill": "none",
             "stroke": "#f5f1df",
-            "strokeWidth": 0.034199999999999994,
+            "strokeWidth": 0.0342,
             "fillOpacity": 1,
             "strokeOpacity": 1,
             "opacity": 1,
@@ -358,7 +358,7 @@
           "style": {
             "fill": "none",
             "stroke": "#f5f1df",
-            "strokeWidth": 0.018,
+            "strokeWidth": 0.018000000000000002,
             "fillOpacity": 1,
             "strokeOpacity": 0,
             "opacity": 1,
@@ -372,25 +372,25 @@
         {
           "subpaths": [
             [
-              5.511999607086182,
+              5.51200008392334,
               -0.5789999961853027,
               5.559999942779541,
-              -0.5940000414848328,
+              -0.593999981880188,
               5.607999801635742,
               -0.609000027179718,
-              5.655999660491943,
+              5.656000137329102,
               -0.6240000128746033,
               5.607999801635742,
               -0.6389999985694885,
               5.559999942779541,
               -0.6539999842643738,
-              5.511999607086182,
+              5.51200008392334,
               -0.6690000295639038,
-              5.511999607086182,
+              5.51200008392334,
               -0.6389999985694885,
-              5.511999607086182,
+              5.51200008392334,
               -0.609000027179718,
-              5.511999607086182,
+              5.51200008392334,
               -0.5789999961853027
             ]
           ],
@@ -400,7 +400,7 @@
           "style": {
             "fill": "#f5f1df",
             "stroke": "#f5f1df",
-            "strokeWidth": 0.01349999964237213,
+            "strokeWidth": 0.013500000000000002,
             "fillOpacity": 1,
             "strokeOpacity": 1,
             "opacity": 1,
@@ -441,7 +441,7 @@
           "style": {
             "fill": "none",
             "stroke": "#f5f1df",
-            "strokeWidth": 0.034199999999999994,
+            "strokeWidth": 0.0342,
             "fillOpacity": 1,
             "strokeOpacity": 1,
             "opacity": 1,
@@ -567,7 +567,7 @@
           "style": {
             "fill": "none",
             "stroke": "#f5f1df",
-            "strokeWidth": 0.014249999999999999,
+            "strokeWidth": 0.01425,
             "fillOpacity": 1,
             "strokeOpacity": 1,
             "opacity": 1,
@@ -584,7 +584,7 @@
           "style": {
             "fill": "#f5f1df",
             "stroke": "#17362f",
-            "strokeWidth": 0.029999999999999995,
+            "strokeWidth": 0.03,
             "fillOpacity": 1,
             "strokeOpacity": 1,
             "opacity": 1,
@@ -595,7 +595,7 @@
             "paintOrder": "stroke"
           },
           "text": "empty stdin",
-          "fontSize": 0.15999999999999998,
+          "fontSize": 0.16,
           "textRun": {
             "text": "empty stdin",
             "x": 106.96,
@@ -603,10 +603,10 @@
             "size": 16,
             "anchor": "middle",
             "matrix": [
-              0.9999999999999999,
+              1,
               0,
               0,
-              0.9999999999999999,
+              1,
               0,
               0
             ],
@@ -716,7 +716,7 @@
           "style": {
             "fill": "none",
             "stroke": "#f5f1df",
-            "strokeWidth": 0.014249999999999999,
+            "strokeWidth": 0.01425,
             "fillOpacity": 1,
             "strokeOpacity": 1,
             "opacity": 1,
@@ -733,7 +733,7 @@
           "style": {
             "fill": "#f5f1df",
             "stroke": "#17362f",
-            "strokeWidth": 0.029999999999999995,
+            "strokeWidth": 0.03,
             "fillOpacity": 1,
             "strokeOpacity": 1,
             "opacity": 1,
@@ -744,7 +744,7 @@
             "paintOrder": "stroke"
           },
           "text": "echo hello",
-          "fontSize": 0.15999999999999998,
+          "fontSize": 0.16,
           "textRun": {
             "text": "echo hello",
             "x": 286,
@@ -752,10 +752,10 @@
             "size": 16,
             "anchor": "middle",
             "matrix": [
-              0.9999999999999999,
+              1,
               0,
               0,
-              0.9999999999999999,
+              1,
               0,
               0
             ],
@@ -865,7 +865,7 @@
           "style": {
             "fill": "none",
             "stroke": "#f5f1df",
-            "strokeWidth": 0.014249999999999999,
+            "strokeWidth": 0.01425,
             "fillOpacity": 1,
             "strokeOpacity": 1,
             "opacity": 1,
@@ -882,7 +882,7 @@
           "style": {
             "fill": "#f5f1df",
             "stroke": "#17362f",
-            "strokeWidth": 0.029999999999999995,
+            "strokeWidth": 0.03,
             "fillOpacity": 1,
             "strokeOpacity": 1,
             "opacity": 1,
@@ -893,7 +893,7 @@
             "paintOrder": "stroke"
           },
           "text": "tr a-z A-Z",
-          "fontSize": 0.15999999999999998,
+          "fontSize": 0.16,
           "textRun": {
             "text": "tr a-z A-Z",
             "x": 457.84,
@@ -901,10 +901,10 @@
             "size": 16,
             "anchor": "middle",
             "matrix": [
-              0.9999999999999999,
+              1,
               0,
               0,
-              0.9999999999999999,
+              1,
               0,
               0
             ],
@@ -1014,7 +1014,7 @@
           "style": {
             "fill": "none",
             "stroke": "#f5f1df",
-            "strokeWidth": 0.014249999999999999,
+            "strokeWidth": 0.01425,
             "fillOpacity": 1,
             "strokeOpacity": 1,
             "opacity": 1,
@@ -1031,7 +1031,7 @@
           "style": {
             "fill": "#f5f1df",
             "stroke": "#17362f",
-            "strokeWidth": 0.029999999999999995,
+            "strokeWidth": 0.03,
             "fillOpacity": 1,
             "strokeOpacity": 1,
             "opacity": 1,
@@ -1042,7 +1042,7 @@
             "paintOrder": "stroke"
           },
           "text": "shout.txt",
-          "fontSize": 0.15999999999999998,
+          "fontSize": 0.16,
           "textRun": {
             "text": "shout.txt",
             "x": 622.48,
@@ -1050,10 +1050,10 @@
             "size": 16,
             "anchor": "middle",
             "matrix": [
-              0.9999999999999999,
+              1,
               0,
               0,
-              0.9999999999999999,
+              1,
               0,
               0
             ],
@@ -1236,9 +1236,9 @@
       "checks": {
         "primitives": 14,
         "labels": 4,
-        "occlusionPairs": 40,
+        "occlusionPairs": 15,
         "maxOcclusionPairs": 100000,
-        "operations": 610,
+        "operations": 617,
         "maxOperations": 400000,
         "markers": 3
       },
