@@ -110,10 +110,12 @@ export async function main(args: string[], io: CommandIO): Promise<void> {
     const maximumViews = Math.max(0, ...phone.map(s => s.views));
     const maximumOverlap = Math.max(0, ...phone.map(s => s.maximumTourOverlap));
     const minima = phone.flatMap(s => s.minimumLabelPxWholeStage === null ? [] : [s.minimumLabelPxWholeStage]);
-    const smallest = minima.length ? Math.min(...minima).toFixed(1) + ' px' : 'no labels';
+    // Measured in the served page: on Whole picture where the phone offers it, else as each step opens.
+    const where = [...new Set(phone.filter(s => s.minimumLabelPxWholeStage !== null).map(s => s.wholeStageMeasuredOn))];
+    const smallest = minima.length ? `${Math.min(...minima).toFixed(1)} px (measured, ${where.length === 1 && where[0] === 'opening view' ? 'as each step opens; no step offers Whole picture' : where.length === 1 ? 'on Whole picture' : 'on Whole picture, or as a step opens where it offers none'})` : 'no labels';
     const clipped = phone.reduce((n, s) => n + s.partiallyVisibleLabels.reduce((m, v) => m + v.labels.length, 0), 0);
     const omitted=phone.reduce((n,s)=>n+s.omittedContextLabels.reduce((m,v)=>m+v.labels.length,0),0);
-    warn(`Phone: whole-picture minimum ${smallest}; ${clipped} partly visible labels; ${omitted} context-label omissions across views; up to ${maximumViews} views per step; greatest tour-view overlap ${Math.round(maximumOverlap * 100)}%. Screenshots: ${resolve(directory)}`);
+    warn(`Phone: smallest label on the whole picture ${smallest}; ${clipped} partly visible labels; ${omitted} context-label omissions across views; up to ${maximumViews} views per step; greatest tour-view overlap ${Math.round(maximumOverlap * 100)}%. Screenshots: ${resolve(directory)}`);
     (flags.json ? (text: string) => io.stderr(text + '\n') : print)(`Review passed: ${report.scenarios} scenarios, ${report.stepWidths} step/width checks and ${report.framedStepWidths} framed phone steps. Report: ${resolve(directory, 'review.json')}`);
     return;
   }
@@ -164,7 +166,7 @@ export async function main(args: string[], io: CommandIO): Promise<void> {
     const explorations = scenarios.reduce((n, s) => n + (s.machines ?? []).length, 0);
     const sampled = scenarios.some(s => s.machines?.some(machine => machine.sampled));
     const tests = (report.model as {passed?: number} | undefined)?.passed ?? 0;
-    (flags.json ? (text: string) => io.stderr(text + '\n') : print)(`Check passed: ${scenarios.length} scenarios, ${scenarios.reduce((n,s) => n + s.steps,0)} steps, ${states} checked states${explorations > 1 ? ` over ${explorations} machine explorations` : ''}${sampled ? ' (bounded sample)' : ''}, ${tests} model tests, 0 problems, ${warnings.length} phone warnings. Labels: ${min('minLabelPx1280')} at 1280; phone ${min('minLabelPx390')} in close-ups, ${min('minLabelPx390WholeStage')} whole; up to ${views} views per step. Report: ${resolve(directory, 'report.json')}`);
+    (flags.json ? (text: string) => io.stderr(text + '\n') : print)(`Check passed: ${scenarios.length} scenarios, ${scenarios.reduce((n,s) => n + s.steps,0)} steps, ${states} checked states${explorations > 1 ? ` over ${explorations} machine explorations` : ''}${sampled ? ' (bounded sample)' : ''}, ${tests} model tests, 0 problems, ${warnings.length} phone warnings. Labels: ${min('minLabelPx1280')} at 1280; phone estimate ${min('minLabelPx390')} in close-ups, ${min('minLabelPx390WholeStage')} if the whole frame were shown without them (review measures the page); up to ${views} views per step. Report: ${resolve(directory, 'report.json')}`);
     return;
   }
   /** The scenario every --scenario id=value chooses, other settings at their defaults. */
@@ -190,6 +192,15 @@ export async function main(args: string[], io: CommandIO): Promise<void> {
     return;
   }
   const out = flags.out ?? resolve('out/explainers', slug + '.html');
+  if (flags.still) {
+    if (flags['shared-runtime'] || flags['embed-sizes']) throw new Error('--still writes a page with no runtime and no player: use it without --shared-runtime and --embed-sizes');
+    const { buildStillExplainer } = await import('./lib/explain-still.ts');
+    const still = await buildStillExplainer(project, out);
+    await buildLoader(join(dirname(resolve(out)), 'loader.js'));
+    const { gzipBytes, components } = still.receipt as { gzipBytes: number; components: { pictures: number } };
+    print(`Built still page ${out} (${Math.round(Buffer.byteLength(still.html) / 1024)} KiB, ${Math.round(gzipBytes / 1024)} KiB gzipped; ${project.scenarios.length} scenarios, ${components.pictures} pictures)`);
+    return;
+  }
   const runtime = flags['shared-runtime'] ? await (await import('./lib/shared-runtime.ts')).sharedRuntime() : undefined;
   const result = await buildExplainer(project, out, { runtime });
   await buildLoader(join(dirname(resolve(out)), 'loader.js'));
@@ -260,8 +271,21 @@ export function watchAndRebuild(folder: string, out: string, rebuild: () => Prom
   });
   return { watcher, run };
 }
+/** The oldest Node major release Rayner runs on (package.json's engines). */
+const NODE_MAJOR = 24;
+/** Why this Node cannot run Rayner, or undefined when it can. */
+export function unsupportedNode(version: string): string | undefined {
+  const major = Number(version.split('.')[0]);
+  return major >= NODE_MAJOR ? undefined : `rayner: Node ${NODE_MAJOR} or newer is required; this is Node ${version}. Install Node ${NODE_MAJOR}+ (https://nodejs.org) and run the command again.`;
+}
 /** Run one invocation, returning its status without changing the host process. */
-export async function run(args: string[], io: CommandIO): Promise<0 | 1> {
+export async function run(args: string[], io: CommandIO, node = process.versions.node): Promise<0 | 1> {
+  // Older releases start but fail later, in ways that do not name the cause.
+  const unsupported = unsupportedNode(node);
+  if (unsupported) {
+    io.stderr(unsupported + '\n');
+    return 1;
+  }
   try {
     await main(args, io);
     return 0;

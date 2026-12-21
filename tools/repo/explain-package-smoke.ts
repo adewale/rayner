@@ -180,7 +180,11 @@ try {
   const sharedFiles = await readdir(join(folder, 'public/shared'));
   const runtimeFile = sharedFiles.find((name) => /^rayner-runtime-[0-9a-f]{16}\.js$/.test(name));
   assert.ok(runtimeFile, `the shared runtime beside the page: ${sharedFiles.join(', ')}`);
-  assert.ok((await readFile(join(folder, 'public/shared/without-diagram-addon.html'), 'utf8')).includes(`<script src="${runtimeFile}" integrity="sha384-`));
+  const sharedPage = await readFile(join(folder, 'public/shared/without-diagram-addon.html'), 'utf8');
+  assert.ok(sharedPage.includes(`<script src="${runtimeFile}"></script>`));
+  assert.ok(sharedFiles.includes(runtimeFile + '.headers.json'), 'the runtime\'s header recipe');
+  const portableBytes = (await readFile(join(folder, 'public/without-diagram-addon.html'))).byteLength;
+  assert.ok(Buffer.byteLength(sharedPage) < portableBytes / 2, `the shared-runtime page is ${Buffer.byteLength(sharedPage)} bytes, the portable one ${portableBytes}`);
   // The collection's own tests import Agentic Mermaid, and they type-check below: install the add-on now.
   await run('npm', ['install', '--no-audit', '--no-fund', '--save-dev', ...addOn], { cwd: folder, maxBuffer: 4 * 1024 * 1024 });
   // Run the engine probes as an outside consumer. Their code stays out of
@@ -301,6 +305,10 @@ try {
       assert.equal(rebuilt, numeric.replace(comparator, revised));
       assert.equal(new URL(page.url()).searchParams.get('order'), 'numeric');
       assert.equal(new URL(page.url()).searchParams.get('step'), 'result');
+      // The installed build's shared-runtime page starts from its folder, beside its runtime.
+      await page.goto(pathToFileURL(join(folder, 'public/shared/without-diagram-addon.html')).href);
+      await page.waitForSelector('[data-ready=true]');
+      assert.equal(await page.locator('[role=alert]').count(), 0);
       assert.deepEqual(errors, []);
     } finally {
       try { await browser?.close(); }

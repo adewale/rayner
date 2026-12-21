@@ -22,7 +22,7 @@ import { lostLabelWarnings } from './explain-warnings.ts';
 import { letteringRequest, prepareLettering, useProjectLettering } from './explain-lettering.ts';
 import type { Lettering } from './explain-lettering.ts';
 import { buildInputs } from './build-inputs.ts';
-import { COMPILED, GLYPH, ROOT } from './roots.ts';
+import { COMPILED, GLYPH, ROOT, manifest } from './roots.ts';
 import { entryPoints } from './entry-points.ts';
 import { listTree, relativePosix, sha256 } from './hash.ts';
 import { diagramAddOn, diagramName } from './addons.ts';
@@ -412,7 +412,7 @@ export const baseReceipt = (p: Project) => ({
   version: 1,
   scene: sceneSlug(p),
   sourceHash: p.sourceHash,
-  engine: 'lantern@2c7bad5+explainer',
+  engine: `rayner@${manifest.version}`,
   agenticMermaid: RENDERER.split('@')[1],
   snapshotHashes: Object.values(p.store).map((s) => hash(JSON.stringify(s))),
   ...(p.outlineLettering ? { letteringHash: hash(JSON.stringify(p.outlineLettering)) } : {}),

@@ -43,7 +43,10 @@ await mkdir(directory, { recursive: true });
 await rm(join(directory, 'output-hashes.json'), { force: true });
 // Every page loads one shared runtime, written beside it; a runtime an earlier build left is removed.
 const runtime = await sharedRuntime();
-for (const name of await readdir(directory)) if (isRuntimeFile(name) && name !== runtime.file) await rm(join(directory, name));
+for (const name of await readdir(directory)) {
+  const file = name.replace(/\.headers\.json$/, '');
+  if (isRuntimeFile(file) && file !== runtime.file) await rm(join(directory, name));
+}
 // What the gallery and docs point at, with source and snapshot fingerprints.
 const evidence: import('../lib/explain-artifacts.ts').EvidenceScene[] = [];
 // Each explainer's Grounding line, for its gallery card.

@@ -1,9 +1,9 @@
 // In Chromium, a shared-runtime page draws what its portable page draws, served with its own
-// headers and framed cross-origin by the loader; opened from disk it keeps its poster and says
-// which file it needed.
+// headers and framed cross-origin by the loader; opened from a folder on disk it starts too.
+// Without its runtime, or beside another one, the reader sees the page's failure message.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { cp, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -80,12 +80,37 @@ test('the loader frames a shared-runtime page from another origin, and it starts
   await page.close();
 });
 
-test('opened from disk, a shared-runtime page keeps its poster and names the runtime it needed', options, async () => {
+test('opened from a folder on disk, a shared-runtime page starts beside its runtime, under its own policy', options, async () => {
   const { page, errors } = await watched();
   await page.goto(pathToFileURL(join(folder, 'shared', 'lru-mru.html')).href);
-  await page.waitForFunction(() => document.readyState === 'complete');
-  assert.ok(await page.$('.stage.poster svg'), 'the poster');
-  assert.equal(await page.evaluate(() => document.getElementById('content')!.dataset.ready), undefined);
-  assert.ok(errors.some((e) => /The shared runtime rayner-runtime-[0-9a-f]{16}\.js did not load/.test(e)), errors.join('\n'));
+  await ready(page);
+  assert.ok((await page.$$('button')).length > 0, 'the controls');
+  assert.deepEqual(errors, []);
+  // The page's <meta> policy is in force: an inline script it does not pin is refused.
+  const ran = await page.evaluate(async () => {
+    const s = document.createElement('script');
+    s.textContent = 'window.unpinned = true';
+    document.body.append(s);
+    await new Promise((r) => setTimeout(r, 50));
+    return 'unpinned' in window;
+  });
+  assert.equal(ran, false, 'an unpinned inline script runs');
   await page.close();
+});
+
+test('without its runtime, or beside a different one, a shared-runtime page shows the reader its failure message', options, async () => {
+  for (const [name, runtimeText] of [['missing', undefined], ['different', `globalThis.__raynerRuntime={id:'0000000000000000',modules:{}}`]] as const) {
+    const lone = join(folder, name);
+    await cp(join(folder, 'shared', 'lru-mru.html'), join(lone, 'lru-mru.html'));
+    const runtime = await sharedRuntime();
+    if (runtimeText) await writeFile(join(lone, runtime.file), runtimeText);
+    const { page, errors } = await watched();
+    await page.goto(pathToFileURL(join(lone, 'lru-mru.html')).href);
+    await page.waitForFunction(() => document.readyState === 'complete');
+    assert.ok(await page.$('.stage.poster svg'), `${name}: the poster`);
+    assert.ok(await page.isVisible('#content [role="alert"]'), `${name}: the failure message`);
+    assert.equal(await page.evaluate(() => document.getElementById('content')!.dataset.ready), undefined);
+    assert.ok(errors.some((e) => e.includes(`The shared runtime ${runtime.file} did not load`)), errors.join('\n'));
+    await page.close();
+  }
 });
