@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.2.0 (unreleased)
+## 0.2.0 (2026-12-22)
 
 This is the first release meant for authors; 0.1.0 and 0.1.1 were previews. It requires Node 24 or later. Authoring targets Ubuntu and macOS; `rayner review` and capturing a diagram with natural lettering need Chromium. Start with [the tutorial](docs/TUTORIAL.md). [The reference](docs/REFERENCE.md) covers the API and the command line.
 
