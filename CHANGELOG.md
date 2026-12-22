@@ -237,6 +237,10 @@ A representation can return named facts or named picture parts. The player track
 
 ### Project and documentation
 
+- The README is the pitch, one picture, the quick start and the limits. Its longer sections are now [How Rayner works](docs/OVERVIEW.md). The quick start clones first and opens the Tower of Hanoi before `init sort`.
+- The gallery explains its evidence labels, and lists lessons with no outside check under their own heading. `catalog.json` carries the same explanations in `product.evidence`. The label for a model nobody has compared with anything outside it is now “No outside check”.
+- [An index of the studies](https://github.com/adewale/rayner/blob/main/bench/README.md) in `bench/` says what each one asked and found.
+- The starter's last row compares `"302" before "31"`, quoted as in **Keys**, instead of bracketing the digit that decides it.
 - Rayner is a hard fork of Lantern from `2c7bad5`. It keeps Lantern's licence and attribution but no longer tracks or merges Lantern. [Upstream](docs/UPSTREAM.md#comparison-with-lantern-at-d65fd1d) compares the two projects at Lantern's latest commit, `d65fd1d`, and the [design record](https://github.com/adewale/rayner/blob/main/specs/rayner.md#update-20-december-2026-explain-and-a-hard-fork) records the decision and the move to `explain()`.
 - The FAQ answers [why not ask a coding agent for an explainer](FAQ.md#why-not-ask-a-coding-agent-for-an-explainer), and [Peers](docs/PEERS.md) surveys the tools and products next to Rayner.
 - The reference's [Scene](docs/REFERENCE.md#scene) section leads with `explain()` and describes the hand-written `Scene` class as the engine layer. The direction and typed-state examples use `explain()`.

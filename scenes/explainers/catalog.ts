@@ -12,13 +12,16 @@ const PUBLISHES = 'one interactive HTML page, with no runtime network requests';
 export const PRODUCT = {
   /** The project's home, where every page's footer mark links (app/embed-share.ts). */
   home: HOME,
-  /** The one summary and audience: README.md's opening paragraph is `${summary} ${audience}`, and the gallery's (test/explain-gallery.test.ts). */
-  summary: 'Rayner turns a tested model and a story into an illustrated essay and an embeddable player.',
-  audience: 'Readers can compare two moments on the page or step through the story, replay a change and compare selected cases in the player.',
-  description: `Write a model and test it against the system it describes. Tell the story in TypeScript and choose what each picture reveals. Rayner animates the changes and records the state at each stop. A test can compare that trace with an independent prediction, even when the animation looks convincing. The result is ${PUBLISHES}.`,
+  /**
+   * The one summary and audience: README.md's opening paragraph is `${summary} ${audience}`, and the gallery's.
+   * package.json's description is the summary, word for word (test/front-doors.test.ts), and so is GitHub's About text.
+   */
+  summary: 'Rayner makes step-by-step explanations of how a system works, drawn from a model you can test, and shows readers what it was checked against.',
+  audience: 'Readers step through the story, change a setting to see what differs, or read the whole thing as an essay.',
+  description: `You write the model and the story in TypeScript. Rayner draws each step from the model’s state and animates the change between steps. It records the values on screen, so a test can compare them with the real system or a recording of it. The result is ${PUBLISHES}.`,
   /** What a build publishes, as the description says it: catalog.json's `facts.publishes`. */
   publishes: PUBLISHES[0]!.toUpperCase() + PUBLISHES.slice(1) + '.',
-  requirements: 'Node 24 or later to write, check and build. Chromium for rayner review and to capture Mermaid diagrams. Authoring targets Ubuntu and macOS.',
+  requirements: 'Node 24 or later on Ubuntu or macOS. Chromium only for rayner review and for capturing diagrams with natural lettering.',
   tutorial: 'https://github.com/adewale/rayner/blob/main/docs/TUTORIAL.md',
   reference: 'https://github.com/adewale/rayner/blob/main/docs/REFERENCE.md',
   skill: 'https://github.com/adewale/rayner/blob/main/skills/rayner-explainers/SKILL.md',
@@ -29,6 +32,16 @@ export const PRODUCT = {
    */
   install: 'Rayner 0.2.0, which these guides describe, is not on npm yet: npm has rayner 0.1.0, an earlier release. Build the package from the repository, as the quick start shows.',
   installGuide: 'https://github.com/adewale/rayner#quick-start',
+  /**
+   * What each evidence label on a gallery card means, strongest first. A host's own gallery prints
+   * these from catalog.json instead of describing the levels again.
+   */
+  evidence: [
+    { grade: 'live', label: 'Run live', means: 'the tests run the real system and compare the model with it.' },
+    { grade: 'recorded', label: 'Recorded', means: 'the tests compare the model with saved results from the real system.' },
+    { grade: 'read', label: 'Read, not run', means: 'the model follows a specification or source code that the tests do not run.' },
+    { grade: 'none', label: 'No outside check', means: 'the model is tested only against its own arithmetic and rules.' },
+  ],
   entry: {
     id: 'bloom-filter',
     step: 'question',

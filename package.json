@@ -52,7 +52,7 @@
     "shiki": "4.5.0",
     "svgpath": "2.6.0"
   },
-  "description": "Technical explainers drawn from a tested TypeScript model, each step's pictures checked against its state. Read step by step or explore in the player, from one portable HTML page.",
+  "description": "Rayner makes step-by-step explanations of how a system works, drawn from a model you can test, and shows readers what it was checked against.",
   "exports": {
     ".": {
       "types": "./dist/src/index.d.ts",
@@ -129,6 +129,8 @@
     "svg",
     "manim",
     "explainer",
+    "explorable-explanation",
+    "visualization",
     "stepper",
     "embed",
     "mermaid"

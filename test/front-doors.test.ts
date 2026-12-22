@@ -20,6 +20,19 @@ test('the README opens with PRODUCT’s summary and audience, then its descripti
   assert.equal(second, PRODUCT.description);
 });
 
+test('package.json describes Rayner with PRODUCT.summary, and the README says early what no check establishes', () => {
+  assert.equal((JSON.parse(read('package.json')) as { description: string }).description, PRODUCT.summary);
+  const readme = read('README.md');
+  const caveat = readme.indexOf('**Passing the checks does not make an explanation true.**');
+  assert.ok(caveat > 0 && caveat < readme.indexOf('\n## '), 'the caveat comes before the first heading');
+});
+
+test('the README’s clone comes before any rayner command, so its commands work in the order they are read', () => {
+  const readme = read('README.md');
+  const clone = readme.indexOf('git clone https://github.com/adewale/rayner');
+  assert.ok(clone > 0 && clone < readme.indexOf('npm run rayner'));
+});
+
 test('the gallery opens with the same words, and catalog.json carries them with the install line', () => {
   const scenes = EXPLAINERS.map(({ id, group, tier }) => ({ id, title: id, lang: 'en', group, tier, scenarios: 1 }));
   const page = galleryPage({ product: PRODUCT, scenes }, '');
@@ -30,6 +43,7 @@ test('the gallery opens with the same words, and catalog.json carries them with 
   const totals = { explainers: 0, scenarios: 0, diagrams: 0, styles: 0, families: 0 };
   assert.equal(catalog({ version: 2, product: PRODUCT, totals, scenes }).product.install, PRODUCT.install);
   assert.throws(() => catalog({ version: 2, product: { ...PRODUCT, install: 7 }, totals, scenes }), /version 2 format/);
+  assert.throws(() => catalog({ version: 2, product: { ...PRODUCT, evidence: [{ grade: 'guessed', label: 'x', means: 'y' }] }, totals, scenes }), /version 2 format/);
 });
 
 test('catalog.json’s facts for a host’s project panel come from PRODUCT and package.json, and the catalog reader checks them', () => {
@@ -72,8 +86,10 @@ test('PRODUCT’s install line names the version this checkout describes, so a r
 test('the quick start builds and installs the one archive of the version this checkout describes', () => {
   const readme = read('README.md'), start = readme.indexOf('## Quick start\n');
   const section = readme.slice(start, readme.indexOf('\n## ', start + 1));
-  const [first, review, block] = [...section.matchAll(/```sh\n([\s\S]*?)```/g)].map(m => m[1]!);
-  assert.ok(first?.includes('npm ci\nnpm run rayner -- init sort\nnpm run rayner -- preview sort --watch'));
+  const [first, starter, review, block] = [...section.matchAll(/```sh\n([\s\S]*?)```/g)].map(m => m[1]!);
+  // A finished explainer that moves, then the starter an author edits.
+  assert.equal(first, 'git clone https://github.com/adewale/rayner\ncd rayner\nnpm ci\nnpm run rayner -- preview scenes/tutorial/hanoi\n');
+  assert.equal(starter, 'npm run rayner -- init sort\nnpm run rayner -- preview sort --watch\n');
   assert.equal(review?.trim(), 'npm run rayner -- review sort --out public/sort.html');
   assert.ok(block);
   assert.match(block, /\(cd rayner && npm ci && npm pack\)/);

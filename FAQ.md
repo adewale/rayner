@@ -12,9 +12,9 @@ For many questions, do. An agent can write a good page in minutes, and for an in
 
 The mistakes were in a particular place. They were version-specific details: mke2fs's inode ratios, Let's Encrypt's renewal limit, a protocol published after the model's training. These are exactly what a reader acts on, and nothing on a generated page marks them as unchecked. In the study's later rounds, Rayner's pages made no errors in 171 graded claims. Pages built with the same method but without Rayner's engine made none in 180. The method is a model tested against the real system, with captions and answers computed from it, and the engine added nothing measurable to correctness.
 
-So the case for Rayner rests on what stays true, not on the animation:
+So the case for Rayner rests on what a reader can rely on, not on the animation:
 
-- **A tested model and an oracle.** The numbers on the page come from a model that a test compares with a recorded or live run of the system. When the system changes, the test fails instead of the page quietly going stale.
+- **A tested model and an oracle.** The numbers on the page come from a model that a test compares with the system. If the test runs the real system, it fails when the system changes. If it compares the model with a recording, it keeps passing until someone records again, so the page names the version and date it describes. Some models are checked only against a specification or against themselves. Each gallery card and each page’s **Sources** says which.
 - **Checks that apply to any page.** Of the 33 checks `check` and `review` run, 21 would apply to a page drawn without the engine: legibility on a phone, text cut at an edge, caption subjects that are not painted, script answers that drift from the model.
 - **Links and scenarios that stay put.** A `?step=` link names one picture, and each reader setting is a re-run of the model, so every alternative is as checked as the default.
 - **A durable, offline, accessible page** that can be embedded, with a text description of every picture.
@@ -32,7 +32,7 @@ They need a static host and nothing else. `rayner build` writes one HTML file ho
 
 ## Why are diagrams captured at build time instead of drawn in the browser?
 
-So the page carries no diagram renderer. Diagrams are an [add-on](docs/REFERENCE.md#add-ons): Rayner renders each Mermaid diagram with [Agentic Mermaid](https://github.com/adewale/agentic-mermaid) in Node while building, reads the paths and text its style painted, checks the capture against the renderer's own output, and commits the result to `scene.snapshots/`. The browser only replays that geometry, decompressing it with its native `DecompressionStream`. A later build reuses the snapshot until the diagram's spec (its source, style or lettering) or the Agentic Mermaid release changes; a change to Rayner's own code does not recapture it ([snapshots](docs/REFERENCE.md#snapshots)).
+So the page carries no diagram renderer. Diagrams are an [add-on](docs/REFERENCE.md#add-ons). [Agentic Mermaid](https://github.com/adewale/agentic-mermaid), a sister project, draws them; Rayner uses them as steps in an explanation, and each works without the other. Rayner renders each Mermaid diagram in Node while building, reads the paths and text its style painted, checks the capture against the renderer's own output, and commits the result to `scene.snapshots/`. The browser only replays that geometry, decompressing it with its native `DecompressionStream`. A later build reuses the snapshot until the diagram's spec (its source, style or lettering) or the Agentic Mermaid release changes; a change to Rayner's own code does not recapture it ([snapshots](docs/REFERENCE.md#snapshots)).
 
 ## How many scenarios can one explainer have?
 

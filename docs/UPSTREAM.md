@@ -57,7 +57,7 @@ Measured on 20 December 2026 against Lantern's main branch, whose last commit is
 
 | | Lantern at `d65fd1d` | Rayner 0.2.0 |
 | --- | --- | --- |
-| Purpose, in its own words | "Animated, steppable explainers for code changes"; a zero-dependency port of Manim's core model to SVG | A tested model and a story turned into an illustrated essay and an embeddable player |
+| Purpose, in its own words | "Animated, steppable explainers for code changes"; a zero-dependency port of Manim's core model to SVG | Step-by-step explanations of how a system works, drawn from a model you can test, showing readers what it was checked against |
 | What an author writes | A `Scene` class whose async `construct()` directs each animation; or a JSON scene of objects and timed plays | `explain({ model, draw, narrative(say) })`: a synchronous narrative of named stops; pictures are functions of state |
 | Engine (`src/`) | 24 modules, 5,800 lines | 33 modules, 10,562 lines. 6 of Lantern's modules deleted (1,846 lines: the JSON format, Lantern's Mermaid parser and layout, graph layout, panels); 15 added; about 1,960 of Lantern's lines unchanged |
 | Layer above the engine | Player and Worker, 2,525 lines in `app/` | `explain/` and `app/`, about 15,000 lines: the narrative interpreter, drawing kit, machines, words, the embed player, essay mode, compare |

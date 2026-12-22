@@ -12,7 +12,7 @@ What the guide prints is checked. The finished explainer is in [`scenes/tutorial
 
 You need what [the tutorial's "Before you start"](TUTORIAL.md#before-you-start) lists: Node 24 or later, and the `rayner` package installed, as [the quick start](../README.md#quick-start) shows. Only the last command, `rayner review`, also needs Chromium.
 
-If you only need to show named values, start with the [two-step example](../README.md#start-with-what-you-have). The generated `scene.ts` already draws and describes those rows. This guide adds a custom drawing and a setting to compare two ways of sorting the same numbers. For a recording, diagram or code change, try a [worked example](WORKED-EXAMPLES.md#from-one-input-to-a-picture).
+If you only need to show named values, start with the [two-step example](OVERVIEW.md#start-with-what-you-have). The generated `scene.ts` already draws and describes those rows. This guide adds a custom drawing and a setting to compare two ways of sorting the same numbers. For a recording, diagram or code change, try a [worked example](WORKED-EXAMPLES.md#from-one-input-to-a-picture).
 
 ## What you will build
 

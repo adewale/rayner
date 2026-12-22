@@ -13,6 +13,8 @@ export interface CatalogProduct {
   entry: CatalogEntry;
   home?: string; summary?: string; audience?: string; description?: string; requirements?: string;
   tutorial?: string; reference?: string; skill?: string; install?: string; installGuide?: string; publishes?: string;
+  /** What each evidence label on a card means, strongest first. Catalogs written before it existed have none. */
+  evidence?: readonly { grade: 'live' | 'recorded' | 'read' | 'none'; label: string; means: string }[];
 }
 /**
  * What a host's project page shows beside the explainers, each taken from PRODUCT
@@ -124,6 +126,8 @@ export function catalog(value: unknown): Catalog {
       !object(value.product.entry) || typeof value.product.entry.id !== 'string' || !Array.isArray(value.scenes)) return fail();
   for (const key of ['home','summary','audience','description','requirements','tutorial','reference','skill','install','installGuide','publishes'])
     if (value.product[key] !== undefined && typeof value.product[key] !== 'string') return fail();
+  if (value.product.evidence !== undefined && !(Array.isArray(value.product.evidence) && value.product.evidence.every(row =>
+    object(row) && ['live','recorded','read','none'].includes(row.grade as string) && typeof row.label === 'string' && typeof row.means === 'string'))) return fail();
   if (value.facts !== undefined) checkFacts(value.facts, value.product);
   const opening = value.product.entry;
   if ((opening.step !== undefined && typeof opening.step !== 'string') || (opening.label !== undefined && typeof opening.label !== 'string') ||
