@@ -3,6 +3,7 @@ import test from 'node:test';
 import { readdir } from 'node:fs/promises';
 import { galleryTile, galleryPage } from '../tools/repo/lib/explain-gallery.ts';
 import { EXPLAINERS, PRODUCT } from '../scenes/explainers/catalog.ts';
+import { GRADES, groundingLabel } from '../explain/grounding.ts';
 import { TEST_FIXTURES, TEST_SCENES } from './lib/scene-inventory.ts';
 import { selectedIds } from '../tools/repo/lib/explain-export-selection.ts';
 
@@ -52,6 +53,19 @@ test('gallery entries and subset cards come from the selected catalog', () => {
   assert.ok(!subset.includes('<details')&&!subset.includes('embed-lab.html'));
 });
 
+
+test('the gallery explains the evidence labels its cards use, and sets lessons with no outside check apart', () => {
+  const scene = (id: string, grade: 'live' | 'recorded' | 'none', tier: 'showcase' | 'gallery') =>
+    ({ id, title: id, lang: 'en', group: 'topic' as const, tier, grounding: { grade, label: groundingLabel({ grade }) } });
+  const page = galleryPage({ product: PRODUCT, scenes: [scene('bloom-filter', 'live', 'showcase'), scene('taped', 'recorded', 'gallery'), scene('sums', 'none', 'gallery')] }, '');
+  const legend = page.slice(page.indexOf('<ul class="evidence"'), page.indexOf('<ul class="tiles">'));
+  assert.deepEqual([...legend.matchAll(/data-grade="(\w+)"/g)].map(m => m[1]), ['live', 'recorded', 'none'], 'only the levels shown, strongest first');
+  assert.deepEqual(PRODUCT.evidence.map(({ grade, label }) => [grade, label]), GRADES.map(grade => [grade, groundingLabel({ grade })]), 'every level has an explanation, under the label its cards use');
+  const [, more, unchecked] = page.split('<details class="library">');
+  assert.match(more!, /More subject lessons.*src="taped\.png"/s);
+  assert.ok(!more!.includes('src="sums.png"'));
+  assert.match(unchecked!, /Lessons with no outside check.*src="sums\.png".*data-grade="none">No outside check/s);
+});
 
 test('the product entry is a showcase subject, and the showcase stays mostly subjects', () => {
   const entry = EXPLAINERS.find(scene => scene.id === PRODUCT.entry.id)!;

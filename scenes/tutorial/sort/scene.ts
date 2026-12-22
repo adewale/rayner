@@ -39,16 +39,15 @@ export default explain({
       predict: { options: places, answer: place },
       example: { Input },
     });
-    // A shared first digit makes the next character do the work.
-    const pair = ordered([31, 302], numeric).result;
-    const marked = pair.map(n => numeric ? n : String(n).replace(/^3(.)/, '3[$1]'));
+    // A shared first digit makes the next character do the work. Quotes mark text, as in Keys.
+    const pair = ordered([31, 302], numeric).result.map(n => JSON.stringify(numeric ? n : String(n)));
     say('result', {
       title: `Where did ${largest} first appear? ${place}.`, line: `Track ${largest} from position ${input.indexOf(largest) + 1} in Input to position ${first + 1} in Result.`,
       caption: `The result is [${result.join(', ')}]. ${copies}By default, sort() compares strings. ${numeric
         ? 'Our comparison function changes that. If a − b is negative, a comes first. Zero means a tie. So 31 comes before 302 even though “302” would win as text.'
         : 'Read from the left. “1” ends before “10”, so it comes first. “10” beats “9” at the first digit. Even “302” beats “31”. After the shared 3, the 0 comes before the 1.'
       }\n\nKeep 10 in the test. A good test makes the wrong rule give itself away.`,
-      example: { Input, Keys, Result: result.join(', '), 'Another pair': marked.join(' < ') },
+      example: { Input, Keys, Result: result.join(', '), 'Another pair': pair.join(' before ') },
     });
   },
 });

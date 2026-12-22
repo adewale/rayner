@@ -5,7 +5,7 @@ description: Author, check and publish Rayner explainers as reader-paced HTML em
 
 # Rayner explainers
 
-Rayner connects explanations to executable, testable accounts of reality. [Try the starter](../../docs/TUTORIAL.md).
+Rayner makes step-by-step explanations of how a system works, drawn from a model you can test, and shows readers what it was checked against. [Try the starter](../../docs/TUTORIAL.md).
 
 ## Procedure
 

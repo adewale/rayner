@@ -400,8 +400,8 @@ test('the tutorial and worked examples print their sources exactly as checked in
 });
 
 
-test('the shorter README picture still answers the starter question under both comparisons', async () => {
-  const fragment = /## Start with what you have[\s\S]*?```ts\n([\s\S]*?)```/.exec(readFileSync('README.md', 'utf8'))![1]!;
+test('the shorter picture in the overview still answers the starter question under both comparisons', async () => {
+  const fragment = /## Start with what you have[\s\S]*?```ts\n([\s\S]*?)```/.exec(readFileSync('docs/OVERVIEW.md', 'utf8'))![1]!;
   const temp = await mkdtemp(join(tmpdir(), 'rayner-readme-'));
   const folder = join(temp, 'sort');
   try {

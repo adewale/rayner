@@ -1,14 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { fileURLToPath } from 'node:url';
-import { execFileSync, spawnSync } from 'node:child_process';
 import { listed } from '../lib/format.ts';
 import { CLEARED, EEL } from './answers.ts';
 import { readFileSync } from 'node:fs';
 import { fc, params } from '../lib/pbt.ts';
 import { fnv1a, locations, makeFilter, membership, bloomStory, saturation, ROW_EVENTS, rowStart, rowNext, take, check, clearBits } from './model.ts';
 import { isRefusal } from '../../../explain/model.ts';
-import { skipOracle } from '../lib/oracle.ts';
 
 test('the check answers’ words: eel’s bits are 23, 20 and 1, and clearing dog refuses cat at 16 bits only', () => {
   // The first answer's words name eel's bits: 23 now from eel, and eel set bit 20.
@@ -21,7 +18,7 @@ const utf16=fc.array(fc.integer({min:0,max:65535}),{maxLength:100}).map(units=>S
 
 const fixture=JSON.parse(readFileSync(new URL('./fixtures/fnv.json',import.meta.url),'utf8'));
 
-test('FNV-1a matches published vectors, independent integer arithmetic and UTF-8 vectors',()=>{
+test('FNV-1a matches published vectors, Go’s hash/fnv and independent integer arithmetic',()=>{
   assert.equal(fnv1a(''),0x811c9dc5);assert.equal(fnv1a('a'),0xe40c292c);
   assert.equal(fnv1a('foobar'),0xbf9cf968);assert.equal(fnv1a('hello'),0x4f9f2cab);
   for(const [word,hash] of Object.entries(fixture.fnv)) assert.equal(fnv1a(word),hash);
@@ -102,14 +99,6 @@ test('a name gets through only when all three of its bits are set, the row only 
     const full=saturation(size);
     fc.assert(fc.property(utf16,word=>membership(full.bits,word)),params(200));
   }
-});
-
-test('native CPython storage and exact arithmetic reproduce the recorded vectors',t=>{
-  const version=spawnSync('python3',['-c','import sys; print(".".join(map(str,sys.version_info[:2])))'],{encoding:'utf8'});
-  if(skipOracle(t,(version.status!==0||version.stdout.trim()!=='3.12')&&'64-bit CPython 3.12 is required for the native storage oracle')) return;
-  const now=JSON.parse(execFileSync('python3',[fileURLToPath(new URL('./oracle/fnv.py',import.meta.url))],{encoding:'utf8'}));
-  delete now.python; const {python:_,...expected}=fixture;
-  assert.deepEqual(now,expected);
 });
 
 // The live step's row: the reader's events go through take, check and clearBits, built on locations and

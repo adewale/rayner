@@ -57,7 +57,7 @@ For a custom selection, pass explicit IDs to `--only`. Their `toolchain` groups 
 
 ### The exported catalog
 
-The exported `catalog.json` (version 2) contains the product copy, authoring links, titles, groups and counts used by the generated gallery; `totals.scenarios` and each scene's `scenarios` count the scenarios built (version 1 called them `cases`). A host with its own page design can render that data into its template. Regenerate that page as part of the host build, so a new explainer or a changed requirement cannot leave a second catalog behind.
+The exported `catalog.json` (version 2) contains the product copy, authoring links, titles, groups and counts used by the generated gallery; `totals.scenarios` and each scene's `scenarios` count the scenarios built (version 1 called them `cases`). Each scene's `grounding` gives the evidence label its card shows, and `product.evidence` says what each label means. A host with its own page design can render that data into its template. Regenerate that page as part of the host build, so a new explainer or a changed requirement cannot leave a second catalog behind.
 
 Its `facts` object holds what a project page's panel shows beside the explainers. Each fact is taken from `package.json` or from `PRODUCT` in `scenes/explainers/catalog.ts`, so a host types none of them:
 
@@ -74,7 +74,7 @@ Its `facts` object holds what a project page's panel shows beside the explainers
   "version": "0.2.0",
   "install": "Rayner 0.2.0, which these guides describe, is not on npm yet: …",
   "installGuide": "https://github.com/adewale/rayner#quick-start",
-  "requirements": "Node 24 or later to write, check and build. …",
+  "requirements": "Node 24 or later on Ubuntu or macOS. …",
   "publishes": "One interactive HTML page, with no runtime network requests.",
   "repository": "https://github.com/adewale/rayner",
   "license": "MIT"

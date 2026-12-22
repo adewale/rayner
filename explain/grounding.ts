@@ -35,7 +35,7 @@ interface Words {
 }
 const WORDS: Record<string, Words> = {
   en: {
-    label: { live: 'Run live', recorded: 'Recorded', read: 'Read, not run', none: 'Nothing external' },
+    label: { live: 'Run live', recorded: 'Recorded', read: 'Read, not run', none: 'No outside check' },
     sentence: ({ grade, subject }) => {
       const what = subject ?? 'its source';
       switch (grade) {
@@ -48,7 +48,7 @@ const WORDS: Record<string, Words> = {
     details: 'How it was checked',
   },
   fr: {
-    label: { live: 'Exécuté', recorded: 'Enregistré', read: 'Lu, non exécuté', none: 'Rien d’extérieur' },
+    label: { live: 'Exécuté', recorded: 'Enregistré', read: 'Lu, non exécuté', none: 'Aucune vérification externe' },
     sentence: ({ grade, subject }) => {
       const what = subject ?? 'sa source';
       switch (grade) {
