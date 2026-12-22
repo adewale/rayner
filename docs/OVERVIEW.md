@@ -16,7 +16,7 @@ The original board stays beside your experiment on a wide screen. Choose **Open 
 
 A sorting animation can put every number in the right place for the wrong reason. Try sorting 4, 7 and 9. Comparing their text gives the same result as comparing their values. Add 10 and the rules disagree. A useful test checks the disputed position against JavaScript’s own `sort()`. A useful explanation shows the reader why it moved.
 
-The [three-way studies](https://github.com/adewale/rayner/tree/main/bench/three-ways) compare one mechanism from each lesson in Lantern, plain HTML and Rayner. A coding agent can write a good explainer on demand. [Why use Rayner anyway?](../FAQ.md#why-not-ask-a-coding-agent-for-an-explainer) answers when an agent's page is enough, and [Peers](PEERS.md) compares Rayner with other tools.
+The [three-way studies](https://github.com/adewale/rayner/tree/main/bench/three-ways) compare one mechanism from each lesson in Lantern, plain HTML and Rayner. A coding agent can write a good explainer on demand. [Why use Rayner anyway?](../FAQ.md#why-not-ask-a-coding-agent-for-an-explainer) answers when an agent's page is enough, and [Peers](https://github.com/adewale/rayner/blob/main/docs/PEERS.md) compares Rayner with other tools.
 
 ## Start with the story
 

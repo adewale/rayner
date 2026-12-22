@@ -161,7 +161,7 @@ the climbing line up to the same elapsed time, so the corner where the cap takes
 appears in both at once; the accept or refuse that follows is a discrete `Transform`.
 The ring buffer turns each pointer through one angle, from the slot it leaves to the
 slot it reaches, so its invariant that the pointers stay on their circle holds on
-every frame. [Sampled parameters](PARAMETERS.md) records why each changed.
+every frame. [Sampled parameters](https://github.com/adewale/rayner/blob/main/docs/PARAMETERS.md) records why each changed.
 
 `mobject.become(other)` (manim's name) is the write a follow or a tween makes: it takes `other`'s
 points, style and fields in place, keeping this mobject's key and parent.

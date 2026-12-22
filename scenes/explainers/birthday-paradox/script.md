@@ -4,8 +4,8 @@
 - **Answer:** The chance of a shared birthday rises from 47.6% with 22 people to 50.7% with 23
 - **Changed condition:** the size of the room. Ten people make 45 pairs and share a birthday 11.7% of the time, and the sampled room of ten has no shared date; twenty-three make 253 pairs, just over an even chance; forty make 780, 89.1%. A marked person's own chance stays far lower at every size.
 - **Reader's own work:** Compare your column with the whole triangle. Predict how many pairs one new card adds. If all the earlier dates are different, how many dates can the newcomer choose without a match?
-- **Checked against:** exhaustive enumeration of every birthday assignment for calendars of 1 to 5 days and rooms of 1 to 5 people, and exact fractions and the seeded samples from an independent CPython 3.12 script (`oracle/birthdays.py`, stored in `fixtures/birthdays.json`) for every selectable room and four fixed reference sizes (10, 23, 40 and 50), both in `model.test.ts`; `scene.test.ts` also holds the answer's and check answers' numbers to the model.
-- **Grounding:** live: an independent CPython 3.12 script and an exhaustive count of small rooms
+- **Checked against:** Nothing external: the probabilities are arithmetic, and the counts and scripts that check them are ours. `model.test.ts` compares the model with an exhaustive enumeration of every birthday assignment for calendars of 1 to 5 days and rooms of 1 to 5 people, and with the exact fractions and seeded samples of a separate CPython 3.12 script (`oracle/birthdays.py`, stored in `fixtures/birthdays.json`) for every selectable room and four fixed reference sizes (10, 23, 40 and 50); `scene.test.ts` also holds the answer's and check answers' numbers to the model.
+- **Grounding:** none
 - **Leaves out:** leap day, twins and seasonal birth patterns: birthdays are independent and equally likely over 365 days. A sampled room shows matches but not their probability.
 
 ## Check yourself

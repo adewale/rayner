@@ -1,6 +1,6 @@
 # Engine docs: a map
 
-The engine is `src/`, exported through `src/index.ts`. It has no runtime dependencies and never shells out: token colours, Git hunks, diagram snapshots and requested lettering are prepared ahead of playback and checked in. Start with [the domain model](DOMAIN-MODEL.md) for the relationships between state, presentation, pictures and evidence, then [engine fundamentals](ENGINE-FUNDAMENTALS.md) and the [extension recipes](EXTENDING.md). The explainer layer on top (stage, diagrams, checks, page) is in [the reference](REFERENCE.md), which also [names the explainers](REFERENCE.md#engine-features) that use each feature. [Upstream](UPSTREAM.md) records what changed from Lantern.
+The engine is `src/`, exported through `src/index.ts`. It has no runtime dependencies and never shells out: token colours, Git hunks, diagram snapshots and requested lettering are prepared ahead of playback and checked in. Start with [the domain model](DOMAIN-MODEL.md) for the relationships between state, presentation, pictures and evidence, then [engine fundamentals](ENGINE-FUNDAMENTALS.md) and the [extension recipes](EXTENDING.md). The explainer layer on top (stage, diagrams, checks, page) is in [the reference](REFERENCE.md), which also [names the explainers](REFERENCE.md#engine-features) that use each feature. [Upstream](https://github.com/adewale/rayner/blob/main/docs/UPSTREAM.md) records what changed from Lantern.
 
 ## Correctness by construction
 
@@ -106,7 +106,7 @@ Sort a feature request with one question: does it check, ground or publish the r
 
 When a request is the second kind, the answer is usually to expose the data the author needs rather than build the behaviour.
 
-**Design records.** A design document ends with what was tried and not kept, and why, as Lantern's performance notes did and as [sampled parameters](PARAMETERS.md), [machines](MACHINES.md) and the [vocabulary](VOCABULARY.md) do. A proposal that cannot name its rejected alternatives, or the existing explainers it changes, is not ready.
+**Design records.** A design document ends with what was tried and not kept, and why, as Lantern's performance notes did and as [sampled parameters](https://github.com/adewale/rayner/blob/main/docs/PARAMETERS.md), [machines](MACHINES.md) and the [vocabulary](VOCABULARY.md) do. A proposal that cannot name its rejected alternatives, or the existing explainers it changes, is not ready.
 
 ## Primitives considered and not built
 
@@ -114,7 +114,7 @@ A review on 2026-11-03 found that 34 of the 40 explainers then in the collection
 
 - **Keyed collections with separate slots.** Which entity an item is, which slot it occupies and where it is shown are model facts, and every scene's model already holds them (`ring-buffer` keys values `slot:${i}`). Once keyed components match, a collection is a key-naming convention, and moving entity identity into the drawing layer would take it away from the oracle-tested model.
 - **Persistent attachments.** In a redraw scene every label is recomputed anyway; in a morphing scene the `View` rebuild repositions arrows, and `Labeled` and a diagram picture's notes (`d.picture(marks, { notes })`, or one `d.notePicture`) cover static anchors. An attachment system needs a geometry plan, cycle rejection and a missing-target policy, which add up to a reactive constraint graph; "points are the truth" excludes one.
-- **A parameter rig.** One explainer, the token bucket, needed several drawings to follow one number, so the exported shape is a view's tween and a transition's follow, both [one sampled number](CHOREOGRAPHY.md#following-one-number). [Sampled parameters](PARAMETERS.md) records the survey.
+- **A parameter rig.** One explainer, the token bucket, needed several drawings to follow one number, so the exported shape is a view's tween and a transition's follow, both [one sampled number](CHOREOGRAPHY.md#following-one-number). [Sampled parameters](https://github.com/adewale/rayner/blob/main/docs/PARAMETERS.md) records the survey.
 
 A selection keeps pictures by drawing identity. A separate example presents its own illustration. Shared model drawings follow each move.
 

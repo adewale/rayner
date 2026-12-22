@@ -65,7 +65,7 @@ Once npm lists 0.2.0, replace the last line with `npm install --save-dev rayner@
 
 ## When to use it
 
-Use Rayner when people who can’t check an explanation will rely on it, and especially when it describes one version of a system. For a page you will read once, [ask a coding agent](FAQ.md#why-not-ask-a-coding-agent-for-an-explainer). If one picture already tells the story, publish the picture. [Peers](docs/PEERS.md) compares Rayner with other tools.
+Use Rayner when people who can’t check an explanation will rely on it, and especially when it describes one version of a system. For a page you will read once, [ask a coding agent](FAQ.md#why-not-ask-a-coding-agent-for-an-explainer). If one picture already tells the story, publish the picture. [Peers](https://github.com/adewale/rayner/blob/main/docs/PEERS.md) compares Rayner with other tools.
 
 ## Limits
 
@@ -92,8 +92,8 @@ Use Rayner when people who can’t check an explanation will rely on it, and esp
 
 ## Contributing
 
-Run `npm run check` and `npm test`. See [testing](docs/TESTING.md) for browser and catalog checks, [the engine map](docs/ENGINE.md) for design decisions, [extending Rayner](docs/EXTENDING.md) and [releasing](docs/RELEASING.md). [Report a problem](https://github.com/adewale/rayner/issues) with the step link and viewport.
+Run `npm run check` and `npm test`. See [testing](docs/TESTING.md) for browser and catalog checks, [the engine map](docs/ENGINE.md) for design decisions, [extending Rayner](docs/EXTENDING.md) and [releasing](https://github.com/adewale/rayner/blob/main/docs/RELEASING.md). [Report a problem](https://github.com/adewale/rayner/issues) with the step link and viewport.
 
 ## License and attribution
 
-Rayner is [MIT](LICENSE), maintained by [Ade Oshineye](https://github.com/adewale). It is a hard fork of Ivar Vong’s [Lantern](https://github.com/ivarvong/lantern) from `2c7bad5` and no longer tracks it ([the two compared](docs/UPSTREAM.md#comparison-with-lantern-at-d65fd1d)). Lantern does not endorse this fork. Embedded font and glyph notices ship in `vendor/licenses/`.
+Rayner is [MIT](LICENSE), maintained by [Ade Oshineye](https://github.com/adewale). It is a hard fork of Ivar Vong’s [Lantern](https://github.com/ivarvong/lantern) from `2c7bad5` and no longer tracks it ([the two compared](https://github.com/adewale/rayner/blob/main/docs/UPSTREAM.md#comparison-with-lantern-at-d65fd1d)). Lantern does not endorse this fork. Embedded font and glyph notices ship in `vendor/licenses/`.

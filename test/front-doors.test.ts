@@ -20,8 +20,9 @@ test('the README opens with PRODUCT’s summary and audience, then its descripti
   assert.equal(second, PRODUCT.description);
 });
 
-test('package.json describes Rayner with PRODUCT.summary, and the README says early what no check establishes', () => {
+test('package.json and the Skill describe Rayner with PRODUCT.summary, and the README says early what no check establishes', () => {
   assert.equal((JSON.parse(read('package.json')) as { description: string }).description, PRODUCT.summary);
+  assert.ok(read('skills/rayner-explainers/SKILL.md').includes(PRODUCT.summary), 'the Skill introduces Rayner the same way');
   const readme = read('README.md');
   const caveat = readme.indexOf('**Passing the checks does not make an explanation true.**');
   assert.ok(caveat > 0 && caveat < readme.indexOf('\n## '), 'the caveat comes before the first heading');
