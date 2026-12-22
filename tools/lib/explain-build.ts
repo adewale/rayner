@@ -35,13 +35,18 @@ const rightToLeftPage = (project: Project) =>
  * Build a project's page. By default it is one portable file that carries its runtime. With
  * `runtime`, the page loads that shared runtime from a file beside it (written there too) and
  * carries only its scene code, data and poster; it then works wherever that file is beside it.
+ * With `integrity` as well, the tag carries the runtime's Subresource Integrity: the browser refuses
+ * a runtime whose bytes differ, and, as browsers refuse SRI on file:// scripts, the page works only
+ * from a web server (HTTP or HTTPS), not opened from disk.
  */
 export async function buildExplainer(
   project: Project,
   out: string,
-  options: { runtime?: SharedRuntime } = {},
+  options: { runtime?: SharedRuntime; integrity?: boolean } = {},
 ): Promise<{ html: string; receipt: Record<string, unknown> }> {
   const { runtime } = options;
+  if (options.integrity && !runtime) throw new Error('integrity applies to a page that loads a shared runtime: build it with the shared runtime too');
+  const integrity = runtime && options.integrity ? runtime.integrity : undefined;
   const v = defaultScenario(project),
     first = v.trace.steps[0]!;
   // The page's own words follow the scene's language, and so do the picture descriptions where
@@ -117,7 +122,7 @@ export async function buildExplainer(
   const licenses = await licenceNotices(project);
   const sri = (value: string) => "'sha256-" + createHash('sha256').update(value).digest('base64') + "'";
   const policy = `default-src 'none'; script-src ${runtime ? `'self' ${sri(guard)} ` : ''}${sri(framedJs)} ${sri(js)}; style-src ${sri(css)}; img-src data:; connect-src 'none'; font-src 'none'; base-uri 'none'; object-src 'none'; frame-ancestors *`;
-  const html = `<!doctype html>\n<html lang="${htmlEscape(lang)}"><head><meta charset="utf-8">${policyMeta(policy)}<meta name="viewport" content="width=device-width,initial-scale=1"><title>${htmlEscape(title)}</title><meta name="generator" content="Rayner"><style>${css}</style></head><body><script>${framedJs}</script><main id="content"><div class="layout tile"><section class="player"><h1>${htmlEscape(title)}</h1><div class="stage poster">${sink.svg}</div><p class="caption">${htmlEscape(stepWords(first).caption)}</p>${sources ? `<details class="sources"><summary>${htmlEscape(t.sources)}</summary>${sources}</details>` : ''}</section></div></main><template id="licenses"><pre>${htmlEscape(licenses)}</pre></template>${runtime ? `<script src="${runtime.file}"></script><script>${guard}</script>` : ''}<script>${js}</script></body></html>\n`;
+  const html = `<!doctype html>\n<html lang="${htmlEscape(lang)}"><head><meta charset="utf-8">${policyMeta(policy)}<meta name="viewport" content="width=device-width,initial-scale=1"><title>${htmlEscape(title)}</title><meta name="generator" content="Rayner"><style>${css}</style></head><body><script>${framedJs}</script><main id="content"><div class="layout tile"><section class="player"><h1>${htmlEscape(title)}</h1><div class="stage poster">${sink.svg}</div><p class="caption">${htmlEscape(stepWords(first).caption)}</p>${sources ? `<details class="sources"><summary>${htmlEscape(t.sources)}</summary>${sources}</details>` : ''}</section></div></main><template id="licenses"><pre>${htmlEscape(licenses)}</pre></template>${runtime ? `<script src="${runtime.file}"${integrity ? ` integrity="${integrity}"` : ''}></script><script>${guard}</script>` : ''}<script>${js}</script></body></html>\n`;
   const receipt = {
     ...baseReceipt(project),
     title,
@@ -129,7 +134,7 @@ export async function buildExplainer(
     })),
     ...pageSize(html),
     // A shared runtime's page is fetched with that file the first time: together they keep the page budget.
-    ...(runtime ? { runtime: { file: runtime.file, id: runtime.id, ...firstVisitSize(html, runtime), headers: RUNTIME_HEADERS } } : {}),
+    ...(runtime ? { runtime: { file: runtime.file, id: runtime.id, ...(integrity ? { integrity } : {}), ...firstVisitSize(html, runtime), headers: RUNTIME_HEADERS } } : {}),
     components: {
       scriptBytes: Buffer.byteLength(js), styleBytes: Buffer.byteLength(css), posterBytes: Buffer.byteLength(sink.svg),
       // esbuild's attributed bytes in the minified script, already included in scriptBytes.

@@ -1070,6 +1070,7 @@ The authoring workflow is **init → edit → snapshots when preparation is need
 | `--out <path>` | `check`, `review`, `build`, `preview`, `describe`, `see`, `contact-sheet`, `film` | The output file; for `check`, the report's directory; for `review`, a report directory or an `.html` destination; for `see`, the resting picture as SVG (nothing is written without it). `describe` prints JSON unless given a file. Other defaults are under `out/` in the current directory |
 | `--refresh` | `snapshots`, `preview` | Recapture every diagram |
 | `--shared-runtime` | `build`, `review` | Load the runtime from `rayner-runtime-<id>.js`, written beside the page, instead of carrying it ([shared runtime](#shared-runtime)) |
+| `--integrity` | `build`, `review` | With `--shared-runtime`, add the runtime's Subresource Integrity hash to its tag; the page then works only from a web server, over HTTP or HTTPS, not from disk ([shared runtime](#shared-runtime)) |
 | `--still` | `build` | Write a [still page](#still-page): each step's resting picture drawn at build time, with no engine |
 | `--scenario id=value` | `contact-sheet`, `see` | One scenario; repeat for several settings |
 | `--port <n>` | `preview` | Integer from 0 to 65535; default 5174, or 0 to choose a free port |
@@ -1121,7 +1122,9 @@ Every page carries the same engine, player, shaper and embedded faces, about 500
 
 The page and its runtime together must fit the page budget. The receipt's `runtime` records the file, its `id`, `bytes` and `gzipBytes`, the combined `firstVisit` and the header to serve it with, which the runtime's own `<file>.headers.json` also holds: `Cache-Control: public, max-age=31536000, immutable`, safe because a changed runtime has a new name. A build removes any other runtime in the output folder that no page there loads. The pictures are the same: the runtime holds one copy of every library module, and the page reads its classes and state from it.
 
-The runtime declares its id, the hash its file is named by, and the page checks it before it starts. The tag carries no Subresource Integrity attribute, because browsers refuse integrity checks on a file opened from disk. The id check still means a page runs only beside the runtime it was built with. Anyone who can replace the runtime on your host can replace the page too, so integrity on a same-origin sibling file would add little.
+The runtime declares its id, the hash its file is named by, and the page checks it before it starts, so a page runs only beside the runtime it was built with. The id check does not check the file's bytes: a changed file that still declares the id would run. By default the tag carries no Subresource Integrity attribute, because browsers refuse integrity checks on a file opened from disk.
+
+With `--integrity` as well, the tag carries the runtime's SHA-384 integrity hash, and the receipt's `runtime.integrity` records it. The browser then refuses a runtime whose bytes differ, for example one altered by a cache or CDN in front of the site, and the page shows its failure message. Such a page works only from a web server, over HTTP or HTTPS: opened from disk, it shows the failure message too. The runtime must come from the same site as the page, as it does from beside it; a runtime moved to another domain would also need a `crossorigin` attribute and CORS headers, which Rayner does not add. Use it for pages you serve, when the runtime passes through anything you do not control.
 
 ### Still page
 
