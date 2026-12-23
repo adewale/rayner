@@ -281,6 +281,7 @@ With neither `style` nor `palette`, the stage adopts the first diagram's palette
 | --- | --- |
 | `s.show(spec, { box, build, runTime })` | Draw a diagram (`spec` is a `DiagramSpec`, `{ source, style?, lettering? }`) and build it in; gives a `Diagram`, once it begins ([actions](#actions)) |
 | `s.prepareDiagrams(specs, { box? })` | Resolve a finite set of diagram specs and return a synchronous `draw(spec, picture?)` for state-driven source selection in a view. Each draw returns a fresh complete picture. An undeclared source fails. Stage style defaults apply. |
+| `await s.declareDiagrams({ name: source })` | What `explain({ diagrams })` calls: measure each [declared diagram](#a-diagram-in-a-step) once, in its `box`, so `s.drawing.diagram(name, picture)` draws it whole in any picture |
 | `s.diagramView(d, (state, shown) => ({ marks, notes, dim, prefix }))` | Show diagram `d` by a view that draws its marks, notes and dimming from state, usually from `shown` ([below](#diagrams)), both typed from the scene, and returns a `DiagramPicture`; `s.diagramView` returns the `View`, which takes the live diagram's place. Update the marks with `await s.action({ shown })`. Called again while that view shows `d`, or after `s.liveDiagram(d)`, it gives the same view, redrawn with the new draw; after `d.hide()` or `s.clear()`, a new one |
 | `await s.liveDiagram(d, () => d.reveal(ids))` | Run an edit on the same diagram. Clear obsolete marks before changing its source. The stage redraws its view even after a refused edit, unless hidden, cleared or replaced. If both the edit and redraw fail, an `AggregateError` reports both and the diagram remains live. |
 | `s.liveDiagram(d)` | Use the one-argument form to leave the diagram live or replace its draw. A walk can run over the existing view. |
@@ -586,6 +587,32 @@ Logical aliases work in `s.card` and `s.code` placement, `s.show`'s box and `s.c
 
 ## Diagrams
 
+### A diagram in a step
+
+Declare each Mermaid source by name in `explain({ diagrams })`, and draw it from any picture with the drawing context's `diagram(name, picture)`:
+
+```ts
+export default explain({
+  diagrams: { breaker: 'stateDiagram-v2\n  Closed --> Open: trips\n  Open --> HalfOpen: timeout over\n  HalfOpen --> Closed: trial succeeds' },
+  model: () => ({ phase: 'Closed' }),
+  draw: (state, drawing) => ({ states: drawing.diagram('breaker', { marks: [state.phase] }) }),
+  narrative(say) {
+    say('closed', { title: 'Closed', caption: 'Requests reach the service.' });
+    say('open', { state: { phase: 'Open' }, title: 'Open', caption: 'The breaker turns requests away.' });
+  },
+});
+```
+
+- A declared diagram is its source, or a `DeclaredDiagram`, `{ source, style?, lettering?, box? }`. `box` is the region or box it is laid out in, by default the whole stage under the heading. A diagram that names no `style` takes the stage's, so the two share one paper.
+- `drawing.diagram(name, { marks, notes, dim, prefix })` returns the whole diagram as [`d.picture`](#diagrams) draws it. Its argument is a `DeclaredPicture`: `marks` is a list of part ids, each marked in the look's emphasis, or the map of ids to colours that `d.picture` takes; `notes`, `dim` and `prefix` are `d.picture`'s. The picture carries the diagram's keys, so marks that change between steps change in place, and it describes itself, marks included ("State diagram: 3 states, 4 transitions. Marked: Open").
+- A part's id is the name the source gives it (`Closed`, `HalfOpen`). An id the diagram does not have is refused, with the ids it has.
+- `rayner snapshots <scene>` or `rayner preview <scene>` captures declared diagrams into `scene.snapshots/` with the [diagram add-on](#add-ons). `check`, `build` and `review` draw from those files and need no add-on. Commit the folder.
+- `rayner init --diagram <directory>` writes a working example: a circuit breaker whose state diagram marks the model's state.
+
+### A diagram on the stage
+
+The stage's own diagram calls, which build a diagram in, walk it and enlarge it, are part of the [engine testing reference](#stage):
+
 ```ts
 const d = await s.show({ source: 'graph LR\nA --> B', style: 'nord' }, { box: 'main', build: 'frame' });
 ```
@@ -642,7 +669,7 @@ A specialist can measure a detached diagram before drawing it. `await Diagram.me
 
 ### State machines and graphs
 
-Write a state machine, statechart or graph as Mermaid source and draw it with `s.show`, rather than placing boxes and arrows by hand. Agentic Mermaid lays it out and routes connectors clear of labels, and the checks verify the result like any other diagram.
+Write a state machine, statechart or graph as Mermaid source, rather than placing boxes and arrows by hand. In an explanation, [declare it and draw it from a step](#a-diagram-in-a-step); the stage draws it with `s.show`. Agentic Mermaid lays it out and routes connectors clear of labels, and the checks verify the result like any other diagram.
 
 ```ts
 const d = await s.show({ source: `stateDiagram-v2
@@ -683,7 +710,7 @@ These are the engine's own features, imported from `rayner` (machines from `rayn
 | Diff-driven code morph | `new TransformDiff(before, after, { hunks })` and its `plan`; `diffLines`, `parseUnifiedDiff` for hunks | [Diff-driven](MATCHING.md#diff-driven) | `TransformDiff`: `unified-diff`; `hunks`: `unified-diff`; `diffLines`: `ical-recurrence`, `unified-diff`; `parseUnifiedDiff`: `unified-diff` |
 | Emphasis that stays | `SurroundingRectangle`, `Cross`, `Brace`, `BraceLabel`, `Circumscribe({ keep: true })` | [Emphasis](EMPHASIS.md) | `SurroundingRectangle`: `glyph`, `ring-buffer`, `state-machine`, `string-length`, `unified-diff`; `Cross`: `latest-search`, `string-length`, `token-bucket`; `Brace`: `float-sum`, `galton-board`, `unified-diff`; `BraceLabel`: `exgit`, `glyph`; `tip()`: `unified-diff`; `putAtTip()`: `float-sum`, `galton-board`, `unified-diff`; no explainer yet: `Circumscribe` |
 | Charts of the model's numbers | `NumberLine`, `Axes` with `plot`, `lineGraph`, `bar`, `dot`, guide lines, `areaUnder` | [Graphing](GRAPHING.md) | `NumberLine`: `float-sum`; `Axes`: `galton-board`, `seasons`, `token-bucket`; `plot`: `galton-board`, `seasons`; `lineGraph`: `token-bucket`; `areaUnder`: `galton-board`; no explainer yet: `bar` |
-| Pictures rebuilt from state | Select drawings with `draw: [left, right]`. Use `change` for the model, `shown` for emphasis and `opening` to frame details. Check with `assertViewFollowsState` in `rayner/testing`. | [Views](VIEWS.md) | `model or presentation inputs`: `2password`, `agentic-mermaid`, `analemma`, `birthday-paradox`, `bloom-filter`, `cache-policies`, `cert-renewal`, `exgit`, `ext4-space`, `font-metrics`, `foucault-pendulum`, `galton-board`, `glyph`, `great-circle`, `gtfs`, `henge`, `ical-recurrence`, `isdigit`, `lantern`, `latest-search`, `melody-rhythm`, `monty-hall`, `oauth-pkce`, `pen-and-pencil`, `periodic-groups`, `pg-page`, `poppy`, `poppy-browser`, `poppy-conversations`, `poppy-coverage`, `poppy-discovery`, `poppy-refusals`, `poppy-sessions`, `poppy-sign-in`, `python-dict`, `quotient-familial`, `reservoir-sampling`, `ring-buffer`, `seasons`, `send-sync`, `state-machine`, `statecharts`, `string-length`, `tailwind-gamut`, `token-bucket`, `traffic-policy`, `tutorial/door`, `tutorial/hanoi`, `tutorial/lru-mru`, `tutorial/sort-as-text`, `unified-diff`; `drawings together`: `analemma`, `cache-policies`, `cert-renewal`, `float-sum`, `pen-and-pencil`, `periodic-groups`, `reservoir-sampling`, `seasons`, `string-length`, `tutorial/hanoi`, `unified-diff`; `stateAt`: `analemma`, `foucault-pendulum`, `galton-board`, `great-circle`, `henge`, `periodic-groups`, `seasons` |
+| Pictures rebuilt from state | Select drawings with `draw: [left, right]`. Use `change` for the model, `shown` for emphasis and `opening` to frame details. Check with `assertViewFollowsState` in `rayner/testing`. | [Views](VIEWS.md) | `model or presentation inputs`: `2password`, `agentic-mermaid`, `analemma`, `birthday-paradox`, `bloom-filter`, `cache-policies`, `cert-renewal`, `exgit`, `ext4-space`, `font-metrics`, `foucault-pendulum`, `galton-board`, `glyph`, `great-circle`, `gtfs`, `henge`, `ical-recurrence`, `isdigit`, `lantern`, `latest-search`, `melody-rhythm`, `monty-hall`, `oauth-pkce`, `pen-and-pencil`, `periodic-groups`, `pg-page`, `poppy`, `poppy-browser`, `poppy-conversations`, `poppy-coverage`, `poppy-discovery`, `poppy-refusals`, `poppy-sessions`, `poppy-sign-in`, `python-dict`, `quotient-familial`, `reservoir-sampling`, `ring-buffer`, `seasons`, `send-sync`, `state-machine`, `statecharts`, `string-length`, `tailwind-gamut`, `token-bucket`, `traffic-policy`, `tutorial/breaker`, `tutorial/door`, `tutorial/hanoi`, `tutorial/lru-mru`, `tutorial/sort-as-text`, `unified-diff`; `drawings together`: `analemma`, `cache-policies`, `cert-renewal`, `float-sum`, `pen-and-pencil`, `periodic-groups`, `reservoir-sampling`, `seasons`, `string-length`, `tutorial/hanoi`, `unified-diff`; `stateAt`: `analemma`, `foucault-pendulum`, `galton-board`, `great-circle`, `henge`, `periodic-groups`, `seasons` |
 | Parts of a line of code | `code.span`, `code.token`, `code.lineSpan`; `new Code(lines, { spans })` with spans from `tools/repo/tokens.ts` | [Code](CODE.md) | `code.span`: `state-machine`; `code.token`: `exgit`; `spans`: `state-machine`; no explainer yet: `code.lineSpan` |
 | Saved states, copies, sequencing | `saveState()` and `new Transform(m, 'saved')`, `new Transform(a, b, { fromCopy: true })`, `Succession` | [Animations](ANIMATIONS.md) | `saveState()`: `unified-diff`; `Transform(m, 'saved')`: `unified-diff`; `fromCopy`: `float-sum`; `Succession`: `latest-search`, `monty-hall`, `oauth-pkce`, `poppy-conversations`, `poppy-discovery`, `poppy-sign-in`, `ring-buffer`, `state-machine`, `statecharts`, `token-bucket`, `unified-diff`; no explainer yet: `restore()` |
 <!-- end of generated engine features -->
@@ -894,9 +921,11 @@ Capture reads Agentic Mermaid's resolved scene (`renderResolvedScene`): the path
 
 | Check | Rule |
 | --- | --- |
+| Types | TypeScript refuses the scene or a module it imports from the author's own folders. `check` and `review` type-check these files before running them, strictly, with the `rayner` imports resolved to the library the command runs. Node runs a scene with its types stripped, so a call with the wrong arguments would otherwise run and draw something else. Each problem is given as `file:line:column: message`; `build` and `preview` do not type-check |
 | Model test | The `model.test.ts` beside the scene fails or its runner returns no complete results. If the report is missing, run `node --test model.test.ts` in the scene folder and check the test names. Node can report the file itself as a passing test even when it contains no assertions. `check` runs it first, with `node --test` in a child process (only that file: other tests in the folder, such as `scene.test.ts`, run the scene, which check runs anyway, and belong to the project's test suite), and names each failing test with the first lines of its error. A `rayner` import Node cannot resolve from the folder is the Rayner running the check. The report records it as `model: { file, tests, passed }`, with `skipped` when some tests were skipped (they are not counted in `tests`); a folder without a model test has no `model` |
 | Placeholders | Something still says `TODO:`, the mark `rayner init --blank` writes where the author has something to write: a line of `script.md` (read whether or not it has an Answer line), or a step's title, line, caption or picture. Checked once the model test has run, before its result is judged and before any scenario is checked, it fails with a numbered to-do list in the order to work: the intent header's parts by name; its Checked against and Grounding lines; the model test's failures, while it fails; then each step still holding a placeholder. A Grounding line that is a placeholder gives no grade. With no placeholder left, a failing model test is reported by Model test alone |
 | Catch lint | A `try`/`catch` or `.catch()` around awaited code in `construct()` |
+| Shape points | A visible, painted shape at rest has points that are not numbers: its constructor was given arguments it does not take, and it draws nothing or a speck. Named by its key and class |
 | Motion | Any pop (opacity changes by 0.5 or more in a frame), cut-in or cut-out, teleport or resize spike, flicker, or misplaced handoff |
 | Keyed motion | A keyed part, followed by its key within one transition, jumps, flickers, shows words before their cause lands, covers a label's words, or carries words scaled down to travel (see [Keyed motion](#keyed-motion) below). A transition is each `play()` of every scenario, and each event a reader can press from each explored state of a [machine](MACHINES.md), within its limit, its authored transition or the views' own morph. Each finding names the scenario, the step and play or the events, the part's key, the time into the transition, the measured value and a fix |
 | Hold | The picture changes after a step's caption hold begins, where the player stops |
@@ -1052,7 +1081,7 @@ The authoring workflow is **init → edit → snapshots when preparation is need
 
 | Command | What it does |
 | --- | --- |
-| `init <directory>` | Write the tutorial's explainer: `script.md`, its intent; `scene.ts` with one setting; its model `model.ts`; and `model.test.ts`, which tests both comparison rules against Node. With `--machine`, write a [machine](MACHINES.md) explainer instead (a door that opens, closes, locks and unlocks): `script.md`; `model.ts`, whose `next` refuses events with `refuse(reason)`; `model.test.ts`, which pins every event from every state and every reason; `picture.ts`, which draws the state; `scene.ts`, a view of the state and a machine whose last step is live; and `scene.review.json`. It passes `check` and `review` as written. With `--blank`, write an explainer of your own to fill in: `script.md`, whose `#` question (unless `--question` gives it), labelled lines, reader question and notes each say `TODO:` and what to write; `model.ts`, a stub; `model.test.ts`, whose one test fails, saying to compare the model with something real, until it is replaced; and `scene.ts`, one step that draws the model's state, with placeholders for the title and caption. `check` fails it with a to-do list ([Placeholders](#checks)) until nothing says `TODO:` |
+| `init <directory>` | Write the tutorial's explainer: `script.md`, its intent; `scene.ts` with one setting; its model `model.ts`; and `model.test.ts`, which tests both comparison rules against Node. With `--diagram`, write an explainer whose picture is a Mermaid state diagram (a circuit breaker): its [declared diagram](#a-diagram-in-a-step), its model, the model's test, `script.md` and the captured diagram in `scene.snapshots/`, so it passes `check` and `review` as written without the diagram add-on. With `--machine`, write a [machine](MACHINES.md) explainer instead (a door that opens, closes, locks and unlocks): `script.md`; `model.ts`, whose `next` refuses events with `refuse(reason)`; `model.test.ts`, which pins every event from every state and every reason; `picture.ts`, which draws the state; `scene.ts`, a view of the state and a machine whose last step is live; and `scene.review.json`. It passes `check` and `review` as written. With `--blank`, write an explainer of your own to fill in: `script.md`, whose `#` question (unless `--question` gives it), labelled lines, reader question and notes each say `TODO:` and what to write; `model.ts`, a stub; `model.test.ts`, whose one test fails, saying to compare the model with something real, until it is replaced; and `scene.ts`, one step that draws the model's state, with placeholders for the title and caption. `check` fails it with a to-do list ([Placeholders](#checks)) until nothing says `TODO:` |
 | `preview <scene>` | Prepare assets, build and serve the page; use `contact-sheet` for an image sheet |
 | `snapshots <scene>` | Prepare pinned diagrams and lettering; replay morph edits and remove unused diagram snapshots |
 | `check <scene>` | The checks above, starting with the folder's `model.test.ts` when there is one |
@@ -1080,7 +1109,8 @@ The authoring workflow is **init → edit → snapshots when preparation is need
 | `--embed-sizes` | `build` | Also measure framed heights at 390, 640 and 900 px, with Chromium ([publishing](PUBLISHING.md)) |
 | `--subjects <file>` | `review` | Read the [review subjects](#reader-review) from this file instead of `scene.review.json` |
 | `--machine` | `init` | Write the machine starter instead of the tutorial's explainer |
-| `--blank` | `init` | Write a blank explainer to fill in instead of the tutorial's; not with `--machine` |
+| `--diagram` | `init` | Write the diagram starter instead of the tutorial's explainer; not with `--machine` |
+| `--blank` | `init` | Write a blank explainer to fill in instead of the tutorial's; not with `--machine` or `--diagram` |
 | `--question <text>` | `init --blank` | The reader's question, one line, written as the script's `#` heading in place of its placeholder |
 
 If an authoring package is missing, the command prints the line that installs it.

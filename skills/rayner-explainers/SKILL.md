@@ -11,22 +11,41 @@ Rayner makes step-by-step explanations of how a system works, drawn from a model
 
 Run each command as `npx rayner <command>` in an installed project, or `npm run --silent rayner -- <command>` in a checkout. Rayner needs Node 24 or later; `review` needs Chromium.
 
-1. Start from `init <folder>`, `init --machine <folder>` or `init --blank <folder>`, or copy the nearest example in [the table below](#start-from-an-example).
+1. Start from `init <folder>`, `init --diagram <folder>`, `init --machine <folder>` or `init --blank <folder>`, or copy the nearest example in [the table below](#start-from-an-example).
 2. Write `script.md`: what the reader should understand, `Checked against` (the independent source) and `Grounding`. On a blank project, `check <folder>` prints what is still missing, in order.
 3. Write the model in `model.ts` as ordinary functions, or `satisfies Model<State, Event>` from `rayner/model` for events. In `model.test.ts`, compare it with the independent source, and include a deliberately wrong rule that the test catches.
 4. Write the narrative in `scene.ts`: `export default explain({ model, draw, narrative(say) { … } })` from `rayner/explain`. Each step is `say(id, { caption, state | change | stateAt | send, draw, … })`; `setting` offers the reader another scenario.
-5. Run `check <folder> --json` until it reports 0 problems. Read a step with `see <folder> <step>`, and every step with `describe <folder>`.
-6. Run `review <folder> --out public/<id>.html --json` to check, build and review the page at phone and desktop widths.
+5. Run `check <folder> --json` until it reports 0 problems. It type-checks the scene first, then runs the model test and checks every picture. Read a step with `see <folder> <step>`, and every step with `describe <folder>`.
+6. Look at the pictures: `contact-sheet <folder>` writes every step as one image. A picture can be wrong while every check passes.
+7. Run `review <folder> --out public/<id>.html --json` to check, build and review the page at phone and desktop widths.
 
 ## Definition of done
 
 - `check` passes with 0 problems, and each phone warning is fixed or its reason is written down.
 - The model test compares against the source named in `Checked against`, and a deliberately wrong rule fails it.
 - Numbers in captions come from the model's state, not typed by hand.
+- You have looked at every step on the contact sheet, and each picture shows what its caption says.
 - `review` passes, with no console errors.
 - You return the reviewed page, one replay (`see <folder> --link '<copied link>'`) and what the evidence does not cover.
 
 The testing helpers are in `rayner/testing`: `loadProject`, `assertStepState`, `assertSteps`, `exploreModel`, `describeExplainer`, and `stage` for a native scene. [The reference](../../docs/REFERENCE.md) lists everything else. The sections below are advice on choosing the story and its pictures.
+
+## Draw a picture
+
+A drawing is a function of the model: `draw: (state, drawing) => ({ key: mobject, … })`. Each key names a part, so the same key in two steps is the same part and moves between them. Take colours from `drawing.look` (`ink`, `paper`, `soft`, `emphasis`).
+
+| To show | Write |
+| --- | --- |
+| A few named values | Give the step `example: { Requests: 4, Hits: 1 }` and no drawing. Rayner draws and describes the rows. |
+| Values on a panel | `card(drawing, [['Hits', 1], ['Misses', 3]], { at: [0, -2], key: 'counts' })` from `rayner/drawing` |
+| A diagram | Declare `diagrams: { flow: mermaidSource }` on `explain`, then draw `drawing.diagram('flow', { marks: [partId] })`. Start from `init --diagram`. |
+| Words, boxes, tables and bars | `label`, `tile`, `table`, `bars`, `flow` and `connector` from `rayner/drawing` ([drawing kit](../../docs/REFERENCE.md#drawing-kit)) |
+| A shape of your own | From `rayner`: `new Rectangle({ width, height, stroke, fill })`, `new Circle({ radius })`, `new Line(start, end, { stroke, strokeWidth })`, `new Arrow(start, end)` and `new Text(words, { fontSize, color })`. Place one with `.moveTo([x, y])`. |
+
+The stage is 16 units wide and 9 high, with the origin at the centre and y up. Keep a picture below y = 3.25, under the heading, and its text at 0.54 units or more so it reads on a phone.
+
+- An `example` is data. To draw one, give that step `draw: (values, drawing) => …`. When a story mixes examples with model steps, choose each drawing inside `say` and leave `draw` off `explain`.
+- A constructor given the wrong arguments is a type error, and `check` reports its line. Fix the call; do not silence it with `as any`.
 
 ## Start with three decisions
 
@@ -148,6 +167,7 @@ Borrow a technique from the nearest [worked example](../../docs/WORKED-EXAMPLES.
 | A function on example inputs | `scenes/tutorial/sort` (what `rayner init` writes) | A prediction and a result drawn from the values the function returns |
 | A new input after seeing the result | `scenes/tutorial/sort-as-text` | One drawing shows the original values and their order after sorting. Send an event to add another value. |
 | Two algorithms or policies on the same input | `scenes/tutorial/lru-mru` | One card with a column per policy, read from the model's trace; one scenario that favours each policy; captions tested against the model |
+| States and the transitions between them | `scenes/tutorial/breaker` (what `rayner init --diagram` writes) | Declare the state diagram as Mermaid and mark the model's state on it. |
 | A system governed by rules | `scenes/tutorial/door` (what `rayner init --machine` writes) | Use `send` to tell the story. Test other event orders against the same rules. |
 | A sequence of legal moves | `scenes/tutorial/hanoi` | Use `send` to play the moves from a plan. Let readers scrub through the individual moves. |
 | A sequence of separate pictures, one per step | `bloom-filter`, `git-branches` | Give each step its own input and drawing with `say(id, { title, caption, example, draw })`. |

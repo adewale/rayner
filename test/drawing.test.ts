@@ -43,7 +43,7 @@ test('a detached context preserves the original accent, RTL field order and Fren
   const context = drawing.drawContext({ palette: colors, direction: 'rtl', lang: 'fr-CA' });
   colors.accent = '#0000ff';
   assert.ok(Object.isFrozen(context) && Object.isFrozen(context.look) && Object.isFrozen(context.palette));
-  assert.deepEqual(Object.keys(context).sort(), ['direction', 'lang', 'look', 'palette', 'shaping']);
+  assert.deepEqual(Object.keys(context).sort(), ['diagram', 'direction', 'lang', 'look', 'palette', 'shaping']);
   assert.equal(context.palette.accent, '#444444');
   assert.notEqual(context.look.emphasis, context.palette.accent, 'monochrome palettes get a coloured focus bar');
   const card = drawing.card(context, [['Champ', 123]], { at: 'start', title: 'Champ', key: 'field', lit: { row: 'Champ' } });

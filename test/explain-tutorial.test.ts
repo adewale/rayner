@@ -5,7 +5,7 @@ import { cp, mkdtemp, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { BLANK_FILES, MACHINE_STARTER_FILES, STARTER_FILES, packageImports } from '../tools/lib/explain-init.ts';
+import { BLANK_FILES, DIAGRAM_STARTER_FILES, DIAGRAM_STARTER_SNAPSHOTS, MACHINE_STARTER_FILES, STARTER_FILES, packageImports } from '../tools/lib/explain-init.ts';
 import { parseIntent } from '../explain/intent.ts';
 import { collectProject, ROOT } from '../tools/lib/explain-project.ts';
 import { DOCS, docBlocks } from '../tools/repo/lib/docs-code.ts';
@@ -83,6 +83,54 @@ test('changing only the starter input updates both predictions and results', asy
       await writeFile(model, source.replace('[10, 9, 1]', invalid));
       await assert.rejects(collectProject(join(sort, 'scene.ts'), { capture: false }), /Choose 2 to 6 finite numbers/);
     }
+  } finally {
+    await rm(folder, { recursive: true, force: true });
+  }
+});
+
+test('`rayner init --diagram` writes the diagram starter with its captured diagram, and `rayner check` passes it as written', async () => {
+  const folder = await mkdtemp(join(tmpdir(), 'rayner-init-diagram-'));
+  try {
+    const dir = join(folder, 'breaker');
+    execFileSync(process.execPath, ['tools/explain.ts', 'init', '--diagram', dir], { stdio: 'pipe' });
+    assert.deepEqual((await readdir(dir)).sort(), [...DIAGRAM_STARTER_FILES, DIAGRAM_STARTER_SNAPSHOTS].sort());
+    for (const file of DIAGRAM_STARTER_FILES) {
+      const written = readFileSync(join(dir, file), 'utf8');
+      assert.equal(written, packageImports(readFileSync('scenes/tutorial/breaker/' + file, 'utf8')), `${file} is the checked-in file with package imports`);
+      assert.doesNotMatch(written, /\.\.\/\.\.\/\.\.\//, `${file} has no repository imports`);
+    }
+    // The captured diagram comes with it, so nothing needs the diagram add-on until the source changes.
+    assert.deepEqual((await readdir(join(dir, DIAGRAM_STARTER_SNAPSHOTS))).sort(), (await readdir('scenes/tutorial/breaker/' + DIAGRAM_STARTER_SNAPSHOTS)).sort());
+    assert.match(readFileSync(join(dir, 'scene.ts'), 'utf8'), /diagrams: \{ breaker: \{ source: SOURCE, /);
+    const report = JSON.parse(execFileSync(process.execPath, ['tools/explain.ts', 'check', dir, '--json', '--out', join(folder, 'checks')], { encoding: 'utf8' }));
+    assert.deepEqual(report.model, { file: join(dir, 'model.test.ts'), tests: 5, passed: 5 });
+    assert.equal(report.scenarios.length, 2);
+    // The picture is the declared diagram with the model's state marked, and says so in words.
+    const { scenarios } = await collectProject(join(dir, 'scene.ts'), { capture: false });
+    const said = (step: string) => pictureWordsAt(scenarios[0]!.trace, step).summary;
+    assert.match(said('closed'), /^State diagram: 3 states, 5 transitions.* Marked: Closed/);
+    assert.match(said('open'), /Marked: Open/);
+    assert.match(said('trial'), /Marked: Half-open/);
+    // A name that was not declared, and a part the diagram does not have, are refused by what there is.
+    const scene = join(dir, 'scene.ts'), written = readFileSync(scene, 'utf8');
+    for (const [from, to, message] of [
+      ["drawing.diagram('breaker',", "drawing.diagram('braker',", /drawing\.diagram\(\): no diagram named "braker" is declared; this explanation declares "breaker"/],
+      ['marks: [STATE[b.phase]]', "marks: ['Nowhere']", /the diagram has no part "Nowhere"; its parts are [^\n]*Closed/],
+    ] as const) {
+      assert.ok(written.includes(from));
+      await writeFile(scene, written.replace(from, to));
+      const refused = checkFolder(dir, join(folder, 'checks'));
+      assert.equal(refused.status, 1, to);
+      assert.match(refused.stderr, message);
+    }
+    await writeFile(scene, written);
+    // One starter at a time.
+    for (const other of ['--machine', '--blank']) {
+      const both = spawnSync(process.execPath, ['tools/explain.ts', 'init', '--diagram', other, join(folder, 'both')], { encoding: 'utf8' });
+      assert.equal(both.status, 1);
+      assert.match(both.stderr, /takes one of --blank, --machine and --diagram/);
+    }
+    assert.deepEqual(await readdir(folder), ['breaker', 'checks']);
   } finally {
     await rm(folder, { recursive: true, force: true });
   }

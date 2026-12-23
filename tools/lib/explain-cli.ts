@@ -15,6 +15,7 @@ const OPTIONS = {
   watch: { type: 'boolean' },
   subjects: { type: 'string' },
   machine: { type: 'boolean' },
+  diagram: { type: 'boolean' },
   blank: { type: 'boolean' },
   question: { type: 'string' },
   json: { type: 'boolean' },
@@ -33,6 +34,7 @@ const OPTION_HELP: Record<Option, string> = {
   watch: '--watch              Reload the current step after source or script changes',
   subjects: '--subjects <path>    Review subjects JSON, instead of <scene>.review.json',
   machine: '--machine            Write the machine starter (a door that locks)',
+  diagram: '--diagram            Write the diagram starter (a circuit breaker as a state diagram)',
   blank: '--blank              Write a blank explainer with TODOs for your own question',
   json: '--json               Print the selected step or the check/review report as JSON',
   'embed-sizes': '--embed-sizes        Measure framed heights at 390/640/900px with Chromium',
@@ -51,9 +53,9 @@ interface CommandSpec {
 const COMMANDS = {
   init: {
     args: '<directory>', summary: 'Create an explainer in a new directory',
-    details: 'Writes script.md, scene.ts, model.ts and model.test.ts. The default is the\ntutorial’s sorting example. --machine adds a machine picture and review subjects.\n--blank leaves TODOs; check lists the work still needed, in order.',
-    options: ['machine', 'blank', 'question'],
-    examples: ['rayner init my-explainer', 'rayner init my-explainer --blank --question "Why does this happen?"', 'rayner init door --machine'],
+    details: 'Writes script.md, scene.ts, model.ts and model.test.ts. The default is the\ntutorial’s sorting example. --machine adds a machine picture and review subjects.\n--diagram draws a Mermaid state diagram and marks the model’s state on it.\n--blank leaves TODOs; check lists the work still needed, in order.',
+    options: ['machine', 'diagram', 'blank', 'question'],
+    examples: ['rayner init my-explainer', 'rayner init my-explainer --blank --question "Why does this happen?"', 'rayner init door --machine', 'rayner init breaker --diagram'],
   },
   snapshots: {
     args: '<scene>', summary: 'Prepare pinned diagram and lettering assets',
@@ -116,7 +118,7 @@ export function help(command?: Command): string {
     const spec = COMMANDS[command];
     return `${usage(command)}\n\n${spec.details}\n\nOptions:\n${spec.options.map((name) => '  ' + OPTION_HELP[name]).join('\n')}${spec.options.length ? '\n' : ''}  -h, --help          Show this help\n\nExamples:\n${spec.examples.map((line) => '  ' + line).join('\n')}\n${['init', 'version', 'help'].includes(command) ? '' : '\nA scene is a scene.ts file or a directory containing scene.ts.\n'}`;
   }
-  return `Rayner ${manifest.version} (Node 24+)\n\nUsage: rayner <command> [arguments] [options]\n\nCommands:\n${commandNames.map((name) => '  ' + name.padEnd(16) + COMMANDS[name].summary).join('\n')}\n\nTry a working example:\n  rayner init sort\n  rayner preview sort --watch\n  rayner review sort --out public/sort.html\n\nReview runs check, builds the page and checks it in a browser.\nUse see for one step as text or describe for all steps as JSON.\n\nOnly snapshots and preview prepare or prune pinned assets. Other scene commands\nconsume them and explain when preparation is needed.\nRun rayner <command> --help for its options and examples.\n\n${SETUP}\n`;
+  return `Rayner ${manifest.version} (Node 24+)\n\nUsage: rayner <command> [arguments] [options]\n\nCommands:\n${commandNames.map((name) => '  ' + name.padEnd(16) + COMMANDS[name].summary).join('\n')}\n\nTry a working example:\n  rayner init sort\n  rayner preview sort --watch\n  rayner review sort --out public/sort.html\n\nOther starting points: init --diagram (a Mermaid state diagram), init --machine\n(a state machine) and init --blank (your own question).\n\nReview runs check, builds the page and checks it in a browser.\nUse see for one step as text or describe for all steps as JSON.\n\nOnly snapshots and preview prepare or prune pinned assets. Other scene commands\nconsume them and explain when preparation is needed.\nRun rayner <command> --help for its options and examples.\n\n${SETUP}\n`;
 }
 
 /** Suggest a nearby spelling without accepting abbreviations as commands. */
@@ -173,6 +175,7 @@ export function invocation(args: string[]) {
     throw new TypeError('use --link with a copied link instead of a step name or --scenario');
   if (flags.question !== undefined && !flags.blank) throw new TypeError('--question needs rayner init --blank; run rayner init --help');
   if (flags.blank && flags.machine) throw new TypeError('rayner init takes --blank or --machine, not both');
+  if (flags.diagram && (flags.blank || flags.machine)) throw new TypeError('rayner init takes one of --blank, --machine and --diagram');
   if (command === 'contact-sheet' && flags.out && extname(flags.out) && extname(flags.out).toLowerCase() !== '.png')
     throw new TypeError('--out names a PNG file (or a name without an extension); an SVG is written beside it; run rayner contact-sheet --help');
   if (flags.port !== undefined && (!/^\d+$/.test(flags.port) || Number(flags.port) > 65535))

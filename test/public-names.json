@@ -781,6 +781,21 @@
       "names": []
     },
     {
+      "explaining": "States and the transitions between them",
+      "start": "`scenes/tutorial/breaker` (what `rayner init --diagram` writes)",
+      "shows": "Declare the state diagram as Mermaid and mark the model's state on it.",
+      "scenes": [
+        "tutorial/breaker"
+      ],
+      "names": [
+        "explain"
+      ],
+      "patterns": {
+        "diagrams": "\\bdiagrams: \\{",
+        "drawing.diagram": "\\bdrawing\\.diagram\\("
+      }
+    },
+    {
       "explaining": "A system governed by rules",
       "start": "`scenes/tutorial/door` (what `rayner init --machine` writes)",
       "shows": "Use `send` to tell the story. Test other event orders against the same rules.",

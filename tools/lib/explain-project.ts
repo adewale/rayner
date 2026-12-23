@@ -43,7 +43,8 @@ export const scriptEscape = (value: string) =>
     .replace(/<!--/g, '<\\x21--')
     .replace(/\u2028/g, '\\u2028')
     .replace(/\u2029/g, '\\u2029');
-async function scenePath(input: string): Promise<string> {
+/** The scene file a command's argument names: the file itself, or `scene.ts` in the folder. */
+export async function scenePath(input: string): Promise<string> {
   let file = resolve(input);
   if ((await stat(file)).isDirectory()) file = join(file, 'scene.ts');
   return file;

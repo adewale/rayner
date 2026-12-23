@@ -102,6 +102,26 @@ function covers(rect: Rectangle, box: Box): boolean {
   return true;
 }
 
+/**
+ * Visible shapes whose points are not numbers: a constructor given arguments it does not take, which
+ * Node runs with the types stripped (a Line given one options object). Such a shape draws nothing,
+ * or a speck, where the caption points at a part. A path collapsed to one point is not refused: a
+ * trail starts as one before it grows.
+ */
+export function restingShapeProblems(scene: Pick<Scene, 'familyMembers'>): string[] {
+  const problems = new Set<string>();
+  for (const m of new Set(scene.familyMembers())) {
+    if (!(m instanceof VMobject) || m.children.length || !m.hasPoints() || textAncestor(m)) continue;
+    let shown = (m.style.drawFraction ?? 1) > 0;
+    for (let a: Mobject | null = m; a && shown; a = a.parent) shown = a.style.opacity > 0.01;
+    const painted = shown && (m.style.fillOpacity * (paintAlpha(m.style.fill) ?? 1) > 0 || (m.style.strokeWidth > 0 && m.style.strokeOpacity * (paintAlpha(m.style.stroke) ?? 1) > 0));
+    if (!painted || m.pointArrays().every((a) => a.every(Number.isFinite))) continue;
+    let key: string | undefined;
+    for (let a: Mobject | null = m; a && !key; a = a.parent) key = a.key;
+    problems.add(`the shape ${key ? `"${key}" ` : ''}(a ${m.constructor.name}) has points that are not numbers: give its constructor the arguments it takes`);
+  }
+  return [...problems];
+}
 /** Visible route ink crossing a resting label. Invisible route helpers and glyph outlines are not routes. */
 export function restingRouteProblems(scene: Pick<Scene, 'familyMembers' | 'mobjects' | 'frame'>): string[] {
   const records = renderElements(scene, { relative: false });

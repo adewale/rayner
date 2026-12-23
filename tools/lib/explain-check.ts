@@ -5,7 +5,7 @@ import { renderElements } from '../../src/internal.ts';
 import { serializeElement, canonicalJson, zoomOf, contains, intersect, unionBoxes, nonempty, overlaps, paints, atHome, viewOf, FRAME, STAGE_BOX, UNITS, MotionSink, analyzeMotion, SnapshotSink, traceRun, KeyedMotionSink, keyedMotionLine } from '../../src/internal.ts';
 import type { LiveExplore } from '../../explain/internal.ts';
 import { liveSteps, logStart, machineSteps, recheckObservations } from '../../explain/internal.ts';
-import { restingRouteProblems } from './explain-layout.ts';
+import { restingRouteProblems, restingShapeProblems } from './explain-layout.ts';
 import { MachineMotionCheck } from './explain-motion-rules.ts';
 import { rasterize } from './explain-raster.ts';
 import { pictureInventory, picturePath } from './explain-picture-inventory.ts';
@@ -500,7 +500,7 @@ export class RestingSink implements Sink {
     // Drawn as describe draws it, without the heading too (restingDrawing).
     this.restingText.set(step.path, restingDrawing(scene));
     this.collisions.push(
-      ...[...restingTextProblems(scene), ...restingRouteProblems(scene)].map((p) => `${step.name}: ${p}`),
+      ...[...restingTextProblems(scene), ...restingRouteProblems(scene), ...restingShapeProblems(scene)].map((p) => `${step.name}: ${p}`),
     );
   }
 }
@@ -731,7 +731,7 @@ async function exploreMachine(host: Scene, machine: ReturnType<typeof machinesOf
       const mismatch = viewMismatch(view, model, { shown: host.shown });
       if (mismatch) problems.push(`${at}: ${mismatch}`);
     }
-    problems.push(...[...restingTextProblems(host), ...restingRouteProblems(host)].map((p) => `${at}: ${p}`));
+    problems.push(...[...restingTextProblems(host), ...restingRouteProblems(host), ...restingShapeProblems(host)].map((p) => `${at}: ${p}`));
     // Each label this state shows, at the size a 1280 px stage draws it; one not shown (outside
     // the view, clipped or transparent) is never measured and stays at 0. At a live step, also on
     // the phone in the step's close-ups.
@@ -884,7 +884,7 @@ async function transitionProblems(scene: Scene, machine: ReturnType<typeof machi
       try { await keyedMotion.rules.during(scene, () => scene.play(fallback)); }
       finally { draw(); recordMotion(keyedMotion, at); }
       recordInvariants(frames, at, t0, scene.time - t0);
-      if (machine.spec.result) problems.push(...[...restingTextProblems(scene), ...restingRouteProblems(scene)].map(p => `${at}: ${p}`));
+      if (machine.spec.result) problems.push(...[...restingTextProblems(scene), ...restingRouteProblems(scene), ...restingShapeProblems(scene)].map(p => `${at}: ${p}`));
       scene.state = jsonObject(state, 'machine state');
       scene.shown = beforeShown;
       for (const v of views) v.rebuild();
@@ -896,7 +896,7 @@ async function transitionProblems(scene: Scene, machine: ReturnType<typeof machi
     machine.present(event, state, after);
     for (const v of views) v.rebuild();
     const expected = toSvgString(scene, {width: 800, cull: true});
-    if (machine.spec.result) problems.push(...[...restingTextProblems(scene), ...restingRouteProblems(scene)].map(p => `${at}: ${p}`));
+    if (machine.spec.result) problems.push(...[...restingTextProblems(scene), ...restingRouteProblems(scene), ...restingShapeProblems(scene)].map(p => `${at}: ${p}`));
     scene.state = jsonObject(state, 'machine state');
     scene.shown = beforeShown;
     for (const v of views) v.rebuild();

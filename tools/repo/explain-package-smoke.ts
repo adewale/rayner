@@ -185,6 +185,18 @@ try {
   assert.ok(sharedFiles.includes(runtimeFile + '.headers.json'), 'the runtime\'s header recipe');
   const portableBytes = (await readFile(join(folder, 'public/without-diagram-addon.html'))).byteLength;
   assert.ok(Buffer.byteLength(sharedPage) < portableBytes / 2, `the shared-runtime page is ${Buffer.byteLength(sharedPage)} bytes, the portable one ${portableBytes}`);
+  // And the still page. Its script bundles against the installed sources, which import the shaper
+  // beside them; the package ships the shaper once, beside the compiled modules.
+  await run(process.execPath, [cli, 'build', bare, '--still', '--out', 'public/still/without-diagram-addon.html'], {
+    cwd: folder, env: { ...process.env, RAYNER_LETTERING_PYTHON: join(folder, 'no-python-here'), RAYNER_LETTERING_FONTS: join(folder, 'no-source-fonts-here') },
+  });
+  const stillPage = await readFile(join(folder, 'public/still/without-diagram-addon.html'), 'utf8');
+  assert.ok(stillPage.includes('<main id="content" class="still">'), 'the still page');
+  // The diagram starter brings its captured diagram, so an installed command writes it, type-checks
+  // it against the installed library and checks it with no diagram add-on in the project.
+  await run(process.execPath, [cli, 'init', '--diagram', 'breaker'], { cwd: folder });
+  const breaker = await run(process.execPath, [cli, 'check', 'breaker', '--out', 'checks/breaker'], { cwd: folder });
+  assert.match(breaker.stdout + breaker.stderr, /Check passed: 2 scenarios, 12 steps, [^\n]*5 model tests, 0 problems, 0 phone warnings/);
   // The collection's own tests import Agentic Mermaid, and they type-check below: install the add-on now.
   await run('npm', ['install', '--no-audit', '--no-fund', '--save-dev', ...addOn], { cwd: folder, maxBuffer: 4 * 1024 * 1024 });
   // Run the engine probes as an outside consumer. Their code stays out of
