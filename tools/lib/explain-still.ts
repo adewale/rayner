@@ -16,6 +16,7 @@ import type { StillData } from '../../app/still.ts';
 import { licenceNotices, minifyCss, policyMeta, sourcesHtml } from './explain-build.ts';
 import { useProjectLettering } from './explain-lettering.ts';
 import { ROOT, baseReceipt, defaultScenario, hash, sceneSlug, scriptEscape } from './explain-project.ts';
+import { GLYPH } from './roots.ts';
 import type { Project } from './explain-project.ts';
 import { restingPictures } from './explain-shots.ts';
 import { pageSize } from './page-budget.ts';
@@ -69,6 +70,10 @@ export async function buildStillExplainer(project: Project, out: string): Promis
   const bundled = await build({
     entryPoints: [join(ROOT, 'app/still.ts')],
     bundle: true, format: 'iife', platform: 'browser', target: 'es2022', write: false, minify: true, logLevel: 'silent',
+    // The still page's script reads the engine's constants, whose modules import the shaper beside
+    // them. The installed package ships the shaper once, beside the compiled modules (GLYPH), so
+    // the import must resolve there even though the bundle drops it.
+    plugins: [{ name: 'shaper', setup(b) { b.onResolve({ filter: /glyph\.js$/ }, (args) => resolve(args.resolveDir, args.path) === join(ROOT, 'vendor/glyph.js') ? { path: GLYPH } : undefined); } }],
   });
   const js = scriptEscape(bundled.outputFiles[0]!.text),
     css = await minifyCss(await readFile(join(ROOT, 'app/still.css'), 'utf8')),
