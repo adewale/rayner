@@ -26,7 +26,7 @@ node bench/three-ways/run.mjs
 
 The default destination is `out/three/gallery`. Pass another directory as the first argument to both scripts to use a different destination. The build writes 50 Rayner pages and their scenario inventory. The generator writes `index.html`. It bundles the historical engine and captures each experiment’s HTML directly from the module. The experiments do not load a CDN or require a server.
 
-The `pythagoras.html` reader comes from `recipes/how-rayner-works`. Absent pages get an explicit placeholder. Keep the directory together when copying the gallery.
+The `pythagoras.html` reader comes from `scenes/tutorial/pythagoras`. Absent pages get an explicit placeholder. Keep the directory together when copying the gallery.
 
 Open the index, select a question or use a fragment such as `#float-sum`, and switch between the comparison and single views. Lantern opens on the first step’s resting frame. Replay animates that step, and Back and Next step seek to other resting frames. Each plain experiment has its own controls. Use Open full page for the full Rayner reader.
 

@@ -8,8 +8,6 @@ import ContinuousScene, { orbit, makeOrbit, FollowAngle } from '../recipes/conti
 import { outputs, recipes } from '../recipes/render.ts';
 import { SampledOrbit, MorphedOrbit, invariantFailures } from '../recipes/invariants.ts';
 import SharedOrbit from '../recipes/shared-orbit.ts';
-import '../recipes/how-rayner-works/model.test.ts';
-import '../recipes/how-rayner-works/scene.test.ts';
 
 test('document recipe accepts data, computes both routes, and exposes the model result in picture text and trace', async () => {
   for (const cached of [false, true]) {

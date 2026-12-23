@@ -27,7 +27,7 @@ async function presentation(t: TestContext, source: string) {
 }
 
 test('the player follows the selected proof even when opened in the middle', options, async t => {
-  const { project, browser, story } = await presentation(t, 'recipes/how-rayner-works');
+  const { project, browser, story } = await presentation(t, 'scenes/tutorial/pythagoras');
   const page = await browser.newPage({reducedMotion:'reduce'});
   const errors: string[] = [];
   page.on('pageerror', e => errors.push(e.message));

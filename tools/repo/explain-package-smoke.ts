@@ -103,12 +103,12 @@ try {
   const listed = (installedManifest.files as string[]).map((pattern) => pattern.endsWith('*.md') ? (f: string) => posix.dirname(f) === posix.dirname(pattern) && f.endsWith('.md') : (f: string) => f === pattern || f.startsWith(pattern + '/'));
   assert.deepEqual(shipped.filter((f) => !['package.json', 'README.md'].includes(f) && !listed.some((matches) => matches(f))), [], 'the archive ships only what "files" lists');
   assert.deepEqual(shipped.filter((f) => /^(?:tools\/(?:repo|lib|oracle)\/|test\/|scenes\/explainers\/|bench\/|specs\/|out\/|cli\/|integrations\/|dist\/integrations\/)/.test(f) || /\.test\.ts$/.test(f) &&
-    !f.startsWith('scenes/tutorial/') && !/^recipes\/how-rayner-works\/(model|scene)\.test\.ts$/.test(f)), [],
+    !f.startsWith('scenes/tutorial/')), [],
     'the archive ships no repository-only file');
   // What the library needs, for scenes, hosts and snapshot replay, and what the command reads at run time.
   for (const file of ['explain/audio.ts', 'src/lettering-outlines.ts', 'explain/diagram-snapshot.ts', 'explain/diagrams.ts', 'dist/vendor/glyph.js', 'vendor/licenses/glyph-MIT.txt', 'LICENSE',
     'dist/tools/explain.js', 'app/embed.ts', 'app/embed-audio.ts', 'app/embed-audio.css', 'app/loader.ts', 'tools/lettering.py', 'tools/lettering-requirements.txt', 'tools/lettering-outline-fonts.sh',
-    'vendor/glyph-math.js', 'vendor/font-data-sfnt.json', 'vendor/glyph.pin.json', 'vendor/lettering/inter.woff2', 'vendor/licenses/LatinModernMath-GUST.txt', 'recipes/how-rayner-works/model.test.ts', 'recipes/how-rayner-works/scene.test.ts', 'scenes/tutorial/lru-mru/scene.ts', 'scenes/tutorial/sort/scene.ts'])
+    'vendor/glyph-math.js', 'vendor/font-data-sfnt.json', 'vendor/glyph.pin.json', 'vendor/lettering/inter.woff2', 'vendor/licenses/LatinModernMath-GUST.txt', 'scenes/tutorial/pythagoras/model.test.ts', 'scenes/tutorial/pythagoras/scene.test.ts', 'scenes/tutorial/lru-mru/scene.ts', 'scenes/tutorial/sort/scene.ts'])
     assert.ok(shipped.includes(file), `the archive is missing ${file}`);
   // The shaper ships once, beside the compiled modules that import it.
   assert.ok(!shipped.includes('vendor/glyph.js'), 'the archive ships the shaper twice');

@@ -20,7 +20,7 @@ The [three-way studies](https://github.com/adewale/rayner/tree/main/bench/three-
 
 ## Start with the story
 
-In the [Pythagoras proof](../recipes/how-rayner-works/scene.ts), four triangles enclose a square. Slide the same triangles inside an identical frame and two smaller squares appear. The frame and the pieces keep their areas, so the gaps must cover the same amount of space. That is the argument the reader should be able to follow even with the motion turned off.
+In the [Pythagoras proof](../scenes/tutorial/pythagoras/scene.ts), four triangles enclose a square. Slide the same triangles inside an identical frame and two smaller squares appear. The frame and the pieces keep their areas, so the gaps must cover the same amount of space. That is the argument the reader should be able to follow even with the motion turned off.
 
 Write the argument in ordinary prose. Sketch the smallest picture that carries each inference. Then decide where readers should watch something move, compare two views or stop and look again. Offer a second setting when changing one condition makes a relationship clearer. [Review the story](EXPLAINER-RUBRIC.md) once without those extras. For a blank project, use `npm run rayner -- init --blank my-story`.
 
@@ -42,9 +42,9 @@ To compare two cases, return the same measurements under two names. In the sampl
 
 **Why does a² + b² = c²?** A right triangle has legs of length 3 and 4. Adding the areas gives 9 + 16 = 25. Adding the lengths first gives 7² = 49. Both numbers measure a square in the proof. Which one is built on the hypotenuse?
 
-[Try the proof](../recipes/how-rayner-works/scene.ts) with `npm run rayner -- preview recipes/how-rayner-works`. Scrub the slides on the right. The original arrangement stays on the left so you can compare the gaps. Equal frames minus the same four triangles leave equal areas. The two new squares have areas a² and b². Try changing a.
+[Try the proof](../scenes/tutorial/pythagoras/scene.ts) with `npm run rayner -- preview scenes/tutorial/pythagoras`. Scrub the slides on the right. The original arrangement stays on the left so you can compare the gaps. Equal frames minus the same four triangles leave equal areas. The two new squares have areas a² and b². Try changing a.
 
-The **model** gives the [positions of the triangles](../recipes/how-rayner-works/model.ts). The **narrative** lets readers see the two gaps before naming their areas. The **representations** show [the original and rearranged squares](../recipes/how-rayner-works/picture.ts) side by side. Sliding the pieces changes the shape of the gap while preserving its area.
+The **model** gives the [positions of the triangles](../scenes/tutorial/pythagoras/model.ts). The **narrative** lets readers see the two gaps before naming their areas. The **representations** show [the original and rearranged squares](../scenes/tutorial/pythagoras/picture.ts) side by side. Sliding the pieces changes the shape of the gap while preserving its area.
 
 The author directs attention. At the corner of the gap, the story pairs the original square with one enlarged triangle using `draw: [original, angles]`. Then `draw: [original, rearranged]` replaces the enlargement with a copy of the square. The next step says only `change: { slide: 1 }, runTime: 2` alongside its words. Rayner keeps the reference on screen and samples both drawings together, even when the reader scrubs backwards. The new areas get labels only when the story reaches `shown: { focus: 'areas' }`.
 

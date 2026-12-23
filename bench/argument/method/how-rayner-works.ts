@@ -1,6 +1,6 @@
 // Evidence: model.test.ts checks rigid disjoint pieces and the two complementary areas, including legs 3 and 4.
 import { page } from '../page.ts';
-import { pieces } from '../../../recipes/how-rayner-works/model.ts';
+import { pieces } from '../../../scenes/tutorial/pythagoras/model.ts';
 const a = 3, b = 4, side = a + b;
 function board(slide: number) {
   const tiles = pieces({a, b, slide});

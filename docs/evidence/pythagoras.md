@@ -12,13 +12,13 @@ I read the [proof on pages 48–49](https://www.math.ubc.ca/~cass/euclid/book1/i
 | --- | --- | --- |
 | Byrne I.47 | 2 · 2 · 2 · 2 | 1 · 2 · 2 · 2 |
 | Rayner at `b8b755c0c` | 2 · 1 · 2 · 1 | 2 · 1 · 1 · 1 |
-| [Rayner after the rewrite](../../recipes/how-rayner-works/scene.ts) | 2 · 2 · 2 · 2 | 2 · 1 · 2 · 2 |
+| [Rayner after the rewrite](../../scenes/tutorial/pythagoras/scene.ts) | 2 · 2 · 2 · 2 | 2 · 1 · 2 · 2 |
 
 * **Byrne.** The two halves give the proof its direction. Repeating the coloured figures in the equalities tells us where to look, and the second half needs very few words. A reader who knows only our stated prerequisites may need help with equal areas between parallels.
 * **Earlier Rayner.** The rival totals of 25 and 49 gave us a concrete problem. The marked angles and the subtraction justified the result. But “Follow the gap” and the instruction to drag repeated the action while leaving its purpose to the reader. The opening square bore a question mark. The ending introduced a new puzzle about doubling, just when the reader needed to recover both totals.
 * **Rewritten Rayner.** The first picture promises to locate both areas. The next names the edges of the gap and shows why its corners are square. Once we see that 49 includes the triangles, rearranging them has a purpose. The bent gap tells us what can change while its area stays fixed. We establish the width and height of each remaining square. The last picture accounts for the other 24 units and says why the argument survives a change of lengths. The switch in scale from the outward square to the tilted gap still asks the reader to track a cut. Both now carry the label c².
 
-The [seven steps](../../recipes/how-rayner-works/scene.ts) now need seven fewer `line` fields. The three TypeScript files total 197 lines, down from 204 in the preceding geometry revision. No new API was needed. Keep the story in the captions and let the pictures supply the evidence. A useful test for an extra field is whether removing it would deprive the reader of a reason they need.
+The [seven steps](../../scenes/tutorial/pythagoras/scene.ts) now need seven fewer `line` fields. The three TypeScript files total 197 lines, down from 204 in the preceding geometry revision. No new API was needed. Keep the story in the captions and let the pictures supply the evidence. A useful test for an extra field is whether removing it would deprive the reader of a reason they need.
 
 ## Earlier readings under the previous rubric
 
@@ -76,7 +76,7 @@ The new version starts with all three squares and returns to the same constructi
 
 The [Swiss Poster skill](https://github.com/adewale/swiss-poster-skill/tree/main/swiss-poster) suggests a single dominant visual event and protected space for reading. Here the geometry supplies the event. The red field changes from one square to an irregular gap to two squares. The near-black pieces share a colour because their individual identities matter less than their common area. Fine boundaries keep the pieces countable. The single and double arcs identify the matching angles without colour. Large numerals distinguish the rival calculations. Both frames stay complete and at equal scale so the comparison remains fair.
 
-The [revised proof](../../recipes/how-rayner-works/scene.ts) earns **good** on this reading. The weakest remaining bridge is the cut from the three outward squares to the enclosed gap. The drawing changes scale there. A useful next test is to ask a newcomer to trace c across that cut, then explain without the picture why a rectangle with sides 5 and 12 has a diagonal of 13 rather than 17. A correct number alone is weak evidence. Look for the explanation that 17 is the side of the surrounding frame and the four triangles account for the missing area.
+The [revised proof](../../scenes/tutorial/pythagoras/scene.ts) earns **good** on this reading. The weakest remaining bridge is the cut from the three outward squares to the enclosed gap. The drawing changes scale there. A useful next test is to ask a newcomer to trace c across that cut, then explain without the picture why a rectangle with sides 5 and 12 has a diagonal of 13 rather than 17. A correct number alone is weak evidence. Look for the explanation that 17 is the side of the surrounding frame and the four triangles account for the missing area.
 
 ## Earlier geometry benchmark, before the narrative rewrite
 

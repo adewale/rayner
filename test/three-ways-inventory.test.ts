@@ -10,7 +10,7 @@ import { EXPLAINERS } from '../scenes/explainers/catalog.ts';
 import { ROOT } from '../tools/lib/explain-project.ts';
 
 const here = join(ROOT, 'bench/three-ways');
-const lessons = [...EXPLAINERS.map(({ id }) => id), ...readdirSync(join(ROOT, 'scenes/tutorial')), 'pythagoras'].sort();
+const lessons = [...EXPLAINERS.map(({ id }) => id), ...readdirSync(join(ROOT, 'scenes/tutorial'))].sort();
 const modules = readdirSync(here).filter((f) => f.endsWith('.mjs') && !['run.mjs', 'check.mjs'].includes(f)).map((f) => f.slice(0, -4)).sort();
 
 test('the three-way study has one module for each published lesson, tutorial and proof, and none for a retired one', () => {

@@ -1,6 +1,6 @@
 # Views: the picture as a function of state
 
-In [Pythagoras’s theorem](../recipes/how-rayner-works/scene.ts), the left picture always shows the original square. The right picture shows the same pieces after a slide. A reader can drag backwards and compare both gaps at any point. Each drawing can reconstruct its picture from the same facts.
+In [Pythagoras’s theorem](../scenes/tutorial/pythagoras/scene.ts), the left picture always shows the original square. The right picture shows the same pieces after a slide. A reader can drag backwards and compare both gaps at any point. Each drawing can reconstruct its picture from the same facts.
 
 Write a synchronous `narrative(say)` inside `explain`. Each call to `say` names a moment the reader can revisit. Rayner collects all the calls before it plays the story. Inside the narrative, `this.state` and `this.shown` give the initial inputs. Inside a drawing, use the arguments `(state, context, shown)` to get the inputs for the current picture.
 
@@ -181,7 +181,7 @@ Use `request` as the model’s `next` function. Draw each cache from its part of
 
 ## Match
 
-Give moving parts stable names with `keyed(triangle, 'triangle')`. Use separate names such as `sun:street` and `sun:map` for two projections of the same object. Rayner keeps identical unkeyed vector marks at the same coordinates during a discrete redraw and treats changed words as whole words. In the [proof](../recipes/how-rayner-works/picture.ts), the right-angle strokes can stay anonymous while a moving triangle needs a key. See [Matching](MATCHING.md).
+Give moving parts stable names with `keyed(triangle, 'triangle')`. Use separate names such as `sun:street` and `sun:map` for two projections of the same object. Rayner keeps identical unkeyed vector marks at the same coordinates during a discrete redraw and treats changed words as whole words. In the [proof](../scenes/tutorial/pythagoras/picture.ts), the right-angle strokes can stay anonymous while a moving triangle needs a key. See [Matching](MATCHING.md).
 
 ## Placement
 

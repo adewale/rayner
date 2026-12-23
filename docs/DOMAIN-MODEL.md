@@ -2,7 +2,7 @@
 
 **What can change? What stays true? How could a reader see why?**
 
-In [Pythagoras’s theorem](../recipes/how-rayner-works/scene.ts), a right triangle has legs a and b and hypotenuse c. The theorem relates three areas. Time enters the story only because sliding pieces helps us compare those areas.
+In [Pythagoras’s theorem](../scenes/tutorial/pythagoras/scene.ts), a right triangle has legs a and b and hypotenuse c. The theorem relates three areas. Time enters the story only because sliding pieces helps us compare those areas.
 
 ## How will the reader work it out?
 
@@ -30,7 +30,7 @@ Before adding a name or option, identify the decision authors are repeating, try
 
 ## What would you need to remember?
 
-The two leg lengths determine the triangle. Knowing them alone cannot tell us where the pieces are in the proof. The [geometry](../recipes/how-rayner-works/model.ts) uses the progress of the slides to place them.
+The two leg lengths determine the triangle. Knowing them alone cannot tell us where the pieces are in the proof. The [geometry](../scenes/tutorial/pythagoras/model.ts) uses the progress of the slides to place them.
 
 | What changes | What follows | What stays put |
 | --- | --- | --- |
@@ -52,7 +52,7 @@ Inside `explain`, write a synchronous `narrative(say, settings)`. Call `say('nam
 | A few values | Give the moment an `example` such as `{ Requests: 4, Hits: 1 }`. Rayner draws and describes the rows. | [Sorting](../scenes/tutorial/sort/scene.ts) |
 | One special picture | Pair `example` with a drawing of that particular case. | [Git branches](https://github.com/adewale/rayner/blob/main/scenes/explainers/git-branches/scene.ts) |
 | One picture across several states | Give `explain` a starting `model` and a `draw` function. Each call to `say` can supply a complete `state` or `change` existing fields. | [A bucket](#state-presentation-and-a-picture) |
-| Several pictures share facts | Select `draw: [original, rearranged]` together. Changes to the model reach both. | [Pythagoras](../recipes/how-rayner-works/scene.ts) |
+| Several pictures share facts | Select `draw: [original, rearranged]` together. Changes to the model reach both. | [Pythagoras](../scenes/tutorial/pythagoras/scene.ts) |
 | A continuous process | Describe the path with `stateAt(t)` or give a numeric `change` a duration in seconds. | [Manhattanhenge](https://github.com/adewale/rayner/blob/main/scenes/explainers/henge/scene.ts) |
 | An operation changes the system | Give `explain` the model’s `events` and `next`. Use `send` for the moves the reader will see. | [Hanoi](WORKED-EXAMPLES.md#explore-a-puzzle) |
 

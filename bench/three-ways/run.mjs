@@ -12,7 +12,7 @@ const ids = readdirSync(here).filter(f => f.endsWith('.mjs') && !['check.mjs', '
 const studies = [];
 for (const id of ids) {
   const { review, plain } = await import('./' + id + '.mjs');
-  const script = ['scenes/explainers/' + id, 'scenes/tutorial/' + id, ...(id === 'pythagoras' ? ['recipes/how-rayner-works'] : [])]
+  const script = ['scenes/explainers/' + id, 'scenes/tutorial/' + id]
     .map(dir => join(root, dir, 'script.md')).find(existsSync);
   const title = readFileSync(script, 'utf8').match(/^# (.+)$/m)[1];
   for (const field of ['claim', 'lantern', 'plain', 'rayner', 'lesson']) {
