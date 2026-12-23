@@ -489,6 +489,11 @@ export class Diagram {
   get emphasis(): string { return this.#emphasis; }
   #emphasis: string;
   private home = new Group();
+  /**
+   * Each top-level part's own points as built, by family member. A return home lands on these, so the
+   * rounding of each move of the diagram's own view does not outlast it or add up over many.
+   */
+  private built = new Map<Group, Float32Array[][]>();
   /** Unemphasised styles of each top-level part's family, at the home frame (captured when built). */
   private base = new Map<string, Style[]>();
   /** How far the diagram's own view has scaled the artwork from home; stroke widths and dashes follow it. */
@@ -650,6 +655,7 @@ export class Diagram {
     if (snapshot.family === 'gitgraph')
       this.#order.sort((a, b) => this.get(a).center()[0] - this.get(b).center()[0]);
     for (const p of all) this.base.set(p.info.id, p.mob.family().map((m) => ({ ...m.style })));
+    for (const p of all) this.built.set(p.mob, p.mob.family().map((m) => m.pointArrays().map((a) => a.slice())));
     // Prepared sources stay detached, with every captured part available to a synchronous draw.
     if (complete) {
       this.#root.add(...all.map(p => p.mob));
@@ -1355,7 +1361,7 @@ export class Diagram {
           runTime: back && shows ? runTime : 0,
           play: () => {
             this.focused = null;
-            return back ? this.partMoves(mobs, (m) => moved(m, back.k, back.from, back.to), runTime) : [];
+            return back ? this.partMoves(mobs, (m) => this.atHome(m, back), runTime) : [];
           },
           after: () => { if (back) this.rezoom(1); },
         }],
@@ -1405,13 +1411,32 @@ export class Diagram {
     if (!(Number.isFinite(k) && k > 0)) return null;
     return { k, from: [(now[0] + now[2]) / 2, (now[1] + now[3]) / 2], to: [(home[0] + home[2]) / 2, (home[1] + home[3]) / 2] };
   }
+  /**
+   * `m` as the homeward move leaves it, on the points it was built with. The move is computed from
+   * bounds that every earlier move rounded (points are float32), so on its own it lands near home;
+   * a part whose family has kept its shape takes its built points instead and lands on it.
+   */
+  private atHome(m: Group, back: { k: number; from: Vec; to: Vec }): Group {
+    const target = moved(m, back.k, back.from, back.to),
+      family = target.family(),
+      built = this.built.get(m);
+    if (built?.length !== family.length) return target;
+    family.forEach((part, i) => {
+      const arrays = part.pointArrays(), points = built[i]!;
+      if (arrays.length !== points.length || arrays.some((a, j) => a.length !== points[j]!.length)) return;
+      arrays.forEach((a, j) => a.set(points[j]!));
+      part.touchPoints();
+      part.invalidateBox();
+    });
+    return target;
+  }
   /** Undo an enlargement at once, without animating: every part back in the authored frame, at zoom 1. */
   private unzoom(): void {
     if (this.zoom === 1) return;
     const mobs = this.topMobs(), back = this.homeward(mobs);
     if (back)
       for (const m of mobs) {
-        finishAtOnce(new Transform(m, moved(m, back.k, back.from, back.to)));
+        finishAtOnce(new Transform(m, this.atHome(m, back)));
       }
     this.zoom = 1;
   }
@@ -1483,6 +1508,7 @@ export class Diagram {
     this.#order = target.#order;
     this.#root = target.#root;
     this.home = target.home;
+    this.built = target.built;
     this.#visible = new Set(this.#parts.keys());
     this.#spec = next;
     this.#snapshot = snapshot;

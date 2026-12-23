@@ -230,11 +230,8 @@ test('forget, after any pictures and enlargements, leaves every style and place 
         assert.equal(d.root.children.length, 0);
         assert.equal(d.presentation.kind, 'detached');
         assert.ok(!scene.mobjects.includes(d.root));
-        // An enlargement is undone: every part is back in the authored frame (to float32 rounding).
-        if (home) {
-          const eps = 1e-4 * Math.max(1, ...home.map(Math.abs));
-          union(boxes()).forEach((v, i) => assert.ok(Math.abs(v - home[i]!) <= eps, `${union(boxes())} vs ${home}`));
-        }
+        // An enlargement is undone: every part is back on the points it was built with.
+        if (home) assert.deepEqual(union(boxes()), home);
       },
     ),
     params(300),
@@ -368,21 +365,12 @@ test("enlarging any parts, then enlarge('all'), returns the diagram to its home 
         fc.pre(boxes().length > 0);
         const home = union(boxes()),
           styles = looks(d);
-        const span = (b: Box) => Math.max(b[2] - b[0], b[3] - b[1]);
-        let far = 0;
-        for (const ids of focuses) {
-          await d.enlarge(ids, { zoom });
-          far = Math.max(far, ...union(boxes()).map(Math.abs));
-        }
-        const zoomed = span(union(boxes())) / span(home);
+        for (const ids of focuses) await d.enlarge(ids, { zoom });
         await d.enlarge('all');
-        const now = union(boxes());
-        // Points are stored as float32. Each camera move rounds every point several times (scale,
-        // shift, the transform's landing, the measured bounds the way back is computed from), at the
-        // magnitude the points reach while zoomed; the way back divides that error by the zoom. The
-        // budget is 64 such half-ulps per move: measured worst cases use about 25.
-        const eps = 2 ** -24 * 64 * (focuses.length + 1) * (far / zoomed + Math.max(1, ...home.map(Math.abs)));
-        now.forEach((v, i) => assert.ok(Math.abs(v - home[i]!) <= eps, `${now} vs ${home}`));
+        // Points are stored as float32, and every move of the diagram's view rounds them. The way
+        // back lands each part on the points it was built with, so no rounding survives the return
+        // (nightly seed 298291826 found the old computed return a hair outside its tolerance).
+        assert.deepEqual(union(boxes()), home);
         // Stroke widths and dashes followed the camera; at home they are exactly the authored ones.
         assert.equal(looks(d), styles);
       },

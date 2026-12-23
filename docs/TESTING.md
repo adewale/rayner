@@ -76,7 +76,9 @@ A scheduled failure is evidence to investigate even when the fixed-seed PR check
 3. For a behaviour defect, add a deterministic regression to its owning test, show it failing on the old code, then repair the implementation. Run the replay and the owning generated tests at expanded counts. Do not close the failure by changing the committed seed or filtering out its input class.
 4. In the repair PR, link the campaign, record the before/after result and exact commands, and identify any remaining failure. If it cannot be fixed in that PR, link a tracking issue with its owner and release disposition. The release review checks unresolved campaigns explicitly; a later scoped or fixed-seed green run does not resolve one.
 
-The unified-diff regression in `scenes/explainers/unified-diff/model.test.ts` preserves the repeated-context, overlapping-hunk case found by campaign [43872787322](https://github.com/adewale/rayner/actions/runs/43872787322), seed `698884227`.
+The unified-diff regression in `scenes/explainers/unified-diff/model.test.ts` preserves the repeated-context, overlapping-hunk case found by campaign [43872787322](https://github.com/adewale/rayner/actions/runs/43872787322), seed `698884227`. Campaigns [43712805840](https://github.com/adewale/rayner/actions/runs/43712805840) (seed `1379296889`) and [44096686285](https://github.com/adewale/rayner/actions/runs/44096686285) (seed `765104598`) failed the same property on other overlapping-hunk inputs; both replays pass since that repair.
+
+The enlargement regression in `test/explain-camera.test.ts` preserves what campaign [44906574438](https://github.com/adewale/rayner/actions/runs/44906574438), seed `298291826`, found: a diagram returned to its whole view sat 0.00013 stage units from home, just outside the property's tolerance, because the return was computed from float32 points every move had rounded. The return now lands on the built points, and `test/explain-diagrams.property.test.ts` asserts equality.
 
 ## An explainer's own evidence
 
