@@ -123,19 +123,7 @@ Delete or edit a marker line only together with its section: an export refuses a
 
 ## Embed a page
 
-Embed it with a plain iframe:
-
-```html
-<iframe src="/explainers/cache.html?step=request&request=miss&theme=light"
-        title="Why a cache changes the request path"
-        style="width:100%;height:640px;border:0;border-radius:12px;display:block"
-        allow="fullscreen"
-        loading="lazy"></iframe>
-```
-
-In a frame the page draws only the explainer's tile: no background or padding of its own, so your page's background shows around it, and the tile is the only edge. Write no card or border around it. Pass `theme=light` or `theme=dark` to match your page's colour scheme; without it the reader's device scheme is used, and a browser may then paint an opaque background behind the tile. The iframe keeps its height and scrolls when the content is taller; captions make the page taller on phones. The heights in `<id>.embed.json` (below) give the page's natural height at 390, 640 and 900 px. `allow="fullscreen"` lets the reader's Enlarge button work; without it the button is hidden. The tile's footer carries "Open the explainer", which opens the page at the reader's step and scenario in a new tab.
-
-Or let the loader size the iframe to its content:
+Let the loader size the iframe to its content. It is the simplest embed, and the one to use in a blog or documentation column:
 
 ```html
 <div id="cache-explainer"></div>
@@ -144,6 +132,20 @@ Or let the loader size the iframe to its content:
         data-target="cache-explainer"
         data-title="Why a cache changes the request path"></script>
 ```
+
+In a frame the page draws only the explainer's tile: no background or padding of its own, so your page's background shows around it, and the tile is the only edge. Write no card or border around it. The tile's footer carries "Open the explainer", which opens the page at the reader's step and scenario in a new tab.
+
+Where a script is not allowed, use a plain iframe and give it the page's own height:
+
+```html
+<iframe src="/explainers/cache.html?step=request&request=miss&theme=light"
+        title="Why a cache changes the request path"
+        style="width:100%;height:1080px;border:0;border-radius:12px;display:block"
+        allow="fullscreen"
+        loading="lazy"></iframe>
+```
+
+Take the height from `<id>.embed.json` (below), which gives the page's natural height at 390, 640 and 900 px; `review --out` and `build --embed-sizes` write it. A plain iframe keeps its height and scrolls when the content is taller, and a frame much shorter than the page also makes the picture narrower than the column, since the page keeps the start of the caption on screen: at 640 px tall in a 680 px column, the starter's tile is 372 px wide and 459 px of the page is below the fold. Captions make the page taller on phones. Pass `theme=light` or `theme=dark` to match your page's colour scheme; without it the reader's device scheme is used, and a browser may then paint an opaque background behind the tile. `allow="fullscreen"` lets the reader's Enlarge button work; without it the button is hidden.
 
 The loader starts the iframe at 640 px, then follows the page's height messages, accepting them only from that iframe's window and the page's origin, so several embeds on one page size independently. It adds the iframe and nothing else; the way out is the tile's own footer. With `data-theme` absent or `"auto"` it passes your page's computed colour scheme to the player, so the frame stays transparent; `data-theme="light"` or `"dark"` fixes the player's colours. `data-lang` sets the language of the frame's default title, otherwise your page's `lang`. An application can mount and remove embeds itself:
 

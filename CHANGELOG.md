@@ -26,6 +26,7 @@ A representation can return named facts or named picture parts. The player track
 
 ### Correctness and evidence
 
+- Returning a diagram to its whole view lands every part on the points it was built with. The return used to be computed from points that each move had rounded, so it ended a hair from home and drifted further with every enlargement. A nightly random campaign found the first; a deterministic regression holds forty enlargements and returns to exact equality, and the two properties now assert equality where they allowed a tolerance.
 - Corrected three evidence labels that claimed more than their tests showed. The Bloom filter's hash is now compared with Go's standard library, and the analemma with positions recorded from JPL's ephemeris; both say **Recorded**. The birthday paradox was checked only by our own scripts, and now says **No outside check**.
 - The package no longer includes the release procedure, peer survey, fork history, motion-defect study and two design records. The guides link to them in the repository.
 - `rayner see --link` replays a saved step and its settings locally. Add `--json` to inspect the recorded step. `exploreModel` in `rayner/testing` finds a shortest path to each reachable state and rejects incomplete searches.
@@ -86,6 +87,7 @@ A representation can return named facts or named picture parts. The player track
 
 ### Authoring explainers
 
+- An explanation declares Mermaid diagrams by name, `explain({ diagrams: { breaker: source } })`, and any picture draws one with `drawing.diagram('breaker', { marks, notes, dim })`: the whole diagram, with the named parts marked, keyed and described in words. `rayner init --diagram` writes a working example, a circuit breaker whose state diagram marks the model's state, with its captured diagram, so it passes `check` and `review` without the diagram add-on. Until now a diagram in a story needed the specialist stage.
 - The model and narrative receive the selected options directly. Tests can inspect a scenario with `settingsOf` from `rayner/testing`.
 - `Transform` mode overloads refuse incompatible saved-state and copy options at compile time as well as at JavaScript admission; an option whose value is `undefined` is treated as omitted. `TransformOptions` is a union; custom option types extend it with an intersection.
 - Ring buffer's reading path keeps fixed slots, head/tail markers and queue order together, with implementation code in Details. Periodic groups opens its stack step on an unlabelled block-width schematic; GTFS compares defined routes with dated active trips before the optional timetable.
@@ -157,6 +159,7 @@ A representation can return named facts or named picture parts. The player track
 
 ### Checks
 
+- `rayner check` and `rayner review` type-check the scene and the modules it imports from the author's folders before running them. Node runs a scene with its types stripped, so a constructor given the wrong arguments used to run and draw something else; now the call is refused with its file and line. A visible shape whose points are not numbers also fails the resting-picture check, by key and class. An agent's scene that passed both commands with its lines collapsed to a dot prompted both.
 - `rayner check` runs the `model.test.ts` beside the scene first, and fails when `answers.ts` computes an answer `script.md` does not state. [Checks](docs/REFERENCE.md#checks)
 - It fails a view whose draw never depends on its state, a picture that changes after its caption's hold begins, a step whose picture as it ends differs from its resting frame, and a step that draws no frame of its own.
 - It fails a caption or line that names a colour or pattern no word on the stage says; a legend or a label that keys the look answers it.
@@ -168,6 +171,8 @@ A representation can return named facts or named picture parts. The player track
 
 ### Tooling and publishing
 
+- The machine starter no longer asks the reader to push the door and turn the key: the page offers no event controls, so the step poses the two pushes as a question. The `live` option's description says what it does now, which is to open a step to `check`'s and developers' probes.
+- The embed guide leads with the loader, which sizes the frame to the page, and gives the plain iframe its real height. At the 640 px the guide used to show, the page shrank its picture to 372 px in a 680 px column and hid 459 px below the fold.
 - 0.2.0 is one package, `rayner`, as 0.1.0 was: the vocabulary and runtime that scenes import, and the `rayner` command with the player and its dependencies (esbuild, TypeScript, Playwright's library and resvg). [Quick start](README.md#quick-start)
 - Diagram capture and lettering capture are add-ons. A scene that draws no Mermaid diagram and asks for no lettering runs `init`, `check`, `see`, `describe`, `build`, `snapshots`, `preview` and `contact-sheet` with Node alone: the command loads no Agentic Mermaid, no Playwright browser and no Python for it. `review` still opens the page in Chromium. [Add-ons](docs/REFERENCE.md#add-ons)
   - `agentic-mermaid` and `svgpath` are optional peer dependencies of `rayner`, so `npm install rayner` no longer installs them. To draw Mermaid diagrams, run `npm install --save-dev agentic-mermaid@0.5.6 svgpath@2.6.0`. Capturing a diagram with natural lettering also needs Chromium. A diagram that `scene.snapshots/` does not hold, or a morph whose edits must be replayed, fails with the scene, the diagram and that install line when the packages are missing. Pinned snapshots, natural-lettering ones included, replay without the add-on or Chromium.
@@ -239,6 +244,7 @@ A representation can return named facts or named picture parts. The player track
 
 ### Project and documentation
 
+- The README says who Rayner is for and what it adds before the quick start, opens with a recording of an explainer being stepped through, and keeps what no check establishes at the head of Limits. It gives the agent path its own section: where to put the Skill and what to ask for. The Skill gains a summary of the drawing calls and makes looking at every step part of done.
 - The README is the pitch, one picture, the quick start and the limits. Its longer sections are now [How Rayner works](docs/OVERVIEW.md). The quick start clones first and opens the Tower of Hanoi before `init sort`.
 - The gallery explains its evidence labels, and lists lessons with no outside check under their own heading. `catalog.json` carries the same explanations in `product.evidence`. The label for a model nobody has compared with anything outside it is now “No outside check”.
 - [An index of the studies](https://github.com/adewale/rayner/blob/main/bench/README.md) in `bench/` says what each one asked and found.

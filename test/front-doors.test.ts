@@ -20,12 +20,16 @@ test('the README opens with PRODUCT’s summary and audience, then its descripti
   assert.equal(second, PRODUCT.description);
 });
 
-test('package.json and the Skill describe Rayner with PRODUCT.summary, and the README says early what no check establishes', () => {
+test('package.json and the Skill describe Rayner with PRODUCT.summary, and the README says who it is for before what no check establishes', () => {
   assert.equal((JSON.parse(read('package.json')) as { description: string }).description, PRODUCT.summary);
   assert.ok(read('skills/rayner-explainers/SKILL.md').includes(PRODUCT.summary), 'the Skill introduces Rayner the same way');
   const readme = read('README.md');
-  const caveat = readme.indexOf('**Passing the checks does not make an explanation true.**');
-  assert.ok(caveat > 0 && caveat < readme.indexOf('\n## '), 'the caveat comes before the first heading');
+  // Who it is for and what it adds come before the quick start, with a link to the limits; the
+  // caveat itself opens the Limits section, so a reader who looks for the limits meets it first.
+  const who = readme.indexOf('\n## Who it’s for\n'), start = readme.indexOf('\n## Quick start\n'), limits = readme.indexOf('\n## Limits\n');
+  assert.ok(who > 0 && who < start && start < limits);
+  assert.ok(readme.slice(who, start).includes('[limits](#limits)'), 'the first screen links to the limits');
+  assert.ok(readme.slice(limits).startsWith('\n## Limits\n\n**Passing the checks does not make an explanation true.**'), 'the caveat opens Limits');
 });
 
 test('the README’s clone comes before any rayner command, so its commands work in the order they are read', () => {

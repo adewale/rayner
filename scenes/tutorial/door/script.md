@@ -2,8 +2,8 @@
 
 - **Reader:** Someone learning how a machine can accept or refuse an action.
 - **Answer:** The key withdraws the bolt. Opening still takes a push
-- **Changed condition:** Try open with the bolt in place and again after unlock.
-- **Reader's own work:** Predict what the key moves. Try open, unlock and open. Compare the two attempts.
+- **Changed condition:** The same push with the bolt in place and again after the key turns.
+- **Reader's own work:** Predict what the key moves. Then compare the push before the key turns with the push after.
 - **Checked against:** Nothing external. `model.test.ts` checks all 12 state and event pairs, every refusal reason and reachability from the locked door.
 - **Grounding:** none
 - **Leaves out:** Real keys and handles. This door has three states and four events.
