@@ -3,5 +3,5 @@ export { explain } from './stage.ts';
 export { setting } from './settings.ts';
 export type { Setting, Settings, ExplainerClass, ExplainerMeta, PlayerMeta } from './settings.ts';
 export type { StepKind } from './script.ts';
-export type { StagedStep, StageOptions } from './stage.ts';
+export type { DeclaredDiagram, StagedStep, StageOptions } from './stage.ts';
 export type { AudioClip, ScoreNote, StepAudio } from './audio.ts';

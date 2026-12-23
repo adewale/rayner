@@ -5,7 +5,6 @@ import type { LayoutDirection } from './layout-direction.ts';
 import { checkPalette, lookOf } from './look.ts';
 import type { Look } from './look.ts';
 import type { Group } from '../src/mobject.ts';
-import type { DiagramPicture } from './diagrams.ts';
 
 /** Everything a picture needs from its stage, captured at the time it is drawn. */
 export interface DrawContext {
@@ -23,8 +22,18 @@ export interface DrawContext {
    */
   diagram(name: string, picture?: DeclaredPicture): Group;
 }
-/** What `drawing.diagram` draws on a declared diagram: a `DiagramPicture`, or its marks as a list of part ids. */
-export type DeclaredPicture = Omit<DiagramPicture, 'marks'> & { marks?: DiagramPicture['marks'] | readonly string[] };
+/**
+ * What `drawing.diagram` draws on a declared diagram: the marks, notes and dimming a diagram's
+ * picture takes (`d.picture`), with `marks` also as a list of part ids. Written out here, since the
+ * drawing context sits under the diagrams; the stage passes these straight to `d.picture`, which
+ * holds the two to one shape.
+ */
+export interface DeclaredPicture {
+  marks?: readonly string[] | Readonly<Record<string, string | { color: string; as?: string }>>;
+  notes?: readonly { id: string; text: string; side?: 'above' | 'below' | 'left' | 'right'; color?: string; size?: number }[];
+  dim?: readonly string[] | null;
+  prefix?: string;
+}
 
 /** A picture drawn on its own has no explanation to declare diagrams. */
 const undeclared: DrawContext['diagram'] = (name) => {

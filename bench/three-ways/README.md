@@ -1,6 +1,6 @@
 # Three ways to explain a mechanism
 
-Each of the 57 case modules exports a Lantern scene factory, a standalone HTML experiment and five short review notes. The first two versions isolate a comparison that the longer Rayner explanation also covers. The cases vary in breadth and controls. These are qualitative comparisons of specific designs, with no timing or reader-performance claims.
+Each of the 58 case modules exports a Lantern scene factory, a standalone HTML experiment and five short review notes. The first two versions isolate a comparison that the longer Rayner explanation also covers. The cases vary in breadth and controls. These are qualitative comparisons of specific designs, with no timing or reader-performance claims.
 
 ## What to look for
 
@@ -9,7 +9,7 @@ Each of the 57 case modules exports a Lantern scene factory, a standalone HTML e
 - [Latest search](latest-search.mjs) shows why testing the final page alone can miss a bad write. The Rayner checks compare intermediate results with real Promise completions.
 - [Sessions](poppy-sessions.mjs) separates two reasons to reject a request. Change its age while the shop’s memory stays fixed. Then change the policy. A fixed caption about expiry failed this exercise when the model’s window changed.
 
-All 57 Rayner narratives use synchronous TypeScript. Each observation selects its own artwork. The renderer has no separate list of step names to visit. A pause needs only one edit to the narrative. Whether the picture tells the truth still needs separate evidence.
+All 58 Rayner narratives use synchronous TypeScript. Each observation selects its own artwork. The renderer has no separate list of step names to visit. A pause needs only one edit to the narrative. Whether the picture tells the truth still needs separate evidence.
 
 The comparison engine is [Lantern at Rayner’s fork point](https://github.com/ivarvong/lantern/tree/2c7bad533be25fbd56d26a9a2b6c5651743f011e). Its scenes run in the study viewer. The HTML experiments use native browser controls. A pair can share a calculation, so agreement among the three presentations is insufficient as a model test. See the [rubric](../../docs/EXPLAINER-RUBRIC.md) for how to review the evidence.
 
@@ -24,7 +24,7 @@ node bench/three-ways/build.ts
 node bench/three-ways/run.mjs
 ```
 
-The default destination is `out/three/gallery`. Pass another directory as the first argument to both scripts to use a different destination. The build writes 57 Rayner pages and their scenario inventory. The generator writes `index.html`. It bundles the historical engine and captures each experiment’s HTML directly from the module. The experiments do not load a CDN or require a server.
+The default destination is `out/three/gallery`. Pass another directory as the first argument to both scripts to use a different destination. The build writes 58 Rayner pages and their scenario inventory. The generator writes `index.html`. It bundles the historical engine and captures each experiment’s HTML directly from the module. The experiments do not load a CDN or require a server.
 
 The `pythagoras.html` reader comes from `recipes/how-rayner-works`. Absent pages get an explicit placeholder. Keep the directory together when copying the gallery.
 

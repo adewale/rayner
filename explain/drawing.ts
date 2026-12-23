@@ -18,7 +18,6 @@ import type { Choreography } from './choreograph.ts';
 import type { DrawContext } from './draw-context.ts';
 export { drawContext } from './draw-context.ts';
 export type { DrawContext, DeclaredPicture } from './draw-context.ts';
-export type { DeclaredDiagram } from './stage.ts';
 import { callout as calloutLook, dimension as dimensionLook, pin as pinLook, legend as legendLook } from './annotate.ts';
 import { emphasisSource } from './look.ts';
 import type { LegendItem } from './annotate.ts';
