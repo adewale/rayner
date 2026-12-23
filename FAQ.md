@@ -36,7 +36,7 @@ So the page carries no diagram renderer. Diagrams are an [add-on](docs/REFERENCE
 
 ## How many scenarios can one explainer have?
 
-At most 64, and every combination of settings is built ahead of time, so each scenario adds to the page. A page must stay under 1.5 MiB of HTML and 450 KiB gzipped ([the page](docs/REFERENCE.md#page)); when a scene goes over, split it or cut scenarios. Spend them on scenarios that change the conclusion: a scenario that only recolours the picture still costs page size.
+At most 64, and every combination of settings is built ahead of time, so each scenario adds to the page. A page must stay under 1.5 MiB of HTML and 450 KiB gzipped ([the page](docs/PUBLISHING.md#page)); when a scene goes over, split it or cut scenarios. Spend them on scenarios that change the conclusion: a scenario that only recolours the picture still costs page size.
 
 ## Can I embed an explainer in another page?
 

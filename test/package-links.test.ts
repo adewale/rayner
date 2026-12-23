@@ -86,7 +86,7 @@ test('headingAnchors numbers repeated headings and keeps explicit ids', () => {
 // A renamed heading leaves every link to its old anchor opening the top of the file. The skill is
 // the guide most likely to be followed literally, so it is checked with the README, FAQ and docs/.
 test('every link to a heading in a guide names a heading that exists', () => {
-  const guides = ['README.md', 'FAQ.md', 'CHANGELOG.md', 'skills/rayner-explainers/SKILL.md', 'specs/rayner.md',
+  const guides = ['README.md', 'FAQ.md', 'CHANGELOG.md', 'skills/rayner-explainers/SKILL.md', 'skills/rayner-explainers/STORY.md', 'specs/rayner.md',
     ...readdirSync(join(ROOT, 'docs')).filter((f) => f.endsWith('.md')).map((f) => `docs/${f}`)];
   const dead: string[] = [];
   let checked = 0;

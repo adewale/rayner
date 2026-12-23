@@ -9,7 +9,7 @@ The [bucket example](OVERVIEW.md#state-presentation-and-a-picture) is a complete
 ## What should a reader be able to stop on?
 
 - **A conclusion.** In [Git branches](https://github.com/adewale/rayner/blob/main/scenes/explainers/git-branches/scene.ts), two checkouts can have identical files and different histories. The narrative computes both cases and supplies each as a separate `example`. The reader can go back to the parent arrows to find the difference.
-- **A completed move.** In [Hanoi](../scenes/tutorial/hanoi/scene.ts), clearing the largest disk takes several moves. One `send` array gives the player every legal landing. Readers can inspect them individually, then try their own moves at the authored stop.
+- **A completed move.** In [Hanoi](../scenes/tutorial/hanoi/scene.ts), clearing the largest disk takes several moves. One `send` array gives the player every legal landing. Readers can inspect them individually by dragging the slider.
 - **An instant.** In [Manhattanhenge](https://github.com/adewale/rayner/blob/main/scenes/explainers/henge/scene.ts), a reader can stop during sunset to compare the Sun’s height with its position between two buildings. The model gives the instant with `stateAt(t)`.
 
 A fade between two examples helps readers follow a change. An intermediate frame of that fade need not represent a possible state of the system. Give readers a continuous path when those intermediate states have meaning.
@@ -157,9 +157,9 @@ say('equal', {
 
 ## How a change plays
 
-Rayner applies the inputs for each moment to its selected drawings. Timed drawings share one clock. Reader events run the same model rules as guided moves. A link restores the selection and inputs for that stop.
+Rayner applies the inputs for each moment to its selected drawings. Timed drawings share one clock. A link restores the selection and inputs for that stop.
 
-For a whole story of moves, put `events`, `next` and `draw` on `explain`. Use `send` for the guided sequence and `live: true` at the stops where readers can try the rules. A custom `transition` takes a single drawing and the move’s before and after states. See [Hanoi](WORKED-EXAMPLES.md#explore-a-puzzle). For one experiment in a longer story, supply `events` and `next` at that moment as in [the sunset](#one-clock-several-pictures).
+For a whole story of moves, put `events`, `next` and `draw` on `explain`. Use `send` for the guided sequence. `live: true` marks a stop where `rayner check` explores the rules and a `rayner see --link` probe may send further events; the player offers no event buttons. A custom `transition` takes a single drawing and the move’s before and after states. See [Hanoi](WORKED-EXAMPLES.md#explore-a-puzzle). For one experiment in a longer story, supply `events` and `next` at that moment as in [the sunset](#one-clock-several-pictures).
 
 When a model changes shape across chapters, `having(state, 'utc')` checks that the field exists and narrows the type. Select the sunset drawings only in the chapter with a clock.
 

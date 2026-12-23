@@ -31,7 +31,7 @@ Keep the profiles separate. Use **?** for unavailable evidence. Cite a passage f
 
 **Second pass, with controls.** Questions can open a mystery, focus attention or invite reflection. A comparison can rule out an alternative. A pause can give a reader time to think. For each device, name what it helps the reader understand. Where interaction is offered, check the outcome, feedback, accessibility and way back. Its presence earns no points, and its absence costs none.
 
-**Challenge the explanation.** Retell it from a direct link. Try another case, such as changing the destination peg in Hanoi. Can the reasoning explain where the smaller disks must now wait? This is a review technique. The published story need not pose that question. Use [the authoring Skill](../skills/rayner-explainers/SKILL.md#tell-the-story) to repair the first unsupported inference.
+**Challenge the explanation.** Retell it from a direct link. Try another case, such as changing the destination peg in Hanoi. Can the reasoning explain where the smaller disks must now wait? This is a review technique. The published story need not pose that question. Use [the authoring Skill](../skills/rayner-explainers/STORY.md#tell-the-story) to repair the first unsupported inference.
 
 For a second reading, hide the scores. Have someone reconstruct the reasoning from the same segment and identify the first unsupported inference. Resolve disagreements against what the artifact actually shows. For evidence of learning, ask newcomers for a prediction **and a reason** on a fresh case, then another without the picture after a delay. Record which misconception survives. A reviewer rating predicts where to look.
 

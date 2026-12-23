@@ -25,7 +25,7 @@ sequence-diagram tokens with it.
 | `ArcBetweenPoints` | An arc from one point to another, turning through an angle | `Arc`'s options: it works out the centre, radius and starting angle | float-sum, galton-board |
 | `rushInto`, `rushFrom`, `thereAndBack` | Easings: start slowly, settle slowly, go and come back | `smooth`, as a `RateFunc` | latest-search, token-bucket |
 
-[Reusable choreography](CHOREOGRAPHY.md) says what the two animations promise about timing,
+[Reusable choreography](https://github.com/adewale/rayner/blob/main/docs/CHOREOGRAPHY.md) says what the two animations promise about timing,
 opacity and cleanup. A positive `angle` turns `ArcBetweenPoints` counterclockwise, as Manim's
 does (`test/core.test.ts`), and `test/manim.test.ts` compares the easings with Manim's own
 functions.
@@ -94,7 +94,7 @@ copied (a mobject is: see [copying](#make-a-reusable-shape-and-composite)).
 ```
 
 The constructor checks what a type cannot (an edge that is one unit step, a scale from 0 to 1)
-and says so in Rayner's [error style](ENGINE.md#error-messages): the call, what is wrong, and the
+and says so in Rayner's [error style](https://github.com/adewale/rayner/blob/main/docs/ENGINE.md#error-messages): the call, what is wrong, and the
 allowed values. It reads nothing from the mobject: the mobject may still move, change or be
 restyled before the animation plays, so nothing is copied yet.
 
@@ -160,7 +160,7 @@ The package excludes the engine fixtures. The smoke test copies them into a sepa
 ### Bind data to a scene and inspect it
 
 [document.ts](https://github.com/adewale/rayner/blob/main/recipes/document.ts) takes an ordinary request input, computes a
-route, and exposes it as a drawing, its state and a trace. [Scene outputs](SCENE-OUTPUTS.md)
+route, and exposes it as a drawing, its state and a trace. [Scene outputs](https://github.com/adewale/rayner/blob/main/docs/SCENE-OUTPUTS.md)
 covers every output API.
 
 Try replacing `route` with your own deterministic model. Keep the model apart from
@@ -245,7 +245,7 @@ distribution and adding another dependent readout. Keep these constraints:
 
 The recipe fixes drawing coordinates at construction, so shifting, scaling or
 rotating the dependent group does not survive the next sample; a camera move is
-unaffected. The exported form of this idea is a [view's tween](CHOREOGRAPHY.md#following-one-number):
+unaffected. The exported form of this idea is a [view's tween](https://github.com/adewale/rayner/blob/main/docs/CHOREOGRAPHY.md#following-one-number):
 one sampled number, a `draw` that returns the picture at it, and the targets it
 writes, named for the one-writer check.
 
@@ -291,13 +291,13 @@ or DOM assumptions to your model.
 
 In a document generator, `toSvgString(await renderFrame(Scene, frame))` returns a frame; on a
 page, embed the page `rayner build` writes. See
-[Scene outputs](SCENE-OUTPUTS.md#live-browser-output-and-publication).
+[Scene outputs](https://github.com/adewale/rayner/blob/main/docs/SCENE-OUTPUTS.md#live-browser-output-and-publication).
 
 ### Compose built-in animation techniques
 
 [choreography.ts](https://github.com/adewale/rayner/blob/main/recipes/choreography.ts) uses `GrowFromEdge` and `PulseAlongPath`
 from `rayner/extras` with native shapes and a readout drawn from state.
-[Reusable choreography](CHOREOGRAPHY.md) documents their timing, ownership, opacity,
+[Reusable choreography](https://github.com/adewale/rayner/blob/main/docs/CHOREOGRAPHY.md) documents their timing, ownership, opacity,
 snapshot and cleanup contracts.
 
 ## When two extensions meet

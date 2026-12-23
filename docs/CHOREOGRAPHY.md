@@ -173,7 +173,7 @@ keyed part cannot silently vanish. `other` is not changed.
 ## Stage and diagram actions
 
 The stage's and a diagram's verbs compose as these do. Each returns an
-[action](REFERENCE.md#actions): an animation that plays itself when awaited, or
+[action](TESTING-REFERENCE.md#actions): an animation that plays itself when awaited, or
 plays in the `play`, `AnimationGroup` or `Succession` it is handed to.
 
 ```ts

@@ -507,10 +507,10 @@ try {
     { cwd: folder },
   );
   assert.equal(described.stdout.trim(), 'a:one b:one');
-  // The example in REFERENCE "Describe", verbatim, on the `rayner init` starter, which draws no diagrams and so keeps no snapshot index.
-  const describeSection = (await readFile(join(ROOT, 'docs/REFERENCE.md'), 'utf8')).split(/^## /m).find((s) => s.startsWith('Describe\n')),
+  // The example in TESTING-REFERENCE "Describe", verbatim, on the `rayner init` starter, which draws no diagrams and so keeps no snapshot index.
+  const describeSection = (await readFile(join(ROOT, 'docs/TESTING-REFERENCE.md'), 'utf8')).split(/^## /m).find((s) => s.startsWith('Describe\n')),
     example = /^```ts\n([\s\S]*?)^```/m.exec(describeSection ?? '')?.[1];
-  assert.ok(example, 'docs/REFERENCE.md "Describe" has a ts example');
+  assert.ok(example, 'docs/TESTING-REFERENCE.md "Describe" has a ts example');
   await run(process.execPath, [cli, 'init', 'my-explainer'], { cwd: folder });
   await run(process.execPath, [cli, 'snapshots', 'my-explainer'], { cwd: folder });
   await writeFile(join(folder, 'describe.ts'), example);

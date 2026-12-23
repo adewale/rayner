@@ -83,8 +83,8 @@ export const COMMANDS = {
     options: ['out', 'refresh', 'port', 'watch'], examples: ['rayner preview my-explainer/scene.ts --watch', 'rayner preview my-explainer/scene.ts --port 5175'],
   },
   film: {
-    args: '<scene>', summary: 'Film every authored and bounded reader-event transition',
-    details: 'Writes native motion filmstrips, including refused presses, as HTML, JSON, SVG and PNG.\nConsumes pinned assets. --out names the output directory.',
+    args: '<scene>', summary: 'Film every authored transition and each bounded machine transition',
+    details: 'Writes native motion filmstrips, including refused events, as HTML, JSON, SVG and PNG.\nConsumes pinned assets. --out names the output directory.',
     options: ['out'], examples: ['rayner film my-explainer/scene.ts --out out/films/example'],
   },
   'contact-sheet': {

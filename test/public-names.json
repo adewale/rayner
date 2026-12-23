@@ -209,7 +209,7 @@
       },
       "shaperFor": {
         "reason": "Measure glyph advances and clusters for custom text layout using the renderer’s own fonts.",
-        "guide": "docs/REFERENCE.md#testing-and-tooling-api",
+        "guide": "docs/TESTING-REFERENCE.md#testing-and-tooling-api",
         "test": "test/fonts.test.ts"
       },
       "smooth": {
@@ -1042,7 +1042,7 @@
     {
       "feature": "A shape drawn in, part after part",
       "uses": "`new Create(m, { lagRatio })`",
-      "guide": "[Stage](REFERENCE.md#stage)",
+      "guide": "[Stage](TESTING-REFERENCE.md#stage)",
       "scenes": [
         "cert-renewal"
       ],

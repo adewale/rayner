@@ -102,7 +102,7 @@ A diagram therefore looks as it does in Agentic Mermaid's own renderer, and is m
 
 ## The helper library
 
-The helpers are plain functions in `explain/`; [the reference](../docs/REFERENCE.md#stage) lists them. A scene calls `stage(this, { style })` once, then uses what it needs, and everything else stays native Lantern *(superseded: authors write `explain()`, which owns the stage; a native scene run in a test gets one from `stage(this)` in `rayner/testing`)*: the ring buffer has no diagram at all, and the seasons draw an orbit beside a chart.
+The helpers are plain functions in `explain/`; [the reference](../docs/TESTING-REFERENCE.md#stage) lists them. A scene calls `stage(this, { style })` once, then uses what it needs, and everything else stays native Lantern *(superseded: authors write `explain()`, which owns the stage; a native scene run in a test gets one from `stage(this)` in `rayner/testing`)*: the ring buffer has no diagram at all, and the seasons draw an orbit beside a chart.
 
 Diagrams are plain Mermaid strings. At build time every scene runs once per scenario, and each diagram it asks for is rendered and stored as a snapshot. A scene therefore never declares its diagrams in advance, and a scenario that fails to run fails the build.
 
@@ -153,13 +153,13 @@ The command line is the contract, the same on a laptop and in CI. In October it 
 
 The lessons from [embed.oshineye.dev](https://embed.oshineye.dev/) and its [implementation notes](https://github.com/adewale/embed.oshineye.dev/blob/main/docs/LESSONS_LEARNED.md) are release requirements. An embed is a portable artifact with a stable interface:
 
-- One self-contained HTML file per explainer, with the poster, opening caption and sources available without JavaScript, with no runtime network, fonts, storage or cookies. This stays the default. Since 20 December 2026 a site of several pages may instead load one shared runtime, a content-addressed file beside them, which a browser fetches once ([shared runtime](../docs/REFERENCE.md#shared-runtime)); the exported collection does. Such a page still needs no other origin, and with its runtime in the same folder it opens from disk too.
+- One self-contained HTML file per explainer, with the poster, opening caption and sources available without JavaScript, with no runtime network, fonts, storage or cookies. This stays the default. Since 20 December 2026 a site of several pages may instead load one shared runtime, a content-addressed file beside them, which a browser fetches once ([shared runtime](../docs/PUBLISHING.md#shared-runtime)); the exported collection does. Such a page still needs no other origin, and with its runtime in the same folder it opens from disk too.
 - A raw iframe is the baseline; an optional self-hostable loader sizes it to its content.
 - Step and settings live in the URL, so a link opens one picture, and history restores it.
 - The resize message carries only a height, and the step message only the step, its place and the settings; the parent accepts them only from the expected origin **and** window, and the page accepts a goto message only from its parent at `parentOrigin`, so two embeds on one page cannot resize, hear or move each other.
 - Hosting headers are generated beside the page, because `frame-ancestors` works only as a response header. Since 21 December 2026 each page also carries the rest of its policy in a `<meta>` tag, for hosts that cannot set headers and for a page opened from disk.
 
-`npm run test:embeds` exercises these in Chromium against real cross-origin pages; the contracts are in [the reference](../docs/REFERENCE.md#page).
+`npm run test:embeds` exercises these in Chromium against real cross-origin pages; the contracts are in [the reference](../docs/PUBLISHING.md#page).
 
 ## How people will use it
 

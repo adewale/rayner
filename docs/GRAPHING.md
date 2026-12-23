@@ -150,7 +150,7 @@ Seasons and token-bucket replaced Agentic Mermaid xy charts.
 ## Styled build-time charts
 
 For a chart in a published Mermaid style, the Agentic Mermaid `xychart-beta` path remains
-available through `s.show({ source, style })` (see [the reference](REFERENCE.md#diagrams)). It is
+available as a [declared diagram](REFERENCE.md#a-diagram-in-a-step). It is
 captured at build time, keeps the chosen style's typography, and builds axes first, then bars from
 the baseline. Use Axes when the numbers come from the scene's program, and an xy chart when the
 look matters more than the live link to the code.

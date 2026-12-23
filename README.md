@@ -17,7 +17,7 @@ People who publish an explanation that others will rely on and can’t check for
 What that adds to a page an agent would write unaided:
 
 - **Numbers from a model, not from memory.** Each value on screen comes from the model, and a test compares the model with the real system or a recording of it. Answering from memory, a model said `mkfs.ext4` gives a 1 GiB filesystem a 64 MiB journal. The recorded run behind [the ext4 explainer](https://oshineye.dev/projects/rayner/ext4-space) says 32 MiB ([study](https://github.com/adewale/rayner/blob/main/bench/premise/README.md#round-2-topics-models-get-wrong)).
-- **Tests that keep running.** A nightly random comparison with `git apply` found a patch that our own [unified diff](https://oshineye.dev/projects/rayner/unified-diff) model placed differently from Git, and the model was corrected ([record](docs/TESTING.md#triage-a-failed-random-campaign)).
+- **Tests that keep running.** A nightly random comparison with `git apply` found a patch that our own [unified diff](https://oshineye.dev/projects/rayner/unified-diff) model placed differently from Git, and the model was corrected ([record](https://github.com/adewale/rayner/blob/main/docs/TESTING.md#triage-a-failed-random-campaign)).
 - **A page that works for every reader.** A link to each step, settings that recompute the whole story, close-ups on a phone, a keyboard path and a description of every picture in words, in one HTML file.
 - **A label for the evidence.** Each page says what it was checked against and how: run live, recorded, read from a specification, or nothing external.
 
@@ -112,17 +112,17 @@ export default explain({
 
 ## Read next
 
-- [Tutorial](docs/TUTORIAL.md): change the starter and see what its tests catch.
+- [Tutorial](docs/TUTORIAL.md): a first explainer from a blank folder, in about half an hour.
 - [How Rayner works](docs/OVERVIEW.md): the model, the story and the pictures, with worked cases.
-- [Writing your own explainer](docs/WRITING.md): one subject from a blank file to a reviewed page.
-- [Reference](docs/REFERENCE.md) and [FAQ](FAQ.md).
-- [Publishing](docs/PUBLISHING.md): headers, embedding and collections.
+- [Writing your own explainer](docs/WRITING.md): a second one, with a drawn picture, from a blank file to a reviewed page.
+- [Reference](docs/REFERENCE.md), [testing reference](docs/TESTING-REFERENCE.md) and [FAQ](FAQ.md).
+- [Publishing](docs/PUBLISHING.md): embedding, collections, headers and the page's controls.
 - [Authoring skill](skills/rayner-explainers/SKILL.md): the instructions to give a coding agent.
 - [Studies](https://github.com/adewale/rayner/blob/main/bench/README.md): what we measured, including where Rayner lost.
 
 ## Contributing
 
-Run `npm run check` and `npm test`. See [testing](docs/TESTING.md) for browser and catalog checks, [the engine map](docs/ENGINE.md) for design decisions, [extending Rayner](docs/EXTENDING.md) and [releasing](https://github.com/adewale/rayner/blob/main/docs/RELEASING.md). [Report a problem](https://github.com/adewale/rayner/issues) with the step link and viewport.
+Run `npm run check` and `npm test`. See [testing](https://github.com/adewale/rayner/blob/main/docs/TESTING.md) for browser and catalog checks, [the engine map](https://github.com/adewale/rayner/blob/main/docs/ENGINE.md) for design decisions, [extending Rayner](docs/EXTENDING.md) and [releasing](https://github.com/adewale/rayner/blob/main/docs/RELEASING.md). [Report a problem](https://github.com/adewale/rayner/issues) with the step link and viewport.
 
 ## License and attribution
 

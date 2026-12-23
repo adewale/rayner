@@ -9,7 +9,7 @@ test('only prose uses the small owner; every tracked executable input forces ful
   const files = execFileSync('git', ['ls-files'], {encoding: 'utf8'}).trim().split('\n');
   for (const file of files.filter(path => !path.endsWith('.md')))
     assert.equal(proseOnly(['README.md', file]), false, file);
-  for (const file of ['docs/REFERENCE.md', 'docs/LETTERING.md', 'docs/UPSTREAM.md', 'new-file', '.github/workflows/ci.yml', 'docs/example.json'])
+  for (const file of ['docs/REFERENCE.md', 'docs/TESTING-REFERENCE.md', 'docs/LETTERING.md', 'docs/UPSTREAM.md', 'new-file', '.github/workflows/ci.yml', 'docs/example.json'])
     assert.equal(proseOnly([file]), false, file);
 });
 test('reusing a campaign requires every owner to have run successfully, the unprotected macOS 26 Safari lane included', () => {

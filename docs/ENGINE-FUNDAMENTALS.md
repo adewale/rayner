@@ -308,7 +308,7 @@ Names are stable, unique URL identifiers. `title`, `line`, `caption` and `kind`
 can describe the model's inputs. Metadata is copied as JSON when the step begins, and the
 copy, `currentStep.meta`, is frozen deeply, so a write to it throws rather than change the
 caption, its hold or the trace (the language's own `TypeError`, which names the property; see
-[error messages](ENGINE.md#error-messages)); given a function, `step()` calls it with the step it has just closed. A caption extends
+[error messages](https://github.com/adewale/rayner/blob/main/docs/ENGINE.md#error-messages)); given a function, `step()` calls it with the step it has just closed. A caption extends
 its step until it could be read, so the step's resting picture, its last frame, can differ
 from its first. Each step draws at least one frame of its own (`loadProject` and the command
 refuse one that does not). Each moment is recorded as a time and a frame: `hold` and
@@ -322,7 +322,7 @@ a machine start there (the scene module's `stopAt`, which stops a run as a named
 when its callback throws). A step that has ended is an `EndedStep`, whose `t1` and `frame1`
 are numbers: what a sink's `stepEnd` hears, what a metadata function is given and what
 `AtRest` sees; a running `Step`'s are null. The
-[vocabulary](VOCABULARY.md) names these moments. `TraceSink` copies them into the trace as each step ends, so every step of a trace has its end (a run stopped inside a step leaves that step out), and `traceRun`'s `AtRest` callback (`src/trace.ts`) hands the scene, showing each
+[vocabulary](https://github.com/adewale/rayner/blob/main/docs/VOCABULARY.md) names these moments. `TraceSink` copies them into the trace as each step ends, so every step of a trace has its end (a run stopped inside a step leaves that step out), and `traceRun`'s `AtRest` callback (`src/trace.ts`) hands the scene, showing each
 step's resting picture, to the tools that draw every step, so `rayner describe`, the
 contact sheet and the site's cards run each scene once.
 
@@ -377,7 +377,7 @@ of the two.
 
 `s.action({ state })` registers no updater: it rebuilds a target from state
 when its play begins and morphs to it. That suits discrete updates; it does not
-evaluate a relationship between the two endpoints, which a [view's tween](CHOREOGRAPHY.md#following-one-number) does.
+evaluate a relationship between the two endpoints, which a [view's tween](https://github.com/adewale/rayner/blob/main/docs/CHOREOGRAPHY.md#following-one-number) does.
 
 `renderFrame(SceneClass, frame, sink)` reruns the scene up to one frame by its
 number (or the final frame if past the end), skipping the interpolations of plays without
@@ -397,12 +397,12 @@ a write to `this.state`) still runs, which is why `rayner check` fails the patte
 
 ## Outputs, checks and performance
 
-[Scene outputs](SCENE-OUTPUTS.md) documents snapshots, text, elements, traces,
+[Scene outputs](https://github.com/adewale/rayner/blob/main/docs/SCENE-OUTPUTS.md) documents snapshots, text, elements, traces,
 step indexes, full frames and live DOM playback. They all consume native scenes.
 Embedded fonts make ordinary glyph geometry independent of installed browser
 fonts; [requested lettering](LETTERING.md) adds scripts and maths through snapshots.
 
-[Testing Rayner](TESTING.md) says which check answers which question: domain truth,
+[Testing Rayner](https://github.com/adewale/rayner/blob/main/docs/TESTING.md) says which check answers which question: domain truth,
 geometry and replay, motion continuity, readable served paint, or whether readers
 understand. A pass on one says nothing about the others. `rayner check`'s motion check
 samples every frame and reports each teleport, resize, pop, cut, flicker or handoff, with its

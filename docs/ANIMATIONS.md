@@ -4,7 +4,7 @@
 spreads over several classes: pairing parts by what they are, returning to a saved state,
 morphing a copy. `Succession`, in `rayner` too, plays animations one after another in one
 play. Each fixes its endpoints when it begins, so a seek renders the byte-identical frame a
-full run produces (`test/anim-utils.test.ts`). [Reusable choreography](CHOREOGRAPHY.md)
+full run produces (`test/anim-utils.test.ts`). [Reusable choreography](https://github.com/adewale/rayner/blob/main/docs/CHOREOGRAPHY.md)
 covers the animations extracted from the example collection.
 
 ## Transform and its options

@@ -160,7 +160,7 @@ one chapter of a state that changes shape ([typed state](REFERENCE.md#typed-stat
 `machine.send(event, from?)` builds one event's schedule for one state (the scene's state by
 default) and refuses to play from any other, so a replay cannot drift from the model.
 `sendSequence(events, from?)` chains them. Each returns an
-[action](REFERENCE.md#actions): await it, or hand it to `play()`, a `Succession` or a group, and a
+[action](TESTING-REFERENCE.md#actions): await it, or hand it to `play()`, a `Succession` or a group, and a
 step that ends with one never played fails, as it does for a stage verb.
 
 For a prediction about a named step, use [the step’s own result](#comparing-two-moments).
@@ -247,7 +247,7 @@ transition: {
 | `leave(key)` | A part only the current picture has fades out and leaves the picture |
 | `insert(key, like)` | An unseen copy of `like`, for the author to animate; it must end as the target part, or leave when the target has none (a token walking a link) |
 | `own(key)` | The author animates this current part (with `follow`, say) and must end it as the target part |
-| `follow(spec, { targets })` | Targets, by key or mobject, follow one number through the transition, each drawn afresh at every sampled value ([following one number](CHOREOGRAPHY.md#following-one-number)) |
+| `follow(spec, { targets })` | Targets, by key or mobject, follow one number through the transition, each drawn afresh at every sampled value ([following one number](https://github.com/adewale/rayner/blob/main/docs/CHOREOGRAPHY.md#following-one-number)) |
 | `travel(key, token, path)` | A token passing along a path, which the target does not have (a message on its arrow, an event walking a link): returns `appear`, `move` and `leave` for the author to place beside other motion. state-machine, statecharts and oauth-pkce use it |
 | `rest()` | Every keyed part not yet handled: morphed, faded in or faded out |
 

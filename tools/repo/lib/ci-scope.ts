@@ -1,5 +1,5 @@
 // Conservative CI policy: prose has a small owner; every other input gets the full campaign.
-const executableDocs = new Set(['docs/REFERENCE.md', 'docs/LETTERING.md', 'docs/UPSTREAM.md']);
+const executableDocs = new Set(['docs/REFERENCE.md', 'docs/TESTING-REFERENCE.md', 'docs/LETTERING.md', 'docs/UPSTREAM.md']);
 export function proseOnly(paths: readonly string[]): boolean {
   return paths.length > 0 && paths.every(path =>
     !executableDocs.has(path) && /^(?:README\.md|FAQ\.md|CHANGELOG\.md|(?:docs|specs|skills)\/[^\n]+\.md)$/.test(path));

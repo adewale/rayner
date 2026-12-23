@@ -36,7 +36,7 @@ test('rayner ships the library and the command, and nothing from the repository\
     REPO_ONLY.test(f) || /^tools\//.test(f) && !commandFile(f) || /^dist\/app\//.test(f) || /^(?:dist\/)?integrations\//.test(f) ||
     /\.(?:py|sh|txt)$/.test(f) && !commandFile(f));
   // The guides ship; the project's own records stay in the repository, and shipped guides link to them there.
-  const records = ['ISSUE-101-RESOLUTION', 'RELEASING', 'MOTION-CORPUS', 'PEERS', 'PARAMETERS', 'UPSTREAM'].map((name) => `docs/${name}.md`);
+  const records = ['ISSUE-101-RESOLUTION', 'RELEASING', 'MOTION-CORPUS', 'PEERS', 'PARAMETERS', 'UPSTREAM', 'ENGINE', 'TESTING', 'VOCABULARY', 'CHOREOGRAPHY', 'SCENE-OUTPUTS', 'FEATURE-TOUR', 'CHANGES-0.2.0'].map((name) => `docs/${name}.md`);
   for (const f of records) assert.ok(existsSync(join(ROOT, f)), `${f} is in the repository`);
   assert.deepEqual(files.filter((f) => records.includes(f)), [], 'rayner ships guides, not project records');
   assert.deepEqual(leaked, [], 'rayner ships what scenes, hosts and the command need, not the repository');

@@ -502,12 +502,12 @@ test('the three short starts and their suggested edits change the recorded answe
   }
 });
 
-// The skill sends an agent to these same three examples with one edit each. Each edit must name
+// The skill's story guide sends an agent to these same three examples with one edit each. Each edit must name
 // code the example has, and each check must name the step the example's test reads.
 test('the skill\'s short experiments name code and steps the worked examples have', () => {
   const doc = readFileSync('docs/WORKED-EXAMPLES.md', 'utf8');
   const snippets = new Map([...doc.matchAll(/<!-- try (\w+) -->\n```ts\n([\s\S]*?)```/g)].map(m => [m[1]!, m[2]!]));
-  const skill = readFileSync('skills/rayner-explainers/SKILL.md', 'utf8');
+  const skill = readFileSync('skills/rayner-explainers/STORY.md', 'utf8');
   const rows = [...skill.matchAll(/^\| \[[^\]]+\]\(\.\.\/\.\.\/docs\/WORKED-EXAMPLES\.md#([\w-]+)\) \| (.+?) \| (.+?) \|$/gm)];
   const tries: Record<string, string> = { 'recorded-trace': 'trace', 'cache-route': 'route', 'code-diff': 'diff' };
   assert.deepEqual(rows.map(r => r[1]).sort(), Object.keys(tries).sort());

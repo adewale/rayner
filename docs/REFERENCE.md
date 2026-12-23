@@ -1,8 +1,8 @@
 # Reference
 
-[The tutorial](TUTORIAL.md) builds a first explainer from `rayner init --blank`, a leap-year rule checked against JavaScript's calendar, and [writing your own explainer](WRITING.md) builds a second with a drawn picture, an explanation of JavaScript sorting, with what `check` prints at each stage; the [feature index](FEATURE-TOUR.md) points from each authoring feature to the code it takes and an explainer that uses it. [Publishing](PUBLISHING.md) covers hosting and embedding a page.
+[The tutorial](TUTORIAL.md) builds a first explainer from `rayner init --blank`, a leap-year rule checked against JavaScript's calendar, and [writing your own explainer](WRITING.md) builds a second with a drawn picture, an explanation of JavaScript sorting, with what `check` prints at each stage; the [feature index](https://github.com/adewale/rayner/blob/main/docs/FEATURE-TOUR.md) points from each authoring feature to the code it takes and an explainer that uses it. [Publishing](PUBLISHING.md) covers hosting and embedding a page.
 
-This page covers the explainer layer: the stage, diagrams, checks, the command line and the page. The engine underneath has its own guides, and [the engine map](ENGINE.md) lists them by module, states the five invariants the checks below enforce, and defines the three records (trace, evidence and receipt) these pages refer to.
+This page covers what a scene is written with and what checks it: the narrative, drawings, diagrams, settings, checks and the command line. [The testing reference](TESTING-REFERENCE.md) covers `rayner/testing`, and [publishing](PUBLISHING.md#page) covers the built page: its URL parameters, controls, embedding and headers. The engine underneath has its own guides, and [the engine map](https://github.com/adewale/rayner/blob/main/docs/ENGINE.md) lists them by module, states the five invariants the checks below enforce, and defines the three records (trace, evidence and receipt) these pages refer to.
 
 Words used throughout: a **setting** is a choice a scene declares (an id, a label and options); a **scenario** is one value for every setting. A **step** is a named section of the scene, and its **resting picture** is what the step leaves on screen: the picture a reader looks at while reading the caption. The **stage** is the 16 × 9 drawing area. Code and JSON use the same word (`scenario`, `scenarios` in reports). Code calls the frame that shows it a step's `frame1`, its last.
 
@@ -119,12 +119,12 @@ export default explain({
 
 - `meta` is an `ExplainerMeta` (from `rayner/explain`). `explain({ meta })` types it, so a misspelt key does not compile; a hand-written class declares `static meta` with `satisfies ExplainerMeta` for the same check. Its keys are `id`, `title`, `lang`, `sources`, `lettering`, `textContext`, `player` (a `PlayerMeta`), `watch`, `answer`, `questions`, `checkedAgainst`, `grounding` and `claims`, each below. Collection, and `loadProject` in `rayner/testing`, refuse any other key, and any `player` key but `accent`, `paper`, `corners`, `minStageWidth` and `outline`, naming the key and the keys it takes; that holds however the object was built, so a meta returned from a function or kept in a constant is held to it too. `settings` (`static settings` on a class) is a list of `Setting`s; `explain()` preserves their literal IDs and options, and on a class `as const satisfies readonly Setting[]` does the same ([settings](#settings)).
 - `meta.id` names the output files. It is the scene's folder name, or its file's name when the file is not `scene.ts`, unless the scene declares its own. Either way it must be one path segment of lowercase letters, digits and `-`, starting with a letter or digit, and not a name Windows keeps for a device (`con`, `prn`, `aux`, `nul`, `com0`–`com9`, `lpt0`–`lpt9`, in any case); collection refuses any other, and the site's catalog and evidence hold an id to the same rule (`isIdentifier('id', …)` in `explain/settings.ts`). `meta.title` is the page title, and `meta.sources` are listed under **Sources**.
-- `meta.player` styles this explainer's player; every field is optional. `meta.player.accent: true` colours the primary action and links with the current scenario's stage accent; `meta.player.paper: true` uses its paper for the page and the tile's surface; `meta.player.corners` is `'rounded'` (the default) or `'square'`; `meta.player.minStageWidth` is a standalone page's preferred minimum stage width in CSS pixels, at most 4096; and `meta.player.outline: true` names every step in the steps rail from the start. Without them the player is neutral greys with an ink primary action. [The tile](#the-tile) says how each applies and when a colour is refused.
+- `meta.player` styles this explainer's player; every field is optional. `meta.player.accent: true` colours the primary action and links with the current scenario's stage accent; `meta.player.paper: true` uses its paper for the page and the tile's surface; `meta.player.corners` is `'rounded'` (the default) or `'square'`; `meta.player.minStageWidth` is a standalone page's preferred minimum stage width in CSS pixels, at most 4096; and `meta.player.outline: true` names every step in the steps rail from the start. Without them the player is neutral greys with an ink primary action. [The tile](PUBLISHING.md#the-tile) says how each applies and when a colour is refused.
 - `meta.textContext: 'explicit'` gives text the shaping of the scene that creates it, not of whichever scene is running. Pass `shaping: this.textShaping` (the scene's `TextShaping`) to `Text`, `Code`, `MathTex`, `Axes` and the other primitives that draw text; stage headings, cards, code blocks, annotations and diagram labels take the scene's shaping themselves. It matters for a scene with [requested lettering](#lettering-on-request) that may run beside a scene with other faces: without it, `new Text(...)` takes the running scene's shaping, so such scenes run one at a time across their awaits ([explicit lettering contexts](LETTERING.md)).
 - `meta.lang` (BCP 47, default `en`) is the language of the page. The main player's own words (`app/embed-strings.ts`) and the generated picture descriptions (`explain/words.ts`, whose `families` name each diagram family and its parts) exist in English and French. On a page in any other language both are English, and the descriptions are marked `lang="en"`; `Picture.lang` in the trace records a description's language when it is not English.
 - A step's metadata (`StepMeta`) holds its `title`, `line` and `caption`, strings, and its `kind`, a `StepKind` from `rayner/explain`: `'short' | 'main' | 'detail'` (default `'main'`). The engine types and reads only `caption`, for the hold below; `rayner/explain` declares the other three on `StepMeta`, so each is typed wherever it is loaded. Additional metadata fields remain available. `this.step` copies the metadata as JSON when the step begins, so a later change to the object changes nothing recorded, and a value that is not JSON (a function, a class instance) throws, naming its path.
 - Step names are URL identifiers. They must be non-empty and unique in every scenario, ignoring case, since a step with a share page names a file (`Push` and `push` are one file on macOS and Windows). A step whose name is letters, digits, `-` and `_`, and not a device name, gets a share page; any other keeps its query link.
-- `this.state` is the model and `this.shown` what is shown apart from it; [engine fundamentals](ENGINE-FUNDAMENTALS.md#steps-state-and-evidence) says what belongs in each and how the trace records them (the stage's computed picture description is under `derived.picture`). The scene initializes both fields ([typed state](#typed-state-and-shown)). State and recorded evidence hold plain JSON objects, arrays, strings, booleans, null and finite numbers. Object fields whose value is `undefined` are omitted; array holes, undefined array items, functions, symbols, bigint, class instances and cycles fail with a field path. `JsonObject` and `JsonValue` (from `rayner`) type such data: an object of JSON values, and one value. Compute values with a model, show its result, and test that each step's state equals the model's (`assertStepState` in `rayner/testing`, [an explainer's test](#an-explainers-test)).
+- `this.state` is the model and `this.shown` what is shown apart from it; [engine fundamentals](ENGINE-FUNDAMENTALS.md#steps-state-and-evidence) says what belongs in each and how the trace records them (the stage's computed picture description is under `derived.picture`). The scene initializes both fields ([typed state](#typed-state-and-shown)). State and recorded evidence hold plain JSON objects, arrays, strings, booleans, null and finite numbers. Object fields whose value is `undefined` are omitted; array holes, undefined array items, functions, symbols, bigint, class instances and cycles fail with a field path. `JsonObject` and `JsonValue` (from `rayner`) type such data: an object of JSON values, and one value. Compute values with a model, show its result, and test that each step's state equals the model's (`assertStepState` in `rayner/testing`, [an explainer's test](TESTING-REFERENCE.md#an-explainers-test)).
 - `meta.watch` is an ordered list of `{ source, key, label }` selections (at most eight). `source` is `model`, `local`, `shown` or `derived`; `key` is a literal own top-level JSON property, not a dotted path. For example, `watch: [{ source: 'model', key: 'tokens', label: 'Tokens left' }, { source: 'local', key: 'tokens', label: 'Example bucket' }]`. The same name can select different values from different owners. Labels must distinguish them. Model rows report true step-begin to step-end changes: “Tokens left: 5 → 0”, “Rejected: R6” or “Tokens left: removed”. Local specimens, authored presentation and computed observations show their current resting values. A missing local value never falls back to the model, and moving to another specimen never invents a change or removal. Mixed rows use the neutral heading “At this step”; model-only changes retain “What changed”. A reader's live log measures model changes from that log's actual origin and refreshes the other sources after each event.
 - One projection, `watchedReadings` in `explain/trace.ts`, supplies the player, `describeExplainer` and check report in declaration order, at most four rows total. The player receives formatted rows and the picture description, not raw selected channels or unrelated diagnostics. Numbers use the scene's description language and the repository's locale table with at most two decimals; strings are cut to 24 characters, booleans read yes/no, and scalar lists show four items and “+n”. Current empty values read “—”. Model values that format identically do not claim a change. Objects and lists of objects are skipped and reported with their source and key. Collection rejects invalid sources, duplicate selections or labels, empty keys/labels and keys absent from every scenario.
 - `meta.answer` records the intended takeaway. Use `this.answer` in the narrative to quote it from the script. When running the class directly in a test, first adopt the script with `withIntent(Scene, scriptText)` from `rayner/testing`. A scene can instead develop the idea in different words. Optional `meta.questions` contains pairs of `{ question, answer }` displayed after the last teaching step, each answer behind a disclosure. Collection rejects an empty answer, an empty list or an incomplete pair.
@@ -142,7 +142,7 @@ export default explain({
 - `this.step(name, (before) => meta)` takes its metadata from a function of the step it closes, called once that step has ended with its caption hold (null before the first step): for words that report the step before's timing, its `t0`, `hold`, `holdFrame` and `t1` (`fork`). `this.currentStep` is the step running now, or null; its `meta` is the copy the step began with, frozen, so a write to it throws the language's own `TypeError`. The function is given an `EndedStep`, whose `t1` and `frame1` are numbers, as a sink's `stepEnd` is.
 - One `play`, `wait` or `step` runs at a time: each refuses to start while another has not finished (`this.play(): a play() is still running; await each play(), wait() and step() before the next`), so a forgotten `await` cannot interleave two plays' frames or record steps out of order. `this.phase` says what the scene is doing, a `ScenePhase`: `'idle'`, `'playing'`, `'waiting'`, `'ending-step'`, `'beginning-step'`, or `'stopped'` once a sink has stopped the run. A listener added with `this.onStep(listener)` or `this.onStepEnd(listener)` may play and wait inside the step it hears: the first runs as each step begins, the second as each is about to end, before its caption hold, while it is still `currentStep`. Each returns its own remover. A `play()` given no animation throws (`this.play(): it was given no animation; …`); `this.wait()` holds the picture.
 - Keep awaited animations out of `try`/`catch` and `.catch()` in `construct()`. A seek stops the scene by throwing from inside the run, and a broad catch swallows the stop, so a direct link could draw a different picture from playing to the step. Handle a known model error in plain code before animating. [Engine fundamentals](ENGINE-FUNDAMENTALS.md#updaters-derived-pictures-and-seeking) says how far the engine limits the damage; `check` fails the pattern (the catch lint, [below](#checks)).
-- `this.frame` is the camera; [the camera guide](CAMERA.md) covers it. [`s.focus`](#stage) moves it while keeping the heading on screen.
+- `this.frame` is the camera; [the camera guide](CAMERA.md) covers it. [`s.focus`](TESTING-REFERENCE.md#stage) moves it while keeping the heading on screen.
 - `this.record(kind, data)` adds `{ kind, ...data }`, copied as JSON, to the step's evidence ([fundamentals](ENGINE-FUNDAMENTALS.md#steps-state-and-evidence) lists what animations record themselves). `kind` must be a nonempty string, and `data`'s type has no `kind` of its own. Steps in the trace carry `evidence` only when they recorded something, seeks record the same evidence as full runs, and `this.evidence` holds every record so far. Step evidence is unrelated to the build's `evidence.json`.
 - `text.setText(value)` replaces a `Text`'s string in place, keeping its style, size and any turn or stretch, and holding its anchor point fixed. `text.anchorPoint()` is that point: the left, centre or right of its advance box (by its `anchor`), at the box's vertical middle. It does not move with the ink, so a scene places rows or a bar level with a line of text by it (`ring-buffer`, `state-machine`).
 - By default, lettering uses the embedded fonts, drawn as outlines. JetBrains Mono falls back to Inter, and both fall back to Noto Sans Arabic, Devanagari and SC subsets that hold numerals only (Arabic-Indic and Devanagari digits, Chinese numerals, fullwidth digits). Diagram labels fit the captured widths unless their spec opts into [natural measurements](LETTERING.md#diagram-measurements). A style does not request its font. Bold is the Regular outline stroked, and there is no italic. Every command rejects characters outside the default fonts and requested lettering, naming the scenario, step and code point. An explainer can request additional scripts, registered faces, real bold and italic, or maths with `meta.lettering`, below.
@@ -241,103 +241,9 @@ npm run rayner -- check roots.ts
 - A kept formula with no `describe` is described as "1 label.", so say it in words.
 - An explainer without maths builds the same page and receipt as before. Each formula costs its outlines. The four-step fixture in `test/lettering/math` stores 7 formulas in a 46 KB snapshot (each outline stored once; 90 KB of runs unpacked), with a 4.5 KB font cut, and its page carries 37 KB of that. Its page is 34 KB larger than the same scene drawn as plain `Text` (9.6 KB gzipped). `test/browser/lettering-math.test.ts` compares the stored outlines with upstream `glyph`'s own results (`test/lettering/glyph-math.json`, made by `tools/oracle/glyph-math.ts`), and in Chromium compares the page's paths with Node's at every step.
 
-## Engine output and admission
+## Drawing
 
-`Text` is the primitive that shapes and draws a line of text; a scene draws its words with the drawing kit's [`label`](#drawing-kit), which makes a `Text` held to the type scale's phone floor. A new `Text` starts with its advance box centred on the origin, before `moveTo` or another positioning call. Its ink can be asymmetric within that box.
-
-`Scene.add` keeps a child inside an already visible parent rather than painting it twice. Adding a parent replaces its descendant roots; re-adding a root moves it to the front. `replace` likewise keeps one painted occurrence per descendant and rejects inserting an ancestor into its own descendant.
-
-`toSvgString` and `StringSink` accept a positive safe-integer pixel `width` (default 1280). There is no 4096px limit on local SVG export. Their `background`, the scene's paper (`scene.colors.paper`) unless given, accepts `#rgb` or `#rrggbb` and writes lowercase `#rrggbb`; named CSS colours and coercible objects are rejected. Arbitrary paint strings on shapes are escaped as XML data, with characters illegal in XML 1.0 removed.
-
-`shaperFor(font)` returns the embedded face's `Shaper`, a function `(text, size) => Run` (`glyph` measures advances with it). It accepts exactly the strings `sans` and `mono`. TypeScript's font type does not replace runtime validation for JavaScript callers.
-
-## Stage
-
-The remaining stage operations are an **engine testing reference**. Use the `Stage` harness from `rayner/testing` to inspect rendering outside an explanation. The harness exposes the script’s answer as `s.answer`. For tests that exercise a group of steps, `s.steps(list, options)` prepares a group and `s.observe(read)` shares a measurement across drawings. A test can inspect a `View` through `view.current` for the tree or `view.texts` for its text. The type `Having` describes a state narrowed to objects with particular keys.
-In an explanation, a picture gets a `DrawContext` directly,
-without any playback controls.
-
-```ts
-import { stage } from 'rayner/testing';
-const s = stage(this, { style: 'nord' });
-```
-
-`stage(scene, options)` adds the backdrop (the rectangle the stage is drawn on, in its look's `paper`) and a heading that follows each step's `title`: a circled step number, the title, and the step's `line` under it. The heading draws over everything, and while the camera is away from home it stays put on screen at its size, over a paper band that zoomed content passes under. A scene has one stage: call `stage(this)` once and keep what it returns, since a second call throws.
-
-| Option | Effect |
-| --- | --- |
-| `style` | An Agentic Mermaid style: the stage's palette, and the style of every diagram that names none |
-| `direction` | `'ltr'` (default) or `'rtl'`: card field order and the physical halves named by `start`/`end` |
-| `palette` | A `Palette` for the stage, its four colours, for a scene with no diagrams whose colours are none of the styles' |
-| `heading` | `'step'` (default), a fixed string, or `false` for no heading |
-| `headingSize` | The heading's font size, 0.36 by default; at 0.5 it reads at about 12 px on a 390 px page without a close-up |
-| `numbered` | A circled step number before the title; on by default when the heading follows the steps |
-
-`stage()` checks the option values above before it touches the scene: a palette colour that is not a hex colour (`#rgb` or `#rrggbb`), a heading size that is not a finite number above 0, and a style that is not one of the styles are refused, and the scene is then left without a stage, free to have one.
-
-With neither `style` nor `palette`, the stage adopts the first diagram's palette. Later diagrams keep their own colours and leave the backdrop, heading and engine defaults as the first one set them.
-
-| Member | What it does |
-| --- | --- |
-| `s.show(spec, { box, build, runTime })` | Draw a diagram (`spec` is a `DiagramSpec`, `{ source, style?, lettering? }`) and build it in; gives a `Diagram`, once it begins ([actions](#actions)) |
-| `s.prepareDiagrams(specs, { box? })` | Resolve a finite set of diagram specs and return a synchronous `draw(spec, picture?)` for state-driven source selection in a view. Each draw returns a fresh complete picture. An undeclared source fails. Stage style defaults apply. |
-| `await s.declareDiagrams({ name: source })` | What `explain({ diagrams })` calls: measure each [declared diagram](#a-diagram-in-a-step) once, in its `box`, so `s.drawing.diagram(name, picture)` draws it whole in any picture |
-| `s.diagramView(d, (state, shown) => ({ marks, notes, dim, prefix }))` | Show diagram `d` by a view that draws its marks, notes and dimming from state, usually from `shown` ([below](#diagrams)), both typed from the scene, and returns a `DiagramPicture`; `s.diagramView` returns the `View`, which takes the live diagram's place. Update the marks with `await s.action({ shown })`. Called again while that view shows `d`, or after `s.liveDiagram(d)`, it gives the same view, redrawn with the new draw; after `d.hide()` or `s.clear()`, a new one |
-| `await s.liveDiagram(d, () => d.reveal(ids))` | Run an edit on the same diagram. Clear obsolete marks before changing its source. The stage redraws its view even after a refused edit, unless hidden, cleared or replaced. If both the edit and redraw fail, an `AggregateError` reports both and the diagram remains live. |
-| `s.liveDiagram(d)` | Use the one-argument form to leave the diagram live or replace its draw. A walk can run over the existing view. |
-| `await s.card((state, shown) => ({ rows, title, lit }))` | For values drawn from state, return the rows and any card options together. Rayner enters and keeps the view, and keys its parts. Use `s.action({ change, shown })` to update the model and highlight together. The card and code callbacks reserve the `stage:panel:` prefix for generated keys. |
-| `s.card(rows, { at, align, width, title, columns, size, direction, lit, key, panel })` | Labelled values: the drawing kit's `card(s.drawing, rows, options)`, faded in and kept; gives the `Card`. `columns` puts values side by side under headings; `direction` overrides the stage's field order; `lit: { row, as }` puts a bar on a row ([below](#card-and-codeblock)) |
-| `await s.code((state, shown) => ({ lines, title, lit }))` | Return the lines and any panel options together. As for `s.card`, the stage redraws the panel on model and presentation changes. |
-| `s.code(lines, { at, align, size, title, diff, added, lit, width, fitHeight, key })` | Code on a panel: the kit's `code(s.drawing, lines, options)`, faded in and kept; gives the `CodeBlock`. With `diff`, lines starting `+ ` or `- ` are marked added or removed; `lit: { lines, as }` puts a bar on lines |
-| `s.direction` | `'ltr'` or `'rtl'` (a `LayoutDirection`), from the `direction` option: where `start` and `end` fall, and the field order of the stage's cards |
-| `s.note(text, { at, size })` | One line of secondary text, default at `[0, -3.9]` |
-| `s.present(step)` | Low-level stage driver for a hand-written `Scene`. An `explain` narrative supplies the steps directly. |
-| `s.action({ add, describe, ...fadeOptions })` | Within the current step, add one object, a drawing function or an array. Each function reads `(state, context, shown)` when the reveal plays and follows later changes. |
-| `s.action({ state, shown, runTime, match, staged })` | [Update the attached model pictures together](VIEWS.md#one-change-several-pictures). Supply `state` for a snapshot, `change` for existing fields, or `shown` for presentation. Either model input can accompany `shown`. Omitted inputs stay as they were at playback. Default motion matches by key and replaces changed words whole. Allow 0.6 seconds for model changes. Presentation alone gets 0.4 seconds for geometry, or one second when the picture includes words. An explicit `match` or `staged` keeps the one-second default. |
-| `s.keep(...mobs, { describe })` | Register objects for description and for `s.clear`, without adding or animating them (add them with `this.add` or a play); returns the first |
-| `s.clearOverlays()` | Fade out cards, code, the stage's notes and kept objects; a diagram, and a view that shows one, stay |
-| `s.clear({ runTime })` | Fade out everything except the backdrop and heading, and bring the camera home, in one play |
-| `s.focus(target \| 'all', { margin, runTime, exact })` | Move the camera so a mobject, mobjects or a box fill the stage below the heading, with `margin`; `'all'` goes home. Never zooms out past the stage or shows beyond its edges. `exact: true` takes a 16:9 box as the view as it is. To move other things in the same play, play them together: `this.play(s.focus(box), new FadeOut(m, { runTime: 0.9 }))` |
-| `s.carry(m, to, { runTime })` | Glide a kept object to a point, or into a box or region it is shrunk to fit (never enlarged): carry an idea on instead of clearing it |
-| `s.sketch(m, { tool, color, runTime, describe })` | Draw `m` stroke by stroke at an even speed with a `'pen'` or `'pencil'` (a `ToolKind`) riding the tip (`false` for none), and keep it. Between strokes the tool travels at drawing speed, so it never jumps. `m` must not be on stage yet |
-| `s.opening(...subjects, { keep, zoom }?)` | Name the keys or mobjects a phone's opening close-up should hold together this step ([below](#the-phones-opening-emphasis-and-review-subjects)); with `{ keep: true }` last, for this step and every later one until another kept opening replaces them (none clears them), though a step's own `s.opening` still wins for that step |
-| `s.look` | The colours to draw with, each reading on this paper ([colours](#colours)) |
-| `s.heading` | The heading text |
-| `s.drawing` | A frozen snapshot of the stage’s current palette, colour roles, lettering, layout direction and language. Pass it to the drawing kit or bind it to a view |
-| `s.scene` | The scene that owns this stage |
-
-Annotations say a value where it is. Prefer a dimension, pin, legend or callout on the drawing to a card beside it, and `carry` to `clear` when the next step builds on this one. The kit builds each annotation in world coordinates, for a view's or a staged step's draw, or to enter with `s.action({ add: pin(s.drawing, point, { label }) })`. To draw an annotation in rather than fade it, keep it and play a `Create`: `await this.play(new Create(s.keep(callout(s.drawing, target, text)), { runTime: 0.6, lagRatio: 0.15 }))`. An annotation is at its size in the world, so a camera moved closer shows it larger.
-
-To bring several panels in together, in one fade, build them with the kit and enter them: `s.action({ add: [card(s.drawing, rows), code(s.drawing, lines)] })`.
-
-`describe` (the `Describe` option of `s.keep` and `s.action`) says in words what kept objects show together: a sentence, or a function for a drawing that changes. Without it, the description lists their visible text, and `check` fails a kept drawing that has no text. Either way, a part that describes itself is described by its own words wherever it sits, a view's current picture included: a card or code panel as the stage describes one it entered, its lit row or lines with their word; a diagram note; a dimension line or pin. So a view of a card needs no `describe`, and one given says what else the view shows.
-
-The drawing kit's `described` gives a custom component its own words wherever it appears inside a kept group or view. The [extensions recipe](EXTENDING.md#make-a-reusable-shape-and-composite) describes each badge in a row this way.
-
-### Actions
-
-Within a step, the stage's actions (`s.show`, `s.card`, `s.code`, `s.note`, `s.action`, `s.clearOverlays`, `s.clear`, `s.focus`, `s.carry` and `s.sketch`), a diagram's `reveal`, `walk`, `enlarge`, `morph` and `hide`, and a machine's `send` and `sendSequence` each return an action (type `Action<T>` from `rayner/testing`): an animation that is also a promise of what the verb gives, `T`, such as the card, the diagram, or nothing (it has the promise's `then`, which is what `await` calls).
-
-- `await` it and it plays itself: one play for each of its beats, each rounded to whole frames. A walk is several beats: its token fades in, moves hop by hop, and fades out.
-- Hand it to `play()`, a `Succession` or an `AnimationGroup` and it plays there instead, its beats one after another inside that play.
-
-A play’s `runTime` stretches the whole action. Set the duration on an individual action when you want a shorter movement alongside a longer one.
-
-```ts
-await this.play(s.focus(d.get('B')), d.walk([['A', 'B']]));        // together, in one play
-await this.play(new Succession([s.action({ add: box }), d.reveal(['B'])]));  // in turn, in one play
-const panel = s.card(rows, { at: 'end' });
-panel.value.moveTo([4, 1]);                                        // the card exists before it plays
-await this.play(panel, d.walk(hops));
-```
-
-A model change reads the current state when its turn comes. A drawing added later in the same sequence sees that state. [See how a change plays](VIEWS.md#how-a-change-plays). Its side effects, such as keeping a card for the description or recording a walk, happen when it plays, at the same moments between its animations whichever way it plays. Each of its animations takes its starting look when it begins. A walk checks that its links are revealed when it plays, so a reveal before it in the same `Succession` counts. Composed, an action's beats are rounded to whole frames together, as a `Succession`'s members are, so a step's length can differ by a frame or two from the same actions awaited one by one.
-
-An action's `name` is the call that made it, as its errors name it: `s.card()`, `d.walk()`. `value` is what awaiting the action gives. It is there as soon as the action is made, so a card or panel can be read or placed before it plays. `s.show` reads the diagram's layout first, so its diagram, and how long it takes, are known once the play that holds it begins: `play()` waits for the layout of every action it is given, a `Succession`'s or group's members included, then each group lays out its members' times. So `s.show` plays awaited, in `play()`, inside a `Succession` or group, or as a machine's transition, whose turn comes mid-play: the play waits for it there, before its next frame.
-
-What an action's beat makes when its turn comes is held to one writer per mobject against everything else the play drives then: a beat that fades in a circle beside a `FadeOut` of it is refused, as the same pair in one `play()` is. When a play fails after an action in it has begun, the action's running beat lands, with its side effects if its animations had begun, no later beat is made and its `end` does not run; the action has played, so awaiting it again gives the same failure, and playing it again is refused. A beat whose animation throws as it begins lands those it began before, and runs no `after`. An action whose begin fails stays unplayed, so its step's end names it if nothing plays it.
-
-An action plays once. Playing it again, or awaiting one that played in a play, throws. An action does nothing until it is awaited or played, so a step fails when it ends with an action made in it and never played (`s.present(): it was made in step "notes" but never played; …`), and so does the scene at its end.
+What a picture is built from: the style's colours, the phone's opening, cards and code panels, the drawing kit, 3D, direction and regions. The stage harness a test drives is in [the testing reference](TESTING-REFERENCE.md#stage).
 
 ### Colours
 
@@ -357,7 +263,7 @@ A colour name means one colour everywhere: a diagram's `d.emphasis` and the engi
 
 ### The phone's opening, emphasis and review subjects
 
-On stages under 600 px wide, each step opens on a close-up. The reader can [tour the rest of the picture](#controls-and-accessibility). The player skips a pan if an earlier stop already showed that entire area at the same or greater magnification. Three inputs guide framing and review.
+On stages under 600 px wide, each step opens on a close-up. The reader can [tour the rest of the picture](PUBLISHING.md#controls-and-accessibility). The player skips a pan if an earlier stop already showed that entire area at the same or greater magnification. Three inputs guide framing and review.
 
 `s.opening(...subjects)` names the mobjects a caption compares. Use the keys of visible parts or the objects themselves (`d.root` for a diagram). A second call in the same step replaces the first. A step boundary forgets its subjects, so an unchanged picture under a new caption needs a fresh opening.
 
@@ -611,7 +517,7 @@ export default explain({
 
 ### A diagram on the stage
 
-The stage's own diagram calls, which build a diagram in, walk it and enlarge it, are part of the [engine testing reference](#stage):
+The stage's own diagram calls, which build a diagram in, walk it and enlarge it, are part of the [engine testing reference](TESTING-REFERENCE.md#stage):
 
 ```ts
 const d = await s.show({ source: 'graph LR\nA --> B', style: 'nord' }, { box: 'main', build: 'frame' });
@@ -633,7 +539,7 @@ const source = mermaid.pie(slices.filter((s) => s.value > 0), {
 
 `s.show` builds the diagram in: its scaffolding, then with `build: 'all'` (the default) the rest in reading order, `runTime` per reveal (0.65 s by default). `build: 'frame'` draws only the scaffolding (axes, lanes, lifelines) so the story can arrive with `reveal`.
 
-`reveal`, `walk`, `enlarge`, `morph` and `hide` are [actions](#actions): await one, or play it with others. `morph` reads the next diagram's layout when it is called, and a `play()` waits for that.
+`reveal`, `walk`, `enlarge`, `morph` and `hide` are [actions](TESTING-REFERENCE.md#actions): await one, or play it with others. `morph` reads the next diagram's layout when it is called, and a `play()` waits for that.
 
 A specialist can measure a detached diagram before drawing it. `await Diagram.measure(scene, spec, { box })` is the diagram `s.show` would build, laid out from the scene's snapshots but not yet on stage (`pen-and-pencil` reads its marks this way). Its `.picture()` includes all prepared parts. Font Metrics uses the same measurement for its diagram and its state. A tool that binds snapshots itself passes a `DiagramResolver`, which lays out a spec as its snapshot, to `describeExplainer`'s `snapshots`.
 
@@ -701,12 +607,12 @@ Hand drawing is still justified when position itself carries meaning that a layo
 
 ## Engine features
 
-These are the engine's own features, imported from `rayner` (machines from `rayner/drawing`) and used beside the helpers. Each guide explains one feature and ends with "In the explainers", what the scenes named here do with it; [the engine map](ENGINE.md) lists the guides by module. What you draw with them is a native drawing: keep it with `s.keep` or `s.present`, with `describe` when it has no text of its own ([stage](#stage)).
+These are the engine's own features, imported from `rayner` (machines from `rayner/drawing`) and used beside the helpers. Each guide explains one feature and ends with "In the explainers", what the scenes named here do with it; [the engine map](https://github.com/adewale/rayner/blob/main/docs/ENGINE.md) lists the guides by module. What you draw with them is a native drawing: return it from a step's `draw`, with `describe` when it has no text of its own.
 
 <!-- generated from test/public-names.json by `node tools/repo/public-names.ts --write`: engine features -->
 | Feature | What a scene uses | Guide | Used by |
 | --- | --- | --- | --- |
-| Matching transforms | `new Transform(a, b, { match })`: `'text'`, `'shapes'` (`shapeKey()`), `'key'` or `{ by: 'key', text, unkeyed, fallback }` (keyed components), or your own key; `summary()`, `pairs`, `removed`, `added` | [Matching](MATCHING.md) | `match: 'text'`: `exgit`, `float-sum`; `match: 'shapes'`: `exgit`; `match: 'key'`: `periodic-groups`, `statecharts`, `string-length`; no explainer yet: `summary()` |
+| Matching transforms | `new Transform(a, b, { match })`: `'text'`, `'shapes'` (`shapeKey()`), `'key'` or `{ by: 'key', text, unkeyed, fallback }` (keyed components), or your own key; `summary()`, `pairs`, `removed`, `added` | [Matching](MATCHING.md) | `match: 'text'`: `float-sum`; `match: 'shapes'`: `exgit`; `match: 'key'`: `periodic-groups`, `statecharts`, `string-length`; no explainer yet: `summary()` |
 | Diff-driven code morph | `new TransformDiff(before, after, { hunks })` and its `plan`; `diffLines`, `parseUnifiedDiff` for hunks | [Diff-driven](MATCHING.md#diff-driven) | `TransformDiff`: `unified-diff`; `hunks`: `unified-diff`; `diffLines`: `ical-recurrence`, `unified-diff`; `parseUnifiedDiff`: `unified-diff` |
 | Emphasis that stays | `SurroundingRectangle`, `Cross`, `Brace`, `BraceLabel`, `Circumscribe({ keep: true })` | [Emphasis](EMPHASIS.md) | `SurroundingRectangle`: `state-machine`, `string-length`, `unified-diff`; `Cross`: `latest-search`, `string-length`, `token-bucket`; `Brace`: `float-sum`, `galton-board`, `unified-diff`; `BraceLabel`: `exgit`; `tip()`: `unified-diff`; `putAtTip()`: `float-sum`, `galton-board`, `unified-diff`; no explainer yet: `Circumscribe` |
 | Charts of the model's numbers | `NumberLine`, `Axes` with `plot`, `lineGraph`, `bar`, `dot`, guide lines, `areaUnder` | [Graphing](GRAPHING.md) | `NumberLine`: `float-sum`; `Axes`: `galton-board`, `seasons`, `token-bucket`; `plot`: `galton-board`, `seasons`; `lineGraph`: `token-bucket`; `areaUnder`: `galton-board`; no explainer yet: `bar` |
@@ -762,7 +668,7 @@ Tests can bind scenarios with `withSettings` and inspect them with `settingsOf` 
 
 Every scenario is built ahead of time; run `check` or `review` to validate every scenario before publishing. A scene may have at most 64. Ids are URL-safe (`[A-Za-z][A-Za-z0-9_-]*`) and distinct; `step`, `sent`, `theme` and `parentOrigin` are reserved. Option values are unique and include the default. A setting may change diagrams, captions, numbers and which steps exist; keep the palette fixed. A scenario switch stays on the same named step (or falls back to the first when the new scenario lacks it).
 
-A link names a scenario by its values. The page checks them against the scene's settings as it loads: a value that is not one of its setting's options, or a setting the scene does not declare, is refused with the value named, and the page opens the default scenario instead (fork shows a refused link); a malformed declaration fails every command (`static settings:`). For tests and tools, `rayner/testing` has `withSettings(Scene, values)`, which binds a scenario's values, a `Settings`, to a scene class, an `ExplainerClass` (a `Scene` class with its optional `meta` and `settings`), without mutating the class, and refuses values that are not the scene's as the page does; and `loadProject`, which traces every scenario ([an explainer's test](#an-explainers-test)).
+A link names a scenario by its values. The page checks them against the scene's settings as it loads: a value that is not one of its setting's options, or a setting the scene does not declare, is refused with the value named, and the page opens the default scenario instead (fork shows a refused link); a malformed declaration fails every command (`static settings:`). For tests and tools, `rayner/testing` has `withSettings(Scene, values)`, which binds a scenario's values, a `Settings`, to a scene class, an `ExplainerClass` (a `Scene` class with its optional `meta` and `settings`), without mutating the class, and refuses values that are not the scene's as the page does; and `loadProject`, which traces every scenario ([an explainer's test](TESTING-REFERENCE.md#an-explainers-test)).
 
 ## Inspect one moment
 
@@ -772,142 +678,7 @@ A link names a scenario by its values. The page checks them against the scene's 
 rayner see door --link '?step=locked&sent=unlock,open' --json --out open.svg
 ```
 
-`--json` writes `{ id, values, step }` to stdout with the same `StepDescription` as `describe`. When the link supplies reader events, `step` remains the authored resting step. A separate `live` object gives the log origin (`from`), `sent`, resulting model `state`, `shown`, `derived`, optional `watched`, button `choices` and text `drawing`. Here the story ends locked and the reader leaves the door open. `--out` always saves the requested picture as SVG. The output focuses on one moment. Project collection still loads the scene and its scenarios.
-
-## Describe
-
-`describeExplainer(Scene, { snapshots?, drawings? })`, from `rayner/testing`, returns the explainer as one JSON-safe object for agents and tools: `schema` (1), `id`, `title`, `lang`, `sources`, `settings`, `answer`, `questions`, `checkedAgainst` and `grounding` (with its `label` and `sentence`) when the scene or its script declares them, and `scenarios`. Each scenario has its setting `values`, its `name` ("Label: option"), its `duration`, its `paper` (the stage's paper colour when the scenario ends, absent for a scene without a stage), its `invariants` (the names of the invariants the scene registered with `addInvariant`, which `rayner check` checks on every frame; absent when none), its `machines` and its `steps`. Its `teaching` lists step IDs in the player's reading order: detail steps are skipped unless all steps are details.
-
-Each machine has `events`, `start`, `states` (the bounded walk's state count from `start`), `observations` (the distinct [`observe`](MACHINES.md) values among those states), `complete` (that walk exhausted the graph), `sampled: true` only when it found an unvisited successor beyond the limit, and `step` for a single offered or inferred step. If an author calls `machine.offer()` in several steps, `offers` lists each step and its own reader origin. The optional `live` at each location describes that origin: `from` (`rest` or `start`), `state`, `states`, `observations`, `complete` and, when truncated, `sampled: true`. Counts from different origins may overlap. A machine without live controls omits `live`. An explicit offer supplies the controls at its step. Among machines using last-played inference, the later one made wins a tie. These are exploration counts, not an external model oracle or a browser coverage claim.
-
-Each step has its `step` name, `kind` (`short`, `main` or `detail`), words and timing, `state` (its local specimen when present, otherwise the resting model), optional authored `shown`, optional computed `derived`, and a human `picture` summary. `changed` compares displayed inputs: the preceding specimen when present, otherwise the model at step begin, with this step's displayed input. It is a reader projection, not persistent-model evidence. Raw trace `before`/`after` keep that model. `watched` contains at most four selected formatted rows: `{ kind: 'change', label, before?, after? }` for true model changes or `{ kind: 'value', label, value }` for current local/shown/derived values. A valid prediction has `prompt`, `options`, resolved `answer` and `reveal`; `reveals` identifies earlier predictions answered here. Invalid declarations appear in `predictionProblems`.
-
-The resting `picture` is in words; `events` records machine events replayed in the step. `drawing` is the resting picture as text without its heading, the same drawing as `rayner check`'s `restingFrames`. `drawings: false` omits drawings; `drawings: 'name'` draws only that step, which is how `rayner see` draws the one step it prints. `see` also prints the step's path, predictions and each machine origin's completeness.
-
-The object is typed `ExplainerDescription`, each scenario a `ScenarioDescription` and each step a `StepDescription`, all from `rayner/testing`. It runs the scene once per scenario, in Node or a browser, with no Chromium. A scene with diagrams needs its pinned snapshots (`snapshots`, as `rayner` reads them from `scene.snapshots/`) or it throws. `rayner describe <scene>` prints the same object; `--out file.json` writes it. Diagram labels are outlines, so the text drawing shows them as strokes; their words are in `picture`.
-
-In a script, load the snapshots from `scene.snapshots/` (`index.json` names each diagram's file) and walk the scenarios and steps. This prints each step's caption and the state keys it changed:
-
-```ts
-import { readFile } from 'node:fs/promises';
-import { describeExplainer } from 'rayner/testing';
-import type { SnapshotStore } from 'rayner/testing';
-import Scene from './my-explainer/scene.ts';
-
-const folder = new URL('./my-explainer/scene.snapshots/', import.meta.url);
-// A scene that draws no diagrams keeps no scene.snapshots/.
-const index = JSON.parse(await readFile(new URL('index.json', folder), 'utf8').catch(() => '{"diagrams":{}}'));
-const snapshots: SnapshotStore = {};
-for (const [key, file] of Object.entries<string>(index.diagrams))
-  snapshots[key] = JSON.parse(await readFile(new URL(file, folder), 'utf8'));
-
-const d = await describeExplainer(Scene, { snapshots });
-for (const c of d.scenarios)
-  for (const s of c.steps)
-    console.log(`${c.name || d.title} · ${s.step}: ${s.caption}\n  changed: ${Object.keys(s.changed).join(', ') || 'nothing'}`);
-```
-
-`npm run pack:smoke` runs this block against the packed package. `rayner see <scene> [step]` prints one step of the same description for a person at a terminal. `npm run site:export` publishes the description beside each page as `<id>.json`, and lists every explainer in `llms.txt` at the site root.
-
-## Testing and tooling API
-
-The package has an entry point per audience. A scene is written with `rayner` (the engine, which also draws a scene's frames outside the built page, for a host page or a tool), `rayner/model` (pure rules), `rayner/explain` (narratives and settings), and `rayner/drawing` (representations, diagrams and motion). Two entry points are opt in: `rayner/geo` (`seenFrom` and the globe) and `rayner/extras` (animations, a shape and easings built on `rayner` alone, the worked example of [extending Rayner](EXTENDING.md)). `rayner/testing` is for an author's tests, scripts and tools, and the `rayner` command is built on it; no scene may import it (`test/scene-imports.test.ts`). It is public, and kept stable like the drawing API.
-
-| Export | From | What it is for | Guide |
-| --- | --- | --- | --- |
-| `renderFrame` | `rayner` | The scene at one frame or step, without drawing the frames before it; `renderFrame(Scene, step.frame1, sink)` draws a step's resting picture | [Scene outputs](SCENE-OUTPUTS.md#time-and-step-semantics) |
-| `toSvgString`, `StringSink` | `rayner` | One SVG frame, with its `SvgOptions`; every frame | [Scene outputs](SCENE-OUTPUTS.md#public-output-apis) |
-| `traceScene`, `TraceSink` | `rayner/testing` | Every step's timing, state before and after, authored `shown`, computed `derived` and evidence, in one run, typed from the scene class (`TraceOf`, `Jsonified`) | [Scene outputs](SCENE-OUTPUTS.md), [fundamentals](ENGINE-FUNDAMENTALS.md#steps-state-and-evidence), [typed traces](#typed-traces) |
-| `loadFonts` | `rayner/testing` | Load the embedded fonts before drawing text outside a scene's run | [Scene](#scene) |
-| `exploreModel` | `rayner/testing` | Each reachable state with a shortest event path, or an error if truncated | [Model tests](MACHINES.md#test-the-model-before-drawing) |
-| `describeExplainer` | `rayner/testing` | The explainer as one JSON object: scenarios, steps, state, pictures in words and as text | [Describe](#describe) |
-| `withSettings` | `rayner/testing` | A scene class bound to one scenario | [Settings](#settings) |
-| `withIntent` | `rayner/testing` | A scene class with its script's intent adopted afresh, as the command adopts it, for a test that runs it directly | [Scene](#scene) |
-| `loadProject`, `loadSnapshots` | `rayner/testing` | An explainer loaded from its folder, as the command runs it: its script's intent, its pinned snapshots and lettering, and every scenario's typed trace; or its pinned snapshots alone | [An explainer's test](#an-explainers-test) |
-| `pictureWordsAt` | `rayner/testing` | A step's picture in words, as the stage's description and the player's list say it | [An explainer's test](#an-explainers-test) |
-| `diagramFindings` | `rayner/testing` | A pinned snapshot's verifier warnings, each with the part it names, as `d.findings()` gives them | [Diagrams](#diagrams) |
-| `assertStepState`, `assertSteps`, `StepPath` | `rayner/testing` | Fail unless a step ended with the model's values; unless the named steps come in this order | [An explainer's test](#an-explainers-test) |
-| `assertViewFollowsState` | `rayner/testing` | Fail unless a view shows the traced state at the end of every step | [Views](VIEWS.md#the-fidelity-check-the-picture-side) |
-| `diagramOf` | `rayner/testing` | The diagram a pinned snapshot draws, built on a scene of its own, to read its words or parts | [An explainer's test](#an-explainers-test) |
-| `sampleAnimation` | `rayner/testing` | One frame of an animation outside a play, at an eased progress, for a test of a custom animation: it begins first if it has not | [Extending](EXTENDING.md#make-several-objects-follow-one-parameter) |
-
-`shaperFor` stays in `rayner`, and `refuse` and `isRefusal` (a model's refusal of an event, [machines](MACHINES.md#refused-events-bounds-and-authored-transitions)) in `rayner/model`, since models and scenes call them. Every frame of a full run is checked against the scene's invariants by `rayner check`; a test of your own runs them with a sink of its own, as [the invariants recipe](EXTENDING.md#hold-an-invariant-on-every-frame) does.
-
-
-### An explainer's test
-
-An explainer's `scene.test.ts` loads it from its folder and reads each scenario's trace:
-
-```ts
-import { test } from 'node:test';
-import assert from 'node:assert/strict';
-import { loadProject, pictureWordsAt } from 'rayner/testing';
-import Explainer from './scene.ts';
-
-test('every scenario says what the model computed', async () => {
-  const project = await loadProject(Explainer, import.meta.dirname);
-  for (const { values, trace } of project.scenarios) assert.ok(trace.steps.length > 0, JSON.stringify(values));
-  const { trace } = project.scenario();
-  assert.match(pictureWordsAt(trace, trace.steps[0]!.step).full, /\S/);
-});
-```
-
-`loadProject(Scene, where)` takes a scene class and its file, or the folder holding `scene.ts`. Each load creates a subclass with its own copy of the declared metadata and settings, adopts the current `script.md` into that subclass and uses the folder name for an undeclared `meta.id`. An earlier project keeps its own title, answers and settings when another folder loads the same class or the script changes. Rerun or describe the returned `project.Scene` or `scenario.Scene`; the imported class is left unchanged. Use `withIntent(Scene, script)` to adopt a script directly on the class you pass. Bound scenes follow JavaScript’s normal inheritance rules, so a static method reads a static private field through the declaring class (for example, `Lamp.#palette`).
-
-The loader reads `scene.snapshots/` and traces every combination of setting options in declaration order. It returns a `LoadedProject`, `{ Scene, snapshots, scenarios, scenario(values?) }`: each scenario is a `LoadedScenario`, `{ values, Scene, trace }`, its `Scene` bound to its values and the snapshots, and `scenario(values)` is the scenario those values choose with every other setting at its default, as a page link chooses one. A scene with `meta.lettering` draws from the `scene.lettering.json` beside it, as its page does: outline lettering (faces, styles, maths, or a script the subset faces lack) is bound to the class from the snapshot, and subset lettering puts its cut faces in place for the scenarios' runs and takes them away after. Every `loadProject` takes its turn with other lettered runs, so overlapping loads each trace with their own faces, and a scene with no lettering with the embedded faces alone. It captures nothing: a diagram with no pinned snapshot fails, and so does lettering with no `scene.lettering.json`, or one pinned for another request, so run `rayner snapshots` first. It runs none of the checks, which are `rayner check`'s. `loadSnapshots(where)` reads the pinned snapshots alone, for a test that builds or inspects one diagram. Both read files, so they run under Node.
-
-For assertions about the picture itself, inspect it during the same run. The loader awaits `atRest` at each step with the scene's lettering in place. Read the live scene and step only during the callback. Save plain observations for later, and finish this load before starting another lettered run.
-
-```ts
-const seen: string[] = [];
-await loadProject(Explainer, import.meta.dirname, {
-  atRest(scene, step, values) {
-    if (step.name !== 'answer') return;
-    assert.ok(scene.find('result'));
-    seen.push(values.mode!);
-  },
-});
-assert.deepEqual(seen, ['fast', 'slow']);
-```
-
-#### Typed traces
-
-A variable typed `SceneClass` can hold an explainer with any model and shown types. On an instance constructed through that variable, use `stateJson()` and `shownJson()` to read the JSON, narrowing a value before using it. Tracing an erased constructor returns a plain `Trace`.
-
-A trace is typed from the scene class: `traceScene(Explainer)` returns a `TraceOf<typeof Explainer>`, and `loadProject(Explainer, where)` a project whose every trace is one. For initialized model and presentation fields of types `S` and `Sh`, that is a `Trace<Jsonified<S>, Jsonified<Sh>>`, so `trace.steps[i].after` reads as the model type and `shown` as exactly the authored shown type. Computed observations have their own optional `derived: SceneState` field; the stage's structured description is `derived.picture`. `Jsonified<T>` is `T` as the trace's JSON copy holds it: strings, numbers, booleans and null stay, arrays and objects map their items and fields, an object field that may be undefined stays optional, and functions, symbols and bigints are `never`. A JSON-safe model type maps to itself, so a trace's state goes wherever the model's type does. A constructor erased to `SceneClass` or `any` gives a plain `Trace` with JSON records. An uncustomized field on a concrete scene has no named keys. `withSettings` returns the class typed as the one it binds, so `traceScene(withSettings(Explainer, values))` is typed as well.
-
-```ts
-import { having } from 'rayner/model';
-import { loadProject } from 'rayner/testing';
-import type { TraceOf } from 'rayner/testing';
-import Explainer from './scene.ts';
-
-/** A check handed a trace declares its type from the scene. */
-export function check(trace: TraceOf<typeof Explainer>) {
-  const { log } = having(trace.steps.at(-1)!.after, 'log');   // the race's shape of a union model
-  return log;
-}
-const { trace } = (await loadProject(Explainer, import.meta.dirname)).scenario();
-check(trace);
-```
-
-A trace types every step's `before` and `after` as the scene's persistent model. A staged step additionally records its local input in optional `state: SceneState`; its fields are `unknown` until narrowed or checked. The local shapes need no union in the scene model. `assertStepState(trace, id, expected)` checks `state ?? after`, so existing step assertions continue to read what the step teaches. Readers of either kind select `record.state ?? record.after` for the displayed input. `rayner describe` and `assertStepState` make that choice; model watch rows use persistent model boundaries; other watch rows select their named source at rest. A union in the persistent model can still be narrowed with `having(state, ...keys)`.
-
-`assertStepState(trace, step, expected)` fails unless the named step ended with each field of `expected` in its state, compared as JSON: the scene against the program it explains. Fields `expected` leaves out are not compared. A step the trace does not have throws a `RangeError`; a field that differs throws an `Error` naming the step, the field, its value and the expected one. `assertSteps(trace, names, path?)` fails unless each of `names` is a step of the trace, in that order, other steps allowed between them; a `StepPath` (a `StepKind`, or `'story'` for every step but the details) counts only the steps on it. Name the few steps a test reads rather than the whole list, so the test survives an edit to the rest of the story.
-
-`diagramOf(snapshot, { lang?, build? })` builds the diagram a pinned snapshot draws (from `loadSnapshots`), on a scene of its own that draws nothing, and resolves to the `Diagram`: read its words with `d.describe()`, its parts with `d.get(id)`, or reveal parts. `lang` is the scene's `meta.lang`, and `build: 'frame'` brings in its scaffolding only, as `s.show(…, { build: 'frame' })` does.
-
-```ts
-import { loadSnapshots, diagramOf } from 'rayner/testing';
-
-const store = await loadSnapshots(import.meta.dirname);
-const pie = Object.values(store).find((s) => s.family === 'pie')!;
-const seen = (await diagramOf(pie)).describe();   // seen.what, seen.parts, seen.blank
-```
-
-These helpers throw plain errors, so they work under any test runner.
-
-`pictureWordsAt(trace, step)` gives the picture at the end of the named step in words, as a `PictureWords`, `{ summary, full }`: `summary` is the stage's accessible description (what is shown, what is emphasised, what is new), `full` is everything shown as the player lists it, each thing's emphasised parts first. Each is plain text. A step name the trace does not have throws.
+`--json` writes `{ id, values, step }` to stdout with the same `StepDescription` as `describe`. When the link supplies events (`sent`), `step` remains the authored resting step. A separate `live` object gives the log origin (`from`), `sent`, resulting model `state`, `shown`, `derived`, optional `watched`, button `choices` and text `drawing`. Here the story ends locked and the reader leaves the door open. `--out` always saves the requested picture as SVG. The output focuses on one moment. Project collection still loads the scene and its scenarios.
 
 ## Snapshots
 
@@ -938,7 +709,7 @@ Capture reads Agentic Mermaid's resolved scene (`renderResolvedScene`): the path
 | Trace | The trace with frames skipped differs from the played trace |
 | Text | Native text in a resting picture overlaps other text, runs into the heading's number or line, or is cut by the stage edge or the edge of the camera's view; text wholly outside the view is off screen and not judged |
 | Routes over labels | A visible native or imported connector crosses label ink, accounting for stroke width, paint order, genuine endpoint attachments, camera and descendant clips; an opaque label plate counts only where it actually covers the crossing |
-| Phone at live steps | At a [live step](MACHINES.md#the-player), a label that a state the machine reaches shows (the step's own picture included) reads under 12 px on a 390 px phone's 358 px stage on the whole picture, and under 12 px in every close-up of the step that holds it whole. After each press a phone shows the whole picture, with the step's close-ups one Next view away, so every label must read in one of those views: a label set at 0.54 or more with the camera at home reads 12 px on the whole picture (the Poppy series sets every label at 0.56, 12.5 px), and a smaller one must sit whole inside one of the step's close-ups, the views the player plans for what the step changed and for the subjects `s.opening` names. A label no close-up holds whole counts at its whole-picture size, as the review counts what a press changed; naming the machine's views with `s.opening` at the live step gives each of their labels a close-up. Close-ups are estimated at the minimum 358 × 201.375 px stage geometry, as for `minLabelPx390`; the stage's heading is left out, since a phone draws it as page text. A machine that never plays is live nowhere and is not held to it |
+| Phone at live steps | At a [live step](MACHINES.md#the-player), a label that a state the machine reaches shows (the step's own picture included) reads under 12 px on a 390 px phone's 358 px stage on the whole picture, and under 12 px in every close-up of the step that holds it whole. A phone shows such a state on the whole picture, with the step's close-ups one Next view away, so every label must read in one of those views: a label set at 0.54 or more with the camera at home reads 12 px on the whole picture (the Poppy series sets every label at 0.56, 12.5 px), and a smaller one must sit whole inside one of the step's close-ups, the views the player plans for what the step changed and for the subjects `s.opening` names. A label no close-up holds whole counts at its whole-picture size, as the review counts what a move changed; naming the machine's views with `s.opening` at the live step gives each of their labels a close-up. Close-ups are estimated at the minimum 358 × 201.375 px stage geometry, as for `minLabelPx390`; the stage's heading is left out, since a phone draws it as page text. A machine that never plays is live nowhere and is not held to it |
 | Legibility | A native label never reaches 14 px at a 1280 px stage in a frame where it is drawn (opacity and draw fraction at least 0.95) and inside the camera's view; an imported label never reaches 14 px in a resting picture inside its diagram's viewport. Sizes are on screen: world size × the camera's zoom, min(16 ÷ view width, 9 ÷ view height). A native label counts at that zoomed size only in a step's completed frame; in other frames it counts at no more than its size with the camera home, so a camera gliding past does not make it read |
 | Words | A kept drawing with no text and no `describe` |
 | Bare runtime | The scene, bundled as the page bundles it (its SFNT faces, and no diagram code when no scenario shows a diagram), gives a different trace (any step's times, hold, state or what it shows) or a different last frame in a context with no DOM, Node, timers or console. One bundle serves every scenario, each run in a fresh context |
@@ -964,7 +735,7 @@ A picture label that no close-up shows whole is measured at the step's opening z
 
 **Editorial observations.** Each scenario's `script` records `answer` (first matching teaching step as `{ step, at }`, or null for a declared answer with no match), the number of `questions`, any `missing` declarations and `notes`. The CLI shows up to five distinct notes. They cover captions longer than 80 words, a declared answer without a wording match, a colour or pattern named only in the caption, and holding a picture across a step boundary (except a new handoff to controls). The check still succeeds. An author might hold a diagram while giving the reader a second way to reason about it. Explicit evidence links, model results, prediction targets, visual integrity and reproducible replay are checked independently.
 
-The phone sizes of resting steps are reported, not gated; every demo scenario reports no label under 12 px. A live step's are gated (Phone at live steps), since after a press the player shows its whole picture rather than a close-up of what the press changed. A resting step that is not live has no whole-stage floor of its own: when it has close-ups, the player opens on them, and when it has none, every label near what it changed already reads 12 px on the whole picture, so a smaller label there is context that an earlier step changed, and planned close-ups for; `rayner review` measures what changed at each resting step on the served page. A close-up zooms on top of the author's camera, so its sizes multiply the camera zoom by the close-up's.
+The phone sizes of resting steps are reported, not gated; every demo scenario reports no label under 12 px. A live step's are gated (Phone at live steps), since a state the machine reaches there is shown on the whole picture rather than in a close-up of what a move changed. A resting step that is not live has no whole-stage floor of its own: when it has close-ups, the player opens on them, and when it has none, every label near what it changed already reads 12 px on the whole picture, so a smaller label there is context that an earlier step changed, and planned close-ups for; `rayner review` measures what changed at each resting step on the served page. A close-up zooms on top of the author's camera, so its sizes multiply the camera zoom by the close-up's.
 
 Motion is measured on screen, after the camera: a smooth camera move reports nothing, and moving `this.frame` without `.animate` (a cut) reports a teleport for everything in view. A shape that appears over a shape that stays and is no less opaque is not a cut-in when it is a `fromCopy` transform's copy of that shape, or when every shown part of it has the same outline (`shapeKey()`) and the same fill and stroke presence as a part of the staying one. A brighter shape over a faint one, a filled shape popping inside an outline, a hand-made `new Transform(t.copy(), other)` that changes glyph shapes on its first frame, and a shape appearing elsewhere are cut-ins.
 
@@ -1089,18 +860,18 @@ The authoring workflow is **init → edit → snapshots when preparation is need
 | `build <scene>` | The page, its receipt, its header recipe and `loader.js`; does not run `check` or `review` |
 | `contact-sheet <scene>` | One scenario's resting steps (the default unless `--scenario` selects another) as a PNG contact sheet with an SVG beside it; `out/contact-sheets/<id>.png` by default |
 | `film <scene>` | Native filmstrips of every authored transition and bounded reader press ([film and review artifacts](#film-and-review-artifacts)) |
-| `describe <scene>` | [`describeExplainer`](#describe) as JSON: every scenario and step, with words, state, what changed and the picture in words and as text |
+| `describe <scene>` | [`describeExplainer`](TESTING-REFERENCE.md#describe) as JSON: every scenario and step, with words, state, what changed and the picture in words and as text |
 | `version` | Print the command's version, which is the `rayner` package's; `--version` does the same |
 | `help [command]` | Show the workflow, or one command's usage, options and examples; `-h` and `--help` also show help |
-| `see <scene> [step]` | One step of [`describeExplainer`](#describe)'s description: its resting picture drawn as text, then its title, caption, the picture in words and what its displayed input changed (`key: before → after`, as `describe`'s `changed`). The last step by default; needs no browser, so an agent can read a scene from a terminal |
+| `see <scene> [step]` | One step of [`describeExplainer`](TESTING-REFERENCE.md#describe)'s description: its resting picture drawn as text, then its title, caption, the picture in words and what its displayed input changed (`key: before → after`, as `describe`'s `changed`). The last step by default; needs no browser, so an agent can read a scene from a terminal |
 
 | Option | Applies to | Effect |
 | --- | --- | --- |
 | `--out <path>` | `check`, `review`, `build`, `preview`, `describe`, `see`, `contact-sheet`, `film` | The output file; for `check`, the report's directory; for `review`, a report directory or an `.html` destination; for `see`, the resting picture as SVG (nothing is written without it). `describe` prints JSON unless given a file. Other defaults are under `out/` in the current directory |
 | `--refresh` | `snapshots`, `preview` | Recapture every diagram |
-| `--shared-runtime` | `build`, `review` | Load the runtime from `rayner-runtime-<id>.js`, written beside the page, instead of carrying it ([shared runtime](#shared-runtime)) |
-| `--integrity` | `build`, `review` | With `--shared-runtime`, add the runtime's Subresource Integrity hash to its tag; the page then works only from a web server, over HTTP or HTTPS, not from disk ([shared runtime](#shared-runtime)) |
-| `--still` | `build` | Write a [still page](#still-page): each step's resting picture drawn at build time, with no engine |
+| `--shared-runtime` | `build`, `review` | Load the runtime from `rayner-runtime-<id>.js`, written beside the page, instead of carrying it ([shared runtime](PUBLISHING.md#shared-runtime)) |
+| `--integrity` | `build`, `review` | With `--shared-runtime`, add the runtime's Subresource Integrity hash to its tag; the page then works only from a web server, over HTTP or HTTPS, not from disk ([shared runtime](PUBLISHING.md#shared-runtime)) |
+| `--still` | `build` | Write a [still page](PUBLISHING.md#still-page): each step's resting picture drawn at build time, with no engine |
 | `--scenario id=value` | `contact-sheet`, `see` | One scenario; repeat for several settings |
 | `--port <n>` | `preview` | Integer from 0 to 65535; default 5174, or 0 to choose a free port |
 | `--watch` | `preview` | Rebuild on changes to `.ts`, `.mts`, `.js`, `.mjs`, `.json` data or `script.md` under the scene folder. The watcher ignores snapshots, generated sidecars and the output page. Each rebuild reads the script afresh. Saves during a build trigger one more build. On success the local preview reloads the current step, settings and replayable events. The saved HTML stays offline |
@@ -1129,208 +900,3 @@ If an authoring package is missing, the command prints the line that installs it
 A candidate from steps 2 to 4 is used only once it has launched, reported a major version within four of the pinned build's (Playwright drives Chromium over CDP, which changes slowly, but a build far from the pinned one can launch and then fail mid-run), and rendered a page; otherwise the next is tried. When none can be used, the command says how to install Chromium and lists each candidate it passed over with the reason.
 
 `review` prints one line to standard error naming the build, for example `Chromium 153.0.8010.12: /opt/pw-browsers/chromium_headless_shell-1243/chrome-headless-shell-linux64/chrome-headless-shell (Playwright revision 1243; playwright-core's pinned revision 1248 is not installed)`, and its receipt (`review.json`) records it as `browser: { name, path, version, source }`, where `source` is `CHROMIUM_EXECUTABLE_PATH`, `pinned`, `installed` or `system`. `demos:review` prints the same line and records the same field in each shard's receipt.
-
-## Page
-
-`build` writes one self-contained HTML file: one explainer, all its scenarios, a poster, sources and licence notices. It makes no network requests and uses no storage. With `--shared-runtime` it loads one file beside it instead of carrying its runtime ([shared runtime](#shared-runtime)).
-
-Opening a setting records its drawings, camera and phone layouts together in one pass. Stepping between resting pictures and resizing reuse that recording. The player keeps the two most recent settings. Playing motion, sampling between stops and trying live events can run the scene again. If a new setting fails to load, the page keeps the previous setting and reports the failure.
-
-Diagram payloads are compressed losslessly inside the page and decoded with the browser’s native `DecompressionStream` API before the player starts. Without JavaScript the reader sees the opening poster and caption, plus any sources. Builds enforce limits of 1.5 MiB for raw HTML and 450 KiB for its gzip representation, including the poster, and a scene may have at most 64 scenarios ([settings](#settings)), each of which adds to the page. Receipts report `bytes` and `gzipBytes`. Reduce scenarios or split an explanation that exceeds either budget.
-
-### Shared runtime
-
-Every page carries the same engine, player, shaper and embedded faces, about 500 KB of its 620 KB–1.1 MB. `build --shared-runtime` moves them into one file beside the page, `rayner-runtime-<id>.js`, named by a hash of its contents, so every page built by one Rayner version loads the same file and a browser fetches it once. The page keeps its scene code, data, poster, style, sources and licence notices. The collection build and `site:export` build every page this way.
-
-| | Portable page | Shared-runtime page |
-| --- | --- | --- |
-| Files | One HTML file | The HTML file and the runtime beside it |
-| Opened offline, from disk | Works | Works, with the runtime in the same folder |
-| Without its runtime, or beside another version's | Not applicable | Shows the poster, the caption and the page's failure message |
-| Script policy | Each inline script by its hash | Also `'self'`, for the runtime beside it |
-| Bytes a reader fetches | The page | The page, and the runtime on their first page (about 280 KB gzipped); afterwards the page alone, 20–176 KB gzipped across the collection |
-
-The page and its runtime together must fit the page budget. The receipt's `runtime` records the file, its `id`, `bytes` and `gzipBytes`, the combined `firstVisit` and the header to serve it with, which the runtime's own `<file>.headers.json` also holds: `Cache-Control: public, max-age=31536000, immutable`, safe because a changed runtime has a new name. A build removes any other runtime in the output folder that no page there loads. The pictures are the same: the runtime holds one copy of every library module, and the page reads its classes and state from it.
-
-The runtime declares its id, the hash its file is named by, and the page checks it before it starts, so a page runs only beside the runtime it was built with. The id check does not check the file's bytes: a changed file that still declares the id would run. By default the tag carries no Subresource Integrity attribute, because browsers refuse integrity checks on a file opened from disk.
-
-With `--integrity` as well, the tag carries the runtime's SHA-384 integrity hash, and the receipt's `runtime.integrity` records it. The browser then refuses a runtime whose bytes differ, for example one altered by a cache or CDN in front of the site, and the page shows its failure message. Such a page works only from a web server, over HTTP or HTTPS: opened from disk, it shows the failure message too. The runtime must come from the same site as the page, as it does from beside it; a runtime moved to another domain would also need a `crossorigin` attribute and CORS headers, which Rayner does not add. Use it for pages you serve, when the runtime passes through anything you do not control.
-
-### Still page
-
-`build --still` writes a page with no engine. The build plays every scenario, draws each step's resting picture as SVG, and keeps the words `describe` gives for it: title, caption and picture description. A script of about 4 KB steps through them. Pictures that are identical in any two steps are stored once.
-
-| | Player page | Still page |
-| --- | --- | --- |
-| Motion, close-ups, predictions, Try it here, Compare, essay | Yes | No: resting pictures only |
-| Settings, links to a step (`?step=` and the settings), keyboard, the host API and `loader.js` | Yes | Yes |
-| Without JavaScript | The first picture and caption | The same |
-| Size | At least about 570 KB, 225 KB gzipped, mostly the engine and faces | Grows with its pictures |
-
-A still page suits a short explainer. The tutorial starters come out at 190–580 KB, 30–81 KB gzipped, against about 225 KB gzipped for their player pages. A long explainer's pictures outweigh the engine: `token-bucket` is 250 KB gzipped either way, and `bloom-filter`'s still page is over the page budget, which the build says. Its receipt has `"kind": "still"` and counts `pictures` and `pictureBytes`. `review` checks the player page; check a still page by opening it.
-
-### URL parameters
-
-| Parameter | Effect |
-| --- | --- |
-| `step=<name>` | Open at that step's resting picture |
-| `mode=essay` | Read the selected story straight through. Use `rayner.mode=essay` when a scenario setting already uses `mode`. |
-| `<setting id>=<value>` | Choose a scenario; missing settings use defaults |
-| `theme=light\|dark\|auto` | Player chrome only; default `auto`, the device's scheme. The loader passes the host page's scheme |
-| `parentOrigin=<origin>` | Set by the loader; the exact HTTP(S) origin that receives resize and step messages and may send goto messages |
-
-Unknown setting IDs are ignored. An unknown value for a declared setting resets every setting to its default, and a notice names what was wrong. A step the scenario lacks opens the first step, with a notice. Events in `sent` are checked against the step's machine before anything is drawn: the longest prefix it takes is replayed, and a notice names the first event it refused or that is past where the story stops; events for a step with no machine are left out, with a notice. Showing another step, switching scenarios or opening a link without `sent` clears the events. Switching scenarios keeps the step by name. Back and forward restore scenario, step and events. Copy link keeps scenario, step and events and drops `parentOrigin`. On a page `site:export --origin` published, `<meta name="rayner:share">` names the share base and `<meta name="rayner:share-steps">` lists the published teaching steps. Copy link uses `<origin><path>/<id>/<step>` only for a listed step in the default scenario with no events sent. Other scenarios and detail steps retain query links. A share link drops `theme`.
-
-### Read as essay
-
-Choose **Read as essay** in the standalone player’s header to open the same scenario at the current section. For example, `hanoi.html?disks=3&mode=essay` lays out the three-disk argument. The essay uses the titles, captions and resting pictures recorded for that scenario. The main argument comes first. Supporting steps open under a separate disclosure. The player adds playback and sound.
-
-**Compare** keeps a reference picture in place. Choose another moment or change one setting for that picture alone. The alternative uses the same named step in the selected scenario. If the step is absent, the page explains that absence. The control never substitutes another step at the same index. The two most recently requested alternate scenarios are cached.
-
-**Try it here** can expose a slider for a recorded sequence or continuous motion.
-
-The reader draws independent stills from the recorded scenario when advancing. It retains playback for a continuous interval, its landing, model moves and authored transitions. These behaviours require no additional author declarations.
-
-**Open player** under a picture returns to that step. Returning to the original step keeps a supplied move or frame. Choosing a different step or changing the scenario drops that history.
-
-### The tile
-
-The interactive player is one tile. Everything the page shows is inside one bounded object with one edge and one surface: the card's header (the title, the page's one `h1`, and the scenario picker) over a rule, the stage mounted under it, the stepper row, the step's words, then closed rows for the steps (on a narrow page) and any sources, and a footer. By default, on a page at least 1100 px wide the steps rail is the tile's second pane, behind a rule that runs the tile's height; its list stays in view as the page scrolls. The footer holds the Rayner mark, linking to the project, and, inside any frame, **Open the explainer**, which opens the page at the reader's step and scenario in a new tab. Nothing is drawn over the stage. Outside the tile a standalone page has only its background. The player defaults to neutral greys with an ink primary action. Opt in on one explainer with `static meta = { …, player: { accent: true, paper: true, corners: 'square', minStageWidth: 880 } }`. All fields are optional: `accent` takes the current scenario's stage palette accent; `paper` uses its paper for the page and tile surface (replacing the former automatic 10% tint); `corners` is `'rounded'` (default) or `'square'`. Without a stage, colour cues stay neutral.
-
-`meta.player.minStageWidth` sets a standalone page's preferred minimum stage width in CSS pixels, including in **Enlarge**. Only positive, finite numbers take effect; values above 4096 are capped. The floor stays within the available page width without horizontal scrolling, and stages below 600 px retain their close-ups. Above the default 1100 px breakpoint, the steps list stays below the card until the content area can hold the floor plus its 300 px rail. An 880 px floor needs 1180 px of content width, with additional room for page padding and scrollbar space. Wide standalone pages that opt in reserve native scrollbar space so opening content cannot make the rail repeatedly switch positions. The setting is written into that page's hashed stylesheet; pages without it retain their existing sizing, and raw iframes and loader embeds retain host-driven sizing. A short standalone window may need scrolling to reach **Next**. For example, periodic-groups opts into 880 px to keep its smallest full-table labels at least 12 px at 1280×720 and 1366×768; this does not guarantee legibility at every viewport width.
-
-Colour cues accept opaque hex colours only. Each theme checks them independently: paper must retain text 7:1, secondary text 4.5:1 and the neutral accent 3:1; accent must reach 4.5:1 against the page, tile and its button text (it also colours small links). A rejected cue uses that theme's neutral default. A light palette will usually fall back in dark mode; an explicit `?theme=light` or `?theme=dark`, including in a frame, selects the matching checked cues. The build writes the default scenario's cues into the CSP-hashed stylesheet; scenario changes update the same custom properties. These cues affect only that explainer page. Each scenario's paper is in its [description](#describe) as `paper`.
-
-### Controls and accessibility
-
-The player keeps the title, picture, navigation and explanation in one card. **Next** plays a step and stops on its resting picture. Previous returns to the preceding step; a step-bar segment opens its named step. The bar counts teaching steps, not elapsed time. Implementation notes remain under **Details and sources** and retain direct links.
-
-On a phone, **Next view** changes the framing of the current picture. It leaves the narrative step, model and link alone. Rayner can fit a readout into one view even when nearby source code needs more magnification. A live step also offers close-ups of unchanged labels, so a reader can consult the rules after trying an event. The whole picture keeps the spatial relationships the author drew.
-
-Next stays above the prose so caption length does not move it. The current step's number, title and line lead into its caption in normal flow. On phones, zoom, copy-link and fullscreen tools follow the explanation; on wider pages they sit beside Next. Score audio controls remain immediately below their picture. The stage is keyboard-focusable, names its current subject and exposes a picture description. During playback it is marked `aria-busy`.
-
-Live event controls sit beside the picture in the wide rail. On narrow pages they follow the picture's navigation and precede the prose, so an event's result and its button can remain visible together.
-
-Scenarios appear beside the title. By default, the step list is a side rail at widths of at least 1100 px and a closed **All n steps** disclosure below the words otherwise. A standalone width floor can defer the rail until it fits beside the picture.
-
-A scene with [`meta.watch`](#scene) shows selected readouts below the caption: true model changes and current local, shown or derived values. Mixed rows use “At this step”; model-only deltas use “What changed”. Empty rows are hidden. Headings and captions use their natural height; they do not reserve space for another step's longer prose. On a standalone page the stage's height cap leaves room for the header, the stepper row, the step heading and the first two lines of the caption, so a reader at 1280 × 800 or 1366 × 768 sees the picture and the start of what it means without scrolling.
-
-Drag the step bar to inspect the main story in either direction. Each segment is a real stop. Optional details stay in the steps list. Clicking a segment still jumps there, and dragging across many stops leaves a single address in browser history.
-
-When the path includes [timed steps](VIEWS.md#one-clock-several-pictures) or a guided sequence with several events in one `send` array, a slider replaces the segments. The focused slider’s arrows move by a frame, a completed move or a still. Home and End reach the ends of the story. Previous goes directly to the earlier stop. Next from inside a step lands on its endpoint. A copied link preserves a frame (`?step=high&rayner.frame=60`) or a move within that step (`?disks=3&step=clear&rayner.move=2`). A plain step link opens at rest. The reader’s own moves use the separate `sent` history. A guided move is an observation of the author’s route. Live controls become available at the authored landing.
-
-The steps rail and the step bar name a teaching step only once the reader has reached it, or a later step: until then the rail shows its number ("Step 4") without its line, and its bar segment is named "Step 4 of 10". A later title such as "Answer: …" therefore cannot answer an earlier question. Reached steps stay named across scenarios, by step name. A scene whose rail is a reference outline rather than a sequence of questions can show every title from the start with `static meta = { …, player: { outline: true } }`.
-
-Predictions and reader questions are author metadata. Playback does not pause to collect answers. Readers can return to an earlier step or choose another authored setting.
-
-
-At the last resting step, Next becomes **Start again**. A scene with settings also offers **Try ‘Option’**, which opens the next option of its first setting from step one. On phones this secondary action sits with the tools after the explanation. The right-arrow key does nothing at the end.
-
-The player ignores event lists in old links. It restores the recorded story at the selected step.
-
-
-Previous, Next, Zoom in, Zoom out and Whole picture name their key in their tooltip ("Next step (→)") and in `aria-keyshortcuts`. The footer carries one quiet, permanent line between the mark and the way out: "← → to step · drag to explore" on a fine pointer, "Drag to explore · tap to jump" on a coarse one, chosen by `matchMedia('(pointer: coarse)')` and followed as it changes. The page stores nothing, so the hint is never dismissed; it wraps on a narrow card and is hidden at 360 px and under.
-
-The steps rail shows words only. Pictures of each step, drawn in the reader's browser in idle time, were built and measured against a budget and left out: at 4× CPU throttling some of their tasks took 92 to 246 ms of main-thread time, over the 50 ms allowed ([the evidence](https://github.com/adewale/rayner/blob/ce11e0ac611cc7b4babc24a573039ef96f179c3f/docs/evidence/player-guidance/README.md)).
-
-The stage's accessible description is a one-sentence summary of the picture. "What the picture shows", under the caption, opens the full description: each diagram, card, code panel and described drawing, with what is marked, dimmed or changed in this step.
-
-The stage takes focus from Tab or a click. With the stage focused, `+`, `-` and `0` zoom and reset, and arrow keys pan when zoomed. Otherwise left and right arrows change step, except on a button, link or field; on a page that has just loaded, before the reader clicks anything, they change step too. In a frame the arrows work once the frame has focus, so the page never takes a key from its host. In the step bar only the current segment is a Tab stop; there left and right arrows change step, Home and End go to the first and last step, and focus follows the current segment. Pinch, Ctrl-scroll and double-click zoom; when zoomed, drag pans and a click recentres on the point clicked. Zoom goes up to 6×, keeps its place across steps, and resets when the scenario changes. It narrows the stage's SVG `viewBox` inside the author's camera (`ReaderSink` in `app/embed-zoom.ts`) rather than scaling the element, so the drawing stays sharp, the page does not move, an author's camera move keeps playing under it, and **Whole picture** shows the author's frame. A stage under 600 px wide is taller than the picture's 16:9 when the scenario on show has close-ups, so a close-up shows the picture's full height where it fits, and a step needs fewer views: as tall as the scenario's most zoomed close-up uses, up to 4:5, and the same height on every step of the scenario. A scenario with no close-ups at that width (every label already reads at 12 px on the whole picture) keeps a 16:9 stage, so the whole picture, and a live step, fill it. The stage is never shorter than 16:9, and on a standalone page never so tall that the stepper row and the caption's first lines leave the screen. The margin around the picture is the scenario's paper. On such a stage, each step opens on a close-up of what it changed (what it brought new before what it only moved or scaled, such as a panel carried aside), zoomed whenever a label near the change is under 12 px so that it reads at 12 px, and kept below the heading the stage draws, zooming a little further when that is what it takes. On screens of every size the step number, title and line appear beneath the controls. Resizing preserves the drawing. A view count and **Next view** button, in one row under the stepper row, let readers inspect the step's other close-ups without advancing the step. The row is hidden when the step has one view. On a step with more than one view the footer's hint says how Next view differs from Next, and Next view names that hint as its description. The close-ups that show what the step newly [emphasised](#the-phones-opening-emphasis-and-review-subjects) come right after the first, then the rest of the change, each group in reading order from the first. The small map moves through the same views. On a phone, choose **Whole picture** beside **Next view** to see the context. Tap a part of the picture to go straight to a close-up that contains it. The step and its model state stay the same. **Whole picture** shows the author's frame and keeps it for later steps, and the crosshair button brings close-ups back. A vertical swipe scrolls the page; a sideways drag or a pinch moves the view. With reduced motion, the previous picture crossfades into the step's resting picture instead of playing.
-
-Tab order follows the card: scenario picker, stage and optional audio controls, step navigation, explanation disclosure, secondary tools on phones, steps row (narrow), sources when present, then footer links. On wider pages the secondary tools sit with step navigation. On a wide page the rail pane follows the card, so its list comes after the footer.
-
-### Embedding
-
-- **Framed mode.** Inside any frame the page marks its root `data-framed` before its body is laid out (a one-line inline script, pinned by its own hash in the CSP). Its body is then transparent and `#content` unpadded, so the host's background shows around the tile and at its rounded corners; the tile keeps 1 px inside the frame so its edge is drawn.
-- **Colour scheme.** A browser may paint an opaque canvas under a cross-origin frame whose colour scheme differs from its host's. The loader therefore resolves `theme` `auto` (or none) to the host page's computed `color-scheme` (dark when it allows only dark, or allows dark and the device prefers it; otherwise light) and passes it as `?theme=`. A raw iframe should pass `?theme=light` or `?theme=dark` to match its host; without it the device's scheme is used.
-- **The way out.** The loader appends nothing but the iframe. The page's footer carries **Open the explainer** in any frame, with or without `parentOrigin`.
-- **Known heights.** `demos:build` measures each page as the loader frames it, at 390, 640 and 900 px wide, default scenario, first step, and writes `out/explainers/<id>/embed.json`: `{ "schema": 1, "aspect": "16/9", "heights": { "390": n, "640": n, "900": n } }`. `site:export` copies it beside the page as `<id>.embed.json`.
-- **oEmbed.** With `--origin`, `site:export` writes `<id>.oembed.json`, a `rich` oEmbed 1.0 response fixed at 640 px wide (a static host cannot honour `maxwidth`; the iframe shrinks with `max-width:100%`) whose height is `heights["640"]` and whose thumbnail is the poster, and puts `<link rel="alternate" type="application/json+oembed" …>` in each page's head.
-
-### Resize protocol v1
-
-```ts
-{ type: 'rayner:resize', version: 1, height: 742 }
-```
-
-- The page measures its content root, rounds up, and posts only changed heights, only while framed, and only to the exact `parentOrigin`. It measures on load, on each `ResizeObserver` callback, and whenever the player settles on a step, because browsers can stop rendering an offscreen cross-origin iframe.
-- The parent accepts a message only when `event.origin` equals the artifact's origin and `event.source` is that iframe's window. Origin alone cannot tell two embeds from the same host apart.
-- Only that type and version, with an integer height from 1 to 100,000, is accepted. The message carries nothing else.
-
-### Host-page API v1
-
-Under the same rule as the resize message (framed, with a valid `parentOrigin`; accepted only from the expected origin and window), the page and its host exchange two more messages:
-
-```ts
-// Page → host, on every settled step. Nothing else: no captions or other content.
-{ type: 'rayner:step', version: 1, step: 'request', index: 3, total: 4, settings: { request: 'miss' } }
-// Host → page.
-{ type: 'rayner:goto', version: 1, step?: 'request', settings?: { request: 'miss' } }
-```
-
-- The page posts `rayner:step` to `parentOrigin` wherever it dispatches its own `rayner:step` document event: once per settled step. `index` counts from 0. The index and total refer to the complete source sequence, including optional detail steps. The player’s main step bar counts only the teaching path; use the stable `step` name to address either kind of step.
-- The page accepts `rayner:goto` only when `event.origin` is `parentOrigin` and `event.source` is `window.parent`, and ignores every other message. It validates the step and settings as it validates URL parameters: an undeclared setting id is ignored, an unknown value resets the settings to their defaults with the same notice, and a step the scenario lacks opens the first step with a notice. Given settings replace those of the scenario on show; a request without a step keeps the step by name. The navigation replaces the frame's history entry rather than adding one.
-- A raw iframe without `parentOrigin` neither posts nor accepts these messages.
-- The loader dispatches `new CustomEvent('rayner:step', { bubbles: true, detail })` on the iframe for each accepted step message (`detail` is `{ step, index, total, settings }`) and calls `options.onStep(detail)`. `mountExplainer` returns its dispose function with a `goTo(step?, settings?)` method that posts `rayner:goto` to the artifact's origin; after dispose it does nothing. The script-tag form dispatches the same event. Parsing and validation are pure functions in `app/embed-protocol.ts`.
-
-### Headers
-
-`<page>.html.headers.json` is the response-header recipe: a CSP that pins the inline script and style by SHA-256, `connect-src 'none'`, no fonts, base or objects, and `frame-ancestors *`, plus `Cache-Control: public, max-age=0, must-revalidate`. `<page>.html.receipt.json` is the receipt: what the build produced, from which inputs. Its fields:
-
-| Field | What it records |
-| --- | --- |
-| `version` | The receipt's format, 1 |
-| `scene`, `title` | The explainer's id and page title |
-| `sourceHash` | The scene's code bundled with what it imports from its own folder, the engine left out, with the checkout's and the author's folders replaced so the hash is the same wherever it is built |
-| `engine` | A fixed label for the engine's lineage (`lantern@2c7bad5+explainer`), not a hash |
-| `agenticMermaid` | The Agentic Mermaid release whose capture the snapshots replay |
-| `snapshotHashes` | One hash per diagram snapshot the page carries |
-| `letteringHash` | The outline lettering snapshot's hash, for a page that uses the [outline workflow](LETTERING.md) |
-| `artifactHash` | The page's own hash |
-| `scenarios` | Each scenario's `settings`, number of `steps` and `duration` |
-| `bytes`, `gzipBytes` | The page's size, raw and gzipped, held to [the page budget](#page) |
-| `headers` | The response headers above, as the header recipe holds them |
-| `lettering` | For a page that asked for subset lettering, what it weighs ([lettering on request](#lettering-on-request)) |
-
-## Repository scripts
-
-The scripts below, and the tools under `tools/repo/` they run, belong to this repository: the `rayner` package does not ship them, and `test/package-boundary.test.ts` checks its archive for them. `tools/` outside `tools/repo/` (and the oracles in `tools/oracle/`) is the `rayner` command.
-
-| Script | What it does |
-| --- | --- |
-| `npm run check` | TypeScript over every project, then a consumer compile against `dist/` |
-| `npm test` | The test suite; browser and live tests skip unless enabled |
-| `npm run test:full` | `FULL=1`: every frame and ten times as many property cases |
-| `npm run test:embeds` | Real Chromium: capture fidelity, cross-origin embeds, history, phone layout, offline, no JavaScript, a lettered page drawing its requested letters |
-| `npm run demos:build` | Build every explainer, the gallery, `evidence.json` and a two-embed page into `out/explainers/`, with each explainer's `describeExplainer` JSON in `<id>/describe.json` for `site:export` |
-| `npm run demos:check` | `demos:build` plus `check` on every scenario |
-| `npm run demos:serve` | Serve `out/` on port 5175 with each page's headers and byte ranges; `-- --port n` |
-| `npm run demos:review` | Open every served scenario at 390 px and 1180 px in Chromium and check captions, artwork, errors, outside requests and headers. Screenshots go in `out/review/`. |
-| `npm run bench` | Manual interleaved BASE/HEAD browser measurements; skips identical built pages and reports insufficient samples as inconclusive |
-| `npm run site:export -- <site-root>` | Copy the built pages, posters and loader under `<site-root>/projects/rayner` (`--path` changes it), with every step's preview picture of the default scenario as `<id>/<step>.png` (the 960 × 540 still centred on a 1080 × 540 canvas of the stage's paper, since X shows these cards at 2:1; a palette PNG of at most 256 colours taken from the picture, each channel within a few levels of the render), and write their `_headers` block to `out/site-headers.txt`. `--origin https://example.org` also writes a share page per step whose name is letters, digits, `-` and `_`, `<id>/<step>.html`, which sends a reader to the player at `<id>?step=<step>`, and adds the same link-preview tags to each explainer page, for its gallery tile's step: `description`, Open Graph (`og:type`, `og:title`, `og:description`, `og:url`, `og:image`, `og:image:width`, `og:image:height`, `og:image:alt`) and Twitter card (`twitter:card` = `summary_large_image`, `twitter:title`, cut at a word to the 70 characters X shows, `twitter:description`, `twitter:image`, `twitter:image:alt`), with absolute URLs, and `<meta name="rayner:share" content="<origin><path>/<id>/">`, which the player's Copy link reads; then it checks every page has each tag once and each picture exists at the declared size. Link previews come from the HTML a crawler fetches, and a static host sends the same HTML for every `?step=`, so a step needs its own URL to preview. Each explainer's `<id>.json` is copied from `demos:build`'s `describe.json`. The export fails before writing anything if a scene's code, its folder or the engine changed since `demos:build` ran. `demos:build` and `site:export` refuse two page ids that are equal ignoring case, and a scene whose `meta.id` is not its catalog id. Several collections can share one site, each at its own `--path`: each export replaces only its own marked section of the site's `_headers` and `llms.txt` and pins those sections in its `deployment.json` (version 2). `--index none` writes no generic gallery at `<path>/index.html`; `--llms-heading` names the collection's `llms.txt` section ([Publishing](PUBLISHING.md#several-collections-on-one-site)) |
-| `npm run pack:smoke` | Pack `rayner`, install the archive into a fresh project with a plain `npm install`, check that the command runs, that the diagram add-on stays out until the command asks for it by name, that nothing but the entry points can be imported and nothing outside `files` ships, then add the add-on, type-check `test/consumer/consumer.ts` and every explainer and recipe (engine imports rewritten to the entry points) against the packed declarations, build an outside scene; `EXPLAIN_BROWSER=1` adds installed diagram capture and starter authoring |
-| `npm run build` | `build:lib`, then `build:command`; npm runs it on `npm pack` |
-| `npm run build:lib` | Compile the library's `dist/` |
-| `npm run build:command` | Bundle the command into `dist/tools/`, beside the library's compiled modules, which it imports by relative path |
-| `npm run fonts` | Regenerate `src/font-data.ts` from Inter, JetBrains Mono and the Noto numeral subsets, reproducibly (needs `fonttools` and `brotli`) |
-| `npm run fonts:lettering` | Regenerate `vendor/lettering/`, the Latin Extended, Greek and Cyrillic of the same Inter and JetBrains Mono that [lettering on request](#lettering-on-request) cuts from; leaves `src/font-data.ts` alone (needs `fonttools` and `brotli`) |
-
-Test environment: property tests draw from a committed seed ([testing](TESTING.md)); `FC_RUNS=n` sets their cases, `FC_SEED` draws from another seed, and `FC_SEED` with `FC_PATH` replays a fast-check failure. `UPDATE_GOLDEN=1` rewrites `test/golden-traces.json` after a deliberate change. `EXPLAIN_BROWSER=1` enables the browser tests. `test/explain-gates.test.ts` gives each check one seeded defect.
-
-The explainers' model tests that run an outside system, and those compared with a recording, are listed with what each needs in [Testing](TESTING.md#oracles-ci-runs-and-recordings). A test whose tool is missing skips locally and fails in CI, which sets `RAYNER_REQUIRE_ORACLES=1`. `RUSTC` names the `rustc` send-sync runs and `PYTHON` the `python3` isdigit runs, and `SABRE_DOCKER=1` and `WCAG_REPO=<checkout>` rerun two recordings.
-
-`test/manim.test.ts` holds the engine to Manim's answers frozen in `test/manim-oracle.json`, and also asks Manim when `MANIM_DIR` names a checkout of 3b1b/manim at the commit that file names, with `python3` and numpy 1.26.4 (so Python 3.12 or earlier). `UPDATE_ORACLE=1` rewrites `test/manim-oracle.json`.
-
-The Manim answers for `distribute` depend on numpy's version. In cases 1 and 3 several pieces have the same length at the cut, and manim chooses among them with `np.argpartition`, whose order for ties is not fixed: numpy 1.26.4 reproduces the frozen answers, and numpy 2.0.2, 2.3.5 and 2.5.3 give other counts for those two cases. Refresh the oracle only with numpy 1.26.4.
-
-## Reader timing measurements
-
-`npm run bench -- --base <revision>` compares built pages in Chromium at 390 × 844 and CPU ×4. BASE is checked out temporarily and installs its own locked dependencies with `npm ci`. Every measured explainer receives a warmup on both sides. Recorded pairs alternate BASE/HEAD order. The default is seven pairs; fewer than five return exit 2 (inconclusive) unless a layout failure makes the result exit 1.
-
-Pages and response headers with identical SHA-256 hashes skip browser timing. This establishes artifact equivalence, not a measured latency result. Use `--force` for calibration, `--cpu 1` for no throttling, and `--explainers mr-cache` for a smaller run. `--read-ms 1000` sets the dwell before each action; `--read-ms 0` measures the immediate-action scenario. Values above Node's 2,147,483,647 ms timer limit are rejected. Chosen pages need at least three distinct steps and a stage mutation during Next.
-
-The recorder measures navigation to the ready attribute, Next to the first **DOM stage write**, Next to the resting step event, frame gaps including both window tails, and a jump to the last step. DOM writes and step events do not establish completed paint. Blocking sums the part of each task after its first 50ms that overlaps either interaction window, including tasks started before the click. This clipped-window metric differs from navigation TBT. All layout-shift entries after ready count, including recent-input entries, across both rounds. Pending observer records are drained after two rendering opportunities.
-
-Timing rules retain the original relative/absolute thresholds and 70% slower-pair requirement. A flag must repeat in a second round. These thresholds are a manual diagnostic heuristic calibrated on one shared VM, not a confidence bound or an automatic CI guarantee. The changed window definitions need calibration on the machine where measurements will be used. A run can take several minutes; normal CI checks pure arithmetic, CLI validation and a small browser instrumentation control instead of repeating long A/B timings. CI can choose a parent commit or event-before SHA as BASE if a calibrated performance job is added later.
-
-`out/bench/samples.json` records raw rounds, selected rules and scenario, Node/npm/browser versions, package and lockfile hashes, built artifact hashes, commit IDs and working-tree/untracked fingerprints. Exit1 means a reproduced timing flag, any measured HEAD layout shift (a shift that begins after the reader opens a disclosure on the way to the last step and before the jump's own click is left out: it is content the reader asked for), or an error; exit 2 means insufficient timing pairs; exit 0 means artifact equivalence or no reproduced flag in the measured scenarios. A small browser control lives in `test/browser/bench-measure.test.ts`; enable it with `EXPLAIN_BROWSER=1`. Pure properties cover numerical boundaries, invalid data, clipping, frame tails and decision rules without opening browsers.
