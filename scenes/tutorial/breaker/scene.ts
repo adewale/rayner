@@ -27,7 +27,7 @@ export default explain({
       ['Failures in a row', `${b.failures} of ${b.threshold}`],
       ['Requests the service received', b.reached],
       ['Requests turned away', b.refused],
-    ], { at: [0, -2.66], width: 9.4, size: 0.54, key: 'counts' }),
+    ], { at: [0, -2.66], width: 9.4, size: 0.56, key: 'counts' }),
   }),
   describe: (b) => `The breaker is ${b.phase}. ${b.failures} of ${b.threshold} failures in a row. The service received ${b.reached} requests and the breaker turned away ${b.refused}.`,
   narrative(say, options) {

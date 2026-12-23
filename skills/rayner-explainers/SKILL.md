@@ -42,7 +42,7 @@ A drawing is a function of the model: `draw: (state, drawing) => ({ key: mobject
 | Words, boxes, tables and bars | `label`, `tile`, `table`, `bars`, `flow` and `connector` from `rayner/drawing` ([drawing kit](../../docs/REFERENCE.md#drawing-kit)) |
 | A shape of your own | From `rayner`: `new Rectangle({ width, height, stroke, fill })`, `new Circle({ radius })`, `new Line(start, end, { stroke, strokeWidth })`, `new Arrow(start, end)` and `new Text(words, { fontSize, color })`. Place one with `.moveTo([x, y])`. |
 
-The stage is 16 units wide and 9 high, with the origin at the centre and y up. Keep a picture below y = 3.25, under the heading, and its text at 0.54 units or more so it reads on a phone.
+The stage is 16 units wide and 9 high, with the origin at the centre and y up. Keep a picture below y = 3.25, under the heading, and its text at 0.56 units or more (`TYPE.small` in `rayner/drawing`) so it reads on a phone: `label` refuses anything smaller.
 
 - An `example` is data. To draw one, give that step `draw: (values, drawing) => …`. When a story mixes examples with model steps, choose each drawing inside `say` and leave `draw` off `explain`.
 - A constructor given the wrong arguments is a type error, and `check` reports its line. Fix the call; do not silence it with `as any`.

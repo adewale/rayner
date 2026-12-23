@@ -76,14 +76,13 @@ Once npm lists 0.2.0, replace the last line with `npm install --save-dev rayner@
 
 ## With a coding agent
 
-Give your agent the [authoring Skill](skills/rayner-explainers/SKILL.md). In Claude Code, copy it into the project, from `node_modules/rayner` in an installed project or from the clone itself:
+Tell your agent to read the [authoring Skill](skills/rayner-explainers/SKILL.md) and follow it. In an installed project the file is `node_modules/rayner/skills/rayner-explainers/SKILL.md`. Leave it where it is, because its links to the guides are relative to it. To have the agent find it unprompted, add one line to the project’s instructions, such as `CLAUDE.md` or `AGENTS.md`:
 
-```sh
-mkdir -p .claude/skills
-cp -r node_modules/rayner/skills/rayner-explainers .claude/skills/
+```text
+To write or change a Rayner explainer, first read node_modules/rayner/skills/rayner-explainers/SKILL.md and follow it.
 ```
 
-Tell any other agent to read `SKILL.md` first. Then ask for an explainer by its question and the setting you want: “Use the Rayner skill to explain why exponential backoff needs jitter. Let readers switch between no jitter and full jitter.” The agent writes the model, its test against a source, the story and the page. You review the captions and the contact sheet, since [no check reads them for you](#limits).
+Then ask for an explainer by its question and the setting you want: “Use the Rayner skill to explain why exponential backoff needs jitter. Let readers switch between no jitter and full jitter.” The agent writes the model, its test against a source, the story and the page. You review the captions and the contact sheet, since [no check reads them for you](#limits).
 
 ## Limits
 
