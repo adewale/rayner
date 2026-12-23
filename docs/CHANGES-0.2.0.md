@@ -22,6 +22,7 @@
 
 ## Correctness and evidence
 
+- A step that gives a change a duration, or a `stateAt`, can redraw a labelled reading whose text changes length on the way: a count passing from 9 to 10, `false` becoming `true`. It used to stop with `m.become(): a Card and a Card have different family shapes`. `become` now keeps every keyed part where a part under it changes shape, and replaces only parts with no key, such as a value's glyphs. A drawing whose keyed parts themselves differ between two samples is still refused, by its step and in the author's terms. The motion check no longer reads a run of text rewritten in place as a resize.
 - Returning a diagram to its whole view lands every part on the points it was built with. The return used to be computed from points that each move had rounded, so it ended a hair from home and drifted further with every enlargement. A nightly random campaign found the first; a deterministic regression holds forty enlargements and returns to exact equality, and the two properties now assert equality where they allowed a tolerance.
 - Corrected three evidence labels that claimed more than their tests showed. The Bloom filter's hash is now compared with Go's standard library, and the analemma with positions recorded from JPL's ephemeris; both say **Recorded**. The birthday paradox was checked only by our own scripts, and now says **No outside check**.
 - The package no longer includes the release procedure, peer survey, fork history, motion-defect study and two design records. The guides link to them in the repository.

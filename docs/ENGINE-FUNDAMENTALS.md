@@ -405,7 +405,8 @@ fonts; [requested lettering](LETTERING.md) adds scripts and maths through snapsh
 [Testing Rayner](https://github.com/adewale/rayner/blob/main/docs/TESTING.md) says which check answers which question: domain truth,
 geometry and replay, motion continuity, readable served paint, or whether readers
 understand. A pass on one says nothing about the others. `rayner check`'s motion check
-samples every frame and reports each teleport, resize, pop, cut, flicker or handoff, with its
+samples every frame and reports each teleport, resize, pop, cut, flicker or handoff (a run of text
+rewritten in place is another word, not a resize), with its
 frame, time, step and the part it names; it judges neither the editing nor the maths.
 
 For profiling Rayner itself, `perf.enable()` (in `src/perf.ts`, internal to the repository) starts counters and spans, `perf.report()` explains

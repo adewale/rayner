@@ -69,7 +69,7 @@ export interface FollowSpec {
   to: number;
   /**
    * The picture at one value: a fresh mobject for each target, in `targets` order (or the one
-   * mobject, for one target), each the same family shape as its target. Follow writes each
+   * mobject, for one target), each with its target's keyed parts (see `Mobject.become`). Follow writes each
    * into its target with `become`, so it writes exactly its targets, and only from the value:
    * nothing can carry over from what the previous frame left.
    */

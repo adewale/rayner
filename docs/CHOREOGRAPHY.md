@@ -166,9 +166,12 @@ every frame. [Sampled parameters](https://github.com/adewale/rayner/blob/main/do
 `mobject.become(other)` (manim's name) is the write a follow or a tween makes: it takes `other`'s
 points, style and fields in place, keeping this mobject's key and parent.
 With the same family shape each member takes its counterpart's data, so children
-keep their identities too. A different shape replaces the children, as a readout
-whose number gains a digit needs; that is refused when any child carries a key, so a
-keyed part cannot silently vanish. `other` is not changed.
+keep their identities too. Where the shapes differ, a part with no keyed part under it has its
+children replaced, as a readout whose number gains a digit needs. A part with keyed parts under it
+must have the same children as its counterpart, by class and key and in order, and each becomes
+its own counterpart: a card keeps its panel and its keyed labels and values while a value's
+glyphs are replaced. A keyed part with no counterpart is refused, so none silently vanishes.
+`other` is not changed.
 
 ## Stage and diagram actions
 

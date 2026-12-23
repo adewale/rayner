@@ -37,13 +37,14 @@ import { pad } from './box.ts';
  * merged run like a Text are its glyphs) and, for a leaf of a
  * a fromCopy Transform's copy, `from`: the id of the source leaf it copies.
  */
-interface LeafSample { cx: number; cy: number; w: number; h: number; a: number; box: Box; look?: string[]; from?: number }
+interface LeafSample { cx: number; cy: number; w: number; h: number; a: number; box: Box; look?: string[]; from?: number; text?: number }
 
 /**
  * @internal Every frame's leaf samples, in columns: a run of seasons samples about 300,000 leaves,
  * which as one object each held over 100 MB. Frame f's samples are the indices from `start[f]` to
- * `start[f + 1]`; each sample is a leaf id, its screen box and its alpha, and the samples of a frame
- * in which some leaf appears also carry a look (and a copied leaf its source) in `looks` and `from`.
+ * `start[f + 1]`; each sample is a leaf id, its screen box and its alpha, and a run of text's string
+ * (as a number, the same for the same string); the samples of a frame in which some leaf appears
+ * also carry a look (and a copied leaf its source) in `looks` and `from`.
  */
 class MotionSamples {
   /** Frames sampled. */
@@ -56,6 +57,9 @@ class MotionSamples {
   id = new Int32Array(4096);
   box = new Float64Array(4 * 4096);
   alpha = new Float64Array(4096);
+  /** Each sample's string, as `word()` numbers it; 0 for a leaf that is not a run of text. */
+  text = new Int32Array(4096);
+  private readonly words = new Map<string, number>();
   readonly looks = new Map<number, string[]>();
   readonly from = new Map<number, number>();
   /** Each part's look once: a leaf keeps its look from frame to frame, and a path's look is long. */
@@ -69,8 +73,14 @@ class MotionSamples {
     this.length++;
     this.start[this.length] = this.size;
   }
-  /** Add a sample to the frame opened last; returns its index. */
-  add(id: number, b: Box, a: number): number {
+  /** A string's number, from 1: the same for the same string, so two samples compare as their strings do. */
+  word(text: string): number {
+    let n = this.words.get(text);
+    if (n === undefined) this.words.set(text, (n = this.words.size + 1));
+    return n;
+  }
+  /** Add a sample to the frame opened last; returns its index. `text` is a run of text's `word()`. */
+  add(id: number, b: Box, a: number, text = 0): number {
     const i = this.size;
     if (i === this.id.length) {
       // Half again each time: what stays unused is at most a third of what is held.
@@ -78,8 +88,10 @@ class MotionSamples {
       this.id = grow(this.id, n);
       this.box = grow(this.box, 4 * n);
       this.alpha = grow(this.alpha, n);
+      this.text = grow(this.text, n);
     }
     this.id[i] = id;
+    this.text[i] = text;
     this.size++;
     this.start[this.length] = this.size;
     this.put(i, b, a);
@@ -103,7 +115,8 @@ class MotionSamples {
   sample(i: number): LeafSample {
     const k = 4 * i, b: Box = [this.box[k]!, this.box[k + 1]!, this.box[k + 2]!, this.box[k + 3]!];
     const s: LeafSample = { cx: (b[0] + b[2]) / 2, cy: (b[1] + b[3]) / 2, w: b[2] - b[0], h: b[3] - b[1], a: this.alpha[i]!, box: b };
-    const look = this.looks.get(i), from = this.from.get(i);
+    const look = this.looks.get(i), from = this.from.get(i), text = this.text[i];
+    if (text) s.text = text;
     if (look) s.look = look;
     if (from !== undefined) s.from = from;
     return s;
@@ -202,7 +215,8 @@ export class MotionSink implements Sink {
             const at = seen.get(mobjectId(m));
             if (at !== undefined) F.put(at, b, a);
             else {
-              seen.set(mobjectId(m), F.add(mobjectId(m), b, a));
+              const text = unit ? textOf(m) : undefined;
+              seen.set(mobjectId(m), F.add(mobjectId(m), b, a, text == null ? 0 : F.word(text)));
               sampled.push([seen.get(mobjectId(m))!, m, unit]);
             }
             if (!this.labels.has(mobjectId(m))) this.labels.set(mobjectId(m), describeLeaf(m));
@@ -249,13 +263,20 @@ export function analyzeMotion(sink: MotionSink): MotionEvent[] {
   const ev = (kind: MotionKind, f: number, id: number, magnitude: number, detail = '') =>
     events.push({ kind, frame: f, t: +F.t[f]!.toFixed(3), step: F.step[f] ?? null, what: sink.labels.get(id) ?? 'a leaf', magnitude: +magnitude.toFixed(3), detail });
 
+  // A run of text whose string changed since the frame before (a readout a sampled change redraws,
+  // a counter) shows another word: its box is that word's, not this one resized, and it grew from
+  // where it is anchored, so it moved as far as the edge or centre that moved least.
+  const reworded = (a: LeafSample, b: LeafSample): boolean => a.text !== undefined && b.text !== undefined && a.text !== b.text;
+  const least = (...moves: number[]): number => Math.min(...moves.map(Math.abs));
   const disp = (f: number, id: number): number => {
     const a = leaves(f - 1)?.get(id), b = leaves(f)?.get(id);
-    return a && b ? Math.hypot(b.cx - a.cx, b.cy - a.cy) : 0;
+    if (!a || !b) return 0;
+    if (!reworded(a, b)) return Math.hypot(b.cx - a.cx, b.cy - a.cy);
+    return Math.hypot(least(b.box[0] - a.box[0], b.cx - a.cx, b.box[2] - a.box[2]), least(b.box[1] - a.box[1], b.cy - a.cy, b.box[3] - a.box[3]));
   };
   const dsize = (f: number, id: number): number => {
     const a = leaves(f - 1)?.get(id), b = leaves(f)?.get(id);
-    if (!a || !b) return 0;
+    if (!a || !b || reworded(a, b)) return 0;
     const rel = (x: number, y: number) => (Math.max(x, y) < 0.05 ? 0 : Math.abs(y - x) / Math.max(x, y));
     return Math.max(rel(a.w, b.w), rel(a.h, b.h));
   };

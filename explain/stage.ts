@@ -849,18 +849,29 @@ export function stage<S extends object, Sh extends object>(scene: SceneInputs<S,
     ...(step.audio ? { audio: step.audio } : {}), ...(kind !== 'main' ? { kind } : {}), ...(step.predict ? { predict: step.predict } : {}),
   });
 
+  // A timed change writes each sampled drawing into the picture on screen (become), which keeps every
+  // keyed part and so refuses a drawing whose keyed parts differ. Say that of the step, in its terms.
+  const sampledRefusal = (id: string, error: unknown): unknown => {
+    const lost = error instanceof TypeError ? /^m\.become\(\): .* the part keyed ("(?:[^"\\]|\\.)*") would be lost/.exec(error.message) : null;
+    return lost ? new TypeError(`s.present(): ${id} gives its change a duration, so its pictures are redrawn at every sampled state, and at one of them the drawing has ` +
+      `different keyed parts: the part keyed ${lost[1]} would be lost. Keep the same parts through the change and change only what they show, ` +
+      'or make the change without runTime, so the step morphs from one picture to the other', { cause: error }) : error;
+  };
+
   // Playback and scrubbing sample the same model whether the drawing is shared or local.
   async function animate(id: string, pictures: View<Mobject, S, Sh>[], stateAt: (t: number) => S, runTime = 1) {
     const request = seeking.get(scene);
     if (request?.step === id) {
       const tween = new StateTween(scene, pictures, stateAt, { runTime, rateFunc: linear }, 's.present()');
       request.sample = frame => {
-        sampleAnimation(tween, Math.min(1, frame / scene.fps / runTime));
+        try { sampleAnimation(tween, Math.min(1, frame / scene.fps / runTime)); }
+        catch (error) { throw sampledRefusal(id, error); }
         return scene;
       };
       throw new StopScene();
     }
-    await tweenState(scene, stateAt, { views: pictures, runTime, rateFunc: linear });
+    try { await tweenState(scene, stateAt, { views: pictures, runTime, rateFunc: linear }); }
+    catch (error) { throw sampledRefusal(id, error); }
   }
 
   // A group selector such as "sun:" follows all its distinct marks,

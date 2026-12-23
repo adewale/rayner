@@ -739,26 +739,16 @@ export class Mobject {
   /**
    * Take `other`'s points, style and fields in place, keeping this mobject's identity, key,
    * parent and updaters (manim's `become`): with the same family shape each member takes its
-   * counterpart's data, so children keep their identities too. With a different shape the
-   * children are replaced, which is refused when any of them carries a key. `other` is not
-   * changed. A sampled animation can write each frame's drawing into its targets this way.
+   * counterpart's data, so children keep their identities too. With a different shape, a part
+   * with no keyed part under it has its children replaced (a Text whose number gained a digit),
+   * and a part with keyed parts under it must have the same children as its counterpart, by
+   * class and key and in order, each of which becomes its own counterpart: a card keeps its
+   * panel and its keyed labels while a value's glyphs are replaced. A keyed part with no
+   * counterpart is refused, so none silently vanishes. `other` is not changed. A sampled
+   * animation can write each frame's drawing into its targets this way.
    */
   become(other: Mobject): this {
-    if (this.sameShapeAs(other)) {
-      adoptState(this, other, KEEP_ON_BECOME);
-      return this;
-    }
-    // A different shape can only replace this mobject's children, which loses their identities.
-    // That is safe only when none of them is addressed by key (a Text's glyphs, a rebuilt
-    // readout); otherwise a keyed part would silently vanish, so it is refused.
-    const keyed = this.family().slice(1).find((m) => m.key !== undefined);
-    if (keyed)
-      throw new TypeError(`m.become(): ${mobjectName(this)} and ${mobjectName(other)} have different family shapes, and the part keyed ${JSON.stringify(keyed.key)} would be lost; morph between them with a Transform instead`);
-    const fresh = other.copy();
-    adoptState(this, fresh, KEEP_ON_BECOME);
-    takeChildren(this, fresh);
-    if (this[sceneColors]) paintDefaults(this, this[sceneColors]);
-    this.invalidateBox();
+    adoptState(this, other, KEEP_ON_BECOME, 'keyed');
     return this;
   }
 
@@ -908,16 +898,25 @@ function ownContainer(v: unknown): unknown {
 const ownFields = (o: object): (string | symbol)[] =>
   [...Object.keys(o), ...Object.getOwnPropertySymbols(o).filter((k) => Object.prototype.propertyIsEnumerable.call(o, k))];
 
-/** @internal Rewrite `m`'s data from `state` in place (see restore()); `state` itself is never touched. */
-export function adoptState(m: Mobject, state: Mobject, keep: ReadonlySet<string> = KEEP_ON_RESTORE): void {
+/**
+ * @internal Rewrite `m`'s data from `state` in place (see restore() and become()); `state` itself is
+ * never touched. With the same family shape, each member takes its counterpart's data. With a
+ * different one, `m` takes `state`'s children wholesale, except that `parts: 'keyed'` (become) keeps
+ * the identity of every keyed part: see `pairKeyed`.
+ */
+export function adoptState(m: Mobject, state: Mobject, keep: ReadonlySet<string> = KEEP_ON_RESTORE, parts: 'whole' | 'keyed' = 'whole'): void {
   const fresh = state.copy();
-  const same = m.sameShapeAs(fresh);
-  const mf = m.family(), ff = fresh.family();
-  const pairs: Array<[Mobject, Mobject]> = same ? mf.map((x, i) => [x, ff[i]!]) : [[m, fresh]];
+  // Each member that stays, with the copy's member it takes its data from; and those of them whose
+  // children are replaced by the copy's.
+  const pairs: Array<[Mobject, Mobject]> = [], replaced: Array<[Mobject, Mobject]> = [];
+  if (parts === 'keyed') pairKeyed(m, fresh, state, pairs, replaced);
+  else if (m.sameShapeAs(fresh)) { const mf = m.family(), ff = fresh.family(); mf.forEach((x, i) => pairs.push([x, ff[i]!])); }
+  else { pairs.push([m, fresh]); replaced.push([m, fresh]); }
   // A field that names a part (Code.lines, a View's current picture) must name this
   // mobject's own part afterwards, not the copy's: a class whose copy() rebinds such
-  // fields (Code does) would otherwise leave them pointing at detached children.
-  const own = new Map<Mobject, Mobject>(same ? ff.map((x, i) => [x, mf[i]!]) : [[fresh, m]]);
+  // fields (Code does) would otherwise leave them pointing at detached children. A part that
+  // arrives with replaced children is the copy's own, so a field that names it already does.
+  const own = new Map<Mobject, Mobject>(pairs.map(([to, from]) => [from, to]));
   const place = (v: unknown): unknown => {
     if (v instanceof Mobject) return own.get(v) ?? v;
     if (Array.isArray(v) && v.some((x) => x instanceof Mobject)) return v.map(place);
@@ -930,19 +929,42 @@ export function adoptState(m: Mobject, state: Mobject, keep: ReadonlySet<string>
     const adopt = (k: string | symbol) => typeof k === 'symbol' ? k !== sceneColors : !keep.has(k);
     for (const k of ownFields(t)) if (!Object.hasOwn(f, k) && adopt(k)) delete t[k as string];
     for (const k of ownFields(f)) if (adopt(k)) t[k as string] = place(f[k as string]);
-    if (same || Object.getPrototypeOf(to) === Object.getPrototypeOf(from)) copyData(to, from);
+    if (Object.getPrototypeOf(to) === Object.getPrototypeOf(from)) copyData(to, from);
     if (!keep.has('key')) setKey(to, from.key);
     dropBox(to);
     to.touchPoints();
   }
-  if (!same) {
-    // Changed shape: take the saved children wholesale (fresh copies, so the saved state stays intact)
-    takeChildren(m, fresh);
-  }
+  // Changed shape: take the copy's children wholesale (fresh copies, so the saved state stays intact)
+  for (const [to, from] of replaced) takeChildren(to, from);
   for (const [to, from] of pairs) rebind(to, from, own);
   // What it took keeps the colours this mobject took from its scene.
   if (m[sceneColors]) paintDefaults(m, m[sceneColors]);
   m.invalidateBox();
+}
+
+/**
+ * Pair `m`'s family with `fresh`'s for become(), keeping every keyed part. Where the two have the
+ * same shape, member by member. Where they differ, a part with no keyed part under it takes the
+ * copy's children; a part with keyed parts under it must have the copy's children, by class and
+ * key and in order, and each is paired in turn. `other` is what the caller passed, for the refusal.
+ */
+function pairKeyed(m: Mobject, fresh: Mobject, other: Mobject, pairs: Array<[Mobject, Mobject]>, replaced: Array<[Mobject, Mobject]>): void {
+  const walk = (a: Mobject, b: Mobject): void => {
+    if (a.sameShapeAs(b)) { const af = a.family(), bf = b.family(); af.forEach((x, i) => pairs.push([x, bf[i]!])); return; }
+    pairs.push([a, b]);
+    const keyed = a.family().slice(1).find((x) => x.key !== undefined);
+    if (!keyed) { replaced.push([a, b]); return; }
+    const mine = kids(a), theirs = kids(b);
+    const lost = Object.getPrototypeOf(a) !== Object.getPrototypeOf(b) || mine.length !== theirs.length ? keyed
+      : mine.find((c, i) => c.key !== theirs[i]!.key || Object.getPrototypeOf(c) !== Object.getPrototypeOf(theirs[i]!));
+    if (lost) {
+      const part = lost.key !== undefined ? lost : lost.family().find((x) => x.key !== undefined) ?? keyed;
+      throw new TypeError(`m.become(): ${mobjectName(m)} and ${mobjectName(other)} have different parts, and the part keyed ${JSON.stringify(part.key)} would be lost; ` +
+        'give both the same keyed parts in the same order, or morph between them with a Transform instead');
+    }
+    mine.forEach((c, i) => walk(c, theirs[i]!));
+  };
+  walk(m, fresh);
 }
 
 /**
