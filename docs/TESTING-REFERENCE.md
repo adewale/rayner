@@ -113,22 +113,15 @@ The resting `picture` is in words; `events` records machine events replayed in t
 
 The object is typed `ExplainerDescription`, each scenario a `ScenarioDescription` and each step a `StepDescription`, all from `rayner/testing`. It runs the scene once per scenario, in Node or a browser, with no Chromium. A scene with diagrams needs its pinned snapshots (`snapshots`, as `rayner` reads them from `scene.snapshots/`) or it throws. `rayner describe <scene>` prints the same object; `--out file.json` writes it. Diagram labels are outlines, so the text drawing shows them as strokes; their words are in `picture`.
 
-In a script, load the snapshots from `scene.snapshots/` (`index.json` names each diagram's file) and walk the scenarios and steps. This prints each step's caption and the state keys it changed:
+In a script, load the explainer from its folder with `loadProject`, which adopts `script.md` (a narrative reads its Answer as `this.answer`) and reads the pinned snapshots in `scene.snapshots/`. Then walk the scenarios and steps. This prints each step's caption and the state keys it changed:
 
 ```ts
-import { readFile } from 'node:fs/promises';
-import { describeExplainer } from 'rayner/testing';
-import type { SnapshotStore } from 'rayner/testing';
+import { fileURLToPath } from 'node:url';
+import { describeExplainer, loadProject } from 'rayner/testing';
 import Scene from './my-explainer/scene.ts';
 
-const folder = new URL('./my-explainer/scene.snapshots/', import.meta.url);
-// A scene that draws no diagrams keeps no scene.snapshots/.
-const index = JSON.parse(await readFile(new URL('index.json', folder), 'utf8').catch(() => '{"diagrams":{}}'));
-const snapshots: SnapshotStore = {};
-for (const [key, file] of Object.entries<string>(index.diagrams))
-  snapshots[key] = JSON.parse(await readFile(new URL(file, folder), 'utf8'));
-
-const d = await describeExplainer(Scene, { snapshots });
+const project = await loadProject(Scene, fileURLToPath(new URL('./my-explainer/', import.meta.url)));
+const d = await describeExplainer(project.Scene, { snapshots: project.snapshots });
 for (const c of d.scenarios)
   for (const s of c.steps)
     console.log(`${c.name || d.title} · ${s.step}: ${s.caption}\n  changed: ${Object.keys(s.changed).join(', ') || 'nothing'}`);
