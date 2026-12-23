@@ -4,7 +4,7 @@ Each idea in Rayner has one name, and each name means one thing. The names are c
 the five invariants in [the engine map](ENGINE.md#correctness-by-construction) are easy to say,
 and that page also defines the three records, trace, evidence and receipt. This page lists the
 names, the words not to use for each idea, the decisions behind them, and the names considered
-and turned down. [The domain model](DOMAIN-MODEL.md) introduces the relationships with examples.
+and turned down. [The domain model](OVERVIEW.md) introduces the relationships with examples.
 
 A word used for two ideas is the collision this page prevents. Turning state into a picture is
 `draw`, never `render` (the output pipeline) or `build`. "Claim" is a sentence backed by a test,
@@ -74,6 +74,20 @@ One row per idea.
 
 "Frame" means two things: the 2D camera and an instant of a run. Manim has the same overlap
 (`camera.frame` and frame rate), and context separates them.
+
+## Keep the vocabulary small
+
+Try changing one thing at a time. Keep the model and take a different route through it. Keep the narrative and exchange a street view for a map. Keep the drawing and feed it a different input. Each swap should leave the other decisions alone wherever their meaning still holds.
+
+A useful test for a proposed primitive is to write two very different stories with it. In geometry, keep the frame fixed and rearrange the pieces. In sorting, keep the input fixed and change the comparison. Both need a way to hold one condition steady while another varies. Neither needs an author command for a special kind of comparison page.
+
+Before adding a name or option, identify the decision authors are repeating, try deriving it from the model, narrative or representations, then apply the result back to both stories. Keep a new choice only when the author has information Rayner cannot infer. Check the cost by counting what an author must learn and how many places they must edit to change one fact.
+
+### Direct a performance
+
+Write the argument before choosing the timing. A new inference can use the same evidence. In the [two experimental studies](https://github.com/adewale/rayner/blob/main/bench/argument/README.md), the proof holds four triangles in place while the reader checks a corner. The sunset holds the last image while the reader reconsiders the assumed skyline.
+
+A reader should be able to stop partway through the descent. The street, the angular plot and the measurement must all refer to one instant. A different camera should change none of the astronomy. This gives us a way to test the division of labour. Replace one view, change the pace, then change the date. Each edit belongs in one place. If a date changes which explanation is true, the author must of course revise the argument too.
 
 ## Decisions
 
@@ -149,7 +163,7 @@ author could not preserve or check the result reliably with ordinary TypeScript:
 - The CLI distinguishes preparation, checks, building and browser review. `snapshots` and
   `preview` can prepare pinned assets; other scene commands consume them. `contact-sheet` names
   the image sheet it creates. Help names each command's inputs, outputs and applicable options.
-  [The workflow](DOMAIN-MODEL.md#the-cli-workflow-and-its-evidence) describes successful results
+  [The workflow](OVERVIEW.md#the-cli-workflow-and-its-evidence) describes successful results
   for current inputs, rather than persistent "checked" or "reviewed" scene states.
 
 The four follow-up contracts are implemented:

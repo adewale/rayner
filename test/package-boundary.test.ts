@@ -40,7 +40,7 @@ test('rayner ships the library and the command, and nothing from the repository\
   for (const f of records) assert.ok(existsSync(join(ROOT, f)), `${f} is in the repository`);
   assert.deepEqual(files.filter((f) => records.includes(f)), [], 'rayner ships guides, not project records');
   assert.deepEqual(leaked, [], 'rayner ships what scenes, hosts and the command need, not the repository');
-  for (const f of ['src/index.ts', 'src/lettering-outlines.ts', 'explain/diagrams.ts', 'explain/diagram-snapshot.ts', 'vendor/glyph.d.ts', 'scenes/tutorial/lru-mru/scene.ts', 'scenes/tutorial/sort/scene.ts', 'skills/rayner-explainers/SKILL.md',
+  for (const f of ['src/index.ts', 'src/lettering-outlines.ts', 'explain/diagrams.ts', 'explain/diagram-snapshot.ts', 'vendor/glyph.d.ts', 'scenes/tutorial/lru-mru/scene.ts', 'scenes/tutorial/leap-year/scene.ts', 'skills/rayner-explainers/SKILL.md',
     'app/embed.ts', 'app/loader.ts', 'tools/lettering.py', 'tools/lettering-requirements.txt', 'tools/lettering-outline-fonts.sh', 'vendor/glyph-math.js', 'vendor/font-data-sfnt.json', 'vendor/glyph.pin.json',
     'vendor/lettering/inter.woff2', 'vendor/licenses/glyph-MIT.txt', 'LICENSE', 'README.md'])
     assert.ok(files.includes(f), `rayner ships ${f}`);

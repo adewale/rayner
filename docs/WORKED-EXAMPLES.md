@@ -437,7 +437,7 @@ export default explain({
 
     say('start', {
       title: `Move the tower from ${from} to ${goal}`,
-      caption: `There are three pegs. All ${n} disks start on ${from}, smallest on top. You can move one top disk at a time, onto an empty peg or onto a larger disk. How few moves will get the whole tower to ${goal}?\n\nDisk 1 can go either way. Before you choose, think about the disk at the bottom. What would have to be true for disk ${n} to go straight to ${goal}?`,
+      caption: `There are three pegs. All ${n} disks start on ${from}, smallest on top. You can move one top disk at a time, onto an empty peg or onto a larger disk. How few moves will get the whole tower to ${goal}?\n\nDisk 1 can go either way. Think about the disk at the bottom first. What would have to be true for disk ${n} to go straight to ${goal}?`,
       predict: { prompt: `Where must the smaller disks wait so disk ${n} can go straight to ${goal}?`, options: pegs, answer: spare },
     });
 
@@ -476,7 +476,7 @@ The question and three practice problems come from the script. The final questio
 - **Reader:** has never played the puzzle.
 - **Answer:** the smaller tower moves twice and the largest disk once.
 - **Changed condition:** add a disk. The whole old puzzle now has to be solved twice, once on each side of the new largest disk’s move.
-- **Reader's own work:** choose where the smaller disks must wait, block and unblock the largest move, finish from its landing, then solve from A.
+- **Reader's own work:** predict where the smaller disks must wait, follow the largest disk’s one move, then count the moves that finish from its landing.
 - **Checked against:** nothing external. In `model.test.ts`, a search of every arrangement from two through six disks checks the shortest solution for each size.
 - **Grounding:** none
 - **Leaves out:** the tutorial uses three pegs. The rules support more. With four, smaller disks can split between two spare pegs and the three-peg argument no longer applies.

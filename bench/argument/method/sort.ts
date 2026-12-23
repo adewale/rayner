@@ -1,5 +1,5 @@
 import { page } from '../page.ts'
-import { input, ordered } from '../../../scenes/tutorial/sort/model.ts'
+import { input, ordered } from './sort-model.ts'
 // Evidence: tutorial/sort/model.test.ts compares both result orders with Array.prototype.sort on nine arrays.
 const show=(xs:readonly number[])=>'['+xs.join(', ')+']'
 const rows = (xs: number[]) => `<tr><th>${show(xs)}</th><td>${show(ordered(xs,false).result)}</td><td>${show(ordered(xs,true).result)}</td></tr>`

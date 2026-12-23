@@ -37,17 +37,17 @@ npm run rayner -- preview scenes/tutorial/hanoi
 Stop it with Ctrl+C and make one of your own. `init` writes a small working explainer: a model, its test and a story.
 
 ```sh
-npm run rayner -- init sort
-npm run rayner -- preview sort --watch
+npm run rayner -- init leap-year
+npm run rayner -- preview leap-year --watch
 ```
 
-Where will 10 land when JavaScript sorts `[10, 9, 1]`? Step forward to find out, then change **Compare function**. Now edit the input in `sort/model.ts` and save: the question, the answer and the pictures follow. When it says what you want, check it and save the page. This step needs [Chromium](docs/REFERENCE.md#finding-chromium).
+Was 1900 a leap year? Step forward to find out, then switch **Year**. Now open `leap-year/scene.ts`, add `'2100'` to the years and save: a fifth case appears, with its own answer. When it says what you want, check it and save the page. This step needs [Chromium](docs/REFERENCE.md#finding-chromium).
 
 ```sh
-npm run rayner -- review sort --out public/sort.html
+npm run rayner -- review leap-year --out public/leap-year.html
 ```
 
-Open `public/sort.html` offline or [embed it](docs/PUBLISHING.md). [The tutorial](docs/TUTORIAL.md) continues from here.
+Open `public/leap-year.html` offline or [embed it](docs/PUBLISHING.md). [The tutorial](docs/TUTORIAL.md) builds this same explainer from a blank folder, so you can do it for a subject of your own.
 
 | Command | What it does |
 | --- | --- |
@@ -70,7 +70,7 @@ npm pkg set type=module
 npm install --save-dev ../rayner/rayner-0.2.0.tgz
 ```
 
-Once npm lists 0.2.0, replace the last line with `npm install --save-dev rayner@0.2.0`. In that project, start with `npx rayner init sort`, and use `npx rayner` wherever these guides use `npm run rayner --`.
+Once npm lists 0.2.0, replace the last line with `npm install --save-dev rayner@0.2.0`. In that project, start with `npx rayner init leap-year`, and use `npx rayner` wherever these guides use `npm run rayner --`.
 
 </details>
 

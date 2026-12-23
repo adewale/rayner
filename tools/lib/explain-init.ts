@@ -2,8 +2,11 @@ import { join } from 'node:path';
 import { ROOT } from './roots.ts';
 import { packageImports as toPackageImports } from './entry-points.ts';
 
-/** `rayner init` writes the tutorial's explainer (docs/TUTORIAL.md): its script, scene, model and the model's test. */
-export const STARTER = join(ROOT, 'scenes/tutorial/sort');
+/**
+ * `rayner init` writes the explainer docs/TUTORIAL.md builds from a blank folder: a rule as a function, its
+ * test against JavaScript's own calendar, three steps of labelled values and one setting.
+ */
+export const STARTER = join(ROOT, 'scenes/tutorial/leap-year');
 export const STARTER_FILES = ['script.md', 'scene.ts', 'model.ts', 'model.test.ts'] as const;
 
 /**

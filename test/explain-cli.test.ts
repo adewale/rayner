@@ -421,11 +421,11 @@ test('--integrity pins a shared runtime, so build and review refuse it without -
     for (const command of ['build', 'review']) {
       const err: string[] = [];
       const io = { stdout: () => {}, stderr: (t: string) => { err.push(t); } };
-      assert.equal(await run([command, 'scenes/tutorial/sort/scene.ts', '--integrity', '--out', join(folder, 'page.html')], io), 1, command);
+      assert.equal(await run([command, 'scenes/tutorial/leap-year/scene.ts', '--integrity', '--out', join(folder, 'page.html')], io), 1, command);
       assert.match(err.join(''), /--integrity checks the bytes of a shared runtime: use it with --shared-runtime/, command);
     }
     const err: string[] = [];
-    assert.equal(await run(['check', 'scenes/tutorial/sort/scene.ts', '--integrity'], { stdout: () => {}, stderr: (t: string) => { err.push(t); } }), 1);
+    assert.equal(await run(['check', 'scenes/tutorial/leap-year/scene.ts', '--integrity'], { stdout: () => {}, stderr: (t: string) => { err.push(t); } }), 1);
     assert.match(err.join(''), /--integrity is not an option of rayner check; use it with rayner build or rayner review/);
     assert.deepEqual(await readdir(folder), []);
   } finally {

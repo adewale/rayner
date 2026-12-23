@@ -108,7 +108,7 @@ try {
   // What the library needs, for scenes, hosts and snapshot replay, and what the command reads at run time.
   for (const file of ['explain/audio.ts', 'src/lettering-outlines.ts', 'explain/diagram-snapshot.ts', 'explain/diagrams.ts', 'dist/vendor/glyph.js', 'vendor/licenses/glyph-MIT.txt', 'LICENSE',
     'dist/tools/explain.js', 'app/embed.ts', 'app/embed-audio.ts', 'app/embed-audio.css', 'app/loader.ts', 'tools/lettering.py', 'tools/lettering-requirements.txt', 'tools/lettering-outline-fonts.sh',
-    'vendor/glyph-math.js', 'vendor/font-data-sfnt.json', 'vendor/glyph.pin.json', 'vendor/lettering/inter.woff2', 'vendor/licenses/LatinModernMath-GUST.txt', 'scenes/tutorial/pythagoras/model.test.ts', 'scenes/tutorial/pythagoras/scene.test.ts', 'scenes/tutorial/lru-mru/scene.ts', 'scenes/tutorial/sort/scene.ts'])
+    'vendor/glyph-math.js', 'vendor/font-data-sfnt.json', 'vendor/glyph.pin.json', 'vendor/lettering/inter.woff2', 'vendor/licenses/LatinModernMath-GUST.txt', 'scenes/tutorial/pythagoras/model.test.ts', 'scenes/tutorial/pythagoras/scene.test.ts', 'scenes/tutorial/lru-mru/scene.ts', 'scenes/tutorial/leap-year/scene.ts'])
     assert.ok(shipped.includes(file), `the archive is missing ${file}`);
   // The shaper ships once, beside the compiled modules that import it.
   assert.ok(!shipped.includes('vendor/glyph.js'), 'the archive ships the shaper twice');
@@ -235,7 +235,7 @@ try {
   const moment = JSON.parse((await run(bin, ['see', 'door', '--link', '?step=locked&sent=unlock,open', '--json'], { cwd: folder })).stdout);
   assert.deepEqual(moment.step.state, { door: 'locked' });
   assert.deepEqual(moment.live.state, { door: 'open' });
-  // The starter is the tutorial's sorting example. Its model test runs as the tutorial says,
+  // The starter is the tutorial's finished explainer. Its model test runs as the tutorial says,
   // and it draws no diagram, so it checks without a browser. check takes the scene to be the export
   // that extends the command's own Scene class, so it passes only if the scene and the command
   // loaded one engine.
@@ -246,7 +246,7 @@ try {
   const sourceText = await readFile(starter, 'utf8');
   assert.match(sourceText, /meta: \{/);
   await writeFile(starter, sourceText.replace('meta: {',
-    `meta: { claims: [{ says: 'By default, sort() compares strings', test: "first/model.test.ts: the comparison rule predicts" }],`));
+    `meta: { claims: [{ says: 'A century year is a leap year only when 400 divides it', test: "first/model.test.ts: the rule agrees with JavaScript" }],`));
   await run(process.execPath, [cli, 'check', 'first'], { cwd: folder });
   // The blank starter: its files type-check against the packed declarations, and check fails it with
   // its to-do list, the script first and the picture last.
@@ -291,19 +291,19 @@ try {
       await page.waitForSelector('[data-ready=true]');
       assert.equal(await page.locator('.predict, .reader-questions, [data-event]').count(), 0);
       await page.getByRole('button', { name: 'Next step', exact: true }).click();
-      await page.waitForFunction(() => document.querySelector('[aria-current=step]')?.getAttribute('data-step') === 'predict');
+      await page.waitForFunction(() => document.querySelector('[aria-current=step]')?.getAttribute('data-step') === 'century');
       assert.equal(await page.locator('.predict, .reader-questions, [data-event]').count(), 0);
       await page.getByRole('button', { name: 'Next step', exact: true }).click();
-      await page.waitForFunction(() => document.querySelector('[aria-current=step]')?.getAttribute('data-step') === 'result');
-      const comparator = 'Our comparison function changes that.', revised = 'Now compare by value.';
+      await page.waitForFunction(() => document.querySelector('[aria-current=step]')?.getAttribute('data-step') === 'answer');
+      const comparator = 'divides it, so it keeps its extra day', revised = 'divides it, so the extra day stays';
       const caption = page.locator('.caption'), initial = await caption.innerText();
-      assert.match(initial, /By default, sort\(\) compares strings/);
+      assert.match(initial, /A century year is a leap year only when 400 divides it\. 1900 is a century year, and 400 does not divide it/);
       assert.ok(!initial.includes(comparator), initial);
       // meta.id defaults to the starter's folder name, so the page is first.html.
-      await page.goto(url + '/first.html?order=numeric&step=result');
+      await page.goto(url + '/first.html?year=2000&step=answer');
       await page.waitForSelector('[data-ready=true]');
       const numeric = await caption.innerText();
-      assert.match(numeric, /The result is \[1, 9, 10\]/);
+      assert.match(numeric, /2000 is a century year, and 400 divides it/);
       assert.ok(numeric.includes(comparator) && !numeric.includes(revised), numeric);
       const source = join(folder, 'first/scene.ts');
       const previous = await readFile(source, 'utf8');
@@ -315,8 +315,8 @@ try {
       await page.locator('[data-ready=true] .caption').filter({ hasText: revised }).waitFor();
       const rebuilt = await caption.innerText();
       assert.equal(rebuilt, numeric.replace(comparator, revised));
-      assert.equal(new URL(page.url()).searchParams.get('order'), 'numeric');
-      assert.equal(new URL(page.url()).searchParams.get('step'), 'result');
+      assert.equal(new URL(page.url()).searchParams.get('year'), '2000');
+      assert.equal(new URL(page.url()).searchParams.get('step'), 'answer');
       // The installed build's shared-runtime page starts from its folder, beside its runtime.
       await page.goto(pathToFileURL(join(folder, 'public/shared/without-diagram-addon.html')).href);
       await page.waitForSelector('[data-ready=true]');
@@ -516,11 +516,11 @@ try {
   await writeFile(join(folder, 'describe.ts'), example);
   const walked = (await run(process.execPath, ['describe.ts'], { cwd: folder })).stdout;
   // A caption may span paragraphs. Keep the change list attached to this step.
-  const numericResult = walked.split(/^(?=Compare function: )/m)
-    .find(step => step.startsWith('Compare function: (a, b) => a - b · result: '));
-  assert.ok(numericResult, walked);
-  assert.match(numericResult, /result: The result is \[1, 9, 10\]/);
-  assert.match(numericResult.trimEnd(), /\n  changed: .*\bResult\b.*$/);
+  const secondAnswer = walked.split(/^(?=Year: )/m)
+    .find(step => step.startsWith('Year: 2000 · answer: '));
+  assert.ok(secondAnswer, walked);
+  assert.match(secondAnswer, /answer: A century year is a leap year only when 400 divides it\. 2000 is a century year, and 400 divides it/);
+  assert.match(secondAnswer.trimEnd(), /\n  changed: .*\bFebruary has\b.*$/);
 
   console.log(
     'Package gate passed: one tested archive installed plainly, its entry points the only modules it exports and nothing outside its files; the command working from its bin link with PNG authoring and without the diagram add-on (an optional peer), which a diagram to capture asks for by its install line and which then replays morph edits; installed TypeScript consumer, every explainer, its tests and every recipe type-checked against the packed declarations, executable JS bin, external native author, settings, checks, the blank starter type-checked and its to-do list, see, build, a shared-runtime build, optional score audio, describeExplainer and its REFERENCE example, notices, lettering on request, one compiled engine shared by the command and its scenes' +

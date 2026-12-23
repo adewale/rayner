@@ -164,7 +164,7 @@ Borrow a technique from the nearest [worked example](../../docs/WORKED-EXAMPLES.
 <!-- generated from test/public-names.json by `node tools/repo/public-names.ts --write`: examples -->
 | You are explaining | Start from | It shows |
 | --- | --- | --- |
-| A function on example inputs | `scenes/tutorial/sort` (what `rayner init` writes) | A prediction and a result drawn from the values the function returns |
+| A function on example inputs | `scenes/tutorial/leap-year` (what `rayner init` writes) | A prediction and a result drawn from the values the function returns |
 | A new input after seeing the result | `scenes/tutorial/sort-as-text` | One drawing shows the original values and their order after sorting. Send an event to add another value. |
 | Two algorithms or policies on the same input | `scenes/tutorial/lru-mru` | One card with a column per policy, read from the model's trace; one scenario that favours each policy; captions tested against the model |
 | States and the transitions between them | `scenes/tutorial/breaker` (what `rayner init --diagram` writes) | Declare the state diagram as Mermaid and mark the model's state on it. |

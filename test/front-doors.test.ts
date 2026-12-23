@@ -94,8 +94,8 @@ test('the quick start builds and installs the one archive of the version this ch
   const [first, starter, review, block] = [...section.matchAll(/```sh\n([\s\S]*?)```/g)].map(m => m[1]!);
   // A finished explainer that moves, then the starter an author edits.
   assert.equal(first, 'git clone https://github.com/adewale/rayner\ncd rayner\nnpm ci\nnpm run rayner -- preview scenes/tutorial/hanoi\n');
-  assert.equal(starter, 'npm run rayner -- init sort\nnpm run rayner -- preview sort --watch\n');
-  assert.equal(review?.trim(), 'npm run rayner -- review sort --out public/sort.html');
+  assert.equal(starter, 'npm run rayner -- init leap-year\nnpm run rayner -- preview leap-year --watch\n');
+  assert.equal(review?.trim(), 'npm run rayner -- review leap-year --out public/leap-year.html');
   assert.ok(block);
   assert.match(block, /\(cd rayner && npm ci && npm pack\)/);
   assert.ok(block.includes(`npm install --save-dev ../rayner/rayner-${version}.tgz\n`), block);

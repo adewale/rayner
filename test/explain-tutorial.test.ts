@@ -23,65 +23,55 @@ import { withoutNodeWarnings } from './lib/writing-guide.ts';
 
 const DIR = 'scenes/tutorial/lru-mru/';
 
-test('`rayner init` writes the sorting tutorial with package imports and its check catches a wrong rule', async () => {
+test('`rayner init` writes the tutorial\'s finished explainer with package imports and its check catches a wrong rule', async () => {
   const folder = await mkdtemp(join(tmpdir(), 'rayner-init-'));
   try {
-    execFileSync(process.execPath, ['tools/explain.ts', 'init', join(folder, 'sort')], { stdio: 'pipe' });
-    assert.deepEqual((await readdir(join(folder, 'sort'))).sort(), [...STARTER_FILES].sort());
+    execFileSync(process.execPath, ['tools/explain.ts', 'init', join(folder, 'leap-year')], { stdio: 'pipe' });
+    assert.deepEqual((await readdir(join(folder, 'leap-year'))).sort(), [...STARTER_FILES].sort());
     for (const file of STARTER_FILES) {
-      const written = readFileSync(join(folder, 'sort', file), 'utf8');
-      assert.equal(written, packageImports(readFileSync('scenes/tutorial/sort/' + file, 'utf8')), `${file} is the checked-in file with package imports`);
+      const written = readFileSync(join(folder, 'leap-year', file), 'utf8');
+      assert.equal(written, packageImports(readFileSync('scenes/tutorial/leap-year/' + file, 'utf8')), `${file} is the checked-in file with package imports`);
       assert.doesNotMatch(written, /\.\.\/\.\.\/\.\.\//, `${file} has no repository imports`);
     }
-    const model = join(folder, 'sort/model.ts');
-    await writeFile(model, readFileSync(model, 'utf8').replace('numeric ? n : String(n)', 'n'));
-    const broken = checkFolder(join(folder, 'sort'), join(folder, 'checks'));
+    assert.equal(checkFolder(join(folder, 'leap-year'), join(folder, 'checks')).status, 0);
+    // The edit the tutorial asks for: the shortcut most people remember.
+    const model = join(folder, 'leap-year/model.ts');
+    const shortcut = readFileSync(model, 'utf8').replace('leap: by4 && (!by100 || by400)', 'leap: by4');
+    assert.notEqual(shortcut, readFileSync(model, 'utf8'));
+    await writeFile(model, shortcut);
+    const broken = checkFolder(join(folder, 'leap-year'), join(folder, 'checks'));
     assert.equal(broken.status, 1);
-    assert.match(broken.stderr, /the comparison rule predicts both Node results/);
+    assert.match(broken.stderr, /the rule agrees with JavaScript’s calendar for every year from 1600 to 2400/);
+    assert.match(broken.stderr, /1700/);
   } finally {
     await rm(folder, { recursive: true, force: true });
   }
 });
 
-test('changing only the starter input updates both predictions and results', async () => {
+test('changing only the starter\'s years gives each its own story, with the answer JavaScript\'s calendar gives', async () => {
   const folder = await mkdtemp(join(tmpdir(), 'rayner-input-'));
   try {
-    const sort = join(folder, 'sort');
-    execFileSync(process.execPath, ['tools/explain.ts', 'init', sort], { stdio: 'pipe' });
-    const model = join(sort, 'model.ts');
-    const source = readFileSync(model, 'utf8');
-    for (const input of [
-      [10, 9, 1], [25, 4, 7], [4, 7, 9], [11, 11, 1], [1000, 9, 1],
-      [0, 10, 9], [-1, 0, -2], [-10, -9, -1], [2.5, 3, 10], [1.125e-7, 9, 10], [Number.MAX_VALUE, 1, 2],
-      [1000000, 2000000, 3000000], [1000, 999, 999, 999, 999, 999],
-      [9, 9], [25, 4, 7, 9], [9, 10, 1, 10], [2, 3, 11, 22, 10], [999, 999, 999, 999, 999, 999],
-    ]) {
-      await writeFile(model, source.replace('[10, 9, 1]', JSON.stringify(input)));
-      const { scenarios } = await collectProject(join(sort, 'scene.ts'), { capture: false });
-      assert.deepEqual(scenarios.map(s => s.values.order), ['default', 'numeric']);
-      for (const { values, trace } of scenarios) {
-        const sorted = values.order === 'numeric' ? input.toSorted((a, b) => a - b) : input.toSorted();
-        const largest = Math.max(...input);
-        assertSteps(trace, ['sample', 'predict', 'result']);
-        const { title, predict } = trace.steps[1]!.meta;
-        assert.ok(title?.includes(String(largest)));
-        const options = input.length === 3 ? ['First', 'Middle', 'Last']
-          : ['Position 1', 'Position 2', 'Position 3', 'Position 4', 'Position 5', 'Position 6'].slice(0, input.length);
-        const first = sorted.indexOf(largest), last = sorted.lastIndexOf(largest);
-        assert.deepEqual(predict?.options, options);
-        assert.equal(predict?.answer, options[first]);
-        assertStepState(trace, 'predict', { Input: input.join(', ') });
-        const keys = input.map(n => values.order === 'numeric' ? String(n) : `"${n}"`).join(', ');
-        assertStepState(trace, 'result', { Keys: keys, Result: sorted.join(', ') });
-        const { meta } = trace.steps[2]!;
-        assert.doesNotMatch(meta.caption!, /first different digit/);
-        if (first !== last) assert.ok(meta.caption?.includes(`copies of ${largest} fill positions ${first + 1} to ${last + 1}`));
-        else assert.doesNotMatch(meta.caption!, /copies/);
+    const dir = join(folder, 'leap-year');
+    execFileSync(process.execPath, ['tools/explain.ts', 'init', dir], { stdio: 'pipe' });
+    const scene = join(dir, 'scene.ts');
+    const source = readFileSync(scene, 'utf8');
+    const listed = "['1900', '2000', '2024', '2023']";
+    assert.ok(source.includes(listed));
+    for (const years of [[1900, 2000, 2024, 2023], [2100], [1600, 1700, 1800], [2400, 2399, 2396], [1996, 1997, 1998, 1999, 2000]]) {
+      await writeFile(scene, source.replace(listed, JSON.stringify(years.map(String))));
+      const { scenarios, Scene } = await collectProject(scene, { capture: false });
+      assert.deepEqual(scenarios.map(s => s.values.year), years.map(String));
+      for (const [i, { trace }] of scenarios.entries()) {
+        const year = years[i]!, real = new Date(Date.UTC(year, 1, 29)).getUTCMonth() === 1;
+        const days = real ? '29 days' : '28 days', yes = (flag: boolean) => flag ? 'yes' : 'no';
+        assertSteps(trace, ['four', 'century', 'answer']);
+        assert.deepEqual(trace.steps[0]!.meta.predict, { options: ['29 days', '28 days'], answer: days });
+        assertStepState(trace, 'four', { Year: year, 'Four divides it': yes(year % 4 === 0) });
+        assertStepState(trace, 'answer', { Year: year, 'Four divides it': yes(year % 4 === 0), '100 divides it': yes(year % 100 === 0), '400 divides it': yes(year % 400 === 0), 'February has': days });
+        assert.equal(trace.steps[2]!.meta.title, `February ${year} has ${days}`);
+        assert.ok(trace.steps[2]!.meta.caption!.startsWith('A century year is a leap year only when 400 divides it. '));
+        assert.deepEqual(scriptReport(Scene.meta, trace.steps).answer, { step: 'answer', at: 3 });
       }
-    }
-    for (const invalid of ['[]', '[1]', '[1,2,3,4,5,6,7]', '[2,,3]', '[1,NaN]', '[1,Infinity]', '[Infinity,-Infinity]', '[1,null]', '[1,"2"]', 'null']) {
-      await writeFile(model, source.replace('[10, 9, 1]', invalid));
-      await assert.rejects(collectProject(join(sort, 'scene.ts'), { capture: false }), /Choose 2 to 6 finite numbers/);
     }
   } finally {
     await rm(folder, { recursive: true, force: true });
@@ -335,18 +325,25 @@ test('`rayner check` fails a fresh blank explainer with what is left to write, i
   }
 });
 
-test('the tutorial\'s "Start your own" prints the command whose to-do list docs/WRITING.md prints', async () => {
+test('the tutorial prints the to-do list its own first command produces, and every command it prints runs', async () => {
   const doc = readFileSync('docs/TUTORIAL.md', 'utf8');
-  const section = doc.slice(doc.indexOf('## Start your own\n'), doc.indexOf('\n## Next'));
-  const [, dir, question] = /^npx rayner init --blank (\S+) --question "([^"]+)"$/m.exec(section)!;
-  // explain-writing.test.ts holds WRITING.md's copy of the list to what check prints.
-  const writing = readFileSync('docs/WRITING.md', 'utf8');
-  const printed = /<!-- check: blank -->\n```text\n([\s\S]*?)```/.exec(writing)![1];
+  const [, dir, question] = /^npx rayner init --blank (\S+) --question "([^"]+)"$/m.exec(doc)!;
+  const printed = /<!-- check: blank leap-year -->\n```text\n([\s\S]*?)```/.exec(doc)![1];
   const folder = await mkdtemp(join(tmpdir(), 'rayner-init-blank-doc-'));
   try {
     execFileSync(process.execPath, ['tools/explain.ts', 'init', '--blank', join(folder, dir!), '--question', question!], { stdio: 'pipe' });
     assert.equal(checkFolder(join(folder, dir!), join(folder, 'checks')).stderr, printed);
-    assert.ok(writing.includes(`npx rayner init --blank ${dir} --question "${question}"\nnpx rayner check ${dir}/scene.ts --json`));
+    // Following the tutorial means replacing each of the four files with what it prints.
+    for (const file of STARTER_FILES) await writeFile(join(folder, dir!, file), packageImports(readFileSync(`scenes/tutorial/leap-year/${file}`, 'utf8')));
+    assert.equal(readFileSync(join(folder, dir!, 'script.md'), 'utf8').split('\n')[0], `# ${question}`);
+    assert.equal(checkFolder(join(folder, dir!), join(folder, 'checks')).status, 0);
+    // The edit of step 3 is printed as the line to write, and it is a line of the model.
+    const edit = /^ {2}return \{ year, by4, by100, by400, leap: by4 \};$/m.exec(doc);
+    assert.ok(edit, 'the tutorial prints the shortcut line');
+    assert.ok(readFileSync('scenes/tutorial/leap-year/model.ts', 'utf8').includes('  return { year, by4, by100, by400, leap: by4 && (!by100 || by400) };'));
+    // Every rayner command the tutorial prints is one the command line has.
+    const { COMMANDS } = await import('../tools/lib/explain-cli.ts');
+    for (const [, command] of doc.matchAll(/^npx rayner ([a-z-]+)/gm)) assert.ok(command! in COMMANDS, `rayner ${command}`);
   } finally {
     await rm(folder, { recursive: true, force: true });
   }
@@ -441,42 +438,12 @@ test('the hand-written captions say what the model does', async () => {
 
 test('the tutorial and worked examples print their sources exactly as checked in, with package imports', () => {
   const printed = DOCS.flatMap((doc) => docBlocks(ROOT, doc).map((b) => ({ ...b, doc })));
-  for (const file of STARTER_FILES) assert.ok(printed.some(b => b.doc === 'docs/TUTORIAL.md' && b.file === `sort/${file}`), `missing sort/${file}`);
+  for (const file of STARTER_FILES) assert.ok(printed.some(b => b.doc === 'docs/TUTORIAL.md' && b.file === `leap-year/${file}`), `missing leap-year/${file}`);
   for (const file of STARTER_FILES) assert.ok(printed.some((b) => b.doc === 'docs/WORKED-EXAMPLES.md' && b.file === `lru-mru/${file}`), `docs/WORKED-EXAMPLES.md prints lru-mru/${file}`);
   for (const file of ['script.md', 'model.ts', 'scene.ts']) assert.ok(printed.some((b) => b.doc === 'docs/WORKED-EXAMPLES.md' && b.file === `hanoi/${file}`), `docs/WORKED-EXAMPLES.md prints hanoi/${file}`);
   for (const b of printed) assert.equal(b.shown, b.source, `${b.doc} prints ${b.file} as checked in; run node tools/repo/docs-code.ts --write`);
 });
 
-
-test('the shorter picture in the overview still answers the starter question under both comparisons', async () => {
-  const fragment = /## Start with what you have[\s\S]*?```ts\n([\s\S]*?)```/.exec(readFileSync('docs/OVERVIEW.md', 'utf8'))![1]!;
-  const temp = await mkdtemp(join(tmpdir(), 'rayner-readme-'));
-  const folder = join(temp, 'sort');
-  try {
-    const scene = join(folder, 'scene.ts');
-    const starter = packageImports(readFileSync('scenes/tutorial/sort/scene.ts', 'utf8'));
-    const prefix = starter.match(/^[\s\S]*?const numeric = [^;]+;\n/)?.[0];
-    assert.ok(prefix, 'the starter sets numeric before the shorter example');
-    await cp('scenes/tutorial/sort', folder, { recursive: true });
-    await writeFile(scene, prefix + fragment + '  }\n});\n');
-    const model = join(folder, 'model.ts');
-    const original = readFileSync(model, 'utf8');
-    for (const input of [[10, 9, 1], [-1, 0, -2], [1000000, 2000000, 3000000], [9, 10, 1, 10]]) {
-      await writeFile(model, original.replace('[10, 9, 1]', JSON.stringify(input)));
-      const project = await collectProject(scene, { capture: false });
-      assert.deepEqual(project.scenarios.map(s => s.values.order), ['default', 'numeric']);
-      for (const { trace, values } of project.scenarios) {
-        assertSteps(trace, ['predict', 'result']);
-        const sorted = values.order === 'numeric' ? input.toSorted((a, b) => a - b) : input.toSorted();
-        assertStepState(trace, 'predict', { Input: input.join(', ') });
-        assertStepState(trace, 'result', { Result: sorted.join(', ') });
-        assert.deepEqual(scriptReport(project.Scene.meta, trace.steps).answer, { step: 'result', at: 2 });
-      }
-    }
-  } finally {
-    await rm(temp, { recursive: true, force: true });
-  }
-});
 
 test('the three short starts and their suggested edits change the recorded answer, route and code', async () => {
   const doc = readFileSync('docs/WORKED-EXAMPLES.md', 'utf8');

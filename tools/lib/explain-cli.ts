@@ -50,10 +50,10 @@ interface CommandSpec {
   options: readonly Option[];
   examples: readonly string[];
 }
-const COMMANDS = {
+export const COMMANDS = {
   init: {
     args: '<directory>', summary: 'Create an explainer in a new directory',
-    details: 'Writes script.md, scene.ts, model.ts and model.test.ts. The default is the\ntutorial’s sorting example. --machine adds a machine picture and review subjects.\n--diagram draws a Mermaid state diagram and marks the model’s state on it.\n--blank leaves TODOs; check lists the work still needed, in order.',
+    details: 'Writes script.md, scene.ts, model.ts and model.test.ts. The default is the\ntutorial’s finished explainer, a leap-year rule. --machine adds a machine picture and review subjects.\n--diagram draws a Mermaid state diagram and marks the model’s state on it.\n--blank leaves TODOs; check lists the work still needed, in order.',
     options: ['machine', 'diagram', 'blank', 'question'],
     examples: ['rayner init my-explainer', 'rayner init my-explainer --blank --question "Why does this happen?"', 'rayner init door --machine', 'rayner init breaker --diagram'],
   },
@@ -90,7 +90,7 @@ const COMMANDS = {
   'contact-sheet': {
     args: '<scene>', summary: 'Write one scenario’s resting steps as a PNG and SVG sheet',
     details: 'Draws every step’s resting picture in one contact sheet. Uses the default\nscenario unless --scenario selects settings. Consumes pinned assets. --out names\nthe PNG, with an SVG beside it; defaults to out/contact-sheets/<id>.png.',
-    options: ['out', 'scenario'], examples: ['rayner contact-sheet my-explainer/scene.ts --out out/steps.png', 'rayner contact-sheet my-explainer/scene.ts --scenario order=numeric'],
+    options: ['out', 'scenario'], examples: ['rayner contact-sheet my-explainer/scene.ts --out out/steps.png', 'rayner contact-sheet my-explainer/scene.ts --scenario year=2000'],
   },
   describe: {
     args: '<scene>', summary: 'Print every scenario and step as JSON',
@@ -100,7 +100,7 @@ const COMMANDS = {
   see: {
     args: '<scene> [step]', summary: 'Print one resting step as text in the terminal',
     details: 'Prints the resting picture as text, its caption, description and state changes.\nDefaults to the last step of the default scenario. Choose a step by name and\nsettings with --scenario. --out also writes the picture as SVG. Consumes pinned\nassets. Use describe for every scenario and step as JSON.',
-    options: ['out', 'scenario', 'link', 'json'], examples: ['rayner see my-explainer/scene.ts', 'rayner see my-explainer/scene.ts result --scenario order=numeric --out result.svg', 'rayner see door --link "?step=locked&sent=unlock,open" --json'],
+    options: ['out', 'scenario', 'link', 'json'], examples: ['rayner see my-explainer/scene.ts', 'rayner see my-explainer/scene.ts result --scenario year=2000 --out result.svg', 'rayner see door --link "?step=locked&sent=unlock,open" --json'],
   },
   version: { args: '', summary: 'Print the version (also --version)', details: 'Prints the installed Rayner package version.', options: [], examples: ['rayner version'] },
   help: { args: '[command]', summary: 'Show help (also -h or --help)', details: 'Show the workflow, or the usage, options and examples for one command.', options: [], examples: ['rayner help', 'rayner help review', 'rayner review --help'] },
@@ -118,7 +118,7 @@ export function help(command?: Command): string {
     const spec = COMMANDS[command];
     return `${usage(command)}\n\n${spec.details}\n\nOptions:\n${spec.options.map((name) => '  ' + OPTION_HELP[name]).join('\n')}${spec.options.length ? '\n' : ''}  -h, --help          Show this help\n\nExamples:\n${spec.examples.map((line) => '  ' + line).join('\n')}\n${['init', 'version', 'help'].includes(command) ? '' : '\nA scene is a scene.ts file or a directory containing scene.ts.\n'}`;
   }
-  return `Rayner ${manifest.version} (Node 24+)\n\nUsage: rayner <command> [arguments] [options]\n\nCommands:\n${commandNames.map((name) => '  ' + name.padEnd(16) + COMMANDS[name].summary).join('\n')}\n\nTry a working example:\n  rayner init sort\n  rayner preview sort --watch\n  rayner review sort --out public/sort.html\n\nOther starting points: init --diagram (a Mermaid state diagram), init --machine\n(a state machine) and init --blank (your own question).\n\nReview runs check, builds the page and checks it in a browser.\nUse see for one step as text or describe for all steps as JSON.\n\nOnly snapshots and preview prepare or prune pinned assets. Other scene commands\nconsume them and explain when preparation is needed.\nRun rayner <command> --help for its options and examples.\n\n${SETUP}\n`;
+  return `Rayner ${manifest.version} (Node 24+)\n\nUsage: rayner <command> [arguments] [options]\n\nCommands:\n${commandNames.map((name) => '  ' + name.padEnd(16) + COMMANDS[name].summary).join('\n')}\n\nTry a working example:\n  rayner init leap-year\n  rayner preview leap-year --watch\n  rayner review leap-year --out public/leap-year.html\n\nOther starting points: init --diagram (a Mermaid state diagram), init --machine\n(a state machine) and init --blank (your own question).\n\nReview runs check, builds the page and checks it in a browser.\nUse see for one step as text or describe for all steps as JSON.\n\nOnly snapshots and preview prepare or prune pinned assets. Other scene commands\nconsume them and explain when preparation is needed.\nRun rayner <command> --help for its options and examples.\n\n${SETUP}\n`;
 }
 
 /** Suggest a nearby spelling without accepting abbreviations as commands. */

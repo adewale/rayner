@@ -4,7 +4,7 @@ In [Pythagoras’s theorem](../scenes/tutorial/pythagoras/scene.ts), the left pi
 
 Write a synchronous `narrative(say)` inside `explain`. Each call to `say` names a moment the reader can revisit. Rayner collects all the calls before it plays the story. Inside the narrative, `this.state` and `this.shown` give the initial inputs. Inside a drawing, use the arguments `(state, context, shown)` to get the inputs for the current picture.
 
-The [bucket example](DOMAIN-MODEL.md#state-presentation-and-a-picture) is a complete scene. The calls below are excerpts for use inside a narrative.
+The [bucket example](OVERVIEW.md#state-presentation-and-a-picture) is a complete scene. The calls below are excerpts for use inside a narrative.
 
 ## What should a reader be able to stop on?
 
@@ -189,7 +189,7 @@ Give each drawing its own region. Calculate positions from the model. Align the 
 
 ## The fidelity check: the picture side
 
-Test the model against an independent expectation. For the bucket, check that one request spends one token and relabelling keeps the balance. In a test beside the [bucket scene](DOMAIN-MODEL.md#state-presentation-and-a-picture), use the public testing helpers.
+Test the model against an independent expectation. For the bucket, check that one request spends one token and relabelling keeps the balance. In a test beside the [bucket scene](OVERVIEW.md#state-presentation-and-a-picture), use the public testing helpers.
 
 ```ts
 import { assertStepState, traceScene } from 'rayner/testing';

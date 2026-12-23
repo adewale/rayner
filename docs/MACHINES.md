@@ -19,7 +19,7 @@ const stale = routes.find(r => raceShowsStale(r.state));
 console.log(stale?.path); // ['start A', 'start B', 'A lands']
 ```
 
-Try `raceStart(true)`. The same search finds no stale publication. Run the returned events against an independent implementation before generalising. [Replay both pictures](DOMAIN-MODEL.md#a-difference-you-can-investigate).
+Try `raceStart(true)`. The same search finds no stale publication. Run the returned events against an independent implementation before generalising. [Replay both pictures](OVERVIEW.md#a-difference-you-can-investigate).
 
 `exploreModel({ start, events, next, bound?, end?, limit? })` takes the model fields of a `MachineSpec`. It returns `{ state, path }[]` in breadth-first order, starting with an empty path. Ties follow event order. Inputs to the rules are frozen copies of JSON states. The search respects refusals, `bound` and `end`. It throws if another distinct state exists beyond `limit` (default 256). The regular scene report can describe a sample. This test helper requires the complete reachable set within the supplied rules.
 

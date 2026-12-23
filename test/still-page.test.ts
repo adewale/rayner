@@ -14,7 +14,7 @@ import type { StillData } from '../app/still.ts';
 test('a still page carries each step\'s picture and words, shares repeated pictures, loads nothing, and is far smaller than the player page', async () => {
   const out = await mkdtemp(join(tmpdir(), 'rayner-still-'));
   try {
-    const project = await collectProject(join(ROOT, 'scenes/tutorial/sort/scene.ts'), { write: false });
+    const project = await collectProject(join(ROOT, 'scenes/tutorial/leap-year/scene.ts'), { write: false });
     const player = await buildExplainer(project, join(out, 'player.html'));
     const still = await buildStillExplainer(project, join(out, 'still.html'));
     const { html, receipt } = still;

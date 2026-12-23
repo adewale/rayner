@@ -746,10 +746,10 @@
   "examples": [
     {
       "explaining": "A function on example inputs",
-      "start": "`scenes/tutorial/sort` (what `rayner init` writes)",
+      "start": "`scenes/tutorial/leap-year` (what `rayner init` writes)",
       "shows": "A prediction and a result drawn from the values the function returns",
       "scenes": [
-        "tutorial/sort"
+        "tutorial/leap-year"
       ],
       "names": [
         "explain",
