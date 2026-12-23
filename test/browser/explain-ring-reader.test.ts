@@ -30,7 +30,7 @@ const row: StorySubject['targets'] = [
 
 before(async () => {
   if (!enabled) return;
-  project = await collectProject('scenes/explainers/ring-buffer', { write: false });
+  project = await collectProject('scenes/explainers/ring-buffer-code', { write: false });
   assert.equal(project.scenarios.length, 2);
   folder = await mkdtemp(join(tmpdir(), 'rayner-ring-reader-'));
   await buildExplainer(project, join(folder, 'ring.html'));

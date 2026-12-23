@@ -234,7 +234,7 @@ export default explain({
       line: 'Six panels need a token each. The bucket holds five.',
       // No time elapses during the burst. Only the initial tokens can be spent.
       predict: { options: ['4', '5', '6'], answer: String(Math.min(this.state.tokens, 6)) },
-      caption: 'A client opens a dashboard after lunch. Six panels request data at once. You want them to load quickly, but what if a broken client keeps sending six more requests?\n\nGive this client a bucket that can hold five tokens. It starts full. Each request needs one token. If there’s enough, your server spends one and replies 200 (OK). Otherwise it replies 429 (Too Many Requests) immediately and spends nothing.',
+      caption: 'A client opens a dashboard after lunch. Six panels request data at once. You want them to load quickly, but what if a broken client keeps sending six more requests?\n\nThis client gets a bucket that can hold five tokens. It starts full. Each request needs one token. If there’s enough, your server spends one and replies 200 (OK). Otherwise it replies 429 (Too Many Requests) immediately and spends nothing.',
     });
 
     // The same ten arrivals drive predictions and the three rows of the comparison.
@@ -262,7 +262,7 @@ export default explain({
       send: requests.slice(0, 6), opening: burstOpening,
       title: 'The sixth panel gets a refusal',
       line: 'The sixth request spends nothing. The clock still reads zero.',
-      caption: `The clock beside R1 through R6 stays at 0 s as the bucket empties. R1 leaves four tokens, R2 leaves three, and R5 spends the last one. R6 finds zero and gets 429.\n\nA burst can spend only the tokens saved up, and only elapsed time adds more. Here the client earns ${perSecond(rate)}. On each arrival, multiply the seconds since the last spend by the rate, add the balance left then and stop at five.`,
+      caption: `The clock stays at 0 s as the bucket empties. R1 leaves four tokens, R2 three, and R5 spends the last. R6 finds zero and gets 429.\n\nA burst can spend only the tokens saved up, and only elapsed time adds more. Here the client earns ${perSecond(rate)}. On each arrival the server multiplies the seconds since the last spend by the rate, adds the balance left then and stops at five.`,
       predict: { options: ['200', '429'], answer: String(code7) },
     });
 
@@ -282,15 +282,18 @@ export default explain({
     const empty = TIMES.slice(0, 6).reduce(bucketRequest, bucketStart(rate));
     // From the same empty bucket after R6, vary only the wait before another six arrive together.
     const burstAfter = (seconds: number) => Array.from({ length: 6 }, () => empty.lastRefill + seconds).reduce(bucketRequest, empty).allowed - empty.allowed;
-    const retry = `Go back to the empty bucket after R6. If all six panels retry together, the server admits ${burstAfter(1)} of six after 1 s and ${burstAfter(4)} of six after 4 s.`;
-    const slow = replay(0.1);
+    const retry = `Suppose all six panels retry together from the empty bucket after R6. The server admits ${burstAfter(1)} of six after 1 s and ${burstAfter(4)} of six after 4 s.`;
+    // The prediction compares this rate with another the setting offers: the slowest, or the next one up from there.
+    const other = rate === RATES[0] ? RATES[1]! : RATES[0]!,
+      there = run(other),
+      changed = there.calls.findIndex((call, i) => call.ok !== plan[i]!.ok);
     say('later', {
       send: requests.slice(9), live: true,
       opening: ['bucket:shell', 'balance:found:R10'],
       predict: {
-        prompt: 'Keep the same arrivals. At 0.1 token per second, which request first changes from 200 to 429 compared with 1 per second?',
+        prompt: `Keep the same arrivals. With ${RATE_SETTING.label} at ${RATE_SETTING.options.find(o => o.value === String(other))!.label}, which request is the first to get a different answer?`,
         options: ['R6', 'R7', 'R8', 'R10'],
-        answer: name(slow.calls.findIndex((call, i) => !call.ok && run(1).calls[i]!.ok)),
+        answer: name(changed),
       },
       title: fullAt !== null
         ? `R10 waits ${wait} s, but the bucket stops at ${r10.found} tokens`
@@ -313,7 +316,7 @@ export default explain({
       ), 'bucket:picture'),
       title: 'How would you let all six panels load?',
       line: `429s at 4 / s: ${listed(run(4).rejected)}; at 1 / s: ${listed(run(1).rejected)}.`,
-      caption: `Try 1, 2 and 4 tokens a second. R6 is refused at every rate. Twice zero is still zero. To let all six through together, increase capacity to six.\n\nR10 is accepted at every rate shown. Slow the refill from 1 to 0.1 per second and R8 fails first among the previous successes. Even R10 finds only ${slow.calls[9]!.found}.\n\nCapacity controls the burst. Rate controls sustained use. Returning 429 is this server’s choice.`,
+      caption: `The rows show ${listed(RATES)} tokens a second. R6 is refused at every rate. Twice zero is still zero. A bucket of six would let all six panels through together.\n\nR10 is accepted at every rate shown. At ${perSecond(other)}, ${name(changed)} is the first answer to change, from ${responses[changed]} to ${there.responses[changed]}. It finds ${tokens(there.calls[changed]!.found)} there.\n\nCapacity controls the burst. Rate controls sustained use.`,
     });
   },
 });

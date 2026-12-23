@@ -1,4 +1,4 @@
-import { explain, setting } from 'rayner/explain';
+import { explain, setting } from '../../../explain/index.ts';
 import type { Board } from './model.ts';
 import { triangleSquares, calculation, angles, original, rearranged, type Focus } from './picture.ts';
 

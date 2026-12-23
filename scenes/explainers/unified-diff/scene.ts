@@ -3,8 +3,8 @@ import { Group, Line, Brace, Create, FadeIn, FadeOut, Succession, SurroundingRec
 import type { Vec } from '../../../src/index.ts';
 import { explain, setting } from '../../../explain/index.ts';
 import { studio } from '../../../explain/testing.ts';
-import { emphasised, table } from '../../../explain/drawing.ts';
-import { BEFORE, COPIES, HUNK as hunk, LOOKALIKE, NAME, PATCH, WIDE, apply, compareHeadings, attempt, header, oldSide, sectionAt } from './model.ts';
+import { emphasised } from '../../../explain/drawing.ts';
+import { BEFORE, COPIES, HUNK as hunk, LOOKALIKE, NAME, PATCH, WIDE, apply, attempt, header, oldSide, sectionAt } from './model.ts';
 import type { PatchState } from './model.ts';
 import { CHAR, PITCH, SIZE, codeAt, fileAt, linesBox, rowY, stack, wordsAt } from './picture.ts';
 import { listed } from '../lib/format.ts';
@@ -131,12 +131,7 @@ export default explain({
       caption: `${section} already matches at line ${landed.at}, so Git stops looking. ${target} still has two workers. You just increased capacity on the admin server.\n\nThe line immediately above each port would have told the sections apart. Neither heading was part of the match.` });
     if (wide.ok) throw new Error('The wider hunk must refuse this copy');
     const widerPatch = { file: LOOKALIKE, header: header(WIDE), expected: oldSide(WIDE), tried: wide.tried, applied: wide.ok };
-    const cases = compareHeadings();
     say('guard', {
-      predict: {
-        prompt: 'Move both sections away from line 1. Put [web] only after the closing @@ of the narrow hunk. Which section changes?',
-        options: ['[admin]', '[web]', 'Neither'], answer: cases[0]!.section,
-      },
       example: widerPatch,
       draw: (st: typeof widerPatch, drawing: DrawContext) => {
         const original = fileAt(drawing, st.file, COPY_AT, 'copy');
@@ -151,18 +146,7 @@ export default explain({
       },
       title: 'Including the section heading stops the wrong edit',
       line: 'Compare the first lines. Git requires a match at the top for this wider hunk.',
-      caption: `With three lines of context this hunk would include ${target} itself and Git would refuse it here. The old block now starts at line 1. Git requires a match at the top, where it finds ${section}. Even the later ${target} cannot rescue the edit.\n\nWe changed two things at once. We added a heading and reached the top of the file. How much work did the heading do?` });
-
-    say('interior', {
-      example: { cases },
-      draw: (st: { cases: typeof cases }, drawing: DrawContext) => table(drawing,
-        ['After @@', 'First required line', 'Match starts', 'Edited'],
-        st.cases.map((item, i) => ({ key: String(i), cells: [item.header.split('@@ ')[2]!, item.expected[0]!, item.at, item.section] })),
-        { key: 'headings', columns: { left: -7.35, right: 7.35 }, at: [0, 1.5], gap: 1.3, size: 0.56 }),
-      title: 'A note after @@ does not constrain the match',
-      line: 'Both patches expect the port on line 3. Only the second requires [web] above it.',
-      caption: `Put a comment above and below the sections. Both hunks now start inside the file. Write [web] after the closing @@ as a note. Git still edits [admin] at the first matching port, line 3. Require [web] as an unchanged line instead. Git skips [admin] and finds [web] on line 6.\n\nWith Git’s default matching, success proves the text fit. Review the surrounding section to check the intent.`,
-    });
+      caption: `Suppose the patch had three lines of context. Its hunk would include ${target} itself and Git would refuse it here. The old block would start at line ${WIDE.oldStart}. Git requires a match at the top, where it finds ${section}. Even the later ${target} cannot rescue the edit.\n\nWith Git’s default matching, success proves the text fit. Review the surrounding section to check the intent.` });
 
     const { scene: canvas, stage: s } = studio(this);
     if (!made.applied) throw new Error('the patch applies to the file it was made from');

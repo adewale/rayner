@@ -29,7 +29,7 @@ export function check(trace:Trace,values:Record<string,string>) {
   assert.equal(prediction('merge'), advanced ? 'Move main to B' : 'Create M');
   const other=gitStory(!advanced).at(-1)!;
   assertStepState(trace,'countercase',{advanced:!advanced,frame:other,files:currentFiles(other)});
-  for (const step of ['ancestry', 'policy']) assertStepState(trace, step, { frame: gitStory(true, null).at(-2)! });
+  assertStepState(trace, 'policy', { frame: gitStory(true, null).at(-2)! });
   assert.equal(trace.steps.find(s=>s.step==='policy')!.meta.predict?.answer,'Refuse and stay at C');
   const empty=gitStory(true,null).at(-1)!;
   assertStepState(trace,'files',{files:[{colour:'green',title:null},{colour:'green',title:null}]});

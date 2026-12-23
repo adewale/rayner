@@ -1,12 +1,8 @@
-// Henge's idealised 3D pictures: the place's sky as a sphere around the observer, seen from outside (the dome)
-// and from its centre (the street), and Earth seen from beside its orbit. Every direction on them
-// comes from the ERFA-checked model in ./model.ts: a day's path is the model's sky() swept
-// through the hour angle, ending at the model's own sunset hour angle. The dome and the street are
-// separate steps rather than one camera move: a perspective eye must stay outside the sphere, and
-// `between` joins only viewpoints of one kind, so the move to the street is the gnomonic tilt from the
-// sky. The tilted Earths are seen from one viewpoint beside the orbit, so the axis keeps one direction
-// on screen; it is dashed inside the translucent body.
-import { Group, Rectangle, Polygon, Circle, VMobject, Arrow, keyed } from '../../../src/index.ts';
+// Henge's idealised 3D pictures: the place's sky as a sphere around the observer, seen from outside (the
+// dome), and the pinhole that places a street's road and walls for the views from its centre (./place.ts).
+// Every direction on them comes from the ERFA-checked model in ./model.ts: a day's path is the model's
+// sky() swept through the hour angle, ending at the model's own sunset hour angle.
+import { Group, Polygon, keyed } from '../../../src/index.ts';
 import type { Part, Viewpoint, Vec3, SeenOptions } from '../../../explain/geo.ts';
 import { seenFrom, project, circleOn, greatArc } from '../../../explain/geo.ts';
 import type { Vec, Text } from '../../../src/index.ts';
@@ -17,7 +13,7 @@ import { sky } from './model.ts';
 
 export const INK = '#1e293b', SUN = '#c77900', SUMMER = '#a03b22', WINTER = '#235d9b', MUTED = '#64748b', ROAD = '#eef2f6';
 export const WALL = '#d8e0e8';
-const SKY = '#dcebf7', GROUND = '#e4dccb', NIGHT = '#33415c';
+const SKY = '#dcebf7', GROUND = '#e4dccb';
 const rad = Math.PI / 180;
 
 /**
@@ -193,15 +189,8 @@ export function year(st: YearState, dayAt: DayAt, s: DrawContext): Group {
 }
 
 // ---------------------------------------------------------------- the street, seen from the sphere's centre
-/** Looking along the street from its middle, `pitch` degrees up, through a lens `scale` units to the radian. */
-export interface LookState { bearing: number; pitch: number; scale: number; day: Day }
-/** The street-level camera's window in scene units. */
-export const WINDOW = { left: -5.9, right: 5.9, bottom: -3.0, top: 2.75 };
-const CENTRE: Vec = [0, 0];
-export const lookView = (bearing: number, pitch: number): Viewpoint => facing('gnomonic', bearing, pitch, 'inside', { limit: 80 });
 /** The street in the observer's frame, in metres: half its width, the walls' height and far end, the eye's height. */
 export interface Canyon { half: number; height: number; near: number; far: number; eye: number }
-const CANYON: Canyon = { half: 15, height: 14, near: 2, far: 80, eye: 1.7 };
 /** The view's axes, as seenFrom's gnomonic lens has them. */
 function axes(vp: Viewpoint) {
   const p = vp.pitch * rad, l = vp.yaw * rad;
@@ -233,7 +222,7 @@ export function flat(corners: Vec3[], vp: Viewpoint, o: { at: Vec; scale: number
   return kept.map((p) => pinhole(p, vp, o));
 }
 /** The canyon's surfaces in the model's (inside) frame: the road, then each wall. */
-export function canyon(bearing: number, c: Canyon = CANYON) {
+export function canyon(bearing: number, c: Canyon) {
   const along = azAlt(bearing, 0, 'inside'), across = azAlt(bearing + 90, 0, 'inside');
   const at = (d: number, x: number, z: number): Vec3 => [along[0] * d + across[0] * x, along[1] * d + across[1] * x, along[2] * d + z];
   const { half, height, near, far, eye } = c;
@@ -245,112 +234,3 @@ export function canyon(bearing: number, c: Canyon = CANYON) {
 /** A polygon, or an unseen one where the eye sees none of it, so the picture keeps its shape from frame to frame. */
 export const shape = (points: Vec[], style: ConstructorParameters<typeof Polygon>[1]) =>
   (points.length > 2 ? new Polygon(points, style) : new Polygon([[0, 0], [0.01, 0], [0, 0.01]], { ...style, opacity: 0 }));
-
-/** The disc's drawn radius: enlarged, as on the street views (the Sun is 0.53° across). */
-const DISC = 0.42;
-/**
- * The look step's picture: the sky sphere from its centre, then what is nearer than the sky (the
- * Sun's disc, the ground, the road and the walls), each placed by the same pinhole, then the frame.
- */
-export function look(st: LookState, paper: string, names: { day: string }, s: DrawContext): Group {
-  const vp = lookView(st.bearing, st.pitch), side: Side = 'inside';
-  const o = { at: CENTRE, scale: st.scale };
-  const parts: Part[] = [
-    { kind: 'path', key: 'henge-look:horizon', lines: [circleOn([0, 0, 1], 90)], closed: true, color: INK, width: 0.035 },
-    { kind: 'path', key: 'henge-look:street', lines: [circleOn(azAlt(st.bearing + 90, 0, side), 90)], closed: true, color: SUMMER, width: 0.045 },
-    { kind: 'path', key: 'henge-look:day', lines: [dayPath(st.day.latitude, st.day.declination, -st.day.hourAngle, st.day.hourAngle, side)], color: SUN, width: 0.075 },
-  ];
-  const sky3 = seenFrom({ body: { radius: 1, fill: 'none', stroke: 'none', key: 'henge-look:body' }, parts }, vp, { ...o, key: 'henge-look:seen' });
-  // The Sun's disc, centred where the day's path meets the horizon: half Sun.
-  const sun = project(sunsetOf(st.day, side), vp, 1, o);
-  const disc = new Circle({ radius: DISC, fill: SUN, stroke: SUN, opacity: sun.seen ? 1 : 0 }).moveTo(sun.at);
-  // Below the horizon is the ground: it hides each path's night and the lower half of the disc.
-  const horizonY = pinhole(azAlt(st.bearing, 0, side), vp, o)[1];
-  const top = Math.min(WINDOW.top, Math.max(WINDOW.bottom, horizonY));
-  const ground = new Rectangle({ width: WINDOW.right - WINDOW.left, height: top - WINDOW.bottom + 0.02, fill: paper, stroke: 'none' })
-    .moveTo([(WINDOW.left + WINDOW.right) / 2, (top + WINDOW.bottom - 0.02) / 2]);
-  const { road, walls } = canyon(st.bearing);
-  const roadShape = shape(flat(road, vp, o), { fill: ROAD, stroke: 'none' });
-  const wallShapes = walls.map((w) => shape(flat(w, vp, o), { fill: WALL, stroke: MUTED, strokeWidth: 0.03 }));
-  // Paper outside the camera's window: the sky and the street end at its edge.
-  const mask = new VMobject({ fill: paper, stroke: 'none', fillRule: 'evenodd' });
-  const ring = (pts: Vec[]) => { mask.startNewPath(pts[0]!); for (const p of pts.slice(1)) mask.addLineTo(p); mask.closePath(); };
-  ring([[-9, -6], [9, -6], [9, 6], [-9, 6]]);
-  ring([[WINDOW.left, WINDOW.bottom], [WINDOW.right, WINDOW.bottom], [WINDOW.right, WINDOW.top], [WINDOW.left, WINDOW.top]]);
-  // The window's edge: what a phone opens on, since the sky's lines run on past it under the paper.
-  const border = keyed(new Rectangle({ width: WINDOW.right - WINDOW.left, height: WINDOW.top - WINDOW.bottom, fill: 'none', stroke: MUTED, strokeWidth: 0.025 })
-    .moveTo([(WINDOW.left + WINDOW.right) / 2, (WINDOW.top + WINDOW.bottom) / 2]), 'henge-look-window');
-  // From the centre, looking along the street, its circle is the vertical line through the middle at every pitch.
-  const legend = keyed(new Group(
-    label(s, 'Street', { color: SUMMER, size: TYPE.small }).moveTo([CENTRE[0] + 0.2, WINDOW.top - 0.4], [-1, 0]),
-    label(s, `Gold: a ${names.day} evening’s path`, { color: SUN, size: TYPE.small }).moveTo([CENTRE[0], WINDOW.bottom - 0.45]),
-  ), 'henge-look-legend');
-  // Facing the street's western end, south is on the left and north on the right.
-  const sides = keyed(new Group(label(s, '← south', { color: MUTED, size: TYPE.small }).moveTo([WINDOW.left + 0.25, WINDOW.bottom + 0.4], [-1, 0]),
-    label(s, 'north →', { color: MUTED, size: TYPE.small }).moveTo([WINDOW.right - 0.25, WINDOW.bottom + 0.4], [1, 0])), 'henge-look-sides');
-  return keyed(new Group(sky3, keyed(new Group(disc), 'henge-look-sun'), ground, roadShape, ...wallShapes, mask, border, legend, sides), 'henge-look');
-}
-
-// ---------------------------------------------------------------- Earth beside its orbit
-/** The tilt step's state: the tilt, the place's latitude and city, and the model's sunset hour angle at each solstice. */
-export interface GlobeState { tilt: number; latitude: number; city: string; june: Day; december: Day }
-/** Both Earths are seen from one viewpoint, beside the orbit and above it, so the axis is drawn leaning the same way in each. */
-const GLOBE_VIEW: Viewpoint = { kind: 'orthographic', yaw: -82, pitch: 32 };
-/**
- * The place's daily circle on one Earth, in a frame fixed to the orbit: model z is the orbit's
- * north, x points along the orbit toward the December side, and the axis leans `tilt` degrees
- * toward +x all year. `sun` points from this Earth to the Sun (+x for June's, left of the Sun;
- * -x for December's), and `atHour(h)` is the point of the circle where the Sun's hour angle is h
- * (degrees, west positive): noon faces the Sun as far as the axis allows, and Earth turns east.
- */
-function dailyCircle(side: 1 | -1, st: Pick<GlobeState, 'tilt' | 'latitude'>) {
-  const t = st.tilt * rad, axis: Vec3 = [Math.sin(t), 0, Math.cos(t)];
-  const sun: Vec3 = [side, 0, 0];
-  const k = dot3(sun, axis), v: Vec3 = [sun[0] - k * axis[0], sun[1] - k * axis[1], sun[2] - k * axis[2]], n = Math.hypot(...v);
-  const noon: Vec3 = [v[0] / n, v[1] / n, v[2] / n];
-  const east: Vec3 = [axis[1] * noon[2] - axis[2] * noon[1], axis[2] * noon[0] - axis[0] * noon[2], axis[0] * noon[1] - axis[1] * noon[0]];
-  const phi = st.latitude * rad;
-  const atHour = (h: number): Vec3 => {
-    const c = Math.cos(phi) * Math.cos(h * rad), s = Math.cos(phi) * Math.sin(h * rad), z = Math.sin(phi);
-    return [noon[0] * c + east[0] * s + axis[0] * z, noon[1] * c + east[1] * s + axis[1] * z, noon[2] * c + east[2] * s + axis[2] * z];
-  };
-  return { axis, sun, atHour };
-}
-/**
- * Earth at one solstice. The place's daily circle is cut where the model's sunset hour angle puts
- * its sunset and sunrise: the gold arc is in daylight, the dark one in night.
- */
-function earth(s: DrawContext, side: 1 | -1, st: GlobeState, at: Vec, key: string): Group {
-  const { axis, sun, atHour } = dailyCircle(side, st);
-  const d = side === 1 ? st.june : st.december;
-  const arc = (from: number, to: number) => { const n = Math.ceil(Math.abs(to - from) / 3); return Array.from({ length: n + 1 }, (_, i) => atHour(from + ((to - from) * i) / n)); };
-  const north: Vec3 = [axis[0] * 1.55, 0, axis[2] * 1.55], south: Vec3 = [-axis[0] * 1.45, 0, -axis[2] * 1.45];
-  const parts: Part[] = [
-    { kind: 'face', key: `${key}:night-side`, rings: hemisphere([-sun[0], -sun[1], -sun[2]]), fill: NIGHT, fillOpacity: 0.16 },
-    { kind: 'path', key: `${key}:equator`, lines: [circleOn(axis, 90)], closed: true, color: MUTED, width: 0.02, opacity: 0.7 },
-    { kind: 'path', key: `${key}:terminator`, lines: [circleOn(sun, 90)], closed: true, color: MUTED, width: 0.025, dashArray: '0.08 0.06' },
-    { kind: 'path', key: `${key}:night`, lines: [arc(d.hourAngle, 360 - d.hourAngle)], color: NIGHT, width: 0.05, hidden: 'dashed' },
-    { kind: 'path', key: `${key}:day`, lines: [arc(-d.hourAngle, d.hourAngle)], color: SUN, width: 0.07, hidden: 'dashed' },
-    // The axis: dashed where it runs inside Earth (stopping just short of the surface, so seenFrom
-    // takes it for a line through the body, not an arc on it), solid where it stands out of each pole.
-    { kind: 'path', key: `${key}:axis`, lines: [[[-axis[0] * 0.995, 0, -axis[2] * 0.995], [axis[0] * 0.995, 0, axis[2] * 0.995]]], color: INK, width: 0.045, hidden: 'dashed' },
-    { kind: 'path', key: `${key}:axis-north`, lines: [[axis, north]], color: INK, width: 0.05, hidden: 'behind' },
-    { kind: 'path', key: `${key}:axis-south`, lines: [[[-axis[0], 0, -axis[2]], south]], color: INK, width: 0.05, hidden: 'behind' },
-    { kind: 'point', key: `${key}:new-york`, at: atHour(0), color: SUMMER, radius: 0.09 },
-  ];
-  const o: SeenOptions = { at, scale: 1.3 };
-  const g = seenFrom({ body: { radius: 1, fill: '#e0edf7', fillOpacity: 0.6, stroke: WINTER, strokeWidth: 0.03, key: `${key}:body` }, parts }, GLOBE_VIEW, { ...o, key: `${key}:seen` });
-  const n = project(north, GLOBE_VIEW, 1, o).at;
-  return new Group(g, label(s, 'N', { at: [n[0] + 0.14, n[1] + 0.32], color: INK, size: TYPE.small }));
-}
-/** The tilt step: June's Earth left of the Sun, December's right, one axis direction for both. */
-export function globes(st: GlobeState, s: DrawContext): Group {
-  const g = new Group(new Circle({ radius: 0.6, fill: SUN, stroke: SUN }), label(s, 'Sun', { at: [0, -1.05], color: SUN, size: 0.58 }),
-    new Arrow([0.75, 0], [2.55, 0], { stroke: SUN, strokeWidth: 0.045 }), new Arrow([-0.75, 0], [-2.55, 0], { stroke: SUN, strokeWidth: 0.045 }));
-  g.add(earth(s, 1, st, [-4.3, 0], 'henge-earth:june'), earth(s, -1, st, [4.3, 0], 'henge-earth:december'),
-    label(s, 'June', { at: [-4.3, 2.45], color: INK, size: 0.58 }), label(s, 'December', { at: [4.3, 2.45], color: INK, size: 0.58 }),
-    label(s, 'North sunward', { at: [-4.3, -2.05], color: INK, size: 0.58 }), label(s, 'North away', { at: [4.3, -2.05], color: INK, size: 0.58 }),
-    keyed(new Group(label(s, `Red dot: ${st.city} at noon, on its daily circle`, { at: [0, -2.85], color: SUMMER, size: TYPE.small }),
-      label(s, 'Gold: the circle in daylight; dark: in night', { at: [0, -3.5], color: INK, size: TYPE.small })), 'henge-earth-legend'));
-  return keyed(g, 'henge-orbit');
-}

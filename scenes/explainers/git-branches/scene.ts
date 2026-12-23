@@ -48,7 +48,7 @@ export default explain({
       line: advanced
         ? 'Predict: if the main label moved to B, which edit would main lose?'
         : 'Predict: if the main label moved to B, would main lose anything?',
-      caption: `${intro} ${advanced ? 'Meanwhile you add title.txt on main, with the word Home. That commit is C.' : 'You make no changes on main. It still points at A.'}\n\nYou check out main and run git merge feature. Sometimes Git simply moves main to B. Sometimes it writes another commit. Why would bringing in the same green edit take different work?`,
+      caption: `${intro} ${advanced ? 'You add title.txt on main, with the word Home. That commit is C.' : 'You make no changes on main. It still points at A.'}\n\nOn main, you run git merge feature. Sometimes Git moves main to B. Sometimes it writes another commit. Why would bringing in the same green edit take different work?`,
       example: shown(before),
       // Compare checkouts to answer the question about lost edits.
       predict: advanced
@@ -87,7 +87,7 @@ export default explain({
     say('files', {
       title: 'Two identical checkouts',
       line: 'Can the files tell you which merge needed a commit?',
-      caption: 'So far you could explain the extra commit by pointing to title.txt. Git had to put the two edits together.\n\nTry a stranger experiment. Make two copies of the repository with main at A. Leave the first alone. In the second, make an empty commit C on main. Merge feature into main in each copy. Both checkouts end up with green in colour.txt and no title.txt. Can the files tell you which merge made a commit?',
+      caption: 'So far you could explain the extra commit by pointing to title.txt. Git had to put the two edits together.\n\nSuppose you make two copies of the repository with main at A. You leave the first alone. In the second, you make an empty commit C on main. Then you merge feature into main in each copy. Both checkouts end up with green in colour.txt and no title.txt.',
       example: { files: [currentFiles(linear), currentFiles(empty)] },
       draw: (st: { files: ReturnType<typeof currentFiles>[] }, s: DrawContext) =>
         table(s, ['Checkout', 'colour.txt', 'title.txt'], st.files.map((files, i) => ({
@@ -97,18 +97,10 @@ export default explain({
     });
     const fork = gitStory(true, null).at(-2)!;
     const canAdvance = history(fork, fork.feature!).includes(fork.main);
-    say('ancestry', {
-      title: 'What an empty commit changes',
-      line: 'Starting at B, can you reach C by following parent arrows?',
-      caption: 'Before the second merge, C has exactly the files of A. But C is a separate commit with its own parent link to A. Trace the history from B. Do you ever reach C?',
-      example: shown(fork),
-      draw: (st: Shown, s: DrawContext) => picture(s, st.frame, 'Trace the parents of B.'),
-      predict: { options: ['Yes', 'No'], answer: canAdvance ? 'Yes' : 'No' },
-    });
     say('policy', {
       title: 'Two children of A',
       line: 'What does git merge --ff-only feature do here?',
-      caption: 'B and C both lead back to A. Neither leads to the other. Moving main straight to B would still drop C from main’s history, even though C changed no files.\n\nNow add a condition to your command. Running git merge --ff-only feature tells Git to refuse the merge if it would have to make a commit.',
+      caption: 'Before the second merge, C has exactly the files of A. But it is a separate commit with its own parent link to A. Trace back from B and you never reach C. Moving main straight to B would drop C from main’s history, even though C changed no files.\n\nNow suppose you add --ff-only to the command. It tells Git to refuse the merge if it would have to make a commit.',
       example: shown(fork),
       draw: (st: Shown, s: DrawContext) => picture(s, st.frame, 'main is still at C.'),
       predict: { options: ['Move main to B', 'Create M', 'Refuse and stay at C'], answer: canAdvance ? 'Move main to B' : 'Refuse and stay at C' },

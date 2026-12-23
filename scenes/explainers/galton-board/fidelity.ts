@@ -29,7 +29,7 @@ export function check(trace: Trace): void {
   assert.equal(meta('predict').predict?.answer, m.most === ROWS / 2 ? 'The middle bin' : 'An edge bin');
   assert.equal(meta('drop').predict?.answer, binOf(swapped) === binOf(FIRST) ? 'Same bin' : 'Different bin');
   assert.equal(meta('pile').title, `The middle bin gets ${m.counts[m.most]} balls, each edge bin ${m.counts[0]}`);
-  assert.match(String(meta('pile').caption), /20 of those routes end in the middle bin while only 1 ends in each edge bin/);
+  assert.match(String(meta('pile').caption), /20 routes end in the middle bin while only 1 ends in each edge bin/);
   assert.match(String(meta('pile').caption), /a ball is 20 times as likely to finish in the middle as at the far left/);
   assert.ok(m.edgeCurve > m.edgeExact);
   assert.equal(meta('bell').predict?.answer, 'More');

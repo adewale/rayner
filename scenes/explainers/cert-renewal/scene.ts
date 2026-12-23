@@ -267,8 +267,11 @@ export default explain({
     const ninety = key === '90d' ? f30 : summarize('fixed30', '90d');
     say('old-rule', {
       render: paintOldRule,
-      title: `When does a ${adjective} certificate first qualify for renewal?`,
-      line: 'Under Certbot 3.3’s 30-day rule, how far into its life is it first due?',
+      // The chart is the 90-day certificate of the log, so the title names it before asking about another lifetime.
+      title: key === '90d'
+        ? `When does a ${adjective} certificate first qualify for renewal?`
+        : `A 90-day certificate renews on day ${days(ninety.renewsAt)}. When is a ${adjective} one first due?`,
+      line: `Under Certbot 3.3’s 30-day rule, how far into a ${adjective} life is it first due?`,
       // Measure eligibility independently of the next scheduled job.
       predict: {
         options: ['After issue but before halfway', '50% to under 75%', '75% or later', 'At issue'],
@@ -304,7 +307,7 @@ export default explain({
         fixedHere.due < 0
           ? `So it is due from issue, and the first run, at hour ${renewsHere}, renews it.`
           : `The rule counts 30 days back from expiry: ${pct(fixedHere.share)} of a ${adjective} life.`,
-      caption: `Certbot 3.3 looked for fewer than thirty days left. On a 90-day certificate that leaves ${lifeLeft(rows[0]!.share)} of its life. Validity here begins ${+(BACKDATE * 60).toFixed(1)} minutes before issuance, so the day-${days(ninety.renewsAt)} check is just inside the margin.\n\n${key === '90d' ? 'Try a 45-day certificate. The same setting would replace it after just 15 days.' : fixedHere.due < 0 ? `All ${life.hours} hours fit inside thirty days. The first check at hour ${renewsHere} replaces the certificate. Its replacement already qualifies too.` : `Count back thirty days on a ${adjective} certificate and you reach day ${days(fixedHere.due)}. You’d be discarding ${lifeLeft(fixedHere.share)} of its life.`}` });
+      caption: `Certbot 3.3 looked for fewer than thirty days left. On a 90-day certificate that leaves ${lifeLeft(rows[0]!.share)} of its life. Validity here begins ${+(BACKDATE * 60).toFixed(1)} minutes before issuance, so the day-${days(ninety.renewsAt)} check is just inside the margin.\n\n${key === '90d' ? `With Certificate lifetime at ${LIFETIMES['45d'].label}, the same rule would replace the certificate after just ${days(dueOffset('fixed30', LIFETIMES['45d'].hours))} days.` : fixedHere.due < 0 ? `All ${life.hours} hours fit inside thirty days. The first check at hour ${renewsHere} replaces the certificate. Its replacement already qualifies too.` : `Count back thirty days on a ${adjective} certificate and you reach day ${days(fixedHere.due)}. You’d be discarding ${lifeLeft(fixedHere.share)} of its life.`}` });
     // --------------------------------------------------------------- new-rule
     const payoff = short
       ? `Halfway is about hour 80 of validity, 79 after issue. Hour 72 is early. Hour ${frac.renewsAt} qualifies.`
@@ -325,10 +328,10 @@ export default explain({
     say('new-rule', {
       render: paintNewRule,
       title: `Certbot’s default threshold falls ${short ? 'halfway' : 'two thirds of the way'} through validity`,
-      line: short ? `Validity starts 58.5 minutes before issuance. The first qualifying check is at hour ${frac.renewsAt}.` : both
+      line: short ? `The threshold is ${(frac.due - BACKDATE).toFixed(3)} hours after issue. The first qualifying check is at hour ${frac.renewsAt}.` : both
         ? `${upperFirst(share)} of ${life.label} is ${at(frac.due, short)}, where the 30-day rule renews too.`
         : `${upperFirst(share)} of ${life.label} is ${at(frac.due, short)}${byRun}; the 30-day rule renews at ${at(f30.renewsAt, short)}.`,
-      caption: `Certbot’s newer default is to ${answer}. ${payoff}\n\nAbsent overrides or issuer advice, Certbot 5.8 uses half below ten days, two thirds otherwise. For exact spans, ${listed(thresholds)}. The guide implied 120h at 240h. A check must come after the threshold.` });
+      caption: `Certbot’s newer default is to ${answer}. ${payoff}\n\nAbsent overrides or issuer advice, it uses half below ten days, two thirds otherwise: ${listed(thresholds)}. Certbot’s user guide implies 120h at 240h. A check must come after the threshold.` });
     // ------------------------------------------------------------------- year
     // A strip per rule: a tick at each certificate's issue, a red mark at each refused run.
     // (A gantt of overlapping certificates piles their labels into the label column.)
@@ -358,7 +361,7 @@ export default explain({
     say('year', {
       render: paintYear,
       predict: {
-        prompt: `Switch to ${RULES[other].short} for the same ${span}. How many successful renewals compared with this rule?`,
+        prompt: `Under ${RULES[other].short} for the same ${span}, how many successful renewals compared with this rule?`,
         options: ['More', 'Fewer', 'The same'],
         answer: count === altCount ? 'The same' : altCount > count ? 'More' : 'Fewer',
       },
@@ -367,7 +370,7 @@ export default explain({
         limitedGaps && mine.firstRefused != null
           ? `Every run renews until hour ${mine.firstRefused}; then most are refused.`
           : `Each certificate is ${dueWords(rule)}.`,
-      caption: `Start the simulation on 1 March 2028. Check every twelve hours and count successful replacements over ${span}. The initial certificate doesn’t count as a renewal.\n\nUnder ${RULES[rule].short} each certificate is ${dueWords(rule)}. ${limitedGaps && mine.firstRefused != null ? `Every run tries to renew. At hour ${mine.firstRefused} Let’s Encrypt starts refusing requests. Later successes come ${limitedGaps[0]} to ${limitedGaps[1]} hours apart.` : `${upperFirst(replacedBy(rule))} replaces it.`}` });
+      caption: `The simulation starts on 1 March 2028, checks every twelve hours and counts successful replacements over ${span}. The initial certificate doesn’t count as a renewal.\n\nUnder ${RULES[rule].short} each certificate is ${dueWords(rule)}. ${limitedGaps && mine.firstRefused != null ? `Every run tries to renew. At hour ${mine.firstRefused} Let’s Encrypt starts refusing requests. Later successes come ${limitedGaps[0]} to ${limitedGaps[1]} hours apart.` : `${upperFirst(replacedBy(rule))} replaces it.`}` });
     // ------------------------------------------------------------- other-rule
     const ratio = f30.renewalsPerYear / frac.renewalsPerYear;
     const same = f30.renewalsPerYear === frac.renewalsPerYear,
@@ -384,7 +387,7 @@ export default explain({
       line: same
         ? `Over 365 days both rules renew ${f30.renewalsPerYear} times.`
         : `In 365 days: ${f30.renewalsPerYear} under ${RULES.fixed30.short}, ${frac.renewalsPerYear} under ${RULES.fraction.short}.`,
-      caption: `Run the same schedule with ${RULES[other].short}. Now ${otherOutcome}. ${count === altCount ? `Once again you get ${count} renewals in ${span}.` : `The count over ${span} goes from ${count} to ${altCount}.`}\n\n${same ? 'Thirty days is exactly one third of this lifetime. You can’t tell which rule is running by counting renewals here.' : `Over 365 simulated days the fixed margin causes ${f30.renewalsPerYear} renewals against ${frac.renewalsPerYear} by default. That’s ${compare}.`}` });
+      caption: `Here is the same schedule under ${RULES[other].short}. Now ${otherOutcome}. ${count === altCount ? `Once again you get ${count} renewals in ${span}.` : `The count over ${span} goes from ${count} to ${altCount}.`}\n\n${same ? 'Thirty days is exactly one third of this lifetime. You can’t tell which rule is running by counting renewals here.' : `Over 365 simulated days the fixed margin causes ${f30.renewalsPerYear} renewals against ${frac.renewalsPerYear} by default. That’s ${compare}.`}` });
     // ------------------------------------------------------------------ slack
     const limited = rule === 'fixed30' && mine.firstRefused != null;
     say('slack', {
@@ -426,7 +429,7 @@ export default explain({
         : afterWindow
           ? `No run falls inside it; the next run, at ${firstRun}, renews.`
           : `Each run draws a random time in it; ${yearly(ari.perYear)} renewals in 365 days.`,
-      caption: `Certbot 4.1 and later ask Let’s Encrypt when to renew. Boulder measures from issuance to expiry.${short ? ` Validity began ${+(BACKDATE * 60).toFixed(1)} minutes earlier, so about ${(life.hours - BACKDATE).toFixed(3)} hours remain.` : ''} The suggested window extends 1% of that span either side of ${short ? 'halfway' : 'the two-thirds point'}.\n\n${settingFirst ? `An explicit thirty-day setting triggers renewal at ${firstRun}, before the window opens. Updating Certbot alone leaves that setting in force.` : afterWindow ? `No check falls inside it. The first check after it, at ${firstRun}, renews.` : `Each check draws a random time inside the window and renews if that time has passed. The possible checks are ${runs}.`}` });
+      caption: `Certbot 4.1 and later ask Let’s Encrypt when to renew. Boulder measures from issuance to expiry.${short ? ` Validity began before issuance, so about ${(life.hours - BACKDATE).toFixed(3)} hours remain.` : ''} The suggested window extends 1% of that span either side of ${short ? 'halfway' : 'the two-thirds point'}.\n\n${settingFirst ? `An explicit thirty-day setting triggers renewal at ${firstRun}, before the window opens. Updating Certbot alone leaves that setting in force.` : afterWindow ? `No check falls inside it. The first check after it, at ${firstRun}, renews.` : `Each check draws a random time inside the window and renews if that time has passed. The possible checks are ${runs}.`}` });
     say('limit', {
       render: paintLimit,
       kind: 'detail' as const,

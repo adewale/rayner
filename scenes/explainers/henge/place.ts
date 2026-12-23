@@ -1,5 +1,5 @@
-// Henge's pictures of real places: the view down a real street at real moments, and the globe the place
-// stands on. Every direction comes from the ephemeris in ./model.ts, checked against Skyfield and DE440s.
+// Henge's pictures of real places: the view down a real street at real moments. Every direction comes
+// from the ephemeris in ./model.ts, checked against Skyfield and DE440s.
 //
 // The street view is the sky seen from its centre (gnomonic), where the horizon is a straight line, with
 // the Sun's disc drawn at true size where the model puts it on each evening, lifted by the standard
@@ -7,28 +7,19 @@
 // street 30.5 m wide, running from the viewpoint to the far point its bearing was measured to; each wall is
 // placed by the same pinhole as the sky, so the slot between their far ends is the street's real angular
 // width. A disc the walls hide is outlined, dashed.
-//
-// The globe is Earth seen from space (orthographic): the place at its latitude and longitude, the street
-// carried on along the ground as a great circle, and the ring of places a quarter of the way round from it
-// (90° plus the 34′ of refraction), where the Sun stands overhead at the place's half Sun. Coastlines are Natural
-// Earth 1:110m (land.ts, from oracle/land.py), coarse at this scale.
 import { Group, Rectangle, Circle, VMobject, Arrow, keyed } from '../../../src/index.ts';
 import type { Vec } from '../../../src/index.ts';
-import type { Part, Vec3, Viewpoint, SeenOptions } from '../../../explain/geo.ts';
-import { seenFrom, project, circleOn, greatArc, latLon, toLatLon } from '../../../explain/geo.ts';
+import type { Part, Viewpoint } from '../../../explain/geo.ts';
+import { seenFrom, circleOn } from '../../../explain/geo.ts';
 import { label } from '../../../explain/drawing.ts';
 import type { DrawContext } from '../../../explain/drawing.ts';
-import { LAND } from './land.ts';
-import { REFRACTION, TILT, along } from './model.ts';
-import { INK, SUN, SUMMER, MUTED, ROAD, WALL, azAlt, facing, pinhole, flat, canyon, shape } from './sky.ts';
+import { INK, SUN, MUTED, ROAD, WALL, azAlt, facing, pinhole, flat, canyon, shape } from './sky.ts';
 import { sunlight, type Lighting } from './sunlight.ts';
 import type { Canyon } from './sky.ts';
 
 const rad = Math.PI / 180;
 /** Keep the street and the locator globe in the same opening on a 320 px phone. */
 const NAME = 0.66;
-/** The globe's labels: large enough that a phone's opening holds the globe and its key together. */
-const BIG = 0.6;
 
 // ---------------------------------------------------------------- the street at real moments
 /** One evening's Sun as the street view draws it: azimuth, apparent altitude (refraction added) and semidiameter. */
@@ -173,14 +164,6 @@ export function closeViews(views: { st: StreetState; title: string; words: strin
 }
 
 export const heightAbove = (height: number) => `${Math.abs(height).toFixed(2)}° ${height < 0 ? 'below' : 'above'}`;
-export interface SkylineState { bearing: number; metres: number; sun: Disc; rise: number }
-export function skylinePair({ bearing, metres, sun, rise }: SkylineState, s: DrawContext): Group {
-  return closeViews([0, rise].map(skyline => ({
-    st: { bearing, metres, suns: [sun], skyline },
-    title: skyline ? `Skyline +${skyline}°` : 'Flat horizon',
-    words: heightAbove(sun.altitude - skyline),
-  })), s, 'henge-skyline');
-}
 
 /** The disc step's state: the first half-Sun and full-Sun moments, with their dates and clock times. */
 export interface HalfFullState { bearing: number; metres: number; zone: string; half: Disc & { date: string; clock: string }; full: Disc & { date: string; clock: string } }
@@ -189,60 +172,4 @@ export function halfAndFull(st: HalfFullState, s: DrawContext): Group {
   const one = (d: HalfFullState['half'], name: string) =>
     ({ st: { bearing: st.bearing, metres: st.metres, suns: [d] }, title: `${name}, ${d.date}`, words: `${d.clock} ${st.zone}` });
   return closeViews([one(st.half, 'Half Sun'), one(st.full, 'Full Sun')], s);
-}
-
-// ---------------------------------------------------------------- the globe
-/** The globe step's state: the place, its street's bearing, where the street meets the ring, and the Sun overhead on some evenings. */
-export interface GlobeState { name: string; latitude: number; longitude: number; bearing: number; meets: { lat: number; lon: number }; suns: readonly { key: string; name: string; lat: number; lon: number }[] }
-const OCEAN = '#eef5fb', LANDLINE = '#8a9a6a';
-const GLOBE: SeenOptions = { at: [-2.6, -0.35], scale: 2.95 };
-const unit = (v: Vec3): Vec3 => { const n = Math.hypot(...v); return [v[0] / n, v[1] / n, v[2] / n]; };
-/** The globe's viewpoint: facing the middle of the street's arc, so the place and the ring's crossing are both in sight. */
-export function globeView(st: Pick<GlobeState, 'latitude' | 'longitude' | 'meets'>): Viewpoint {
-  const a = latLon(st.latitude, st.longitude), b = latLon(st.meets.lat, st.meets.lon);
-  const mid = toLatLon(unit([a[0] + b[0], a[1] + b[1], a[2] + b[2]]));
-  return { kind: 'orthographic', yaw: mid.lon, pitch: mid.lat };
-}
-/** The ring's stretch between the tropics on the street's side: where the Sun stands overhead at each half Sun of a year. */
-export function yearArc(st: Pick<GlobeState, 'latitude' | 'longitude' | 'bearing'>): Vec3[] {
-  const points: Vec3[] = [];
-  for (let b = st.bearing - 80; b <= st.bearing + 80; b += 0.5) {
-    const p = along(st.latitude, st.longitude, b, 90 + REFRACTION);
-    if (Math.abs(p.lat) <= TILT) points.push(latLon(p.lat, p.lon));
-  }
-  return points;
-}
-export function globe(st: GlobeState, s: DrawContext): Group {
-  const vp = globeView(st), here = latLon(st.latitude, st.longitude), meets = latLon(st.meets.lat, st.meets.lon);
-  const parallel = (lat: number) => circleOn([0, 0, 1], 90 - lat);
-  const parts: Part[] = [
-    { kind: 'path', key: 'henge-globe:land', lines: LAND.map((ring) => ring.map(([lon, lat]) => latLon(lat, lon))), closed: true, color: LANDLINE, width: 0.02 },
-    { kind: 'path', key: 'henge-globe:equator', lines: [parallel(0)], closed: true, color: MUTED, width: 0.025 },
-    { kind: 'path', key: 'henge-globe:tropics', lines: [parallel(TILT), parallel(-TILT)], closed: true, color: MUTED, width: 0.02, dashArray: '0.08 0.06' },
-    { kind: 'path', key: 'henge-globe:ring', lines: [circleOn(here, 90 + REFRACTION)], closed: true, color: SUN, width: 0.025, opacity: 0.7 },
-    { kind: 'path', key: 'henge-globe:year', lines: [yearArc(st)], color: SUN, width: 0.1 },
-    { kind: 'path', key: 'henge-globe:street', lines: [greatArc(here, meets, 1)], color: SUMMER, width: 0.06 },
-    { kind: 'point', key: 'henge-globe:here', at: here, color: INK, radius: 0.09 },
-    ...st.suns.map((d): Part => ({ kind: 'point', key: `henge-globe:sun:${d.key}`, at: latLon(d.lat, d.lon), color: SUN, radius: 0.13 })),
-  ];
-  const picture = seenFrom({ body: { radius: 1, fill: OCEAN, fillOpacity: 0.9, stroke: MUTED, strokeWidth: 0.03, key: 'henge-globe:body' }, parts }, vp, { ...GLOBE, key: 'henge-globe:seen' });
-  const at = (p: Vec3, dx: number, dy: number, anchor: -1 | 1 = -1): [Vec, Vec] => { const q = project(p, vp, 1, GLOBE).at; return [[q[0] + dx, q[1] + dy], [anchor, 0]]; };
-  const g = new Group(picture);
-  g.add(keyed(label(s, st.name, { color: INK, size: BIG }).moveTo(...at(here, -0.15, 0.3, 1)), 'henge-globe-here'));
-  // Each Sun's label beside it, on the side away from the place.
-  for (const d of st.suns) {
-    const p = latLon(d.lat, d.lon), toward = project(p, vp, 1, GLOBE).at[0] < project(here, vp, 1, GLOBE).at[0] ? -1 : 1;
-    g.add(keyed(label(s, d.name, { color: SUN, size: BIG }).moveTo(...at(p, toward * 0.2, -0.3, toward === -1 ? 1 : -1)), `henge-globe-sun:${d.key}`));
-  }
-  // Leave room for both day labels at 320 px, even with Chicago’s longer Day +68 on the left.
-  const keyX = picture.box()![2] + 0.35;
-  const words = (text: string, y: number, color: string) => label(s, text, { color, size: BIG }).moveTo([keyX, y], [-1, 0]);
-  g.add(keyed(new Group(
-    words('Red: the street,', 1.9, SUMMER),
-    words('carried on', 1.2, SUMMER),
-    words('Gold: Sun overhead', 0.2, SUN),
-    words('at each half Sun', -0.5, SUN),
-    words(`Meeting at ${Math.abs(st.meets.lat).toFixed(1)}° ${st.meets.lat >= 0 ? 'N' : 'S'}`, -1.5, INK),
-  ), 'henge-globe-key'));
-  return keyed(g, 'henge-globe');
 }

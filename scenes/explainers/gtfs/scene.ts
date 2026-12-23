@@ -188,13 +188,13 @@ export default explain({
     say('day-before', {
       render: paintDayBefore,
       title: `Can you catch the eight o’clock bus?`,
-      line: 'Will AB1 leave Beatty Airport at 8 tomorrow? Its trip uses FULLW.',
+      line: `Will AB1 leave ${stopName(STOPS.airport)} at 8 tomorrow? Its trip uses FULLW.`,
       predict: {
         prompt: `Which services run tomorrow, ${longDate(date)}?`,
         options: ['FULLW', 'WE', 'Both', 'Neither'],
         answer: running.length === 2 ? 'Both' : running[0] ?? 'Neither',
       },
-      caption: `It’s ${longDate(before)}. You’re planning tomorrow’s ride from the airport at Beatty to Bullfrog. In the sample GTFS timetable, the stop is called Nye County Airport and the trip is AB1. There’s an 8:00 departure in the file.\n\nAB1 shares a service calendar called FULLW with six other trips. Today ${wasServices.length === 2 ? "both FULLW and the weekend service WE run" : wasServices.length ? `only ${wasServices[0]} runs` : "neither service runs"}. For tomorrow, calendar.txt gives ${patternForDate}. A 1 schedules service and a 0 leaves it off. There’s one more file to check. ${exceptionSummary}` });
+      caption: `It’s ${longDate(before)}. You want tomorrow’s 8:00 bus from ${stopName(STOPS.airport)} to Bullfrog. In the sample GTFS feed that trip is AB1.\n\nAB1 shares a service calendar, FULLW, with six other trips. Today ${wasServices.length === 2 ? "both FULLW and the weekend service WE run" : wasServices.length ? `only ${wasServices[0]} runs` : "neither service runs"}. For tomorrow, calendar.txt gives ${patternForDate}. A 1 schedules service and a 0 leaves it off. Another file, calendar_dates.txt, can change single dates. Which services will run?` });
     const started = tripsToday.filter((t) => !was.includes(t)),
       stopped = was.filter((t) => !tripsToday.includes(t));
     const routesOf = (trips: readonly Row[]) =>
@@ -212,9 +212,9 @@ export default explain({
         stopped.length
           ? `${started.length ? ' ' + numberWord(stopped.length, { capital: true }) : numberWord(stopped.length)} trips under ${listed(services2(stopped))} stop.${tripsToday.length ? '' : ` A rider asking for today’s departures gets nothing.`}`
           : ''
-      } The 8:00 row in stop_times.txt stays put. ${running.includes('FULLW') ? 'You can catch AB1 because FULLW runs today.' : 'You cannot catch AB1. The exception cancels FULLW today, taking all seven trips off the timetable.'}` });
+      } The 8:00 row in stop_times.txt stays put. ${running.includes('FULLW') ? 'You can catch AB1 because FULLW runs today.' : `You cannot catch AB1. ${exceptionSummary} That takes all seven FULLW trips off the timetable.`}` });
     say('day-chart-before', {
-      render: paintDayChartBefore, kind: 'detail' as const, title: `Trip times on ${longDate(before)}`, caption: `Go back one day. On ${shortDate(before)} the calendar activates ${of(was.length)}. A single trip like AB1 has a departure and an arrival. A repeating trip can stand for a whole stretch of the day, with vehicles leaving at regular intervals. Eleven trip records needn’t mean eleven buses.` });
+      render: paintDayChartBefore, kind: 'detail' as const, title: `Trip times on ${longDate(before)}`, caption: `One day earlier, on ${shortDate(before)}, the calendar activates ${of(was.length)}. A single trip like AB1 has a departure and an arrival. A repeating trip can stand for a whole stretch of the day, with vehicles leaving at regular intervals. Eleven trip records needn’t mean eleven buses.` });
     const ab1Change = wasServices.includes('FULLW') === running.includes('FULLW')
       ? 'AB1 runs on both days. The extra trips belong to WE.'
       : 'AB1 changes with every other FULLW trip.';
@@ -222,7 +222,7 @@ export default explain({
       render: paintDayChart,
       kind: 'detail' as const,
       title: `Trip times on ${longDate(date)}`,
-      caption: `Advance the date from ${shortDate(before)} to ${shortDate(date)}. The number of active trips changes from ${was.length} to ${tripsToday.length}. ${ab1Change} The route and departure time stayed the same. What ties those trips together?` });
+      caption: `From ${shortDate(before)} to ${shortDate(date)} the number of active trips changes from ${was.length} to ${tripsToday.length}. ${ab1Change} The route and departure time stayed the same. What ties those trips together?` });
     const ab1Row = FEED.trips.find((t) => t.trip_id === 'AB1')!;
     say('route-trip', {
       render: paintRouteTrip,
@@ -250,13 +250,13 @@ export default explain({
       title: `AB1 runs only on the dates its service, ${ab1Row.service_id}, runs`,
       line: `Which rows of the two tables decide ${longDate(date)}?`,
       // reference.md:261, :356-357, :361, :363.
-      caption: `A trip’s service_id must appear in calendar.txt, calendar_dates.txt or both. The first file sets the regular days of the week and a date range. The second adds or removes individual dates. Here ${services.map(x => `${x.id} (${x.trips} trips) is in ${where(x).replace(" only", " alone")}`).join(", and ")}.\n\n${answer}. If a planner changes one date for FULLW, the change follows the key to all seven trips.` });
+      caption: `A trip’s service_id must appear in calendar.txt, calendar_dates.txt or both. The first file sets the regular days of the week and a date range. The second adds or removes individual dates. Here ${services.map(x => `${x.id} is in ${where(x).replace(" only", " alone")}`).join(", and ")}.\n\n${answer}. If a planner changes one date for FULLW, the change follows the key to all seven trips.` });
     // ------------------------------------------------------------------ evaluate
     const day = weekday(date);
     say('evaluate', {
       render: paintEvaluate,
       predict: {
-        prompt: 'Delete only the FULLW removal on Monday 4 June. How many trips return that day?',
+        prompt: 'Suppose only the FULLW removal on Monday 4 June were deleted. How many trips would return that day?',
         options: ['Only AB1', 'Seven', 'All eleven'],
         answer: 'Seven',
       },
@@ -267,7 +267,7 @@ export default explain({
         ? `An exception_type 2 row removes ${listed(removedBy)}, overriding the ${day} column.`
         : `The ${day} column decides; no exception row matches this date.`,
       // reference.md:338-346 (weekday columns, range with end_date included) and :361-363 (exceptions).
-      caption: `${longDate(date)} falls within the date range of ${today.every(x => x.inRange) ? "both services" : "one service"}. ${today.map(x => x.exception === 2 ? `The ${day} entry normally schedules ${x.serviceId}. But calendar_dates.txt lists ${x.serviceId},${date},2. That final 2 removes the service for this date.` : `The ${day} entry for ${x.serviceId} is ${Number(x.weekday)}, so ${x.runs ? "it runs" : "it stays off"}.`).join(" ")}\n\nThat accounts for ${tripsToday.length} active trips out of ${FEED.trips.length}. An exception changes a whole service calendar for a date. Even a new trip leaving an hour later would obey the same exception if it used FULLW.` });
+      caption: `${longDate(date)} falls within the date range of ${today.every(x => x.inRange) ? "both services" : "one service"}. ${today.map(x => x.exception === 2 ? `The ${day} entry normally schedules ${x.serviceId}. But calendar_dates.txt lists ${x.serviceId},${date},2. That final 2 removes the service for this date.` : `The ${day} entry for ${x.serviceId} is ${Number(x.weekday)}, so ${x.runs ? "it runs" : "it stays off"}.`).join(" ")}\n\nThat accounts for ${tripsToday.length} active trips out of ${FEED.trips.length}. An exception changes a whole service calendar for a date. ${removedBy.length ? 'Suppose that row were deleted. How many trips would return today?' : `Suppose the row that ${exceptions[0]} were deleted. How many trips would return that day?`}` });
     // ------------------------------------------------------------------ week: the services' dates as a grid
     const grid = weekGrid(FEED, date);
     const col = grid.dates.indexOf(date);
@@ -276,9 +276,6 @@ export default explain({
       const days = grid.dates.filter((_, i) => cells[i] !== 'off').map((d) => upperFirst(weekday(d)));
       return days.length === 7 ? 'every day' : days.length ? listed(days) : 'no day';
     };
-    const removedCells = grid.services.flatMap((x) =>
-      grid.dates.flatMap((d, i) => (x.cells[i] === 'removed' ? [{ serviceId: x.serviceId, date: d }] : [])),
-    );
     const runningHere = grid.services.filter((x) => x.cells[col] === 'runs').map((x) => x.serviceId);
     const emptyWords = empties.length === 1 ? `${longDate(empties[0]!)} is the week’s one empty column` : empties.length ? `the week has ${numberWord(empties.length)} empty columns` : 'no column of the week is empty';
     say('week', {
@@ -291,13 +288,7 @@ export default explain({
       caption:
         `On Monday both services contribute zero trips, for different reasons. FULLW lost seven. WE had none scheduled. On Saturday FULLW contributes seven and WE adds four. ` +
         `${listed(grid.services.map((x) => `${x.serviceId}’s weekly pattern covers ${pattern(x.cells)}`))}. ` +
-        (removedCells.length
-          ? `${numberWord(removedCells.length, { capital: true })} calendar_dates.txt row${removedCells.length > 1 ? 's' : ''}, ${listed(removedCells.map((r) => `${r.serviceId},${r.date},2`))}, ${removedCells.length > 1 ? 'empty' : 'empties'} ${listed(removedCells.map((r) => `${r.serviceId}’s ${upperFirst(weekday(r.date))} cell`))}. `
-          : '') +
-        (empties.length === 1
-          ? `With no other service on that weekday, there are no trips on ${shortDate(empties[0]!)}. `
-          : '') +
-        'Remove the exception and seven FULLW trips return, including AB1. WE still skips Monday.' });
+        'Without the exception, seven FULLW trips would return on Monday, including AB1. WE would still skip it.' });
     // ------------------------------------------------------------------ trip-stops
     const ab1 = stopTimesOf(FEED, 'AB1'),
       city1 = stopTimesOf(FEED, 'CITY1');
@@ -333,7 +324,7 @@ export default explain({
           : 'Each is a stop_times row here that is not its trip’s last.',
       // frequencies: reference.md:657 ("operators attempt to strictly maintain predetermined headways"),
       // :665 (end_time: when "service changes to a different headway (or ceases)"), :667 (exact_times empty).
-      caption: `${!leaving.length ? `On ${shortDate(date)}, the calendar rules out departures from ${name}. The weekly pattern alone would have sent buses there.` : at.headways.length ? `${listed(at.headways.map(h => h.tripId))} start at ${name}. The feed gives headways and leaves exact_times empty. Expect vehicles at roughly those intervals. The file promises no particular minute for the last one.${ending}` : `On ${shortDate(date)}, ${listed(at.departures.map(d => `${d.tripId} leaves at ${clock(d.time)}`))}.${ending}`}\n\nTo build a departure board, first find the services active on the date. Keep their trips, then check that the stop comes before the end of each trip. That gives the published schedule. Whether the bus actually turns up on time is a different question.` });
+      caption: `${!leaving.length ? `On ${shortDate(date)}, the calendar rules out departures from ${name}. The weekly pattern alone would have sent buses there.` : at.headways.length ? `${listed(at.headways.map(h => h.tripId))} start at ${name}. The feed gives headways and leaves exact_times empty. Expect vehicles at roughly those intervals. The file promises no particular minute for the last one.${ending}` : `On ${shortDate(date)}, ${listed(at.departures.map(d => `${d.tripId} leaves at ${clock(d.time)}`))}.${ending}`}\n\nTo build a departure board, first find the services active on the date. Keep their trips, then check that the stop comes before the end of each trip. That gives the published schedule.` });
 
     const { scene: canvas, stage: s } = studio(this);
     /** The right column as a view of the step's state: check compares its words with the state at each step's end. */

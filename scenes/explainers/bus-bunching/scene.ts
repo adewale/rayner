@@ -47,9 +47,9 @@ export default explain({
     });
     say('return', {
       title: 'Back at your stop',
-      caption: `${this.answer}. Read B’s arrival gaps from stop one to six. The same rule runs five times. By the time you see A, the wait behind it has fallen from four minutes to ${duration(last.behind)}. Try a different boarding speed and watch the last gap change.`,
+      caption: `${this.answer}. Read B’s arrival gaps from stop one to six. The same rule runs five times. By the time you see A, the wait behind it has fallen from four minutes to ${duration(last.behind)}. Change Seconds per rider and watch the last gap change.`,
       example: { ...last, gaps: stops.map(s => s.behind) },
-      draw: (s, d) => waits(s, d, s.gaps.map(duration).join('   ')),
+      draw: (s, d) => waits(s, d, s.gaps.map(duration).join('   '), 'time', 'B’s wait behind A at stops 1 to 6'),
       describe: s => read(s) + ' B follows A by ' + s.gaps.join(', ') + ' seconds at successive stops.',
     });
   },

@@ -85,9 +85,9 @@ export default explain({
       caption: `You sign in through a browser on your phone. Two apps can open the return link. This time the wrong one opens it.\n\nThe link carries an OAuth authorization code. The other app presents it first. The code is genuine and unused. The client ID and redirect address are public. In this exchange the server issues an access token. What could tie the code to the app that began your sign-in?` });
     say('secret', {
       render: paintSecret,
-      title: 'Give this sign-in its own secret',
+      title: 'Each sign-in gets its own secret',
       line: 'The challenge is the base64url SHA-256 of the verifier.',
-      caption: `A password built into the app would be shared across installed copies. Instead the app makes a fresh, unpredictable string just for this sign-in. Call it the verifier.\n\nNow make a second string that’s easy to check later. Hash the verifier with SHA-256 and encode the resulting bytes with base64url. The result is the challenge. OAuth calls this recipe S256.` });
+      caption: `A password built into the app would be shared across installed copies. Instead the app makes a fresh, unpredictable string just for this sign-in. Call it the verifier.\n\nThe app then makes a second string that’s easy to check later. It hashes the verifier with SHA-256 and encodes the resulting bytes with base64url. The result is the challenge. OAuth calls this recipe S256.` });
     // The same messages supply both the arrows and the answer to the prediction.
     const attack = flow.filter(m => m.from === 'X' || m.to === 'X');
     const exchange = flow.filter(m => m.channel === 'tls' && (m.from === 'C' || m.to === 'C'));
@@ -102,7 +102,7 @@ export default explain({
     say('authorize', {
       render: paintAuthorize,
       title: 'The authorization request carries the challenge and S256',
-      line: 'It goes through the browser, so treat the challenge as public.',
+      line: 'It goes through the browser, so the challenge is public.',
       caption: `The app sends the challenge and the name of the recipe through the browser. The server can now check a proposed verifier by applying S256 and comparing the result with the challenge.\n\nThe challenge can be public. Working backwards from it to a matching verifier is infeasible when the app has chosen a strong random string.` });
     say('code', {
       render: paintCode,
@@ -125,17 +125,19 @@ export default explain({
       render: paintExchange,
       title: 'The original verifier reproduces the stored challenge',
       line: `S256(verifier) = ${client.comparison} ${prefix(challenge)}. The code is spent.`,
-      caption: `${attacker ? 'In this model the failed attempt leaves the code unused. If the original app also receives the code, it can still redeem it. ' : ''}The client sends the code and original verifier directly to the server over an encrypted TLS connection. The challenge matches. The reply is “${client.result}”.\n\nSend that same request twice and the second one fails. The verifier still matches, but the code has been spent.` });
+      caption: `${attacker ? 'In this model the failed attempt leaves the code unused. If the original app also receives the code, it can still redeem it. ' : ''}The client sends the code and original verifier directly to the server over an encrypted TLS connection. The challenge matches. The reply is “${client.result}”.\n\nSuppose that same request arrived twice. The second would fail. The verifier still matches, but the code has been spent.` });
     say('channels', {
       render: paintChannels,
       title: 'The verifier takes a private route',
       line: 'Trace the verifier. Which lane does it use?',
-      caption: `This is Proof Key for Code Exchange, or PKCE. ${this.answer}. The verifier goes only in the client’s own TLS request.\n\nThat separation is what protects this exchange if the return link goes astray. It can’t deliver a lost link to the right app. And if the verifier leaks from the app too, the protection is gone.` });
+      caption: `This is Proof Key for Code Exchange, or PKCE. ${this.answer}. The verifier goes only in the client’s own TLS request.\n\nPKCE can’t deliver a lost link to the right app. And if the verifier leaks from the app too, the protection is gone. But while the verifier stays private, that separation is what protects this exchange if the return link goes astray.` });
+    // After the story: the whole race on one picture, which the machine plays and rayner check explores in every order.
     if (attacker) say('any-order', {
+      kind: 'detail',
       render: paintAnyOrder,
-      title: 'The same error can have two causes',
-      line: 'Keep the malicious app first. Change just the authorization request.',
-      caption: `A log saying invalid_grant leaves a question open. Was the code unused when the wrong verifier arrived, or had the client spent it already?\n\nKeep the thief first. Without a challenge, the server issues a token. With S256, in every order of these messages the malicious app never gets a token. The check on an unused code tells you why.` });
+      title: 'The thief arrives first and is still refused',
+      line: 'The note under invalid_grant says why: the code was unused and the hashes differ.',
+      caption: `Here the whole race plays on one picture. The malicious app presents the code and a guess before the client does. The server refuses, and its note says why. The code was unused at arrival. The hashes differed. Then the client’s request succeeds.\n\nArriving first is not enough. With S256, in every order of these messages the malicious app never gets a token.` });
 
     const { scene: canvas, stage: s } = studio(this);
     const redirect = flow.find(m => m.to === 'C' && 'code' in m.carries)!;

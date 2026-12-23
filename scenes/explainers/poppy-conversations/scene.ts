@@ -164,16 +164,25 @@ export default explain({
     const offer = after.find(w => w.said?.line === 'offer')!.said!;
     const question = after.find(w => w.said?.line === 'size')!.said!;
     const confirmation = after.find(w => w.said?.line === 'confirm')!.said!;
+    const shopChanged = [
+      ...(roleOf('company agent') !== roleOf('person') ? ['role'] : []),
+      ...(authorOf('company agent') !== authorOf('person') ? ['author.type'] : []),
+    ];
     say('read', { send: [STEPS[1]], live: true,
       title: 'Same side, different writer',
       line: `The offer has role ${roleOf(offer.speaker)} and author.type ${authorOf(offer.speaker)}.`,
-      caption: `The first message has role ${roleOf("you")}. That means it came from your side. If you had typed it yourself, author.type would say ${authorOf("you")}. Here it says ${authorOf("agent")}.\n\nThe shop replies “${LINES[offer.line]}” Both writers are AIs, so both messages have author.type agent. This time the role is company.\n\n${this.answer}.`,
+      predict: {
+        prompt: 'A person at the shop takes over from its AI. Which field changes?',
+        options: ['role', 'author.type', 'Both'],
+        answer: shopChanged.length === 2 ? 'Both' : shopChanged[0]!,
+      },
+      caption: `The first message has role ${roleOf("you")}. That means it came from your side. If you had typed it yourself, author.type would say ${authorOf("you")}. Here it says ${authorOf("agent")}.\n\nThe shop replies “${LINES[offer.line]}” Both writers are AIs, so both messages have author.type agent. This time the role is company. Role names the side. The author type names the kind of writer.`,
     });
 
     say('person', { send: STEPS[2],
       title: 'Alex takes over at the shop',
       line: `“${LINES[question.line]}” has role ${roleOf(question.speaker)} and author.type ${authorOf(question.speaker)}.`,
-      caption: `Faced with a $70 upgrade, your agent asks for a person. The shop’s AI can still reply while it looks for someone. Had nobody been free, it would have explained why.\n\nAlex joins. The shop changes its responder to human. “${LINES[question.line]}” The message still has role company. Alex would like you to answer in person.`,
+      caption: `Faced with a $70 upgrade, your agent asks for a person. While the shop looks for someone, the conversation’s handoff field reads pending and its AI can still reply. Had nobody been free, it would have explained why.\n\nAlex joins. Handoff goes back to none and responder changes to human. “${LINES[question.line]}” The message still has role company. Alex would like you to answer in person.`,
       predict: {
         prompt: 'Will that invitation alone open a Direct Conversation?',
         options: ['Yes', 'No'], answer: openDirectOf(after.find(w => w.invited)!) ? 'Yes' : 'No',
@@ -189,21 +198,19 @@ export default explain({
     say('direct', { send: STEPS[4],
       title: 'You agree to a second conversation',
       line: 'Only your agent can open it.',
-      caption: 'You say yes. Your agent opens a Direct Conversation linked to the original. The shop keeps the earlier history. A specialist joins and asks you the same question Alex asked your agent.\n\nYour agent can follow along. If it tries to send another message to the original conversation, the shop replies 409 direct_conversation_open. That conversation has to wait.',
+      caption: `You say yes. Your agent opens a Direct Conversation linked to the original. A specialist joins and asks you the question Alex asked your agent. Your agent can follow along. The original conversation waits. A message sent there now gets 409 direct_conversation_open.\n\n${this.answer}.`,
     });
 
     say('words', { send: [STEPS[5][0]],
       title: '“Medium, please.”',
       line: 'Which field distinguishes you from your agent?',
-      caption: 'You type the answer yourself. Your agent forwards it unchanged, with role user and author.type human. In Poppy only your own words count as yours. A translation or summary by the agent would carry the agent mark, even if it captured your meaning perfectly.',
-      predict: {
-        prompt: 'A specialist takes over from the shop’s AI and repeats its line. Which field changes?',
-        options: ['role', 'author.type', 'Both'], answer: 'author.type',
-      },
+      caption: 'You type the answer yourself. Your agent forwards it unchanged, with role user and author.type human. In Poppy only your own words count as yours. A translation or summary by the agent would carry the agent mark.\n\nThe opening line was your agent’s, marked agent. This one is yours, marked human. Both have role user. Identical words could carry either mark, so each message needs its own record of who wrote it.',
     });
 
+    // What follows tours the rest of section 8: details, off the reading path.
     say('confirmation', { send: [STEPS[5][1]],
       title: 'Two humans, one on each side',
+      kind: 'detail',
       line: `The specialist replies “${LINES[confirmation.line]}” Whose role is company?`,
       caption: `“${LINES[confirmation.line]}” The specialist wrote that confirmation. Both your message and the reply carry the human mark. The change from role user to role company tells us who asked for the medium and who confirmed it. An unfamiliar author type gives the reader no such assurance of a human writer. Poppy treats it as AI.`,
     });
@@ -219,8 +226,9 @@ export default explain({
 
     say('close', { send: [STEPS[6]], live: true,
       title: 'The original conversation resumes',
+      kind: 'detail',
       line: 'A closed chat can still have an exchange in progress.',
-      caption: 'Closing too soon could drop a message before the shop handles it. Your agent waits for the reply to finish, then closes the Direct Conversation. The original chat resumes. The exchange can still be in progress.\n\nRead the first two messages from your side together. “Return jacket 1042.” “Medium, please.” Both came from the user side. You wrote the second one yourself. That’s why each message needs its own record of who wrote it.',
+      caption: 'Closing too soon could drop a message before the shop handles it. Your agent waits for the reply to finish, then closes the Direct Conversation. The original chat resumes. The exchange can still be in progress.',
       shown: {},
     });
   },

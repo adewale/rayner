@@ -129,7 +129,7 @@ test('the feature index points each feature at a catalogued explainer that uses 
   assert.match(await found((l) => l.lookup[restore]!.scenes.push('python-dict')), /lookup "An object put back where it was": python-dict uses none of saveState, Transform\(m, 'saved'\)/);
   // A feature no explainer uses says so, until one does.
   const arcs = (l: Ledger) => l.lookup.push({ feature: 'An arc of a circle', uses: '`Arc`', guide: '[Scene](REFERENCE.md#scene)', scenes: [], names: ['Arc'] });
-  assert.match(await found(arcs), /lookup "An arc of a circle": great-circle, seasons use Arc; name one in its scenes/);
+  assert.match(await found(arcs), /lookup "An arc of a circle": seasons uses Arc; name it in its scenes/);
   // The page links the file that uses the feature, in the repository, since the package does not ship the collection.
   const index = rendered(ledger, ROOT, u);
   const page = index.get([...index.keys()].find((f) => f.endsWith('FEATURE-TOUR.md'))!)!;

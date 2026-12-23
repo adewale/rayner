@@ -11,7 +11,7 @@ walks through `GrowFromEdge` line by line).
 | --- | --- | --- |
 | Stretch from a baseline while fading in | `GrowFromEdge` | Captured chart bars grow from the bottom; Gantt tasks from the left; the Galton board's bins fill from their floor |
 | Move a temporary token along a route while it fades in and out | `PulseAlongPath` | Captured sequence-message build-ins; the Galton board's 64 balls, one down each route |
-| Drive drawings from one sampled number | `change` with `runTime`; `c.follow` in an authored transition | Great circle and henge: a globe and a sky redrawn from a turning viewpoint; token bucket: the gauge and the chart's climb from the same elapsed time; ring-buffer pointers turning round the ring |
+| Drive drawings from one sampled number | `change` with `runTime`; `c.follow` in an authored transition | Great circle: a globe redrawn from a turning viewpoint; token bucket: the gauge and the chart's climb from the same elapsed time; the pointers of `ring-buffer-code` turning round the ring |
 
 The first two replaced private classes in `explain/diagrams.ts`, which now builds its
 bars and tokens in with them from `rayner/extras`; its diagram controller keeps the graph
@@ -159,7 +159,7 @@ shape would drop a keyed part.
 The token bucket's refill draws the gauge at `min(5, previous + elapsed × rate)` and
 the climbing line up to the same elapsed time, so the corner where the cap takes over
 appears in both at once; the accept or refuse that follows is a discrete `Transform`.
-The ring buffer turns each pointer through one angle, from the slot it leaves to the
+The ring buffer's code walkthrough (`ring-buffer-code`) turns each pointer through one angle, from the slot it leaves to the
 slot it reaches, so its invariant that the pointers stay on their circle holds on
 every frame. [Sampled parameters](https://github.com/adewale/rayner/blob/main/docs/PARAMETERS.md) records why each changed.
 

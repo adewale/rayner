@@ -270,7 +270,7 @@ every registered invariant on every frame of every scenario, so an invariant abo
 happens between steps (a gauge meeting a line, a pointer on its circle) fails at the
 first frame that breaks it. Sampled from its angle by a view's tween, the dot holds; morphed
 between its two ends with `Transform`, it cuts through the centre, and the recipe's test
-finds those frames. `token-bucket` and `ring-buffer` declare invariants of this kind.
+finds those frames. `token-bucket` and `ring-buffer-code` declare invariants of this kind.
 
 The recipe's `invariantFailures(Scene, inner?)` runs them in a test, with a sink of its own, and
 it is the pattern for a check of your own: a sink receives every frame of a full run, reads the

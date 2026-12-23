@@ -94,7 +94,7 @@ export default explain({
     say('spawn', {
       render: paintSpawn,
       title: 'Why does a move fail a sharing check?',
-      line: 'Predict: isn’t Arc the thread-safe pointer? Why is x refused?',
+      line: 'Isn’t Arc the thread-safe pointer? Why is x refused?',
       // functions.rs:125-129: spawn needs F: Send + 'static. The error lines are rustc's, checked in
       // model.test.ts.
       caption: 'Your worker has one job. Set a number to 1. You put the number in a Cell<i32>, wrap it in Arc and call the result x. Then you write thread::spawn(move || x.set(1)).\n\nRust refuses. The error says the Cell can’t be shared between threads. But you wrote move, and you haven’t even cloned x. Who else could possibly write to it?',
@@ -114,16 +114,16 @@ export default explain({
       render: paintCell,
       kind: 'main',
       title: 'Give the worker the Cell',
-      line: 'Now wrap the Cell in Arc and trace both writers.',
+      line: 'What changes once the Cell sits in an Arc with two writers?',
       // marker.rs:541-548: Cell::set takes &self and performs no synchronization, so Cell cannot
       // be Sync. cell.rs:320 Send where T: Send; cell.rs:328 !Sync.
-      caption: 'Remove the Arc. When you move the whole Cell<i32> into the worker, you lose access. The worker can call set safely.\n\nNow try lending the worker a shared reference. Cell::set takes &self, so both of you could write to the same storage at once. There’s no lock. That puts Cell<i32> in the “Send only” category.',
+      caption: 'Suppose you remove the Arc. When you move the whole Cell<i32> into the worker, you lose access. The worker can call set safely.\n\nNow suppose you lend the worker a shared reference. Cell::set takes &self, so both of you could write to the same storage at once. There’s no lock. That puts Cell<i32> in the “Send only” category.',
     });
     const writers = { owners: 2, payload: 'Cell', lock: 'Mutex' };
     say('writers', {
       title: 'One move can leave two writers',
       line: 'Trace both writes. Where must one writer wait for the other?',
-      caption: 'Put the Arc back. Imagine cloning it just before the move. You keep one handle and send the other. Both of you could now call set on the same Cell.\n\nArc updates its owner count atomically. That leaves the writes to the Cell exposed. To make the writers take turns, put a single Mutex around that Cell. Whoever gets the lock first must release it before the other can get in.',
+      caption: 'With the Arc back, imagine cloning it just before the move. You keep one handle and send the other. Both of you could now call set on the same Cell.\n\nArc updates its owner count atomically. That leaves the writes to the Cell exposed. To make the writers take turns, put a single Mutex around that Cell. Whoever gets the lock first must release it before the other can get in.',
       example: writers,
       draw: (st: typeof writers, s: DrawContext) => table(s, ['Arc owners', 'Caller', 'Payload', 'Worker'], [
         { key: 'bare', cells: [st.owners, 'set →', st.payload, '← set'] },
@@ -146,13 +146,13 @@ export default explain({
       line: 'Rc is the single-threaded Arc: its owner count is a plain integer.',
       // marker.rs:74-79: two threads cloning Rcs to one value could update the count at once,
       // undefined behaviour because Rc does not use atomic operations. rc.rs:334 and :342.
-      caption: 'Replace Arc with Rc and put a plain i32 inside. Even if nobody ever writes to that integer, cloning or dropping a handle updates the owner count. Rc uses a non-atomic count. Two threads updating it together could cause a data race. Rc<i32> is neither Send nor Sync.',
+      caption: 'Suppose you replace Arc with Rc and put a plain i32 inside. Even if nobody ever writes to that integer, cloning or dropping a handle updates the owner count. Rc uses a non-atomic count. Two threads updating it together could cause a data race. Rc<i32> is neither Send nor Sync.',
     });
     say('i32', {
       render: paintI32,
       kind: 'detail',
       title: 'The integer on its own',
-      line: 'Predict: three quadrants are filled. What could be Sync but not Send?',
+      line: 'Three quadrants are filled. What could be Sync but not Send?',
       // marker.rs:92 and :657 declare both as auto traits; :521 says primitive types are Sync;
       // the Nomicon (lines 20-23) says almost all primitives are Send and Sync.
       caption: 'You can move an i32 to another thread. You can also give it a shared reference to the integer, since that reference only permits reading. So i32 is both Send and Sync.\n\nRust calls these auto traits. A type normally inherits them from its parts, though the library can supply specific rules, as it does for Rc and Cell.',
@@ -161,7 +161,7 @@ export default explain({
       render: paintGuard,
       kind: 'detail',
       title: 'A value you can lend but can’t send',
-      line: 'Predict: what could make the opening’s Cell safe to share?',
+      line: 'What could make the opening’s Cell safe to share?',
       // mutex.rs:282-289: not Send because with POSIX threads a lock must be released on the thread
       // that acquired it. mutex.rs:291-294: Sync if T: Sync, because &MutexGuard gives &T.
       caption: 'Taking a mutex lock gives you a MutexGuard. Dropping the guard releases the lock. Some platforms require the same thread to do both, so Rust keeps the guard on the thread that acquired it.\n\nYou can still lend another thread a shared reference to a MutexGuard<i32>. It can read the integer without taking responsibility for unlocking. This is the fourth possibility, Sync without Send. Across the two traits, every combination occurs.',
@@ -213,7 +213,7 @@ export default explain({
       // functions.rs:125-129: spawn needs F: Send + 'static. scoped.rs:201-204: Scope::spawn needs
       // F: Send + 'scope. The Reference (types/closure.md:734): a closure is Send if values it captures
       // by shared reference are Sync and values it captures by move are Send (marker.rs:105, :537).
-      caption: `With thread::spawn, a move closure that owns x is Send only if x is Send. A scoped thread borrowing &x needs x to be Sync. Here x is ${run.name}. ${both ? 'Both transfers pass.' : 'Neither passes.'}\n\n${inner === 'cell' ? original ? 'For one writer, move the Cell directly. For two, share a lock.' : 'The worker can write through the lock.' : inner === 'rc' ? 'Another Rc owner could still update its count elsewhere.' : 'The integer already allowed both transfers.'} When a move fails, ask what access survives in the caller. The thread API’s lifetime requirements still apply.`,
+      caption: `With thread::spawn, a move closure that owns x is Send only if x is Send. A scoped thread borrowing &x needs x to be Sync. Here x is ${run.name}. ${both ? 'Both transfers pass.' : 'Neither passes.'}\n\n${inner === 'cell' ? original ? 'For one writer, move the Cell directly. For two, share a lock.' : 'The worker can write through the lock.' : inner === 'rc' ? 'Another Rc owner could still update its count elsewhere.' : 'The integer already allowed both transfers.'} When a move fails, ask what access survives in the caller.`,
     });
 
     const { scene: canvas, stage: s } = studio(this);

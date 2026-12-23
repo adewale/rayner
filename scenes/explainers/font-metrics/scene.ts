@@ -80,7 +80,7 @@ export default explain({
       example: layout, draw: drawLayout,
       title: `Measure the wrong face and the marker lands ${(wrong - actual).toFixed(2)} units too far`,
       line: `Same phrase, size and ${GAP}-unit gap; only the measurement changes.`,
-      caption: `You’re placing a dot just after the words “${SAMPLE}”. You ask for a gap of ${GAP} units. You get ${(wrong - actual + GAP).toFixed(2)}.\n\nThe lettering is EB Garamond. Its width is ${actual.toFixed(2)} units, but the layout reserved ${wrong.toFixed(2)}, the width in JetBrains Mono. The dot landed exactly where the layout put it. A quick repair suggests itself. Move the dot left by ${(wrong - actual).toFixed(2)}.`,
+      caption: `You’re placing a dot just after the words “${SAMPLE}”. You ask for a gap of ${GAP} units. You get ${(wrong - actual + GAP).toFixed(2)}.\n\nThe lettering is EB Garamond. Its width is ${actual.toFixed(2)} units, but the layout reserved ${wrong.toFixed(2)}, the width in JetBrains Mono. The dot landed exactly where the layout put it. A quick repair suggests itself: move the dot left by ${(wrong - actual).toFixed(2)}.`,
       predict: {
         prompt: 'When the pen crosses a space, does the marker move farther right?',
         options: ['Yes', 'No'],
@@ -92,7 +92,7 @@ export default explain({
       describe: (st: typeof advance) => `A tick under “${SAMPLE}” at each of its ${st.pen.starts.length - 1} pen positions, and dashed cells around its ${st.pen.spaces.length} spaces`,
       draw: drawAdvance,
       predict: {
-        prompt: `Move the opening’s JetBrains Mono marker left by ${correction.toFixed(2)} units. If we shorten the label to “Ink”, will that same correction work?`,
+        prompt: `Suppose the opening’s JetBrains Mono marker moves left by ${correction.toFixed(2)} units. If we then shorten the label to “Ink”, will that same correction work?`,
         options: ['Yes', 'Too far left', 'Too far right'],
         answer: inkError < correction ? 1 : inkError > correction ? 2 : 0,
       },
@@ -109,7 +109,7 @@ export default explain({
       draw: drawRulers,
       title: `The upper marker went ${GAP} past a JetBrains Mono ruler`,
       line: 'Upper ticks: Garamond’s advances, as drawn. Lower: JetBrains Mono’s, as measured.',
-      caption: `Start both pens together. After just “Ink”, Mono is ${inkError.toFixed(2)} units ahead. Apply the old correction of ${correction.toFixed(2)} and the dot lands ${(correction - inkError).toFixed(2)} units too far left. It ends up inside the word.\n\nEvery Garamond glyph here advances less than Mono’s ${monoRun.glyphs[0]!.ax.toFixed(2)}, so the error grows with each step. The offset that repaired the long label included the errors for nine characters we just deleted.`,
+      caption: `Both pens start together. After just “Ink”, Mono is ${inkError.toFixed(2)} units ahead. Apply the old correction of ${correction.toFixed(2)} and the dot lands ${(correction - inkError).toFixed(2)} units too far left. It ends up inside the word.\n\nEvery Garamond glyph here advances less than Mono’s ${monoRun.glyphs[0]!.ax.toFixed(2)}, so the error grows with each step. The offset that repaired the long label included the errors for nine characters we just deleted.`,
     });
     // 4. Within one family, every cut is its own face. The rows are a view of the advances the state
     // records, and are described from them.
@@ -171,7 +171,15 @@ export default explain({
           widths === 'natural'
             ? 'Under each box: how far its word was stretched to fit. Here, not at all.'
             : 'Under each box: how far its word was stretched to fit the width Inter would need.',
-        caption: `Could we convert measurements from one face to another by scaling them? Consider two boxes labelled Ink and Paper. The layout reserves room for each label and the renderer fits its Garamond letters into that width.\n\nMeasured in Garamond, both factors are ×1.000. Inter estimates give Ink ×${estimated.Ink!.toFixed(3)} and Paper ×${estimated.Paper!.toFixed(3)}. Paper’s is larger than Ink’s. Undo Ink’s stretch on both labels and Paper still comes out ×${(estimated.Paper! / estimated.Ink!).toFixed(3)} as wide as intended.\n\nEven these two short words need different corrections. Measure the actual label at the size and cut you’ll draw. Then add the gap.`,
+        // The caption speaks of the figures its own picture shows: both rows of them when measured, the stretches alone from Inter.
+        caption: `Could one scale factor convert one face’s widths into another’s? The layout reserves room for each label and the renderer fits its Garamond letters into that width.\n\n${widths === 'natural'
+          ? `Measured in Garamond, both factors are ×${stretch.Ink!.toFixed(3)}. Below them, Inter estimates would give Ink ×${estimated.Ink!.toFixed(3)} and Paper ×${estimated.Paper!.toFixed(3)}.`
+          : `Laid out from Inter estimates, Ink is stretched ×${stretch.Ink!.toFixed(3)} and Paper ×${stretch.Paper!.toFixed(3)}.`} Paper’s is larger than Ink’s, so no single scale corrects both.${widths === 'natural' ? '' : ' Set Diagram widths to Measured in EB Garamond and neither word is stretched.'} Measure the actual label at the size and cut you’ll draw.`,
+        // The notes describe themselves. The Inter figures drawn under them, when the layout was measured, are said here.
+        ...(widths === 'natural' ? { describe: (st: FontState | { phase: 'unmeasured' }) => {
+          const { estimated } = having(st, 'estimated');
+          return `Under each note, what Inter estimates would give: ${WORDS.map(([, text]) => `${text} ×${estimated[text]!.toFixed(3)}`).join(' and ')}`;
+        } } : {}),
       });
     });
   },

@@ -176,6 +176,8 @@ function narrowLedger(s: DrawContext, parts: Parts, title: readonly string[], ro
 const NAME: Record<Speaker, string> = { agent: 'your agent', you: 'you', 'company agent': 'the Company Agent', person: PERSON.name };
 /** Who is speaking in a turn, as a reader would say it: the person at the Direct Conversation is the specialist. */
 const speakerName = (t: Turn) => (t.speaker === 'person' && t.at === 'direct' ? 'the specialist' : NAME[t.speaker]);
+/** The speaker with its verb: "you say", "your agent says". */
+const speakerSays = (t: Turn) => `${speakerName(t)} ${t.speaker === 'you' ? 'say' : 'says'}`;
 const fields = (c: Conv) => `working ${c.working}, handoff ${c.handoff}, responder ${c.responder}, closed ${c.closed}`;
 
 /** The rows of the ledger for a conversation, or for none yet. */
@@ -213,7 +215,7 @@ export function sayWorld(w: World, shown: Shown = {}): string {
     : w.direct === 'closed' ? ' A Direct Conversation was opened and has closed.' : ' No Direct Conversation has opened.';
   const invite = w.invited ? ' The Company’s invitation, a user_requested envelope, lies in front of your agent, waiting for your answer.' : '';
   const turnWords = w.said && w.said.at === activeOf(w)
-    ? ` On the ${w.said.at === 'main' ? 'conversation’s' : 'Direct Conversation’s'} table, ${speakerName(w.said)} says “${LINES[w.said.line]}”, marked ${authorOf(w.said.speaker) === 'human' ? 'person' : 'AI'} (author.type ${authorOf(w.said.speaker)}, role ${roleOf(w.said.speaker)}).`
+    ? ` On the ${w.said.at === 'main' ? 'conversation’s' : 'Direct Conversation’s'} table, ${speakerSays(w.said)} “${LINES[w.said.line]}”, marked ${authorOf(w.said.speaker) === 'human' ? 'person' : 'AI'} (author.type ${authorOf(w.said.speaker)}, role ${roleOf(w.said.speaker)}).`
     : ' Nothing is said on the table in use.';
   const owner = shown.owner
     ? ` A place card names the conversation’s owner: ${AGENT.name}, User ID ${USER_ID}, account ${ACCOUNT}. A message from that owner signed in to account ${ACCOUNT} is accepted; ${ownerRows().slice(1).map((r) => `${r.label}: ${r.value}`).join('; ')}.`
@@ -335,7 +337,7 @@ export function drawWorld(w: World, s: DrawContext, shown: Shown): Group {
   // The turn of speech on the table in use, in front of its writer.
   if (w.said && w.said.at === active) {
     const text = LINES[w.said.line], place = turnPlace(s, w, w.said);
-    parts.add(emphasised(turn(s, text, authorOf(w.said.speaker) === 'human' ? 'person' : 'ai', place.at, place.seat), `${speakerName(w.said)} says: ${text}`), 'turn');
+    parts.add(emphasised(turn(s, text, authorOf(w.said.speaker) === 'human' ? 'person' : 'ai', place.at, place.seat), `${speakerSays(w.said)}: ${text}`), 'turn');
   }
 
   // On the right: the state fields of the conversation in use, or, at the ownership step, who may continue it.

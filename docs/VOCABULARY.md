@@ -129,11 +129,10 @@ Each name's promise is checkable:
   lookup rows by the name looked up and its sample rows by row length, so
   `bloom-pipeline:wolf:Filter` is wolf's answer in either scenario, and
   `scenes/explainers/bloom-filter/scene.test.ts` reads each keyed cell against the model.
-- `seenFrom` hides what the body hides. great-circle and henge draw with it: henge's two tilted
-  Earths have a translucent body, the axis dashed inside it (`hidden: 'dashed'`) and solid where
-  it stands out of each pole (`'behind'`). Henge also draws each place's sky as a sphere, from
-  outside (the dome) and from its centre (the street, gnomonic), turns the year by varying the orbital longitude, and puts its places on a globe with the street carried on as
-  a great circle.
+- `seenFrom` hides what the body hides. great-circle and henge draw with it: great-circle's
+  sheet through the route is solid where it stands out of the globe (`hidden: 'behind'`). Henge
+  draws each place's sky as a sphere, from outside (the dome) and from its centre (the street,
+  gnomonic), and turns the year by varying the orbital longitude.
 
 ## API audit decisions
 

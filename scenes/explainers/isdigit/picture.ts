@@ -1,7 +1,7 @@
-import { Text, Rectangle, Line, Group } from '../../../src/index.ts';
+import { Text, Rectangle, Group } from '../../../src/index.ts';
 import type { Mobject, Box, Vec } from '../../../src/index.ts';
 import type { DrawContext } from '../../../explain/drawing.ts';
-import { CHARS, PREDICATES, COUNTS, intOf } from './model.ts';
+import type { COUNTS } from './model.ts';
 import { grouped } from '../lib/format.ts';
 import type { NumericType, Outcome, Predicate } from './model.ts';
 
@@ -36,61 +36,6 @@ const SPOTS: Record<string, readonly Vec[]> = {
     [5.1, -3.0],
   ],
 };
-
-/** The lineup step's state: the eight characters, and how many of them from the left each check accepts. */
-export interface LineupState {
-  /** This scenario's character, circled, and its check, whose bracket is heavier. */
-  char: string;
-  guard: Predicate;
-  lineup: { char: string; type: NumericType; int: ReturnType<typeof intOf> }[];
-  accepted: Record<Predicate, number>;
-}
-
-/**
- * The eight characters in one row, a bracket over the run from the left that each check accepts and
- * under the runs int() parses and rejects, this scenario's character circled, and ² said underneath.
- */
-export function drawLineup(st: LineupState, s: DrawContext): Group {
-  const ink = s.look.ink,
-    sup = CHARS.super.char;
-  const slot = (i: number) => -6.3 + i * 1.8,
-    ROW = -0.8;
-  /** A bracket over (up) or under (down) characters a to b, with its words at its left end. */
-  const bracket = (a: number, b: number, y: number, up: boolean, words: string, color: string, heavy = false) => {
-    const x0 = slot(a) - 0.78,
-      x1 = slot(b) + 0.78,
-      tick = up ? -0.15 : 0.15,
-      stroke = { stroke: color, strokeWidth: heavy ? 0.075 : 0.03 };
-    return [
-      new Line([x0, y], [x1, y], stroke),
-      new Line([x0, y], [x0, y + tick], stroke),
-      new Line([x1, y], [x1, y + tick], stroke),
-      new Text(words, { fontSize: SIZE, font: 'mono', color, weight: heavy ? 'bold' : 'normal' }).moveTo([x0 + 0.12, y + (up ? 0.37 : -0.37)], [-1, 0]),
-    ];
-  };
-  const marks: Mobject[] = [];
-  PREDICATES.forEach((k, level) => {
-    marks.push(...bracket(0, st.accepted[k] - 1, 0.32 + level * 0.95, true, `${k}() → True`, k === st.guard ? s.look.emphasis : ink, k === st.guard));
-  });
-  // The run from the left that int() parses, and the values it returns.
-  const parses = st.lineup.filter((x) => 'value' in x.int).length,
-    returned = [...new Set(st.lineup.slice(0, parses).map((x) => (x.int as { value: number }).value))];
-  marks.push(
-    ...bracket(0, parses - 1, -1.75, false, `int() → ${returned.join(' or ')}`, s.look.good),
-    ...bracket(parses, st.lineup.length - 1, -1.75, false, 'int() → ValueError', s.look.bad),
-  );
-  const glyphs = st.lineup.map((x, i) => new Text(x.char, { fontSize: 1.15, color: ink }).moveTo([slot(i), ROW]));
-  const ring = new Rectangle({ width: 1.5, height: 1.5, cornerRadius: 0.15, stroke: s.look.emphasis, strokeWidth: 0.05, fill: 'none' }).moveTo([
-    slot(st.lineup.findIndex((x) => x.char === st.char)),
-    ROW,
-  ]);
-  return new Group(
-    ...glyphs,
-    ring,
-    ...marks,
-    new Text(`${sup}: isdigit() → True, int('${sup}') → ValueError`, { fontSize: SIZE * 1.1, font: 'mono', color: s.look.bad }).moveTo([0, -3.3]),
-  );
-}
 
 /** The nested-sets step's state: the counts, what the check did, and each character's numeric type. */
 export interface SetsState {

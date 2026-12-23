@@ -8,11 +8,11 @@ import { type Box, type Scene, Text } from '../src/index.ts';
 import { TraceSink, loadFonts } from '../explain/testing.ts';
 import type { EndedStep, SceneClass, SceneState } from '../src/index.ts';
 import { withIntent, withSettings } from '../explain/testing.ts';
-import RingBufferScene from '../scenes/explainers/ring-buffer/scene.ts';
+import RingBufferScene from '../scenes/explainers/ring-buffer-code/scene.ts';
 import TokenBucketExplainer from '../scenes/explainers/token-bucket/scene.ts';
 import { readFileSync } from 'node:fs';
 
-const RingBufferExplainer = withIntent(RingBufferScene, readFileSync('scenes/explainers/ring-buffer/script.md', 'utf8'), 'scenes/explainers/ring-buffer/script.md');
+const RingBufferExplainer = withIntent(RingBufferScene, readFileSync('scenes/explainers/ring-buffer-code/script.md', 'utf8'), 'scenes/explainers/ring-buffer-code/script.md');
 
 await loadFonts();
 

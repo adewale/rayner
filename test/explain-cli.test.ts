@@ -130,19 +130,20 @@ test('`rayner describe` prints the explainer as JSON, every scenario and step', 
 test('`rayner see` prints a step: its resting picture as text, title, caption, picture and state changes', async () => {
   const folder = await mkdtemp(join(tmpdir(), 'explain-see-'));
   try {
-    const scene = join(ROOT, 'scenes/explainers/ring-buffer/scene.ts'),
+    // The ring buffer with its code walkthrough: ten steps, six of them on the main path.
+    const scene = join(ROOT, 'scenes/explainers/ring-buffer-code/scene.ts'),
       svg = join(folder, 'result.svg');
     const result = await sourceCommand(['see', scene, 'result', '--out', svg]);
     assert.equal(result.status, 0, result.stderr);
     const out = result.stdout;
-    assert.match(out, /^ring-buffer · step 5 of 10: result/m);
+    assert.match(out, /^ring-buffer-code · step 5 of 10: result/m);
     assert.match(out, /^Path: main · teaching step 5 of 6$/m);
     assert.match(out, /^Title: \S/m);
     assert.match(out, /^Caption: \S/m);
     // What the step changed, from the trace: the model's ring after the last pushes.
     assert.match(out, /^Changed: .*tail: 0 → 2/m);
     // The drawing comes before the facts, and the heading is left out of it.
-    assert.match(out.slice(0, out.indexOf('ring-buffer ·')), /[┌─│]/);
+    assert.match(out.slice(0, out.indexOf('ring-buffer-code ·')), /[┌─│]/);
     assert.match(await readFile(svg, 'utf8'), /^<svg /);
     const missing = await sourceCommand(['see', scene, 'nope']);
     assert.equal(missing?.status, 1);

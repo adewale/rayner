@@ -140,7 +140,7 @@ export default explain({
       const closed = closedDoors(r).map(door);
       const outcome =
         chapter === 'predict'
-          ? 'Predict: stay or switch?'
+          ? 'Stay or switch?'
           : result === 'over'
             ? `The round is over: the car was behind ${O}.`
             : result
@@ -278,7 +278,7 @@ export default explain({
     const reveals = ROUND_EVENTS.filter(event => event.startsWith('open') || event.startsWith('car'));
     say('choice', { draw, describe,
       title: `You pick ${X}. The host opens ${B}. A goat!`,
-      line: 'Two closed doors. Should you switch? Try the same reveal under both host rules.',
+      line: 'Two closed doors. Should you switch? Change Host rule to see the same reveal under the other host.',
       caption: `You’re one decision away from driving home in a new car. The game show has three doors, each equally likely to hide the car. Two hide goats. You pick ${X}.\n\n` +
         (host === 'informed'
           ? `The host knows where the car is. He must open an unpicked door with a goat behind it. If he has a choice he flips a fair coin. He opens ${B}, shows you a goat and offers to trade your door for ${C}.`
@@ -329,8 +329,8 @@ export default explain({
       line: `Keep only rounds showing a goat at ${B}. Compare their widths. Does counting cells give the same odds?`,
       caption: `The strip lays out every round for a pick of ${X}. Use six equal tickets. Give each car position one heads and one tails.\n\n` +
         (host === 'informed'
-          ? `A wide cell holds two tickets because heads and tails lead to the same door. With the car at ${X}, the coin decides between ${others.join(' and ')}. Keep the one ticket that opens ${B}. With the car at ${B}, both tickets open ${C}. Discard them. With the car at ${C}, ${B} is the only goat you didn’t pick. Keep both tickets. The coin makes no difference.`
-          : `The coin decides between ${others.join(' and ')} in every game. Discard the three tickets that open ${C}. Of the three that open ${B}, discard the one that reveals the car. The two tickets left both show the goat you saw.`),
+          ? `A wide cell holds two tickets because heads and tails lead to the same door. With the car at ${X}, the coin decides between ${others.join(' and ')}. With the car at ${B}, both tickets open ${C}. With the car at ${C}, ${B} is the only goat you didn’t pick.`
+          : `The coin decides between ${others.join(' and ')} in every game, so each ticket gets its own cell. Twice the host opens the door with the car and the game is over.`),
       // Switching's chance once the goat is seen, from the model's cells.
       predict: { prompt: `Once ${B} shows a goat, how often does switching win?`, options: chances.map(([label]) => label), answer: wins(host) },
       state: rounds, shown: { chapter: 'rounds' },
@@ -343,8 +343,8 @@ export default explain({
           ? `With the car behind ${C}, he must open ${B}; with it behind ${X}, he opens ${B} half the time.`
           : `Wherever the car is, he opens ${B} half the time, so ${X} and ${C} keep equal shares.`,
       caption: host === 'informed'
-        ? `One ticket says stay with ${X}. Two say switch to ${C}. Switching wins ${seen.informed.swapSixths} of the ${seen.informed.sixths} surviving tickets, or ${percent(seen.informed.switchChance)}. There are two possible places for the car, but the show you watched happens twice as often with the car at ${C}.`
-        : `One ticket says stay with ${X}. One says switch to ${C}. Switching wins ${seen.random.swapSixths} of the ${seen.random.sixths} surviving tickets, or ${percent(seen.random.switchChance)}. The show you watched happens equally often with the car at either remaining door.`,
+        ? `Discard the tickets that open ${C}. One ticket says stay with ${X}. Two say switch to ${C}. Switching wins ${seen.informed.swapSixths} of the ${seen.informed.sixths} surviving tickets, or ${percent(seen.informed.switchChance)}. There are two possible places for the car, but the show you watched happens twice as often with the car at ${C}.`
+        : `Discard the three tickets that open ${C}. Of the three that open ${B}, discard the one that reveals the car. One ticket says stay with ${X}. One says switch to ${C}. Switching wins ${seen.random.swapSixths} of the ${seen.random.sixths} surviving tickets, or ${percent(seen.random.switchChance)}. The show you watched happens equally often with the car at either remaining door.`,
       state: { ...rounds, opened: B, seen: seen[host] }, shown: { chapter: 'odds' },
     });
 
@@ -364,8 +364,8 @@ export default explain({
 
     say('ties', {
       title: 'Both hosts know. Only one flips a coin.',
-      line: 'Cover the other columns. Which half of the first column changes?',
-      caption: `Tell a second informed host to favour ${B} whenever possible. Both hosts always show a goat. Now a goat at ${B} leaves two tickets for ${X} and two for ${C}. Switching wins ${tie.seen.swapSixths} out of ${tie.seen.sixths}.\n\nIf he opens ${C}, the car must be at ${B}. Switching wins both remaining games. Across all six it still wins ${allWins}, exactly when your first pick was wrong. The tie rule changes what a particular open door tells you.`,
+      line: 'Look only at the first column. Which half of it changes?',
+      caption: `Suppose a second informed host favours ${B} whenever possible. Both hosts always show a goat. Now a goat at ${B} leaves two tickets for ${X} and two for ${C}. Switching wins ${tie.seen.swapSixths} out of ${tie.seen.sixths}.\n\nIf he opens ${C}, the car must be at ${B}. Switching wins both remaining games. Across all six it still wins ${allWins}, exactly when your first pick was wrong. The tie rule changes what a particular open door tells you.`,
       state: { ...comparison, tie }, shown: { chapter: 'ties' },
     });
   },

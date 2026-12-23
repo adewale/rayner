@@ -113,14 +113,14 @@ export default explain({
         ? `Each of ${probe.word}’s three bits was set by another name.`
         : `With ${other.size} bits, ${probe.word} finds ${listed(otherProbe.locations)}, all set by cat and dog.`,
       caption: probe.maybe
-        ? `We can reconstruct what happened from the two sign-ups. Wolf gets ${listed(sources(m.owners, probe.locations))}. Every bit it needs is already set. The database says wolf is free. This is a false positive, and it costs us one read.\n\nRebuild with ${other.size} bits. Wolf now asks for ${listed(otherProbe.locations)}. Bit ${listed(otherProbe.locations.filter(j => !other.bits[j]))} is still zero, so we can skip the read.`
+        ? `We can reconstruct what happened from the two sign-ups. Wolf gets ${listed(sources(m.owners, probe.locations))}. Every bit it needs is already set. The database says wolf is free. This is a false positive, and it costs us one read.\n\nSet Filter memory to ${other.size} bits. Wolf then asks for ${listed(otherProbe.locations)}. Bit ${listed(otherProbe.locations.filter(j => !other.bits[j]))} is still zero, so we can skip the read.`
         : `Bit ${listed(zeros)} is still zero. We can offer wolf right away. With only ${other.size} bits, wolf would ask for ${listed(otherProbe.locations)}. Cat and dog have already set all three. That false positive would cost us a database read.`,
       example: falsePositive, draw: (st: typeof falsePositive, s: DrawContext) => drawLookup(st, s, 'plain'),
     });
     say('signup', {
       title: zeros.length ? 'Wolf signs up' : 'Wolf signs up. The bits stay the same.',
       line: 'Check wolf again, immediately after signup.',
-      caption: `Back at ${size} bits, the database now holds cat, dog and wolf. ${zeros.length ? `Adding wolf sets bit ${listed(zeros)}. The next visitor who asks for wolf gets a database check, and this time the name is taken.` : 'The sixteen bits are identical before and after signup. Both lookups need a database read, yet the answer changes from free to taken. No calculation on those bits alone could tell the two cases apart.'}`,
+      caption: `The database now holds cat, dog and wolf. ${zeros.length ? `Adding wolf sets bit ${listed(zeros)}. The next visitor who asks for wolf gets a database check, and this time the name is taken.` : 'The sixteen bits are identical before and after signup. Both lookups need a database read, yet the answer changes from free to taken. No calculation on those bits alone could tell the two cases apart.'}`,
       example: signup, draw: (st: typeof signup, s: DrawContext) => drawLookup(st, s, 'plain'),
     });
     const queryCosts = { ...both, queries, exactLookups, setBits, passChance, sampleSize, sampleFalsePositives, sizes };

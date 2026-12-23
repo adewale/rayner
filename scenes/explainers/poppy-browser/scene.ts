@@ -60,12 +60,12 @@ export default explain({
     claims: [
       { says: 'never its key', test: 'model.test.ts: a page fetched with the agent’s own client carries the Session header' },
       { says: 'works only with the cookie', test: 'model.test.ts: in no reachable state does a wrong browser join' },
-      { says: 'never touches the browser’s road', test: 'model.test.ts: the access token never passes through the browser' },
-      { says: 'Only this browser held the cookie half', test: 'model.test.ts: an authorized code submitted from a browser without its cookie fails' },
-      { says: 'only the agent could stamp', test: 'model.test.ts: in no reachable state does a wrong browser join' },
+      { says: 'never passes through the browser', test: 'model.test.ts: the access token never passes through the browser' },
+      { says: 'It held the join cookie', test: 'model.test.ts: an authorized code submitted from a browser without its cookie fails' },
+      { says: 'the agent had stamped the code', test: 'model.test.ts: in no reachable state does a wrong browser join' },
       { says: 'Only the agent can stamp the code', test: 'model.test.ts: the Company checks the Session header (5.3), the scope, then the code' },
       { says: 'the browser never sees the key', test: 'model.test.ts: the access token never passes through the browser' },
-      { says: 'Your agent refuses to stamp a code from a message', test: 'model.test.ts: the agent authorizes only a code its own browser loaded' },
+      { says: 'Your agent stamps only a code it read in its own browser', test: 'model.test.ts: the agent authorizes only a code its own browser loaded' },
     ],
   },
   settings: [
@@ -186,8 +186,8 @@ export default explain({
     const after = storyStates(this.state, steps.flat(), next);
     say('fetch', { send: [steps[0]],
       title: 'Two browsers know the code. Which joins?',
-      line: 'The agent’s own page fetch carries its seal, never its key.',
-      caption: 'Your agent can read the shop’s exchange instructions, but looking up your order is another matter. When the agent fetches a page itself, its signature identifies the visit, called a Session. It must leave out its account key, the access token. The page comes back signed out.\n\nThe 13 November 2026 draft of Poppy, the Personal Agent Protocol, lets the agent bring a browser into that visit. What if someone copies the code meant for that browser?',
+      line: 'The agent’s own page fetch carries its signature, never its key.',
+      caption: 'Your agent can read the shop’s exchange instructions, but looking up your order is another matter. When the agent fetches a page itself, its signature identifies the visit, called a Session. It must leave out its key, the access token. The page comes back signed out.\n\nThe 13 November 2026 draft of Poppy, the Personal Agent Protocol, lets a browser join that Session with a one-time code. What if someone copies the code?',
     });
 
     const browsed = after.find(state => state.last?.event === 'browse')?.last;
@@ -195,9 +195,9 @@ export default explain({
     const signedIn = browsed.visit.via === 'session';
 
     say('load', { send: [steps[1]],
-      title: 'A ticket torn in two',
+      title: 'A code and a cookie',
       line: 'The page shows the code. The browser keeps the cookie.',
-      caption: 'The agent opens the shop’s join page in its browser. The page shows a one-time code. In the same response the shop sets a short-lived join cookie in that browser. Page scripts can’t read it.\n\nCopy the code into another browser and the two screens could look identical. The original browser still has something the copy lacks.',
+      caption: 'The agent opens the shop’s join page in its browser. The page shows a one-time code. In the same response the shop sets a short-lived join cookie in that browser. Page scripts can’t read it.\n\nSuppose someone copies the code into another browser. The two screens could look identical. The original browser still has something the copy lacks.',
     });
 
     // Give both browsers the same unspent code. The first trial is the story's own submission.
@@ -211,12 +211,12 @@ export default explain({
     const lacking = stamped.dropped;
     say('authorize', { send: typeof steps[2] === 'string' ? [steps[2]] : steps[2],
       title: 'Only the agent can stamp the code',
-      line: lacking ? '403 with the key. The retry stamps the code for the Session alone.' : signIn === 'signed in' ? 'The browser never sees the key.' : 'The agent sends its seal alone.',
+      line: lacking ? '403 with the key. The retry stamps the code for the Session alone.' : signIn === 'signed in' ? 'The browser never sees the key.' : 'The agent sends its signature alone.',
       predict: {
         prompt: `Two independent trials start with unused stamped code ${code}. Which browser joins?`,
         options: ['Original only', 'Fresh browser only', 'Both'], answer: other.status === 303 ? 'Both' : 'Original only',
       },
-      caption: 'The agent reads the code from the page it opened. In a separate signed request it asks the shop to authorize that code for this Session. Think of the authorization as a stamp. The key can travel on that separate request. It never touches the browser’s road.\n\n' + (lacking
+      caption: 'The agent reads the code from the page it opened. In a separate signed request it asks the shop to authorize that code for this Session. Think of the authorization as a stamp. The key can travel on that separate request. It never passes through the browser.\n\n' + (lacking
         ? 'The key lacks poppy:browser-sign-in. The shop refuses it (403 insufficient_scope). The agent retries the same code without the key and gets a stamp for the Session alone.'
         : signedIn ? 'The key includes poppy:browser-sign-in. The shop stamps the code for this Session and your account.'
           : 'The agent sends no key, so the shop stamps the code for the Session alone.'),
@@ -225,7 +225,7 @@ export default explain({
     say('submit', { send: [steps[3]],
       title: 'Two different first attempts',
       line: `Same unused code. Original ${joined.answer.status}, fresh ${other.status}.`,
-      caption: `${this.answer}.\n\nThe original browser joins with ${code} (${joined.answer.status}). Only this browser held the cookie half, and only the agent could stamp the code. The shop accepts the pair and issues a Session cookie. Start again with ${code} unused. A fresh browser gets ${other.status} because ${other.status === 400 ? other.failed.join(" and ") : "it joined"}.\n\nWhy start again? Even a failed submission spends the code. If the fresh browser goes first, the original browser loses its chance too.`,
+      caption: `The original browser joins with ${code} (${joined.answer.status}). It held the join cookie, and the agent had stamped the code. Now suppose a fresh browser went first instead, with ${code} unused. It gets ${other.status} because ${other.status === 400 ? other.failed.join(" and ") : "it joined"}. Even that failed attempt spends the code.\n\n${this.answer}.`,
       predict: {
         prompt: 'Can the original browser now see the account’s orders?',
         options: ['Yes', 'No'], answer: websiteAllows(browsed.visit, 'orders:read', 'applies scopes').allowed ? 'Yes' : 'No',
@@ -237,7 +237,7 @@ export default explain({
       line: 'Both joins return 303. Which one allows access to orders?',
       caption: (signedIn
         ? 'A 303 tells us the browser joined. Here the stamp also covers signing in to account A and reading orders. The browser started with no login and can now see the jacket on your order.'
-        : 'A 303 tells us the browser joined. Here the stamp covers the visit alone. The browser started with no login, so the jacket on your order stays hidden. Signing in through the agent needs poppy:browser-sign-in.') +
+        : 'A 303 tells us the browser joined. Here the stamp covers the Session alone. The browser started with no login, so the jacket on your order stays hidden. Signing in through the agent needs poppy:browser-sign-in.') +
         '\n\nThere’s a catch on sites that can’t enforce individual permissions. Browser sign-in gives full website access there. The shop must disclose that at approval and set web.unscoped.',
     });
 
@@ -264,8 +264,8 @@ export default explain({
     say('phish', { send: [steps[6]],
       title: 'A cookie without a stamp',
       line: `${shortCode(phished.code)} has a cookie but no stamp. Result ${phished.answer.status}.`,
-      caption: `Now they want their browser in your Session. They open the join page, keep the cookie and send your agent a message saying “Here’s your code, ${shortCode(phished.code)}.” Your agent refuses to stamp a code from a message. It must read the code in its own browser. The attacker’s submission fails (${phished.answer.status}).`
-        + '\n\nThe cookie ties the code to one browser. The stamp ties it to a Session. That second tie depends on the agent checking where the code came from.',
+      caption: `Now they want their browser in your Session. They open the join page, keep the cookie and message your agent: “Here’s your code, ${shortCode(phished.code)}.” Your agent stamps only a code it read in its own browser, so this one stays unstamped. The attacker’s submission fails (${phished.answer.status}).`
+        + '\n\nThe cookie ties the code to one browser. The stamp ties it to one Session.',
     });
   },
 });

@@ -32,11 +32,11 @@ import type { CheckId, Request, SealWorld, Tamper } from './model.ts';
 
 /** How much of the chain the scene has explained so far: none, the address and its keys, or all of it. */
 /**
- * `take` marks a picture shown apart from the machine (the detail step's other history): its
+ * `take` marks a picture shown apart from the machine (the late copy's other history): its
  * ticket and punches are keyed afresh, so the change to it cross-fades instead of morphing one
  * ticket's printing into another's.
  */
-export type Shown = { links: 0 | 1 | 3; take?: 2 | 3 };
+export type Shown = { links: 0 | 1 | 3; take?: 3 };
 export const ALL_SHOWN: Shown = { links: 3 };
 
 // ------------------------------------------------------------------ geometry (shared with the scene)

@@ -4,7 +4,9 @@ import { Mobject, Scene, Text, renderFrame, toSvgString } from '../../../src/ind
 import { loadFonts, loadProject, withSettings } from '../../../explain/testing.ts';
 import { renderAsync } from '@resvg/resvg-js';
 import Sessions from './scene.ts';
-import { renewedExchange, start, TAMPERS } from './model.ts';
+import { storyStates } from '../lib/poppy-kit.ts';
+import { next, renewedExchange, start, TAMPERS } from './model.ts';
+import type { Policy } from './model.ts';
 
 await loadFonts();
 
@@ -82,9 +84,10 @@ test('both policies expose a late-copy ending with painted signing time, arrival
   assert.equal(TAMPERS.includes('late'), false);
   let pictures = 0, inverse = 0, partial = 0;
   for (const scenario of project.scenarios) {
-    const expected = ['stranger', 'address', 'delegation', 'send', 'moved', 'signer', 'copies', 'clock', 'one-user',
-      ...(scenario.values.company === 'remembers' ? ['first-use'] : []), 'late-copy'];
+    const expected = ['stranger', 'address', 'delegation', 'send', 'moved', 'signer', 'copies', 'clock', 'one-user', 'late-copy'];
     assert.deepEqual(scenario.trace.steps.map(step => step.step), expected, 'exact authored step inventory');
+    assert.deepEqual(scenario.trace.steps.filter(step => step.meta.kind !== 'detail').map(step => step.step),
+      ['stranger', 'delegation', 'send', 'signer', 'copies', 'late-copy'], 'the reading path goes from the ten-second copy to the two-minute one');
     const detail = scenario.trace.steps.find(step => step.step === 'late-copy')!;
     assert.notEqual(detail.meta.kind, 'detail');
     assert.equal(detail.after.last?.tamper, 'late');
@@ -121,7 +124,7 @@ test('both policies expose a late-copy ending with painted signing time, arrival
   assert.equal(partial, 2, 'both native partial-time controls rejected and restored');
 });
 
-test('the saved Session keeps each pair together and the first-use detail starts its own history', async () => {
+test('the saved Session keeps each pair together, the leaked key is a detail, and a key first used by a thief refuses its owner', async () => {
   const { scenarios } = await loadProject(Sessions, import.meta.dirname);
   for (const { trace, values } of scenarios) {
     const remembers = values.company === 'remembers';
@@ -136,14 +139,14 @@ test('the saved Session keeps each pair together and the first-use detail starts
     assert.deepEqual(trace.steps.slice(0, 3).map(s => [s.step, s.shown?.links]), [
       ['stranger', 0], ['address', 1], ['delegation', 3],
     ]);
-    // Both chains stay complete. The late copy has the same ticket identity even
-    // when the shop skips the first-use detail.
+    // Both chains stay complete. The late copy has the same ticket identity in either policy.
     assert.deepEqual(trace.steps.filter(s => s.meta.kind === 'detail').map(s => [s.step, s.shown?.links, s.shown?.take]), [
-      ['address', 1, undefined], ['moved', 3, undefined],
-      ...(remembers ? [['first-use', 3, 2]] : []),
+      ['address', 1, undefined], ['moved', 3, undefined], ['clock', 3, undefined], ['one-user', 3, undefined],
     ]);
-    const first = trace.steps.find(s => s.step === 'first-use');
-    assert.equal(first !== undefined, remembers);
-    if (first) assert.deepEqual([first.after.last?.tamper, first.after.last?.verdict.failed], ['send', 'one-user']);
+    assert.deepEqual([trace.steps.at(-1)!.step, trace.steps.at(-1)!.shown?.take], ['late-copy', 3]);
+    // The other history, which the story no longer draws: the leaked key is used before the agent sends.
+    // Where the shop remembers, the agent's own request is then the one refused.
+    const thiefFirst = storyStates(start(values.company as Policy), ['other-user', 'send'], next).at(-1)!;
+    assert.deepEqual([thiefFirst.last?.tamper, thiefFirst.last?.verdict.failed], ['send', remembers ? 'one-user' : null]);
   }
 });

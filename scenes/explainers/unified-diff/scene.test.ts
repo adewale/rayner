@@ -13,7 +13,7 @@ const close = (a: number, b: number) => Math.abs(a - b) < 0.02;
 test('unified-diff: the file on stage is the model’s at every step, and the frame and the brace sit on the lines the model names', async () => {
   const wrong = apply(LOOKALIKE, [HUNK]);
   assert.ok(wrong.ok);
-  const steps = ['patch', 'header', 'apply', 'yours', 'search', 'result', 'wrong', 'guard', 'interior'];
+  const steps = ['patch', 'header', 'apply', 'yours', 'search', 'result', 'wrong', 'guard'];
   const seen: Record<string, string[]> = {};
   const project = await loadProject(UnifiedDiff, import.meta.dirname, {
     atRest(scene, { name: step }, values) {
@@ -33,15 +33,6 @@ test('unified-diff: the file on stage is the model’s at every step, and the fr
         assert.ok(y0 < bottom - 0.15 && y0 > bottom - PITCH * 0.8, `${key} ends at line ${to}: its bottom is ${(bottom - y0).toFixed(2)} below that line`);
       };
       (seen[values.copy!] ??= []).push(step);
-      if (step === 'interior') {
-        for (const [key, expected] of [['0', '[admin]'], ['1', '[web]']]) {
-          const section = part(`headings:${key}:Edited`);
-          assert.ok(section instanceof Text && section.text === expected);
-          const annotation = part(`headings:${key}:After @@`);
-          assert.ok(annotation instanceof Text && annotation.text === '[web]');
-        }
-        return;
-      }
       const file = ['patch', 'header', 'apply'].includes(step) ? 'file' : 'copy';
       const numbers = scene.familyMembers().filter(p => p.key?.startsWith(`${file}:n`));
       assert.equal(numbers.length, lines(file).length);

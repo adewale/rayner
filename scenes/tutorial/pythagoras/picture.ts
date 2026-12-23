@@ -1,5 +1,5 @@
-import { Arc, Group, Line, Polygon, Rectangle, Text, keyed, type Vec, type Mobject } from 'rayner';
-import type { DrawContext } from 'rayner/drawing';
+import { Arc, Group, Line, Polygon, Rectangle, Text, keyed, type Vec, type Mobject } from '../../../src/index.ts';
+import type { DrawContext } from '../../../explain/drawing.ts';
 import { pieces, squares, triangle, type Board } from './model.ts';
 
 export type Focus = { focus: 'question' | 'angles' | 'pieces' | 'areas' | 'answer' };

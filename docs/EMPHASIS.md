@@ -96,8 +96,8 @@ state by a [view](VIEWS.md).
 - `SurroundingRectangle`: [glyph](https://github.com/adewale/rayner/blob/main/scenes/explainers/glyph/scene.ts) (advance cells),
   [state-machine](https://github.com/adewale/rayner/blob/main/scenes/explainers/state-machine/scene.ts) (the branch of `send()` the socket ran, from code spans' boxes,
   and a ring on the current state, drawn in a view so it moves with the state),
-  [ring-buffer](https://github.com/adewale/rayner/blob/main/scenes/explainers/ring-buffer/scene.ts) (the slot an operation touched).
-- `Cross`: [ring-buffer](https://github.com/adewale/rayner/blob/main/scenes/explainers/ring-buffer/scene.ts), on a refused value, and
+  [ring-buffer-code](https://github.com/adewale/rayner/blob/main/scenes/explainers/ring-buffer-code/scene.ts) (the slot an operation touched).
+- `Cross`: [ring-buffer-code](https://github.com/adewale/rayner/blob/main/scenes/explainers/ring-buffer-code/scene.ts), on a refused value, and
   [latest-search](https://github.com/adewale/rayner/blob/main/scenes/explainers/latest-search/scene.ts), on a response the guard drops. On one flat
   line of code a `Cross` reads as a strikethrough rather than an X.
 - `Brace`: [unified-diff](https://github.com/adewale/rayner/blob/main/scenes/explainers/unified-diff/scene.ts) braces the file's lines a hunk's header

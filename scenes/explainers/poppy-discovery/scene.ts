@@ -159,8 +159,8 @@ export default explain({
 
     say('no-issuer', { send: STEPS[5]!,
       title: 'A shop with no issuer',
-      line: 'No known issuer and a 404 let this shop use its domain.',
-      caption: 'Your agent visits corner.example for the first time and finds its directory. The request for protected resource metadata gets 404, meaning the document wasn’t found. With no known issuer, the agent can use the domain itself as the Company identifier. Poppy calls a visit a Session. This shop offers signed-out Sessions only.\n\nIf the agent already knew an issuer, this model would stop. One missing document is thin evidence that a shop has changed its identity.',
+      line: 'No issuer on file and a 404 let this shop use its domain.',
+      caption: 'Your agent visits corner.example for the first time and finds its directory. The request for protected resource metadata gets 404, not found. With no issuer on file, the agent can use the domain as the Company identifier. Poppy calls a visit a Session. This shop offers signed-out Sessions only.\n\nIn this explainer an agent with an issuer on file stops instead. One missing document is thin evidence that a shop has changed its identity.',
       predict: {
         prompt: 'May the agent use the domain alone after a timeout?',
         options: ['Yes', 'No'], answer: verdict('outage').accepted ? 'Yes' : 'No',
@@ -170,7 +170,7 @@ export default explain({
     say('outage', { send: STEPS[6]!,
       title: 'The shop goes quiet',
       line: 'Changing the Company identifier would change the User ID.',
-      caption: 'Back at example.com, the metadata request times out. There’s no answer at all. If the agent guessed that this shop too had no issuer, it would change the Company identifier from https://auth.example.com to https://example.com. Suddenly you’d have a different User ID at your usual shop.\n\nAfter a timeout, an error other than 404 or invalid metadata, the agent never falls back to the domain.',
+      caption: 'Back at example.com, the metadata request times out. There’s no answer at all. If the agent guessed that this shop too had no issuer, it would change the Company identifier from https://auth.example.com to https://example.com. Suddenly you’d have a different User ID at your usual shop.\n\nOnly a 404 means no issuer. After a timeout, another error status or invalid metadata, the agent never falls back to the domain.',
     });
 
     say('one-company', { send: STEPS[7]!,

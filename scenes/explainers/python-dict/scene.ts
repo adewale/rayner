@@ -104,7 +104,7 @@ export default explain({
       ...rules, send: ['d[24]'], live: true,
       title: 'How do we ever stop looking?',
       line: 'Skip D and other keys. Stop at a match or a never-used slot.',
-      caption: `Key 24 passes ${listed(missingPasses)}. Slot ${missingStop} has never been used, so 24 is absent. ${offRoute === undefined ? '' : `Slot ${offRoute} is unused too. It tells us nothing because the route jumps from ${m.missing.slots[overHop - 1]} to ${m.missing.slots[overHop]}.`}\n\nDelete 8 as well. Both 16 and 24 now pass two markers. Key 16 finds plum at slot 6. Only 24 continues to slot 7. The difference between deleted and never used makes both answers possible.`,
+      caption: `Key 24 passes ${listed(missingPasses)}. Slot ${missingStop} has never been used, so 24 is absent. ${offRoute === undefined ? '' : `Slot ${offRoute} is unused too. It tells us nothing because the route jumps from ${m.missing.slots[overHop - 1]} to ${m.missing.slots[overHop]}.`}\n\nSuppose you delete 8 as well. Key 16 then passes two markers and still finds ${sixteen.value} at slot ${sixteen.slots.at(-1)}. The difference between deleted and never used makes both answers possible.`,
     });
 
     const startSlot = { ...originalLookup, policy: 'CPython marker' };

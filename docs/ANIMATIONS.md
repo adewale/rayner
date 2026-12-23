@@ -150,5 +150,5 @@ whose member brings an updater matches the full run").
   [string-length](https://github.com/adewale/rayner/blob/main/scenes/explainers/string-length/scene.ts) ([matching](MATCHING.md#in-the-explainers)).
 - `Succession`: [state-machine](https://github.com/adewale/rayner/blob/main/scenes/explainers/state-machine/scene.ts),
   [token-bucket](https://github.com/adewale/rayner/blob/main/scenes/explainers/token-bucket/scene.ts) and
-  [ring-buffer](https://github.com/adewale/rayner/blob/main/scenes/explainers/ring-buffer/scene.ts) build each event's authored
+  [ring-buffer-code](https://github.com/adewale/rayner/blob/main/scenes/explainers/ring-buffer-code/scene.ts) build each event's authored
   transition as a `Succession`, and a [machine](MACHINES.md) replays its events as one.

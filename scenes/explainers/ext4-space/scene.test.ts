@@ -55,8 +55,11 @@ test('the opening counts both reserves and the animated pie follows its recorded
       // At 1 GiB root alone covers just 13,107 of the 30,222 unavailable blocks.
       if (step.name === 'df') assert.equal(step.meta.predict?.answer, 'Mostly free but reserved');
       else {
-        const held = { '1g': '17,203', '1t': '13,425,868', '20t': '268,439,552' }[scene.state.disk.size];
-        assert.ok(step.meta.caption?.includes(`${held} are still free`));
+        // The caption gives the recorded blocks in the opening question's unit: MiB on the 1 GiB disk, GiB above it.
+        const small = scene.state.disk.size === '1g';
+        const held = { '1g': 17203, '1t': 13425868, '20t': 268439552 }[scene.state.disk.size];
+        const said = `${((held * 4096) / 2 ** (small ? 20 : 30)).toFixed(1)} ${small ? 'MiB' : 'GiB'}`;
+        assert.ok(step.meta.caption?.includes(`${said} is still free`), `${said}: ${step.meta.caption}`);
       }
       const pies = scene.mobjects.filter((m): m is View =>
         'draw' in m && typeof m.draw === 'function' && m.family().some(p => p.key === 'slice:Users can write'));

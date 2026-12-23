@@ -61,6 +61,7 @@ export default explain({
       predict: { options: Object.values(OPTIONS), answer: OPTIONS[branch] },
     });
 
+    // The answer comes last on the reading path, once both halves of it have been met.
     const said = this.answer;
     say('answer', {
       render: paintAnswer,
@@ -68,8 +69,8 @@ export default explain({
       line: which === 'connecting' ? 'The exception leaves nothing to deliver.' : 'The return ends the call. The count stays at one.',
       caption:
         which === 'connecting'
-          ? `${said}.\n\nThe socket’s readyState still reads CONNECTING. The first check in Node’s send() throws before it can put “bye” in the outgoing queue. You can catch the exception and let the program keep running. What happens to “bye” when the server finally answers?`
-          : `${said}.\n\nCalling close() changes readyState from OPEN to CLOSING immediately. “hi” reached the queue while the socket was OPEN. “bye” gets past the check for CONNECTING, then a second check returns before it reaches the queue. Both sends look successful to the caller.`,
+          ? `The socket’s readyState still reads CONNECTING. The first check in Node’s send() throws before it can put “bye” in the outgoing queue. You can catch the exception and let the program keep running. What happens to “bye” when the server finally answers?`
+          : `Calling close() changes readyState from OPEN to CLOSING immediately. “hi” reached the queue while the socket was OPEN. “bye” gets past the check for CONNECTING, then a second check returns before it reaches the queue. Both sends look successful to the caller.`,
     });
     let queued: SocketState | undefined;
     if (which === 'connecting') {
@@ -91,14 +92,14 @@ export default explain({
         render: paintSend,
         title: `One line makes the difference`,
         line: 'Only the call made while OPEN reaches the queue.',
-        caption: `The state stays OPEN. This time send() puts “bye” in the queue. Watch for a second change. The test server’s count rises from zero to one when the message arrives.\n\nWhat if the order were reversed? In CLOSING, send() returns without queueing another message. The count stays at one.\n\nTo send a farewell, wait for open and put send("bye") before close(). Even then the network can fail after queueing. If you need to know the server got that particular message, have it send back an acknowledgement.`,
+        caption: `The state stays OPEN. This time send() puts “bye” in the queue. Watch for a second change. The test server’s count rises from zero to one when the message arrives.\n\nA send() after close() would return without queueing, so the count would stay at one. To send a farewell, wait for open and put send("bye") before close().\n\n${said}.`,
       });
     } else {
       say('closed', {
         render: paintClosed,
         title: `The last chance was before close()`,
         line: 'The connection closes. The message count stays at one.',
-        caption: `The closing handshake finishes. The socket is CLOSED. A send here takes the same early return as in CLOSING. The test server’s entire conversation was “hi”.\n\nMove send("bye") up one line, before close(), and both words enter the queue. A network failure could still lose a queued message. If you need evidence of receipt, ask the server to acknowledge that message before you close.`,
+        caption: `The closing handshake finishes. The socket is CLOSED. A send here takes the same early return as in CLOSING. The test server’s entire conversation was “hi”.\n\nSuppose send("bye") moved up one line, before close(). Both words would enter the queue.\n\n${said}.`,
       });
     }
 

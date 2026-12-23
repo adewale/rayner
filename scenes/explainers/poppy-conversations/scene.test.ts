@@ -284,7 +284,10 @@ test('saved stops keep each join with its table and the ownership explanation ch
   }
   const words = steps.find(s => s.step === 'words')!;
   assert.deepEqual(words.after.said, { at: 'direct', line: 'medium', speaker: 'you' });
-  assert.equal(words.meta.predict?.answer, 'author.type');
+  // The question about the shop's side is asked where its AI has just replied, and Alex's message reveals it.
+  assert.equal(words.meta.predict, undefined);
+  assert.equal(steps.find(s => s.step === 'read')!.meta.predict?.answer, 'author.type');
+  assert.deepEqual(steps.filter(s => s.meta.kind !== 'detail').map(s => s.step), ['open', 'read', 'person', 'invite', 'direct', 'words']);
   const confirmation = steps.find(s => s.step === 'confirmation')!;
   assert.equal(confirmation.after.said?.line, 'confirm');
   assert.match(confirmation.meta.line!, /Done: medium/);

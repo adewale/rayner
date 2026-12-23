@@ -6,6 +6,9 @@ export const TEST_FIXTURES: readonly string[] = [
   'fork', 'gnome-files', 'just-bash', 'layout-direction', 'mr-cache', 'wcag-map',
   // Retired from the collection in 0.2.0; kept for the tests that use them.
   'cache-policies', 'glyph', 'lantern', 'melody-rhythm', 'pen-and-pencil', 'poppy-coverage',
+  // The ring buffer with its code walkthrough, which the published explainer no longer plays: the
+  // collection's authored machine transitions, for the tests and guides that use them.
+  'ring-buffer-code',
 ];
 
 export const TEST_SCENES: readonly { id: string }[] = [

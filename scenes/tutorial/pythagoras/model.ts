@@ -1,4 +1,4 @@
-import type { Vec } from 'rayner';
+import type { Vec } from '../../../src/index.ts';
 
 type Legs = { a: number; b: number };
 export type Board = Legs & { slide: number };

@@ -141,6 +141,9 @@ export type Decision = { query: Query; ticket: number; latest: number; accepted:
 /** The scene's state at each step: a staged step's own, or the race a machine plays. */
 export type LatestSearchState = RaceIntro | RaceState | Tickets | Decision;
 
+/** The order setting as the reader sees it, so a caption names the other choice by its label. */
+export const FIRST_REPLY = { setting: 'First reply', 'new-first': 'Newest search', 'old-first': 'Oldest search' } as const;
+
 /**
  * The story: the race (staged), the unguarded race played by its machine, the ticket and the two
  * decisions (staged), and the guarded race played by its machine. `events` is the order the chosen
@@ -201,7 +204,7 @@ export function story(order: CompletionOrder, answer: string): {
     race: {
       title: !staleWins ? 'Two final screens match. Did both pages stay current?' : `Type ${q('A')}, then ${q('B')}: two searches race`,
       line: `${q(first)} answers first and ${q(last)} last. ${staleWins ? 'Which result stays on screen?' : 'Which reply first separates the pages?'}`,
-      caption: `You’re typing a search. The page starts looking as soon as you enter ${q('A')}. You change it to ${q('B')} while ${q('A')} is still running.\n\n${q(first)} answers first, then ${q(last)}. ${staleWins ? 'Each reply replaces whatever is on screen. As you reach for the first result, the list changes under your finger.' : 'Your colleague says the page showed results for the wrong search. The screenshot you took at the end looks fine. Could you both be right?'}`,
+      caption: `You’re typing a search. The page starts looking as soon as you enter ${q('A')}. You change it to ${q('B')} while ${q('A')} is still running.\n\n${q(first)} answers first, then ${q(last)}. ${staleWins ? 'Each reply replaces whatever is on screen. As you reach for the first result, the list changes under your finger.' : 'Your colleague says the page showed results for the wrong search. The screenshot you took at the end looks fine. Could you both be right?\n\nPage 1 is unguarded and shows every reply. Page 2 is guarded and shows only the latest search’s reply.'}`,
       example: { order, completion: done, lifetimes },
       // When both final pages match, ask for the first difference instead.
       predict: { options: [q('A'), q('B')], answer: q(staleWins ? final.shown : difference.query) },
@@ -246,9 +249,9 @@ export function story(order: CompletionOrder, answer: string): {
         ? `With the guard the page ends on ${q(guarded.shown)}. Without it you see ${q(final.shown)}.`
         : `Both rules end on ${q(final.shown)}. One flashed ${q(difference.off.shown)}.`,
       line: staleWins
-        ? `Try ${q(difference.query)} first. Would matching final pages prove the guard is unnecessary?`
+        ? `With ${q(difference.query)} answering first, would matching final pages prove the guard is unnecessary?`
         : `Look one reply earlier. Which page was blank?`,
-      caption: `${staleWins ? `Reverse the replies. Now ${q('A')} finishes first. Both pages end on ${q('B')}, but the unguarded page briefly shows ${q('A')}.` : `Reverse the replies. Now ${q('A')} finishes last and overwrites ${q('B')} on the unguarded page. The mistake lasts.`}\n\nBoth searches can finish. The guard controls which one writes. Could you dispense with the counter and compare each reply’s search text with the search box?`,
+      caption: `${staleWins ? `Set ${FIRST_REPLY.setting} to ${FIRST_REPLY['old-first']}. Then ${q('A')} finishes first. Both pages end on ${q('B')}, but the unguarded page briefly shows ${q('A')}.` : `Set ${FIRST_REPLY.setting} to ${FIRST_REPLY['new-first']}. Then ${q('A')} finishes last and overwrites ${q('B')} on the unguarded page. The mistake lasts.`}\n\nBoth searches can finish. The guard controls which one writes. Could you dispense with the counter and compare each reply’s search text with the search box?`,
     },
   };
 }

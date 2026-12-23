@@ -140,21 +140,6 @@ export type CopyId = keyof typeof COPIES;
 /** A copy where another section comes first and holds the same three lines. */
 export const LOOKALIKE = ['[admin]', ...oldSide(HUNK), '[web]', ...oldSide(HUNK)];
 
-// Keep both matches away from file boundaries. In both patches the port
-// is expected on line 3 and [web] appears in the optional annotation.
-export const INTERIOR = ['; config', ...LOOKALIKE, '; end'];
-export const ANNOTATED = PATCH.replace('-2,3 +2,4 @@', '-3,3 +3,4 @@ [web]');
-export const LITERAL = ANNOTATED.replace('-3,3 +3,4 @@ [web]', '-2,4 +2,5 @@ [web]\n [web]');
-export function compareHeadings() {
-  return [ANNOTATED, LITERAL].map(patch => {
-    const [hunk] = parseUnifiedDiff(patch);
-    const result = apply(INTERIOR, [hunk!]);
-    if (!result.ok) throw new Error('Both interior edits should apply');
-    const at = result.placements[0]!.at;
-    return { header: patch.split('\n')[2]!, expected: oldSide(hunk!), at, section: sectionAt(INTERIOR, at) };
-  });
-}
-
 /** A step's model: the file shown, the hunk's header, and how far applying the patch to that file has got. */
 export interface PatchState {
   file: string[];

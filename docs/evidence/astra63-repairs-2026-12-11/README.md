@@ -10,7 +10,7 @@ The wrapped ring is full and the reader sends `push`. The refusal mark must rema
 | --- | --- |
 | ![Refused 8 obscured by a red X](ring-before.png) | ![Readable refused 8 inside an interrupted red X](ring-after.png) |
 
-The [scene keeper](../../../scenes/explainers/ring-buffer/scene.test.ts) checks native digit and refusal-mark contributions across 24 state/raster cases. The [served keeper](../../../test/browser/explain-ring-reader.test.ts) retains four exact subjects across eight standalone and four framed rows. Restoring the former Cross reproduces the original phone rejection. Astra independently inspected both the captures and native counterfactuals.
+The [scene keeper](../../../scenes/explainers/ring-buffer-code/scene.test.ts) checks native digit and refusal-mark contributions across 24 state/raster cases. The [served keeper](../../../test/browser/explain-ring-reader.test.ts) retains four exact subjects across eight standalone and four framed rows. Restoring the former Cross reproduces the original phone rejection. Astra independently inspected both the captures and native counterfactuals.
 
 ## Cache lookup outline
 

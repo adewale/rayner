@@ -66,7 +66,7 @@ export default explain({
         options: ['Before addition', 'At addition or later'],
         answer: m.stored.slice(0, 2).every(v => v.exact) ? 'At addition or later' : 'Before addition',
       },
-      caption: `Your checkout test adds two prices, ${a} and ${b}, then compares the total with ${expected}. JavaScript prints ${m.prints}. The test ${m.equal ? 'passes' : 'fails'}.\n\nChange the second price by a tenth. Try ${expression(other)}. It prints ${other.prints}, so comparing it with ${other.expected} gives ${other.equal}. Why should a change of ten cents decide whether the totals match?` });
+      caption: `Your checkout test adds two prices, ${a} and ${b}, then compares the total with ${expected}. JavaScript prints ${m.prints}. The test ${m.equal ? 'passes' : 'fails'}.\n\nNow set Sum to ${expression(other)}. It prints ${other.prints}, so comparing it with ${other.expected} gives ${other.equal}. Why should a change of ten cents decide whether the totals match?` });
     say('stored', {
       render: paintStored,
       title: `${a} is kept as a nearby fraction, ${sides[0]}`,
@@ -81,7 +81,7 @@ export default explain({
       render: paintPredict,
       title: 'The stored numbers add up between ticks',
       line: `Predict: the same double as ${expected}, or a different one?`,
-      caption: `On the left, take the two stored fractions for ${a} and ${b} and add them on paper. The small changes in the inputs matter. Their sum falls exactly halfway across that same gap.\n\nThe machine must pick one tick. The lower tick ends in a binary 1, the upper in a 0. Which will it pick?`,
+      caption: `On the left, suppose you add the two stored fractions for ${a} and ${b} on paper. The small changes in the inputs matter. Their sum falls exactly halfway across that same gap.\n\nThe machine must pick one tick. The lower tick ends in a binary 1, the upper in a 0. Which will it pick?`,
       // The reader commits before the sum is rounded; the answer is the model's.
       predict: { options: [`The same double as ${expected}`, 'A different double'], answer: m.equal ? `The same double as ${expected}` : 'A different double' } });
     say('round', {
@@ -108,7 +108,7 @@ export default explain({
       ], { key: 'tie', columns: { left: -6.6, gap: 1 }, at: [0, 1.6], gap: 1.2, size: 0.6 })),
       title: 'Which way does 1 + 2⁻⁵³ round?',
       line: 'The next double above 1 is a full gap of 2⁻⁵² away.',
-      caption: `Both checkout examples round a halfway sum up. Would you bet on that happening again?\n\nStart at 1. The next double above it is 2⁻⁵² away. Adding 2⁻⁵³ takes you exactly halfway there, and both inputs are exact. This time the lower tick ends in 0 and the upper in 1.`,
+      caption: `Both checkout examples round a halfway sum up. Would you bet on that happening again?\n\nSuppose you start at 1. The next double above it is 2⁻⁵² away. Adding 2⁻⁵³ takes you exactly halfway there, and both inputs are exact. This time the lower tick ends in 0 and the upper in 1.`,
       predict: { options: ['Lower', 'Upper'], answer: midpoint.chosen === midpoint.below ? 'Lower' : 'Upper' },
     });
     say('passing', {
@@ -117,7 +117,7 @@ export default explain({
         st.others.map((row, i) => ({ key: String(i), cells: [row.sum, row.expected, String(row.equal)] })),
         { key: 'passing', columns: { left: -6.3, gap: 0.7 }, at: [0, 1.5], gap: 1.2, size: 0.62 })),
       title: 'Two ways to get a true comparison',
-      line: 'Remove the rounding after addition. Keep the stored inputs.',
+      line: 'Suppose the rounding after addition is skipped and the stored inputs kept.',
       caption: `This tie rounds down to 1. The rule goes by the last bit, whichever way that takes you.\n\nNow compare two passing tests. Both 0.1 + 0.3 == 0.4 and 0.5 + 0.25 == 0.75 give true. If you added the stored fractions on paper and skipped the final rounding, which would still pass?`,
       predict: {
         prompt: 'Which comparison still passes on paper?',
