@@ -14,8 +14,8 @@
    Close, then lock. An open door cannot lock.
 2. You switch a document from viewing to editing. What should stay the same? How could you test what changed?
    The text stays the same. Try typing one letter before and after enabling editing. The first attempt leaves the text alone. The second inserts a letter.
-3. Start locked. Press unlock twice, then open. Does the second unlock put the bolt back?
-   No. The second unlock is refused because the door is already unlocked. The door stays closed until the push opens it.
+3. Start locked. The key turns twice, then someone pushes. Does the second turn put the bolt back?
+   No. The second turn is refused because the door is already unlocked. The door stays closed until the push opens it.
 
 ## Why this explainer
 

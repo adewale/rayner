@@ -175,5 +175,4 @@ Borrow a technique from the nearest [worked example](../../docs/WORKED-EXAMPLES.
 | A probability that changes with group size | `birthday-paradox` | Use `setting` to vary the number of people. Calculate the answer to each prediction from that group. |
 | A running total | `galton-board` | Update the count and the heights of the bins from the same sequence of landings. |
 | A pattern emerging over time | `analemma` | Compare the Sun at the same clock time throughout a year. Use `opening` to frame a detail. |
-| Sound compared with a visible score | `melody-rhythm` | Draw note lengths from the clips the reader can play with [score audio](../../docs/REFERENCE.md#optional-score-audio). |
 <!-- end of generated examples -->

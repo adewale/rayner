@@ -168,6 +168,7 @@ Some model tests run the outside system the explainer describes. A test that nee
 | unified-diff | `git diff --no-index` and `git apply -v`, on the page's files and on drifted copies of random files | the Git CLI |
 | string-length | `Intl.Segmenter` and `TextEncoder`, compared with `fixtures/segments.json`; `oracle/lengths.py` for `len()` and `str.encode()` | Node with Unicode 17.0; any `python3` |
 | send-sync | `rustc` compiles the model's claims and the opening program | `rustc` on PATH or in `RUSTC` (the runner image has one) |
+| reservoir-sampling | `shuf -n 1` on piped lines, 600 runs each for three and five lines from fixed random bytes; how often each line is kept, against the model's 1 in N | GNU coreutils' `shuf` (on the Ubuntu runner) |
 | fork | `git show` of Lantern's code at the fork base | the full history (`fetch-depth: 0`) |
 
 These run without a skip, so they fail wherever their tool is missing: git-branches and exgit (the Git CLI), mr-cache's `fidelity.ts` (`git diff`), latest-search (Node's promises), state-machine (Node's own WebSocket, against the local server in its `oracle/socket.ts`), lantern (Rayner's engine) and agentic-mermaid (its verifier, a dependency of this checkout).

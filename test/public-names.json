@@ -897,20 +897,6 @@
       "patterns": {
         "opening": "\\bopening:"
       }
-    },
-    {
-      "explaining": "Sound compared with a visible score",
-      "start": "`melody-rhythm`",
-      "shows": "Draw note lengths from the clips the reader can play with [score audio](../../docs/REFERENCE.md#optional-score-audio).",
-      "scenes": [
-        "melody-rhythm"
-      ],
-      "names": [
-        "explain"
-      ],
-      "patterns": {
-        "audio": "\\baudio: \\{ clips"
-      }
     }
   ],
   "lookup": [
@@ -1113,15 +1099,13 @@
     },
     {
       "feature": "A span marked as one",
-      "uses": "`Brace` with `brace.putAtTip(label)`, or `BraceLabel`",
+      "uses": "`Brace` with `brace.putAtTip(label)`",
       "guide": "[The shapes](EMPHASIS.md#the-shapes)",
       "scenes": [
-        "float-sum",
-        "glyph"
+        "float-sum"
       ],
       "names": [
-        "Brace",
-        "BraceLabel"
+        "Brace"
       ],
       "patterns": {
         "brace.putAtTip": "\\.putAtTip\\("

@@ -126,7 +126,7 @@ test('the feature index points each feature at a catalogued explainer that uses 
   assert.match(await found((l) => (l.lookup[restore]!.scenes = ['tutorial/door'])), /tutorial\/door is not a catalogued explainer/);
   assert.match(await found((l) => (l.lookup[restore]!.scenes = ['feature-tour'])), /feature-tour is not a scene/);
   assert.match(await found((l) => (l.lookup[restore]!.uses += ', `Succession`')), /it names Succession but does not list it in names/);
-  assert.match(await found((l) => l.lookup[restore]!.scenes.push('glyph')), /lookup "An object put back where it was": glyph uses none of saveState, Transform\(m, 'saved'\)/);
+  assert.match(await found((l) => l.lookup[restore]!.scenes.push('python-dict')), /lookup "An object put back where it was": python-dict uses none of saveState, Transform\(m, 'saved'\)/);
   // A feature no explainer uses says so, until one does.
   const arcs = (l: Ledger) => l.lookup.push({ feature: 'An arc of a circle', uses: '`Arc`', guide: '[Scene](REFERENCE.md#scene)', scenes: [], names: ['Arc'] });
   assert.match(await found(arcs), /lookup "An arc of a circle": great-circle, seasons use Arc; name one in its scenes/);
