@@ -349,13 +349,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-24.04, macos-26, macos-15-intel]
-        node: ['24.0.0', '24']
-        exclude:  # as in compatibility below
-          - os: macos-26
-            node: '24.0.0'
-          - os: ubuntu-24.04
-            node: '24.0.0'
+        # As in compatibility below.
+        os: [ubuntu-24.04, macos-26]
+        node: ['24']
     name: compatibility (${{ matrix.os }}, ${{ matrix.node }})
     runs-on: ubuntu-24.04  # reports only; nothing here needs the named platform
     timeout-minutes: 5
@@ -446,7 +442,7 @@ jobs:
           path: out/release/
       - run: EXPLAIN_BROWSER=1 node tools/repo/ci-tests.ts "$(command -v npm)" run pack:smoke -- --manifest out/release/manifest.json
         if: needs.scope.outputs.full == 'true'
-        # Install the exact primary candidate, rayner, on Linux and both Mac architectures.
+        # Install the exact primary candidate, rayner, on Linux and macOS.
 
   compatibility:
     needs: [scope, package]
@@ -454,18 +450,12 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Current standard ARM image; macos-15 ARM jobs failed to acquire runners.
-        os: [ubuntu-24.04, macos-26, macos-15-intel]
-        node: ['24.0.0', '24']
-        # One macOS 26 job, the Node 24 lane, which runs WebKit and Safari. The Node 24.0.0 lane
-        # there only repeated the package smoke that Ubuntu and Intel macOS run, and each job on
-        # the hosted arm64 pool is another chance of being cancelled unrun when GitHub assigns no
-        # runner within 15 minutes (actions/runner#4833).
-        exclude:
-          - os: macos-26
-            node: '24.0.0'
-          - os: ubuntu-24.04
-            node: '24.0.0'
+        # One macOS job, on the current standard ARM image, which also runs WebKit and Safari. Each
+        # job on a hosted macOS pool is another chance of being cancelled unrun when GitHub assigns
+        # no runner within 15 minutes (actions/runner#4833): macos-15 ARM and Intel jobs both were.
+        # minimum-node-browser runs the Node 24.0.0 lane, on Ubuntu.
+        os: [ubuntu-24.04, macos-26]
+        node: ['24']
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30  # installed starter and native platform browser checks
     steps:
@@ -493,7 +483,7 @@ jobs:
           name: rayner-package-${{ github.sha }}
           path: out/release/
       - run: EXPLAIN_BROWSER=1 node tools/repo/ci-tests.ts "$(command -v npm)" run pack:smoke -- --manifest out/release/manifest.json
-        # Install the exact primary candidate, rayner, on Linux and both Mac architectures.
+        # Install the exact primary candidate, rayner, on Linux and macOS.
       # Real browser diversity replaces four duplicate Chromium/property runs.
       - if: matrix.os == 'macos-26' && matrix.node == '24'
         run: npx playwright-core install webkit
