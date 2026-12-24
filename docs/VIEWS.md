@@ -1,15 +1,15 @@
 # Views: the picture as a function of state
 
-In [Pythagoras’s theorem](../recipes/how-rayner-works/scene.ts), the left picture always shows the original square. The right picture shows the same pieces after a slide. A reader can drag backwards and compare both gaps at any point. Each drawing can reconstruct its picture from the same facts.
+In [Pythagoras’s theorem](../scenes/tutorial/pythagoras/scene.ts), the left picture always shows the original square. The right picture shows the same pieces after a slide. A reader can drag backwards and compare both gaps at any point. Each drawing can reconstruct its picture from the same facts.
 
 Write a synchronous `narrative(say)` inside `explain`. Each call to `say` names a moment the reader can revisit. Rayner collects all the calls before it plays the story. Inside the narrative, `this.state` and `this.shown` give the initial inputs. Inside a drawing, use the arguments `(state, context, shown)` to get the inputs for the current picture.
 
-The [bucket example](DOMAIN-MODEL.md#state-presentation-and-a-picture) is a complete scene. The calls below are excerpts for use inside a narrative.
+The [bucket example](OVERVIEW.md#state-presentation-and-a-picture) is a complete scene. The calls below are excerpts for use inside a narrative.
 
 ## What should a reader be able to stop on?
 
 - **A conclusion.** In [Git branches](https://github.com/adewale/rayner/blob/main/scenes/explainers/git-branches/scene.ts), two checkouts can have identical files and different histories. The narrative computes both cases and supplies each as a separate `example`. The reader can go back to the parent arrows to find the difference.
-- **A completed move.** In [Hanoi](../scenes/tutorial/hanoi/scene.ts), clearing the largest disk takes several moves. One `send` array gives the player every legal landing. Readers can inspect them individually, then try their own moves at the authored stop.
+- **A completed move.** In [Hanoi](../scenes/tutorial/hanoi/scene.ts), clearing the largest disk takes several moves. One `send` array gives the player every legal landing. Readers can inspect them individually by dragging the slider.
 - **An instant.** In [Manhattanhenge](https://github.com/adewale/rayner/blob/main/scenes/explainers/henge/scene.ts), a reader can stop during sunset to compare the Sun’s height with its position between two buildings. The model gives the instant with `stateAt(t)`.
 
 A fade between two examples helps readers follow a change. An intermediate frame of that fade need not represent a possible state of the system. Give readers a continuous path when those intermediate states have meaning.
@@ -157,9 +157,9 @@ say('equal', {
 
 ## How a change plays
 
-Rayner applies the inputs for each moment to its selected drawings. Timed drawings share one clock. Reader events run the same model rules as guided moves. A link restores the selection and inputs for that stop.
+Rayner applies the inputs for each moment to its selected drawings. Timed drawings share one clock. A link restores the selection and inputs for that stop.
 
-For a whole story of moves, put `events`, `next` and `draw` on `explain`. Use `send` for the guided sequence and `live: true` at the stops where readers can try the rules. A custom `transition` takes a single drawing and the move’s before and after states. See [Hanoi](WORKED-EXAMPLES.md#explore-a-puzzle). For one experiment in a longer story, supply `events` and `next` at that moment as in [the sunset](#one-clock-several-pictures).
+For a whole story of moves, put `events`, `next` and `draw` on `explain`. Use `send` for the guided sequence. `live: true` marks a stop where `rayner check` explores the rules and a `rayner see --link` probe may send further events; the player offers no event buttons. A custom `transition` takes a single drawing and the move’s before and after states. See [Hanoi](WORKED-EXAMPLES.md#explore-a-puzzle). For one experiment in a longer story, supply `events` and `next` at that moment as in [the sunset](#one-clock-several-pictures).
 
 When a model changes shape across chapters, `having(state, 'utc')` checks that the field exists and narrows the type. Select the sunset drawings only in the chapter with a clock.
 
@@ -181,7 +181,7 @@ Use `request` as the model’s `next` function. Draw each cache from its part of
 
 ## Match
 
-Give moving parts stable names with `keyed(triangle, 'triangle')`. Use separate names such as `sun:street` and `sun:map` for two projections of the same object. Rayner keeps identical unkeyed vector marks at the same coordinates during a discrete redraw and treats changed words as whole words. In the [proof](../recipes/how-rayner-works/picture.ts), the right-angle strokes can stay anonymous while a moving triangle needs a key. See [Matching](MATCHING.md).
+Give moving parts stable names with `keyed(triangle, 'triangle')`. Use separate names such as `sun:street` and `sun:map` for two projections of the same object. Rayner keeps identical unkeyed vector marks at the same coordinates during a discrete redraw and treats changed words as whole words. In the [proof](../scenes/tutorial/pythagoras/picture.ts), the right-angle strokes can stay anonymous while a moving triangle needs a key. See [Matching](MATCHING.md).
 
 ## Placement
 
@@ -189,7 +189,7 @@ Give each drawing its own region. Calculate positions from the model. Align the 
 
 ## The fidelity check: the picture side
 
-Test the model against an independent expectation. For the bucket, check that one request spends one token and relabelling keeps the balance. In a test beside the [bucket scene](DOMAIN-MODEL.md#state-presentation-and-a-picture), use the public testing helpers.
+Test the model against an independent expectation. For the bucket, check that one request spends one token and relabelling keeps the balance. In a test beside the [bucket scene](OVERVIEW.md#state-presentation-and-a-picture), use the public testing helpers.
 
 ```ts
 import { assertStepState, traceScene } from 'rayner/testing';

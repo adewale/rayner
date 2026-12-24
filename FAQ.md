@@ -2,7 +2,7 @@
 
 ## When is Rayner worth using instead of a diagram or a screenshot?
 
-When seeing a change helps someone follow a reason. In the [Pythagoras proof](recipes/how-rayner-works/scene.ts), the reader can stop four triangles halfway through a rearrangement. The gap has changed shape, yet every piece still fits inside the same frame. The area left over must be the same. That argument works even if the reader never touches a control.
+When seeing a change helps someone follow a reason. In the [Pythagoras proof](scenes/tutorial/pythagoras/scene.ts), the reader can stop four triangles halfway through a rearrangement. The gap has changed shape, yet every piece still fits inside the same frame. The area left over must be the same. That argument works even if the reader never touches a control.
 
 Sometimes it helps to vary an input. In the [Git merge explainer](https://oshineye.dev/projects/rayner/git-branches), keep the change on the feature branch and vary what happened on main. Follow the parent arrows to see when moving the branch label would lose part of the history. If one picture already tells the whole story, publish the picture.
 
@@ -36,7 +36,7 @@ So the page carries no diagram renderer. Diagrams are an [add-on](docs/REFERENCE
 
 ## How many scenarios can one explainer have?
 
-At most 64, and every combination of settings is built ahead of time, so each scenario adds to the page. A page must stay under 1.5 MiB of HTML and 450 KiB gzipped ([the page](docs/REFERENCE.md#page)); when a scene goes over, split it or cut scenarios. Spend them on scenarios that change the conclusion: a scenario that only recolours the picture still costs page size.
+At most 64, and every combination of settings is built ahead of time, so each scenario adds to the page. A page must stay under 1.5 MiB of HTML and 450 KiB gzipped ([the page](docs/PUBLISHING.md#page)); when a scene goes over, split it or cut scenarios. Spend them on scenarios that change the conclusion: a scenario that only recolours the picture still costs page size.
 
 ## Can I embed an explainer in another page?
 

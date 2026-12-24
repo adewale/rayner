@@ -2,8 +2,11 @@ import { join } from 'node:path';
 import { ROOT } from './roots.ts';
 import { packageImports as toPackageImports } from './entry-points.ts';
 
-/** `rayner init` writes the tutorial's explainer (docs/TUTORIAL.md): its script, scene, model and the model's test. */
-export const STARTER = join(ROOT, 'scenes/tutorial/sort');
+/**
+ * `rayner init` writes the explainer docs/TUTORIAL.md builds from a blank folder: a rule as a function, its
+ * test against JavaScript's own calendar, three steps of labelled values and one setting.
+ */
+export const STARTER = join(ROOT, 'scenes/tutorial/leap-year');
 export const STARTER_FILES = ['script.md', 'scene.ts', 'model.ts', 'model.test.ts'] as const;
 
 /**
@@ -13,6 +16,17 @@ export const STARTER_FILES = ['script.md', 'scene.ts', 'model.ts', 'model.test.t
  */
 export const MACHINE_STARTER = join(ROOT, 'scenes/tutorial/door');
 export const MACHINE_STARTER_FILES = ['script.md', 'scene.ts', 'picture.ts', 'model.ts', 'model.test.ts', 'scene.review.json'] as const;
+
+/**
+ * `rayner init --diagram` writes an explainer whose picture is a Mermaid state diagram: a circuit
+ * breaker, with the diagram declared in `explain({ diagrams })` and its marked state drawn from the
+ * model. Its captured diagram (scene.snapshots/) comes with it, so it passes `rayner check` and
+ * `rayner review` as written, without the diagram add-on; changing the diagram's source needs the add-on.
+ */
+export const DIAGRAM_STARTER = join(ROOT, 'scenes/tutorial/breaker');
+export const DIAGRAM_STARTER_FILES = ['script.md', 'scene.ts', 'model.ts', 'model.test.ts'] as const;
+/** The diagram starter's captured diagrams, copied as they are. */
+export const DIAGRAM_STARTER_SNAPSHOTS = 'scene.snapshots';
 
 /** A starter file as an author's project holds it: the repository's engine imports become the package's. */
 export const packageImports = (source: string): string => toPackageImports(source);

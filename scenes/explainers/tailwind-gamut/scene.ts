@@ -50,7 +50,7 @@ export default explain({
     // Sentences about everything one radar draws.
     claims: [
       { says: 'lie outside, and only', shown: true as const },
-      { says: 'every colour past it shows', shown: true as const },
+      { says: 'every limit lands at 100%', shown: true as const },
       { says: 'lies beyond sRGB’s on every spoke', shown: true as const },
     ],
   },
@@ -80,28 +80,23 @@ export default explain({
     const gap = sum.hueGap;
     say('srgb-edge', {
       render: paintSrgbEdge,
-      title: 'An sRGB screen’s edge sits at a different chroma for each colour',
+      title: 'sRGB’s edge sits at a different chroma for each colour',
       line: 'The outline is the most chroma sRGB can show on each spoke.',
-      caption: `Try the same test for the other families. Give each colour its own ruler, with grey at the centre. Each dot marks the last chroma sRGB can supply at that colour’s lightness and hue. Lime’s dot sits farther out than cyan’s. The dots form a useful checklist, but the joins can mislead. These evenly spaced spokes represent hue gaps ranging from ${gap.lo.value}° to ${gap.hi.value}°. You can’t read off the limit between two spokes.` });
+      caption: `Here is the same test for the other families. Each colour gets its own ruler, with zero chroma at the centre. Each dot marks the last chroma sRGB can supply at that colour’s lightness and hue. Lime’s dot sits farther out than cyan’s. Read each spoke on its own. The spokes are evenly spaced, but their hues are from ${gap.lo.value}° to ${gap.hi.value}° apart, so the line between two dots is no limit.` });
     // ------------------------------------------------------------------ palette
     const stillLeads = sum.mostOfSrgb.family === sum.furthest.family;
     say('palette', {
       render: paintPalette,
       title: `${out} of the ${n} ${shade} shades lie outside sRGB`,
-      line: 'Keep the palette fixed. Change how you measure the overshoot.',
-      predict: {
-        prompt: `Will ${sum.furthest.family} still lead as a percentage of its own sRGB limit?`,
-        options: ['Yes', 'No'],
-        answer: stillLeads ? 'Yes' : 'No',
-      },
-      caption: `Most of these colours lie outside sRGB, so an sRGB screen shows them less vivid than written. At shade ${shade}, ${out} of ${n} lie outside, and only ${listed(sum.insideSrgb)} fit. Subtract each limit from its request and ${sum.furthest.family}-${shade} overshoots by the most, ${sum.furthest.value.toFixed(3)} chroma. Does that colour also use the largest percentage of its limit?` });
+      line: `In raw chroma, ${sum.furthest.family}-${shade} goes furthest past its limit.`,
+      caption: `Most of these colours lie outside sRGB, so an sRGB screen shows them less vivid than written. At shade ${shade}, ${out} of ${n} lie outside, and only ${listed(sum.insideSrgb)} fit. In raw chroma, ${sum.furthest.family}-${shade} overshoots its limit by the most, ${sum.furthest.value.toFixed(3)}.` });
     const twOfSrgb = { ...twCurve, values: all.map((r) => r.ofSrgb) };
     say('share', {
       render: paintShare,
-      title: `${stillLeads ? 'Yes' : 'No'}. As a share of its edge, ${sum.mostOfSrgb.family}-${shade} reaches ${pct(sum.mostOfSrgb.value)}`,
+      title: `As a share of its edge, ${sum.mostOfSrgb.family}-${shade} reaches ${pct(sum.mostOfSrgb.value)}`,
       line: `The edge is now the 100% line; ${sum.leastOfSrgb.family} has most room, at ${pct(sum.leastOfSrgb.value)}.`,
-      caption: `Rescale each spoke by dividing the written chroma by its own sRGB limit. Every limit lands at 100%. The same ${out} colours cross that ring. Every colour past it shows a ratio above one. The largest share goes to ${sum.mostOfSrgb.family} at ${pct(sum.mostOfSrgb.value)}${
-        stillLeads ? '' : `. Its smaller overshoot takes a larger share because its limit is lower than ${sum.furthest.family}’s`
+      caption: `Each spoke is now divided by its own sRGB limit, as the two rulers were. Every limit lands at 100%, and the same ${out} colours cross that ring. The largest share is ${sum.mostOfSrgb.family}’s, ${pct(sum.mostOfSrgb.value)}${
+        stillLeads ? '' : `. Its limit is lower than ${sum.furthest.family}’s, so a smaller overshoot takes a larger share`
       }.${level.length ? ` Rounding to one decimal puts ${listed(level)} level with it.` : ''} The centre is zero. The 100% line sits halfway between the 80% and 120% rings.` });
     const near = sum.nearestP3;
     const nearOnSrgb = twOfSrgb.values[all.findIndex(r => r.family === near.family)]!;
@@ -109,7 +104,7 @@ export default explain({
       render: paintP3Edge,
       title: `None of the ${n} lie outside Display P3`,
       line: `${near.family}-${shade} uses ${pct(nearOnSrgb)} of sRGB’s limit and ${pct(near.value)} of P3’s.`,
-      caption: `Keep the stylesheet exactly as it is and change the target display. Display P3 can make a wider range of colours. Its edge lies beyond sRGB’s on every spoke, from ${pct(sum.p3OfSrgb.lo.value)} of the sRGB limit at ${sum.p3OfSrgb.lo.family} to ${pct(sum.p3OfSrgb.hi.value)} at ${sum.p3OfSrgb.hi.family}. Even ${near.family}-${shade}, the closest to the new limit, has ${near.spare.toFixed(3)} chroma to spare.` });
+      caption: `The stylesheet stays exactly as it is and the target display changes. Display P3 can make a wider range of colours. Its edge lies beyond sRGB’s on every spoke, from ${pct(sum.p3OfSrgb.lo.value)} of the sRGB limit at ${sum.p3OfSrgb.lo.family} to ${pct(sum.p3OfSrgb.hi.value)} at ${sum.p3OfSrgb.hi.family}. Even ${near.family}-${shade}, the closest to the new limit, has ${near.spare.toFixed(3)} chroma to spare.` });
     const lost = sum.lost;
     if (screen === 'srgb') {
       const pair = all.filter(r => r.family === 'lime' || r.family === 'cyan');
@@ -118,16 +113,16 @@ export default explain({
         : `${r.family} stays at ${r.C.toFixed(3)}`).join(' and ');
       say('srgb-screen', {
         render: paintSrgbScreen,
-        title: `On an sRGB screen, the ${out} land on its edge`,
+        title: `Color.js’s mapping to sRGB puts the ${out} on its edge`,
         line: `Chroma drops to the edge; ${lost.family}-${shade} loses most, ${lost.from.toFixed(3)} to ${lost.to.toFixed(3)}.`,
-        caption: `Back at the button, ${result}. This CSS method reduces chroma, then clips the RGB channels to the display’s range. Clipping shifts hue by up to ${sum.hueShift.value}° here. The largest loss is for ${lost.family}-${shade}, from ${lost.from.toFixed(3)} to ${lost.to.toFixed(3)}.\n\nCheck a colour against the display you’re targeting. If it falls outside, check the replacement too. A swatch on a wider screen can hide that second decision.` });
+        caption: `Back at the button, ${result}. Color.js’s mapping reduces chroma, then clips the RGB channels to sRGB’s range. Clipping shifts hue by up to ${sum.hueShift.value}° here.\n\nCheck a colour against the display you’re targeting. If it falls outside, check the replacement too. A swatch on a wider screen can hide that second decision.` });
     }
     if (!(screen === 'srgb')) {
       say('p3-screen', {
         render: paintP3Screen,
         title: `On a Display P3 screen, all ${n} show as written`,
         line: `The 100% line is now the P3 edge; sRGB’s falls to ${pct(sum.srgbOfP3.lo.value)}–${pct(sum.srgbOfP3.hi.value)} of it.`,
-        caption: `Back at the button, both lime and cyan fit as written. Even ${near.family}-${shade} goes from ${pct(nearOnSrgb)} of its sRGB limit to ${pct(near.value)} of its P3 limit. The denominator changed. The colour didn’t.\n\nAll ${n} colours fit this P3 model. That tells you the display’s range is sufficient. How closely a particular screen renders them also depends on its calibration.` });
+        caption: `Back at the button, both lime and cyan fit as written. Even ${near.family}-${shade} goes from ${pct(nearOnSrgb)} of its sRGB limit to ${pct(near.value)} of its P3 limit. The denominator changed. The colour didn’t.\n\nHow closely a particular screen renders them depends on its calibration. Its range is sufficient: all ${n} colours fit Display P3.` });
     }
 
     const { scene: canvas, stage: s } = studio(this);

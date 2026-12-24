@@ -9,7 +9,7 @@ These are records of experiments. Nothing here runs when you use Rayner, and non
 | [argument](argument/README.md) | What does the step player add to a written argument? | No clear winner over 60 subjects between Rayner’s pages and plain pages built on the same tested models. Unaided pages came last. Reviewers read text, so it says nothing about motion. |
 | [rendering](rendering/README.md) | What does Rayner cost next to hand-written SVG showing the same states? | The hand-written pages were about 81% smaller when gzipped. `npm run bench:rendering` repeats it. |
 | [live-history](live-history/README.md) | Does a long history of reader events slow a live step? | Replaying the whole history on each press did needless work, so the reader now keeps the last state. |
-| [three-ways](three-ways/README.md) | How does one mechanism look in Lantern, in plain HTML and in Rayner? | A side-by-side collection for 57 lessons. It makes no claim about readers. |
+| [three-ways](three-ways/README.md) | How does one mechanism look in Lantern, in plain HTML and in Rayner? | A side-by-side collection for 50 lessons. It makes no claim about readers. |
 | [reservoir](reservoir/README.md), [rethink](rethink/README.md), [subtraction](subtraction/README.md) | Which picture carries an argument, and how much player does it need? | Design notes and sketches that shaped the current lessons. |
 | [hanoi](hanoi/recursion.html) | Can one page show the recursion for ten disks? | A sketch, used by [the notes on Hanoi](../docs/evidence/hanoi.md). |
 

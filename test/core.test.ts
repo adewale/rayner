@@ -329,6 +329,47 @@ test('keyed() keys a part and returns it; copies carry the key, restore() return
   assert.equal(sq.key, 'slot');
 });
 
+test('become() keeps every keyed part where a part under it changes shape, and refuses to lose one', () => {
+  const reading = (value: string) => {
+    const panel = keyed(new Rectangle({ width: 4, height: 1 }), 'panel');
+    const label = keyed(new Text('Count'), 'label'), shown = keyed(new Text(value), 'value');
+    return { card: new Group(panel, label, shown), panel, label, shown };
+  };
+  const on = reading('9'), next = reading('10');
+  const glyph = on.shown.children[0]!;
+  assert.equal(on.card.sameShapeAs(next.card), false, 'the value gained a glyph');
+  assert.equal(on.card.become(next.card), on.card);
+  // The keyed parts are the same objects, in the same places in the tree; the value's glyphs are new.
+  assert.deepEqual(on.card.children, [on.panel, on.label, on.shown]);
+  assert.equal(on.card.find('value'), on.shown);
+  assert.equal(on.shown.text, '10');
+  assert.equal(on.shown.children.length, 2);
+  assert.ok(!on.shown.children.includes(glyph) && on.shown.children.every((g) => g.parent === on.shown));
+  assert.deepEqual(on.shown.box(), next.shown.box());
+  // What it was given is untouched, and so is a part that did not change.
+  assert.equal(next.shown.children.length, 2);
+  assert.ok(next.shown.children.every((g) => g.parent === next.shown));
+  assert.equal(on.label.text, 'Count');
+  // And back again, to a shorter word.
+  on.card.become(reading('7').card);
+  assert.equal(on.shown.text, '7');
+  assert.equal(on.card.find('value'), on.shown);
+
+  // A keyed part with no counterpart is still refused: one missing, one under another key, two in another order.
+  const lost = /the part keyed "(?:panel|label|value)" would be lost; give both the same keyed parts in the same order/;
+  const whole = () => reading('9').card;
+  assert.throws(() => whole().become(new Group(new Rectangle({ width: 4, height: 1 }), new Text('Count'))), lost);
+  const renamed = reading('10'); keyed(renamed.shown, 'total');
+  assert.throws(() => whole().become(renamed.card), /the part keyed "value" would be lost/);
+  const swapped = reading('10');
+  assert.throws(() => whole().become(new Group(swapped.panel, swapped.shown, swapped.label)), lost);
+  // A refusal changes nothing.
+  const kept = reading('9');
+  assert.throws(() => kept.card.become(new Group(new Rectangle({ width: 4, height: 1 }))), lost);
+  assert.deepEqual(kept.card.children, [kept.panel, kept.label, kept.shown]);
+  assert.equal(kept.shown.text, '9');
+});
+
 test('keyed() refuses an empty key and leaves the part as it was', () => {
   const sq = keyed(new Rectangle({ width: 2, height: 2 }), 'slot');
   assert.throws(() => keyed(sq, ''), /^RangeError: keyed\(\): the key is ""/);

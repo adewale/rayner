@@ -103,7 +103,7 @@ export default explain({
     say('opposites', {
       title: 'One Earth on 15 January. Two very different days.',
       line: 'The two places are equally far from the equator, on opposite sides.',
-      caption: `Two friends keep daylight diaries at equal distances from the equator. On 15 January the one at ${latitudeName(latitude)} records ${hours(north)} of daylight. The one at ${latitudeName(-latitude)} records ${hours(south)}. Each hour the north falls short of twelve is an extra hour in the south.\n\nIt’s winter in the north and summer in the south. If summer comes when Earth moves closer to the Sun, how can the two friends be having opposite seasons?`,
+      caption: `Two friends keep daylight diaries at equal distances from the equator. This explainer works out their entries from a model that counts the time the Sun’s centre is above a flat horizon. For 15 January it gives ${hours(north)} at ${latitudeName(latitude)} and ${hours(south)} at ${latitudeName(-latitude)}.\n\nIf summer comes when Earth moves closer to the Sun, how can one friend have winter while the other has summer?`,
       predict: { prompt: 'Could changing Earth’s distance alone reverse the two day lengths?', options: ['Yes', 'No'], answer: 'No' },
       state: januaryPair,
       draw: (st, ctx) => {
@@ -169,7 +169,7 @@ export default explain({
     say('noon', {
       title: `June noon: the Sun stands ${degrees(june.altitude)} up, giving ${pct(juneShare)} of overhead sunlight per m²`,
       line: 'Yellow: one beam, spread across the ground; white: the horizon.',
-      caption: `Compare just one minute at noon. Tilt a torch toward the floor at a shallow angle. The patch stretches and each square metre gets less light.\n\nAt the June solstice the Sun is overhead at ${exactly(TILT)} N. Subtract the gap in latitude from 90° to find its noon height at ${place.name}. We get ${formula}. Level ground receives ${pct(juneShare)} of the overhead intensity before losses in the air.`,
+      caption: `Compare just one minute at noon. Suppose a torch shines on the floor at a shallow angle. The patch stretches and each square metre gets less light.\n\nAt the June solstice the Sun is overhead at ${exactly(TILT)} N. Subtract the gap in latitude from 90° to find its noon height at ${place.name}. We get ${formula}. Level ground receives ${pct(juneShare)} of the overhead intensity before losses in the air.`,
       state: { ...januaryPair, noonShare: { june: juneShare } },
       draw: (st, ctx) => {
         const side = sideOf(st, 'June', ctx.look);
@@ -202,10 +202,10 @@ export default explain({
         (!flat
           ? `${place.name}’s daylight ${december.daylight > june.daylight ? 'rises' : 'falls'} to ${hours(december.daylight)}. ` +
             (december.altitude > 0
-              ? `Its noon Sun is ${december.altitude > june.altitude ? 'higher' : 'lower'}, ${degrees(december.altitude)} up, ${december.altitude > june.altitude ? 'concentrating' : 'spreading'} the beam over ${december.altitude > june.altitude ? 'less' : 'more'} ground: ${pct(decShare)} of overhead sunlight per m², against ${pct(juneShare)} in June. `
+              ? `Its noon Sun is ${december.altitude > june.altitude ? 'higher' : 'lower'}, ${degrees(december.altitude)} up, ${december.altitude > june.altitude ? 'concentrating' : 'spreading'} the beam over ${december.altitude > june.altitude ? 'less' : 'more'} ground: ${pct(decShare)} of overhead sunlight per m². `
               : `Its noon Sun stays below the horizon, so it gets no direct sunlight. `) +
             `Both the longer days and the stronger sunlight fall in ${december.daylight > june.daylight ? 'December' : 'June'}, so ${place.name} receives the most sunlight around then.`
-          : `${place.name}’s noon Sun stands at the same ${degrees(december.altitude)}, now to the south, so its noon sunlight stays at ${pct(decShare)} of overhead; its daylight stays at ${hours(december.daylight)}.`),
+          : `${place.name}’s noon Sun stands at the same ${degrees(december.altitude)}, now to the south, so its noon sunlight is unchanged; its daylight stays at ${hours(december.daylight)}.`),
       state: pair,
       draw: (st, ctx) => {
         const right = solstice(st, ctx, 'June');
@@ -222,11 +222,12 @@ export default explain({
       decPatch = noonPatch(place.lat, -TILT);
     const longer = junePatch !== null && decPatch !== null && Math.abs(junePatch - decPatch) > 0.005
       ? decPatch > junePatch
-        ? { month: 'December', other: 'June', ratio: decPatch / junePatch, from: juneShare, to: decShare }
-        : { month: 'June', other: 'December', ratio: junePatch / decPatch, from: decShare, to: juneShare }
+        ? { month: 'December', ratio: decPatch / junePatch }
+        : { month: 'June', ratio: junePatch / decPatch }
       : null;
+    const beamLands = (month: string, alt: number, patch: number) => `${month}’s Sun, ${degrees(alt)} up, lays it on ${metres(patch)}`;
     const beamSaid = (month: string, alt: number, patch: number, share: number) =>
-      `${month}’s Sun, ${degrees(alt)} up, lays it on ${metres(patch)}: 1 ÷ ${patch.toFixed(2)} = ${pct(share)} of overhead per m²`;
+      `${beamLands(month, alt, patch)}: 1 ÷ ${patch.toFixed(2)} = ${pct(share)} of overhead per m²`;
     const beams = { ...pair, patch: { june: junePatch, december: decPatch } };
     say('spread', {
       title:
@@ -238,12 +239,13 @@ export default explain({
       line: `Both noon beams on level ground at ${place.name}, drawn to one scale.`,
       caption:
         `Hold Earth at its average distance. Follow a beam one metre wide onto level ground. ` +
-        `${beamSaid('June', june.altitude, junePatch!, juneShare)}. ` +
+        // Where the two beams differ, the June share was worked at noon: the sum here is December's.
+        `${longer ? beamLands('June', june.altitude, junePatch!) : beamSaid('June', june.altitude, junePatch!, juneShare)}. ` +
         (decPatch === null
           ? `In December the noon Sun stays ${degrees(-december.altitude)} below the horizon, so no beam reaches the ground.`
           : longer
-            ? `${beamSaid('December', december.altitude, decPatch, decShare)}. The same light covers ${longer.ratio.toFixed(1)} times as much ground in ${longer.month}. That takes the share per square metre from ${pct(longer.from)} down to ${pct(longer.to)}.`
-            : `December’s Sun stands at the same ${degrees(december.altitude)}, so the beam lands on the same ${metres(decPatch)} and the share stays ${pct(decShare)}.`),
+            ? `${beamSaid('December', december.altitude, decPatch, decShare)}. The same light covers ${longer.ratio.toFixed(1)} times as much ground in ${longer.month}.`
+            : `December’s Sun stands at the same ${degrees(december.altitude)}, so the beam lands on the same ${metres(decPatch)}.`),
       state: beams,
       opening: ['spread'],
       draw: [globes, (st, ctx) => drawSpread(st, ctx.look)],
@@ -329,7 +331,7 @@ export default explain({
                 ? `${place.name}’s curve is upside down from a northern one: its shortest day, ${hours(shortest)}, falls at the June solstice and its longest, ${hours(longest)}, in December.`
                 : `${place.name}’s day grows from ${hours(shortest)} at the December solstice to ${hours(longest)} at the June solstice.`) +
                 ` The difference is ${hours(tenths(longest) - tenths(shortest))}.`) +
-        ' Now try keeping the orbit exactly as it is and standing the axis upright.',
+        ' Now suppose the orbit stays exactly as it is and the axis stands upright.',
       stateAt: through => ({ ...annual, through }), runTime: 3,
       draw: (st, ctx) => {
         const { axes, picture } = chart(st, ctx);
@@ -366,7 +368,7 @@ export default explain({
     say('distance', {
       title:
         place.lat !== 0
-          ? `15 January: ${hours(year[0]!)} of daylight in ${place.name}, ${hours(mirror[0]!)} at ${latitudeName(-place.lat)}`
+          ? `The model’s 15 January: ${hours(year[0]!)} of daylight in ${place.name}, ${hours(mirror[0]!)} at ${latitudeName(-place.lat)}`
           : `Nearest or farthest from the Sun, Quito gets ${hours(year[0]!)}`,
       line:
         place.lat !== 0
@@ -375,7 +377,7 @@ export default explain({
       caption:
         place.lat !== 0
           ? `${distanceSaid}\n\nRestore the tilt. The January diaries read ${hours(year[0]!)} and ${hours(mirror[0]!)} again. One friend gains exactly the hours the other loses. Distance can brighten the sunlight for both. Tilt gives them opposite seasons.`
-          : `${distanceSaid} Even with tilt, the equator has ${hours(year[0]!)} of daylight and the same noon Sun height at both solstices. The opening diaries were at ${latitudeName(latitude)} and ${latitudeName(-latitude)}. Their January days last ${hours(north)} and ${hours(south)}. Move both observers to the equator and each gets half a turn in sunlight.`,
+          : `${distanceSaid} With tilt, the equator still gets ${hours(year[0]!)}. The opening diaries, at ${latitudeName(latitude)} and ${latitudeName(-latitude)}, gave ${hours(north)} and ${hours(south)} in January. On the equator each would get half a turn in sunlight.`,
       state: { ...annual, mirror, distance: { nearest, farthest },
         bars: { tilt: shares as [number, number], distance: [1 / farthest ** 2, 1 / nearest ** 2] } },
       draw: (st, ctx) => {

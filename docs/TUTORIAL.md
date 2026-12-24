@@ -1,200 +1,186 @@
 # Your first explainer
 
-Why does JavaScript put 10 before 9? Change one thing at a time to find out.
+Write a small explainer of your own from a blank folder: a rule as a function, a test that compares the function with a real system, three steps and one setting. It takes about half an hour. The example answers one question, was 1900 a leap year? Use it as written, or put your own question in its place as you go. `npx rayner init leap-year` writes the finished result, if you want to see it first.
 
-## Before you start
+You need Node 24 or later and Rayner installed in a project ([quick start](../README.md#quick-start)). In a checkout, write `npm run rayner --` wherever this guide writes `npx rayner`.
 
-Use the [quick start](../README.md#quick-start) to generate `sort` with Node 24 or later. If you stopped the preview, restart it with `npm run rayner -- preview sort --watch`. In an installed project, use `npx rayner` in place of the checkout’s npm script prefix.
+## 1. Start from a blank explainer
 
-## Find a test that distinguishes two rules
+```sh
+npx rayner init --blank leap-year --question "Was 1900 a leap year?"
+npx rayner check leap-year
+```
 
-Both rules put `[4, 7, 9]` in the same order. Add 8 in your head. Could you tell which rule ran? Try 10. Now use the first differing digit to predict what happens to 10 in `[10, 9, 1]`. Step forward, switch the comparator and use the previous result link to go back to the same question.
+`init --blank` writes four files, each with `TODO:` where you have something to write. `check` lists what is left, in the order to do it:
 
-## Try a different input
+<!-- check: blank leap-year -->
+```text
+rayner: This explainer still has placeholders, each marked TODO:. To do, in order:
+1. script.md: fill in the intent header: write Reader, Answer and Leaves out in place of each TODO
+2. script.md: write Checked against and Grounding: the real system model.test.ts compares the model with, and how (live, recorded, read or none, then the system and its version)
+3. model.test.ts fails: the model agrees with the real system (TODO: replace this placeholder with the expected state from an independent source: a live reference implementation, published test vectors or a recorded run)
+4. scene.ts: step "start" still says TODO in its title and caption: draw the model's state and say what the picture shows
+```
 
-Open the result step with **Compare function** set to **None**. In `sort/model.ts`, start with `[10, 9, 1]`. Swap the first two numbers to get `[9, 10, 1]`. Where will 10 finish?
+Run `check` again whenever you want to know what is left.
 
-1. Save. The preview reloads. **Input** changes but **Result** stays `1, 10, 9`.
-2. Select `(a, b) => a - b`. The quotes disappear from **Keys**. Now **Result** reads `1, 9, 10`.
+## 2. Write the rule as a function
 
-Why did 10 move? With **None**, read `"1"`, `"10"` and `"9"` from the left. The first two begin with the same character, so the shorter one comes first. Both begin with a character that comes before `"9"`. With the numeric rule, `10 - 9` is positive, so 10 goes after 9.
+The model is the system you are explaining, written as ordinary functions. It draws nothing. Replace `leap-year/model.ts` with the rule:
 
-Now try `[25, 4, 7]`. The question follows 25 automatically. With **None**, "25" comes before "4". With a numeric comparator, 25 goes last. Try `[4, 7, 9]` to find a case where the two rules agree.
-
-Now add a second 10 to `[9, 10, 1]` to get `[9, 10, 1, 10]`. Count from the left, starting at 1. Predict the **first** 10. With **None**, the two copies land in positions 2 and 3. With the numeric comparator, they land in positions 3 and 4.
-
-Try `[-1, 0, -2]`. Zero comes last either way. The negatives trade places because `"-1"` comes before `"-2"` as text.
-
-Change just the array in `model.ts`. Choose two to six finite numbers that fit on one card. Ask where the largest number will land, then compare the two orders. If the preview says the card needs more lines than fit, try shorter numbers. Expand any file below to see how it works.
-
-## Compute the answer
-
-The model inserts each number according to its key. By default the keys are strings, so the first digit of `"10"` puts it before `"9"`.
-
-<details>
-<summary>sort/model.ts · original input and rule</summary>
-
-<!-- sort/model.ts -->
+<!-- leap-year/model.ts -->
 ```ts
-export const input = [10, 9, 1];
+// The Gregorian rule for leap years, as the three questions it asks of a year. It draws nothing
+// and reads no clock, so model.test.ts can compare it with JavaScript's own calendar.
 
-export function ordered(values: readonly number[], numeric: boolean) {
-  const key = (n: number) => numeric ? n : String(n);
-  const result: number[] = [];
-  for (const value of values) {
-    const at = result.findIndex(other => key(value) < key(other));
-    result.splice(at < 0 ? result.length : at, 0, value);
-  }
-  return { keys: values.map(key), result };
+/** What the three questions say about `year`, and whether it is a leap year. */
+export function leap(year: number) {
+  const by4 = year % 4 === 0, by100 = year % 100 === 0, by400 = year % 400 === 0;
+  return { year, by4, by100, by400, leap: by4 && (!by100 || by400) };
 }
 ```
 
-</details>
+Return the facts a reader will want to see, not only the verdict. The steps below show `by4`, `by100` and `by400` one at a time.
 
-## Draw the result
+## 3. Compare it with a real system
 
-The scene uses one model result for both the prediction and the answer. Each call to `say` names a step and gives it a title, a caption and an example. Rayner draws a row for each field in `example`. To customise one step, give it a [drawing function](WRITING.md#6-draw-the-picture). Keep the first argument to `say` stable so links survive edits.
+A model you wrote can be wrong in the same way you are. So the test asks something you did not write. Here that is JavaScript's own calendar: a year has a 29 February when `new Date` leaves that date in February. Replace `leap-year/model.test.ts`:
 
-<details>
-<summary>sort/scene.ts · prediction and result</summary>
-
-<!-- sort/scene.ts -->
+<!-- leap-year/model.test.ts -->
 ```ts
-import { setting, explain } from 'rayner/explain';
-import { input, ordered } from './model.ts';
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { leap } from './model.ts';
+
+/** JavaScript's own calendar: a year has a 29 February when that date is still in February. */
+const has29February = (year: number) => new Date(Date.UTC(year, 1, 29)).getUTCMonth() === 1;
+
+test('the rule agrees with JavaScript’s calendar for every year from 1600 to 2400', () => {
+  for (let year = 1600; year <= 2400; year++) assert.equal(leap(year).leap, has29February(year), String(year));
+});
+
+test('the shortcut, any year four divides, is wrong for six of those years, first in 1700', () => {
+  const wrong: number[] = [];
+  for (let year = 1600; year <= 2400; year++) if ((year % 4 === 0) !== has29February(year)) wrong.push(year);
+  assert.deepEqual(wrong, [1700, 1800, 1900, 2100, 2200, 2300]);
+});
+```
+
+Run it:
+
+```sh
+node --test leap-year/model.test.ts
+```
+
+Now see it catch a mistake. In `model.ts`, change the last line of the function so that it uses the shortcut most people remember:
+
+```ts
+  return { year, by4, by100, by400, leap: by4 };
+```
+
+Run the test again. The first test fails at 1700, the first century year that 400 does not divide. Put the line back. A test you have never seen fail has not told you much.
+
+The second test records where the shortcut goes wrong. That list is what the explainer is about.
+
+## 4. Say what you checked
+
+`script.md` holds the intent: who the reader is, the one sentence they should remember, and what the model was compared with. Rayner prints the last of these on the page, so readers can see how far to trust it. Replace `leap-year/script.md`:
+
+<!-- leap-year/script.md -->
+```md
+# Was 1900 a leap year?
+
+- **Reader:** A developer who checks for a leap year with `year % 4 === 0`.
+- **Answer:** A century year is a leap year only when 400 divides it
+- **Changed condition:** Switch the year to 2000, a century year that 400 divides, or to 2024 and 2023.
+- **Reader's own work:** Predict how long February is before the century questions appear. Then switch the year and compare.
+- **Checked against:** JavaScript’s own calendar. `model.test.ts` asks `Date` whether 29 February exists in every year from 1600 to 2400.
+- **Grounding:** live: JavaScript’s Date in the Node that runs the tests (Node 24 when written)
+- **Leaves out:** Years before a country adopted the Gregorian calendar, and leap seconds.
+
+## Check yourself
+
+1. Is 2100 a leap year?
+   No. Four divides it and so does 100, but 400 does not.
+2. A program tests `year % 4 === 0`. In which year after 2024 does it first give the wrong answer?
+   In 2100. Every year from 2025 to 2099 that four divides is a leap year.
+```
+
+`Grounding` starts with one of four words. `live` means the test runs the real system, as this one runs `Date`. `recorded` means it compares with saved results, `read` means the model follows a specification the test does not run, and `none` means nothing outside your own code. [Choosing the oracle](WRITING.md#4-choose-the-oracle) says how to pick.
+
+## 5. Tell the story in steps
+
+`scene.ts` is the story. Each `say` is one step: a name for links, a title, a caption and the values the reader needs. Give a step an `example` and Rayner draws its rows as a card and describes them in words. Replace `leap-year/scene.ts`:
+
+<!-- leap-year/scene.ts -->
+```ts
+import { explain, setting } from 'rayner/explain';
+import { leap } from './model.ts';
+
+const yes = (flag: boolean) => (flag ? 'yes' : 'no');
 
 export default explain({
-  meta: { sources: ['https://tc39.es/ecma262/#sec-comparearrayelements'] },
-  settings: [setting('order', 'Compare function', [['default', 'None'], ['numeric', '(a, b) => a - b']])],
+  meta: { sources: ['https://en.wikipedia.org/wiki/Leap_year#Gregorian_calendar'] },
+  settings: [setting('year', 'Year', ['1900', '2000', '2024', '2023'])],
   narrative(say, options) {
-    if (!Array.isArray(input) || input.length < 2 || input.length > 6 || ![...input].every(Number.isFinite))
-      throw new Error('Choose 2 to 6 finite numbers, one per prediction button.');
+    const { year, by4, by100, by400, leap: isLeap } = leap(Number(options.year));
+    const days = isLeap ? '29 days' : '28 days';
 
-    const numeric = options.order === 'numeric';
-    const { keys, result } = ordered(input, numeric);
-    const places = input.length === 3 ? ['First', 'Middle', 'Last'] : input.map((_, i) => `Position ${i + 1}`);
-    const largest = Math.max(...input);
-    const first = result.indexOf(largest), last = result.lastIndexOf(largest);
-    const place = places[first]!;
-    const copies = first === last ? '' : `The copies of ${largest} fill positions ${first + 1} to ${last + 1}. `;
-    const Input = input.join(', ');
-    const Keys = keys.map(k => JSON.stringify(k)).join(', ');
+    say('four', {
+      title: `Does February ${year} have a 29th?`,
+      caption: `You need to know how long February ${year} is. The rule most people remember asks one question: does four divide the year? For ${year} the answer is ${yes(by4)}.\n\nIs one question enough?`,
+      predict: { options: ['29 days', '28 days'], answer: days },
+      example: { Year: year, 'Four divides it': yes(by4) },
+    });
 
-    const sample = [4, 7, 9];
-    const compare = (values: number[]) => ({
-      Text: ordered(values, false).result.join(', '),
-      Numbers: ordered(values, true).result.join(', '),
+    say('century', {
+      title: 'The calendar asks two more questions',
+      caption: `Does 100 divide the year? If it does, does 400? For ${year}: ${by100 ? (by400 ? '100 divides it, and so does 400' : '100 divides it, and 400 does not') : '100 does not divide it, so the last question never comes up'}.`,
+      example: { Year: year, 'Four divides it': yes(by4), '100 divides it': yes(by100), '400 divides it': yes(by400) },
     });
-    const choices = [8, 10].map(n => ({ n, ...compare([...sample, n]) }));
-    const test = choices.find(row => row.Text !== row.Numbers);
 
-    say('sample', {
-      title: 'A test that passes either way',
-      caption: 'A colleague says JavaScript’s sort() puts numbers in order. You give it 4, 7 and 9. Out come 4, 7 and 9. Test passed.\n\nBut someone putting the labels “4”, “7” and “9” in dictionary order would have done exactly the same thing. You have room for one more number in your test. Would you add 8 or 10?',
-      predict: test && { prompt: 'Which number makes the orders differ?', options: choices.map(row => String(row.n)), answer: String(test.n) },
-      example: { Input: sample.join(', '), ...compare(sample) },
-    });
-    say('predict', {
-      title: `Where will ${largest} first appear?`,
-      line: test ? `With ${test.n}, text gives [${test.Text}] and numbers give [${test.Numbers}].` : 'Both rules gave the same order for both additions.',
-      caption: `Eight slips between 7 and 9 either way. Ten is the interesting one. It’s bigger than all three numbers, yet “10” starts with a 1. As text it goes before “4”. As a number it goes after 9.\n\nTry [${Input}]. This time ${numeric ? 'we ask for numeric order with sort((a, b) => a - b)' : 'we call sort() with no arguments'}. How many values will come before ${largest}?`,
-      predict: { options: places, answer: place },
-      example: { Input },
-    });
-    // A shared first digit makes the next character do the work. Quotes mark text, as in Keys.
-    const pair = ordered([31, 302], numeric).result.map(n => JSON.stringify(numeric ? n : String(n)));
-    say('result', {
-      title: `Where did ${largest} first appear? ${place}.`, line: `Track ${largest} from position ${input.indexOf(largest) + 1} in Input to position ${first + 1} in Result.`,
-      caption: `The result is [${result.join(', ')}]. ${copies}By default, sort() compares strings. ${numeric
-        ? 'Our comparison function changes that. If a − b is negative, a comes first. Zero means a tie. So 31 comes before 302 even though “302” would win as text.'
-        : 'Read from the left. “1” ends before “10”, so it comes first. “10” beats “9” at the first digit. Even “302” beats “31”. After the shared 3, the 0 comes before the 1.'
-      }\n\nKeep 10 in the test. A good test makes the wrong rule give itself away.`,
-      example: { Input, Keys, Result: result.join(', '), 'Another pair': pair.join(' before ') },
+    say('answer', {
+      title: `February ${year} has ${days}`,
+      caption: `${this.answer}. ${by100 ? `${year} is a century year, and 400 ${by400 ? 'divides it, so it keeps its extra day' : 'does not divide it, so it loses its extra day'}.` : by4 ? `${year} is not a century year, and four divides it, so it has its extra day.` : `Four does not divide ${year}, so it never had an extra day.`}\n\nSwitch Year to compare 1900 with 2000.`,
+      example: { Year: year, 'Four divides it': yes(by4), '100 divides it': yes(by100), '400 divides it': yes(by400), 'February has': days },
     });
   },
 });
 ```
 
-</details>
+Four things to notice:
 
-## Check the answer independently
+- **Every number comes from the model.** The captions read `by4`, `by100` and `by400`. Nothing is typed by hand, so the words cannot disagree with the rule.
+- **The first step asks before it tells.** `predict` offers the reader two answers and marks the right one, which the model supplies.
+- **`this.answer` is the Answer line of `script.md`.** The step that reveals the answer should say it.
+- **`setting` gives the reader another case.** Each option is a scenario: Rayner runs the whole story for 1900, 2000, 2024 and 2023, and checks all four.
 
-The model never calls `sort()`. The test checks the keys and compares each result with Node’s `sort()` on eleven arrays.
-
-<details>
-<summary>sort/model.test.ts · check both comparison rules</summary>
-
-<!-- sort/model.test.ts -->
-```ts
-import test from 'node:test';
-import assert from 'node:assert/strict';
-import { input, ordered } from './model.ts';
-
-test('the comparison rule predicts both Node results', () => {
-  for (const a of [input, [31, 302], [22, 210, 2], [4, 7, 9], [4, 7, 9, 8], [4, 7, 9, 10], [1, 10], [11, 3], [2, 9], [2, 10], [9, 90, 100, 9]]) {
-    assert.deepEqual(ordered(a, false), { keys: a.map(String), result: [...a].sort() });
-    assert.deepEqual(ordered(a, true), { keys: a, result: [...a].sort((x, y) => x - y) });
-  }
-});
-```
-
-</details>
-
-Replace `numeric ? n : String(n)` with `n`. Run `node --test sort/model.test.ts` in a second terminal. Node and the model now disagree on the default order. Undo that edit and run `npm run rayner -- check sort` to check the pictures too.
-
-## Tell the reader what you checked
-
-The script supplies the title, the evidence under **Sources** and a question for readers to try.
-
-<details>
-<summary>sort/script.md · scope, evidence and reader question</summary>
-
-<!-- sort/script.md -->
-```md
-# Where does JavaScript put the largest number?
-
-- **Reader:** A developer sorting a short list of numbers.
-- **Answer:** By default, sort() compares strings
-- **Changed condition:** Supply a numeric comparator for the same array.
-- **Reader's own work:** Choose an addition that separates two rules on [4, 7, 9]. Predict where the largest number first appears, then switch the comparison rule.
-- **Checked against:** Node's Array.prototype.sort on eleven arrays in `model.test.ts`.
-- **Grounding:** live: Array.prototype.sort in the Node version running the test
-- **Leaves out:** Other data types, missing entries and sorting algorithms.
-
-## Check yourself
-
-1. You can try one input to discover which comparison rule a program uses. Would you choose [2, 9] or [2, 10]?
-   Choose [2, 10]. String comparison gives [10, 2] and numeric comparison gives [2, 10]. Both rules leave [2, 9] unchanged.
-2. A colleague thinks shorter numbers come first, then numbers of equal length go in numeric order. Which pair distinguishes that rule from text order, [1, 10] or [11, 3]?
-   Use [11, 3]. The shorter number is 3, but "11" starts with 1 so it comes first as text. Both rules put 1 before 10.
-
-3. Predict both orders for [22, 210, 2]. Why does the first digit alone leave the question open?
-   Every key starts with 2. The prefix "2" ends first. Then the second digit 1 precedes 2, so text gives [2, 210, 22]. Numbers give [2, 22, 210].
-```
-
-</details>
-
-“JavaScript always sorts numbers as strings” could pass the checks. The numeric example disproves it. Read the captions under both settings.
-
-## Share a moment
-
-Stop the preview. With [Chromium](REFERENCE.md#finding-chromium) available, save the reviewed page.
+## 6. Check it, then look at it
 
 ```sh
-npm run rayner -- review sort --out public/sort.html
+npx rayner check leap-year
+npx rayner contact-sheet leap-year
+npx rayner preview leap-year --watch
 ```
 
-Open the saved file offline. To share the numeric result, copy its link on a [hosted page](PUBLISHING.md). Replay it locally with `npm run --silent rayner -- see sort --link '?order=numeric&step=result'`. Append `--json` for an agent. [Choose your next check](DOMAIN-MODEL.md#iterate-on-one-question).
+`check` type-checks the scene, runs the model's tests and checks every step of every scenario. It should end with `Check passed` and `0 problems`. It cannot read your captions for you: a false sentence beside a correct picture passes. So look at the contact sheet, which shows every step as one image, and read each caption against its rows. `preview --watch` serves the page and reloads it as you edit.
 
-## Start your own
+Change something and watch the checks respond:
 
-In a project with Rayner installed, create a blank example. Its first check lists what remains to write.
+- Add `'2100'` to the setting's years. The story for 2100 appears, with its own answer.
+- Type a year into a caption in place of `${year}`. Switch the year in the preview and the caption is wrong for three of the four. That is why the numbers come from the model.
+
+## 7. Publish it
 
 ```sh
-npx rayner init --blank sort-as-text --question "How does sort() order [10, 9, 1]?"
-npx rayner check sort-as-text/scene.ts
+npx rayner review leap-year --out public/leap-year.html
 ```
+
+`review` runs `check`, builds the page and opens every step in Chromium at phone and desktop widths ([finding Chromium](REFERENCE.md#finding-chromium)). `public/leap-year.html` is the whole explainer in one file. Open it from disk, or [embed it](PUBLISHING.md#embed-a-page) in a page of your own.
 
 ## Next
 
-[Let the reader add numbers](WRITING.md) to the same example, [compare two cache policies](WORKED-EXAMPLES.md) or [build a machine](MACHINES.md) the reader can operate.
+- **A picture of your own.** [Writing your own explainer](WRITING.md) builds a second explainer from a blank folder, one decision at a time, this time with a drawn picture and motion.
+- **A diagram.** `npx rayner init --diagram breaker` writes an explainer whose picture is a Mermaid state diagram ([diagrams in a step](REFERENCE.md#a-diagram-in-a-step)).
+- **Rules and events.** `npx rayner init --machine door` writes a model that accepts or refuses events ([machines](MACHINES.md)).
+- **With a coding agent.** Give it the [authoring Skill](../skills/rayner-explainers/SKILL.md) and ask for an explainer by its question.

@@ -209,7 +209,7 @@
       },
       "shaperFor": {
         "reason": "Measure glyph advances and clusters for custom text layout using the renderer’s own fonts.",
-        "guide": "docs/REFERENCE.md#testing-and-tooling-api",
+        "guide": "docs/TESTING-REFERENCE.md#testing-and-tooling-api",
         "test": "test/fonts.test.ts"
       },
       "smooth": {
@@ -746,10 +746,10 @@
   "examples": [
     {
       "explaining": "A function on example inputs",
-      "start": "`scenes/tutorial/sort` (what `rayner init` writes)",
+      "start": "`scenes/tutorial/leap-year` (what `rayner init` writes)",
       "shows": "A prediction and a result drawn from the values the function returns",
       "scenes": [
-        "tutorial/sort"
+        "tutorial/leap-year"
       ],
       "names": [
         "explain",
@@ -779,6 +779,21 @@
         "tutorial/lru-mru"
       ],
       "names": []
+    },
+    {
+      "explaining": "States and the transitions between them",
+      "start": "`scenes/tutorial/breaker` (what `rayner init --diagram` writes)",
+      "shows": "Declare the state diagram as Mermaid and mark the model's state on it.",
+      "scenes": [
+        "tutorial/breaker"
+      ],
+      "names": [
+        "explain"
+      ],
+      "patterns": {
+        "diagrams": "\\bdiagrams: \\{",
+        "drawing.diagram": "\\bdrawing\\.diagram\\("
+      }
     },
     {
       "explaining": "A system governed by rules",
@@ -881,20 +896,6 @@
       ],
       "patterns": {
         "opening": "\\bopening:"
-      }
-    },
-    {
-      "explaining": "Sound compared with a visible score",
-      "start": "`melody-rhythm`",
-      "shows": "Draw note lengths from the clips the reader can play with [score audio](../../docs/REFERENCE.md#optional-score-audio).",
-      "scenes": [
-        "melody-rhythm"
-      ],
-      "names": [
-        "explain"
-      ],
-      "patterns": {
-        "audio": "\\baudio: \\{ clips"
       }
     }
   ],
@@ -1041,7 +1042,7 @@
     {
       "feature": "A shape drawn in, part after part",
       "uses": "`new Create(m, { lagRatio })`",
-      "guide": "[Stage](REFERENCE.md#stage)",
+      "guide": "[Stage](TESTING-REFERENCE.md#stage)",
       "scenes": [
         "cert-renewal"
       ],
@@ -1098,15 +1099,13 @@
     },
     {
       "feature": "A span marked as one",
-      "uses": "`Brace` with `brace.putAtTip(label)`, or `BraceLabel`",
+      "uses": "`Brace` with `brace.putAtTip(label)`",
       "guide": "[The shapes](EMPHASIS.md#the-shapes)",
       "scenes": [
-        "float-sum",
-        "glyph"
+        "float-sum"
       ],
       "names": [
-        "Brace",
-        "BraceLabel"
+        "Brace"
       ],
       "patterns": {
         "brace.putAtTip": "\\.putAtTip\\("

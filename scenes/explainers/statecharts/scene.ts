@@ -155,7 +155,7 @@ export default explain({
     // 2. Shared behaviour is copied.
     say('copies', {
       title: 'The switch works during grinding but fails during brewing',
-      line: 'Predict: the marked arrows all do the same thing. How could one arrow do the job?',
+      line: 'The marked arrows all do the same thing. How could one arrow do the job?',
       caption: `You add an off state. From each stage of the cycle you need a POWER_OFF transition to off, and from off you need POWER_ON to get back to idle. That adds ${coffeeFlat.transitions - coffeePlain} arrows to the original ${coffeePlain}.\n\nIn this hand-written version someone missed a copy. Brewing still has no way out. Why write the same rule four times?`,
       state: { current: null }, shown: { chapter: 'copies' }, match: byKey, staged: false, runTime: 1.2,
     });
@@ -164,7 +164,7 @@ export default explain({
     say('parent', {
       title: `Brewing is one way of being on`,
       line: 'Which box handles POWER_OFF during brewing?',
-      caption: `Put idle, grinding, brewing and ready inside a larger state called on. Give on one exit for POWER_OFF. During brewing the controller is now in two states at once. It is brewing, and it is on.\n\nThe search for a transition starts inside. Brewing has no rule for POWER_OFF, so the search continues to its parent, on. That rule shuts the machine down. This is how XState and SCXML handle the event here. The controller needs ${coffeeChart.transitions} transitions instead of ${coffeeFlat.transitions}.`,
+      caption: `Idle, grinding, brewing and ready sit inside a larger state called on. On has one exit for POWER_OFF. During brewing the controller is in two states at once. It is brewing, and it is on.\n\nThe search for a transition starts inside. Brewing has no rule for POWER_OFF, so the search continues to its parent, on, as in XState and SCXML. That rule shuts the machine down. The controller needs ${coffeeChart.transitions} transitions, not ${coffeeFlat.transitions}.`,
       ...replay(brew, 'parent', RUNS.coffee.slice(0, 3)),
     });
 
@@ -174,7 +174,7 @@ export default explain({
       line: 'Predict: where does the frother go, and how big is the flat machine?',
       predict: { prompt: 'How many states would a flat machine need, off included?', options: ['6', '8', '9', '16'], answer: String(frotherFlat.states) },
       caption:
-        `For a cappuccino you want to start the frother while the grinder runs. Put frothing after grinding and the milk has to wait. Replace grinding with frothing and you lose track of what the grinder was doing.\n\nA statechart is a state machine whose states can contain other states, active one at a time or several at once. We can give on two parallel regions, one for the coffee and one for the milk.`,
+        `For a cappuccino you want to start the frother while the grinder runs. Put frothing after grinding and the milk has to wait. Replace grinding with frothing and you lose track of what the grinder was doing.\n\nThe frother can be still or frothing at any stage while the machine is on. Where should its two states go?`,
       state: { current: null }, shown: { chapter: 'question' }, runTime: 0.6,
     });
 
@@ -182,25 +182,34 @@ export default explain({
     say('frother', {
       title: `Stop the milk or stop the machine?`,
       line: `A flat machine would need ${frotherFlat.states} states and ${frotherFlat.transitions} transitions; the statechart draws ${frotherChart.transitions} arrows.`,
-      caption: `Start with the beans grinding and the milk frothing. STOP changes the frother to still. The beans keep grinding. From that same starting point, POWER_OFF leaves on entirely. Both regions become inactive. Even the frother’s idle state, called still, is gone.\n\nIn a flat machine every state while on would pair one of the four brewing states with still or frothing. That gives ${frotherFlat.states - 1} pairs, plus off, or ${frotherFlat.states} possible configurations. The eight boxes in the chart describe them all.`,
+      caption: `On now has two parallel regions, one for coffee and one for milk. With the beans grinding and the milk frothing, suppose STOP arrives. The frother goes still and the beans keep grinding. Suppose POWER_OFF arrives instead. It leaves on entirely, and both regions become inactive.\n\nIn a flat machine every state while on would pair one of the four brewing states with still or frothing. That gives ${frotherFlat.states - 1} pairs, plus off: ${frotherFlat.states} states.`,
       ...replay(frother, 'frother', RUNS.frother.slice(0, 3)),
     });
 
-    // 6. Independent features multiply.
+    // 6. The answer: what the two ideas are, and what each saves. The whole chart, with no box followed.
+    say('answer', {
+      title: 'One switch for the machine, one region for the milk',
+      line: 'A shared rule is written once. Independent choices stay apart.',
+      // The script's answer, word for word: the scene is also built without its script, in scene.test.ts.
+      caption: `A statechart is a state machine whose states can contain other states, active one at a time or several at once.\n\nNesting lets a single switch govern the whole coffee machine. Parallel regions let you stop the milk without stopping the grinder. You save work by writing a shared rule once and keeping independent choices separate.`,
+      state: { current: null }, shown: { chapter: 'frother' }, runTime: 0.6,
+    });
+
+    // 7. Independent features multiply.
     say('multiply', {
       kind: 'detail',
-      title: `Pause a muted song`,
-      line: `Predict: add a third on/off feature, ${SUBTITLES.region}. How many combinations must the flat states name?`,
+      title: `Pausing a muted song`,
+      line: `Predict: with a third on/off feature, ${SUBTITLES.region}, how many combinations must the flat states name?`,
       predict: { options: ['6', '8', '9', '12'], answer: String(threeFlat) },
-      caption: `A music player has the same problem. Pause a muted song, then resume it. You expect silence. In this model playback and volume never affect each other.\n\nWrite down the combinations while on. Playing and paused each come in muted and unmuted versions. Every name is two words, one per feature. Add off and the flat player needs ${playerFlat.states} states and ${playerFlat.transitions} transitions.`,
+      caption: `A music player has the same problem. Suppose you pause a muted song, then resume it. You expect silence. In this model playback and volume never affect each other.\n\nThe picture names the combinations while on. Playing and paused each come in muted and unmuted versions. Every name is two words, one per feature. Add off and the flat player needs ${playerFlat.states} states and ${playerFlat.transitions} transitions.`,
       state: { current: null }, shown: { chapter: 'multiply' }, runTime: 0.6,
     });
 
-    // 7. Regions: the grid's own words move into two small machines.
+    // 8. Regions: the grid's own words move into two small machines.
     say('regions', {
       kind: 'detail',
       title: `What happens when you add subtitles?`,
-      line: `Send ${RUNS.player.join(', ')}. Will the flat player and the chart ever disagree?`,
+      line: `Suppose you send ${RUNS.player.join(', ')}. Will the flat player and the chart ever disagree?`,
       // No, when the flattened player ends every event of the run in the chart's own configuration, as the next step's rows show.
       predict: {
         options: ['Yes', 'No'],
@@ -210,13 +219,13 @@ export default explain({
       state: { current: active }, shown: { chapter: 'regions' }, match: byKey, staged: false, runTime: 1.2,
     });
 
-    // 8. Same behaviour, smaller drawing.
+    // 9. Same behaviour, smaller drawing.
     say('flatten', {
       kind: 'detail',
       title: `Two controllers play the same song`,
-      line: 'Flatten the player and send the same events through both machines.',
+      line: 'The same events go through the flattened player and the chart.',
       caption:
-        `Try the original two features in two versions of the player, one flat and one with parallel regions. Switch both players on. PLAY starts the music. MUTE changes the volume while playback continues. POWER switches off both features. After each event both controllers reach the same configuration. Only the drawing changes.\n\nNesting lets a single switch govern the whole coffee machine. Parallel regions let you stop the milk without stopping the grinder. You save work by writing a shared rule once and keeping independent choices separate. When one choice really does depend on another, the controller still needs a rule for that dependency.`,
+        `Each row sends one event to two versions of the two-feature player, one flat and one with parallel regions. POWER switches both players on. PLAY starts the music. MUTE changes the volume while playback continues. POWER switches off both features. After each event both controllers reach the same configuration. Only the drawing changes.`,
       state: { current: null }, shown: { chapter: 'flatten' }, runTime: 0.6,
     });
   },

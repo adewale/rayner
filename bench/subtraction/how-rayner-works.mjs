@@ -1,4 +1,4 @@
-import {pieces} from '../../recipes/how-rayner-works/model.ts';
+import {pieces} from '../../scenes/tutorial/pythagoras/model.ts';
 import {rect,path,label,svg,paper,red,navy} from './ink.mjs';
 
 function tile(x,slide){

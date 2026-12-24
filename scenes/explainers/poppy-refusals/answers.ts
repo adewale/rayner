@@ -29,7 +29,7 @@ export const questions = {
   3: () => {
     const run = pursue('exchange', { company: { ...EXAMPLE_COMPANY, ended: 'all' } });
     const stop = expect(run[1]!.move, 'stop'), lost = !play(['end', 'answer']).cart;
-    return `It stops sending the exchange: ${stop.why}, and the agent sends again once. The first Session’s cart ${lost ? 'did not carry over' : 'carried over'}.`;
+    return `It stops sending the exchange: ${stop.why}, and the agent sends again only once. The first Session’s cart ${lost ? 'did not carry over' : 'carried over'}.`;
   },
   4: () => {
     const t = troubled('mcp'), reply = respond(t.request, t.company);

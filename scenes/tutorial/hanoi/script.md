@@ -3,7 +3,7 @@
 - **Reader:** has never played the puzzle.
 - **Answer:** the smaller tower moves twice and the largest disk once.
 - **Changed condition:** add a disk. The whole old puzzle now has to be solved twice, once on each side of the new largest disk’s move.
-- **Reader's own work:** choose where the smaller disks must wait, block and unblock the largest move, finish from its landing, then solve from A.
+- **Reader's own work:** predict where the smaller disks must wait, follow the largest disk’s one move, then count the moves that finish from its landing.
 - **Checked against:** nothing external. In `model.test.ts`, a search of every arrangement from two through six disks checks the shortest solution for each size.
 - **Grounding:** none
 - **Leaves out:** the tutorial uses three pegs. The rules support more. With four, smaller disks can split between two spare pegs and the three-peg argument no longer applies.

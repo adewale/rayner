@@ -1,4 +1,4 @@
-import { pieces } from '../../../recipes/how-rayner-works/model.ts';
+import { pieces } from '../../../scenes/tutorial/pythagoras/model.ts';
 
 export const title = 'A square in disguise';
 export const narrative = [

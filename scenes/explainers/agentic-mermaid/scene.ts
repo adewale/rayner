@@ -46,8 +46,8 @@ export const BROKEN_REPORT = {
 const SIDE = regionBox('side'),
   GAP = 0.3;
 /** How Agentic Mermaid names an edge, said in the first step whose findings or edits name one. */
-const NAMING =
-  'Edge names give both ends and a count. A->C#0 is the first edge from Cached (A) to Database (C).';
+const EDGE_NAMES = 'Edge names give both ends and a count.';
+const NAMING = `${EDGE_NAMES} A->C#0 is the first edge from Cached (A) to Database (C).`;
 /** What the warning code means, said where the first one appears. */
 const UNLABELED =
   'At a decision with multiple exits, each unlabelled exit triggers DECISION_BRANCH_UNLABELED';
@@ -134,40 +134,40 @@ export default explain({
         : swapped
           ? 'Yes leads to Database. The verifier accepts that route even though it mishandles a hit.'
           : 'Yes leads to Reply. Would swapping the labels change the report?',
-      caption: `${missing ? `${UNLABELED}. ${NAMING} The two warnings point to the missing labels.` : `The renderer can draw the diagram. Both exits have labels. ${swapped ? "Even with both routes backwards, the report is clean." : "Would it still pass if we swapped the labels?"}`}\n\nThe report has a telling field, taskCorrectness, marked “not-checked”. ${answer}.` });
+      caption: `${missing ? `${UNLABELED}. ${NAMING}` : `The renderer can draw the diagram. Both exits have labels. ${swapped ? "Even with both routes backwards, the report is clean." : "Would it still pass if we swapped the labels?"}`}\n\nThe report has a telling field, taskCorrectness, marked “not-checked”. ${answer}.` });
     say('broken', {
       example: { broken: { source: BROKEN[edit], ...BROKEN_REPORT } }, draw: brokenPicture,
       kind: 'detail',
       title: `An error the tool can catch`,
       line: 'With no node at the end of its last arrow, can this source be drawn at all?',
-      caption: `Delete the destination from the last arrow to Database. The arrow now points nowhere. The renderer can’t finish the drawing. RENDER_FAILED makes ok false, and UNSUPPORTED_SYNTAX tells you where the arrow broke off.\n\nThe tool can diagnose that mistake without knowing anything about caches.` });
+      caption: `Suppose the last arrow loses its destination, Database. The arrow now points nowhere. The renderer can’t finish the drawing. RENDER_FAILED makes ok false, and UNSUPPORTED_SYNTAX tells you where the arrow broke off.\n\nThe tool can diagnose that mistake without knowing anything about caches.` });
     if (swapped) {
       say('flagged', {
         render: paintFlagged,
         kind: 'detail',
-        title: `Put the destination back`,
+        title: `With the destination back, two warnings`,
         line: 'Both arrows have destinations. Can the renderer draw them without labels?',
-        caption: `Restore Database and erase the words yes and no. Both arrows can be drawn, so ok goes back to true. Two warnings appear.\n\n${UNLABELED}. ${NAMING} The tool can tell you exactly which arrows need labels. It will take either label on either arrow.` });
+        caption: `With Database restored and the words yes and no erased, both arrows can be drawn, so ok goes back to true. Two warnings appear.\n\n${UNLABELED}. ${NAMING} The tool can tell you exactly which arrows need labels. It will take either label on either arrow.` });
     }
     if (missing) {
       say('repair', {
         render: paintRepair,
         kind: 'detail',
-        title: `Give each arrow a name`,
+        title: `Each arrow gets a label`,
         line: 'Each operation names the edge it changes by its id.',
-        caption: `Restore both destinations. Use set_label twice, putting yes on A->B#0, the arrow to Reply, and no on A->C#0, the arrow to Database. Both warnings disappear. Would the tool have objected if you’d got those two names backwards?` });
+        caption: `With both destinations restored, two set_label edits put yes on A->B#0, the arrow to Reply, and no on A->C#0, the arrow to Database. Both warnings disappear. Would the tool have objected if you’d got those two names backwards?` });
     }
     say('meaning', {
       render: paintMeaning,
       title: `Two clean reports, two different answers`,
       line: 'Follow yes for a hit and no for a miss. We check those destinations ourselves.',
-      caption: `${edit === "complete" ? NAMING + " " : ""}Label the arrow to Database “yes” and the arrow to Reply “no”. Try a hit. It sends you to Database for an answer you already have. Try a miss and you reach Reply with no answer at all. Exchange the labels and both routes work. Both versions get ok with zero warnings.\n\nYou need two tests of your own. The hit has to reach Reply directly. The miss has to reach Database. A diagram that sends both answers straight to Reply would pass the first test and fail the second.` });
+      caption: `${edit === "complete" ? EDGE_NAMES + " " : ""}On the left, yes leads to Database. A hit fetches an answer you already have, and a miss reaches Reply with no answer at all. On the right the labels are exchanged and both routes work. Both versions get ok with zero warnings.\n\nYou need two tests of your own. The hit has to reach Reply directly. The miss has to reach Database.` });
     say('history', {
       render: paintHistory,
       kind: 'detail',
-      title: `What to save with the edit`,
+      title: `The saved report still says “not-checked”`,
       line: 'Three commits in order, the last with the verifier’s findings.',
-      caption: `The history keeps the original source, the edit and the checked snapshot in separate commits. The snapshot records what this version of the renderer drew and what it reported. The taskCorrectness field still says “not-checked”.\n\nSave the two route tests with the requirement. The next time someone edits the arrows, you’ll know both whether the diagram still renders and whether a cache miss can still find an answer.` });
+      caption: `The history keeps the original source, the edit and the checked snapshot in separate commits. The snapshot records what this version of the renderer drew and what it reported. Its taskCorrectness field still says “not-checked”.\n\nThat is the limit of what the history can vouch for. It shows the diagram rendered. Whether a cache miss still finds an answer is a question for your own two route tests.` });
 
     const { scene: canvas, stage: s } = studio(this);
     const first = FIRST[edit];

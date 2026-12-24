@@ -5,7 +5,7 @@ import { scheduled, type Stop } from './model.ts';
 export const duration = (n: number) => Math.floor(n / 60) + ':' + String(n % 60).padStart(2, '0');
 const start = -3.9, unit = 0.017;
 
-export function waits(s: Stop, d: DrawContext, note: string, show: 'time' | 'people' | 'boarding' = 'time') {
+export function waits(s: Stop, d: DrawContext, note: string, show: 'time' | 'people' | 'boarding' = 'time', heading?: string) {
   const { ink, soft, emphasis, paper } = d.look;
   const picture = new Group();
   const tick = start + unit * scheduled;
@@ -37,5 +37,7 @@ export function waits(s: Stop, d: DrawContext, note: string, show: 'time' | 'peo
       at: [-1.1, y - 1.33], size: 0.58, color,
     }), 'dwell-' + id));
   }
+  // A heading names a note that is a bare row of figures.
+  if (heading) picture.add(keyed(label(d, heading, { at: [0, -2.93], size: 0.57, color: soft }), 'note-heading'));
   return picture.add(keyed(label(d, note, { at: [0, -3.73], size: 0.63 }), 'note'));
 }

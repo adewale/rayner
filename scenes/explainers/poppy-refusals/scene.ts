@@ -142,7 +142,7 @@ export default explain({
     say('turned-back', { send: [STEPS[0]],
       title: 'Can the agent fix the exchange and keep the cart?',
       line: 'Keep what still works. Which repair would you try first?',
-      caption: 'A medium jacket is waiting in your cart. Overnight your agent tries to arrange an exchange for the jacket you bought. The shop says no. Starting over would mean leaving that cart behind.\n\nIn this shop, using the 13 November 2026 draft of Poppy, the Personal Agent Protocol, each visit is a Session. The signed record of this visit, the seal, still checks out. It’s the agent’s key to your account, its access token, that expired.',
+      caption: 'A medium jacket is waiting in your cart. Overnight your agent tries to arrange an exchange for the jacket you bought. The shop says no. Starting over would mean leaving that cart behind.\n\nHere, under the 13 November 2026 draft of Poppy, the Personal Agent Protocol, each visit is a Session. The agent’s seal, its signed record of the visit, still checks out. Its key to your account, an access token, has expired.',
       predict: {
         options: [FIX_NAME.refresh, FIX_NAME['sign-in'], FIX_NAME['new-session']],
         answer: FIX_NAME.refresh,
@@ -163,44 +163,44 @@ export default explain({
       title: 'Replace the key, keep the Session',
       line: `${expired.reply.status} ${expired.reply.error} lets this agent refresh.`,
       predict: {
-        prompt: 'Try the same exchange without an access token. Which permission will the shop request?',
+        prompt: 'Suppose the agent sends the same exchange without its key. Which permission will the shop request?',
         options: ['orders:read', 'orders:write'], answer: noToken.needs!,
       },
-      caption: `The shop replied ${expired.reply.status} ${expired.reply.error}. Your agent still has a refresh token. It trades that in for a fresh access token with the permissions you already approved. The exchange succeeds (${expired.again.status}). The cart stays with the visit, medium and all.\n\nIf you’d disconnected the agent, the refresh would fail and it would stay signed out. ${this.answer}.`,
+      caption: `The shop replied ${expired.reply.status} ${expired.reply.error}. Your agent still has a refresh token. It trades that in for a fresh key with the permissions you already approved. The exchange succeeds (${expired.again.status}). The cart stays with the Session, medium and all.\n\nIf you’d disconnected the agent, the refresh would fail and it would stay signed out. ${this.answer}.`,
     });
 
     const scope = answered('read-only').reply;
     say('scope', { send: STEPS[2],
       title: 'Can a fresh key do more?',
       line: `${scope.status} asks for ${scope.needs}.`,
-      caption: `Try the same exchange without a token. The shop replies ${noToken.status} and asks for ${noToken.needs}, the permission to change orders. This time there’s no error code. The expired token got ${expired.reply.error}. With a valid read-only token the shop still needs ${scope.needs} and replies ${scope.status} ${scope.error}.\n\nIf you approved reading alone, a refresh can renew just that permission. The agent needs a new sign-in asking for both orders:read and orders:write. If you signed out, it must wait for you to ask.`,
+      caption: `Suppose the agent sends the same exchange with no key. The shop replies ${noToken.status} and asks for ${noToken.needs}, the permission to change orders, with no error code. The expired key got ${expired.reply.error}. With a valid read-only key the shop still needs ${scope.needs} and replies ${scope.status} ${scope.error}.\n\nA refresh renews only what you approved. The agent needs a new sign-in asking for both permissions. If you signed out, it must wait for you to ask.`,
     });
 
     const delegation = answered('delegation'), ended = answered('end');
     say('expired-delegation', { send: [STEPS[3][0]],
       title: 'Something else can expire',
-      line: 'The account key still works and the Session is open.',
+      line: 'The key still works and the Session is open.',
       predict: {
-        options: ['Delegation and seal', 'Account key', 'Session'],
+        options: ['Delegation and seal', 'Key', 'Session'],
         answer: 'Delegation and seal',
       },
-      caption: 'Imagine the account key is good and the visit is still open. The shop replies 400 invalid_session. It sounds as if the visit is over. But the agent uses a temporary key to sign requests, and the permission to use that key, called a delegation, just ran out.',
+      caption: 'Imagine the key is good and the Session is still open. The shop replies 400 invalid_session. It sounds as if the Session is over. But the agent seals each request under a short-lived permission, called a delegation, and that just ran out.',
     });
     say('seal', { send: [STEPS[3][1]],
-      title: 'A new visit would fail too',
+      title: 'A new Session would fail too',
       line: `${delegation.reply.error} → ${delegation.again.status}. Cart ${delegation.cart ? 'kept' : 'lost'}.`,
-      caption: `The agent would sign the new Session’s requests with the same expired delegation. So it renews the delegation and signs again. The shop accepts the request (${delegation.again.status}). The Session stays open and the cart still holds the medium.`,
+      caption: `The agent would seal a new Session’s requests under the same expired delegation. So it renews the delegation and signs again. The shop accepts the request (${delegation.again.status}). The Session stays open and the cart still holds the medium.`,
     });
 
     say('why-400', {
       title: 'What would a 401 cost?',
-      line: 'This OAuth library would discard a good token.',
+      line: 'This OAuth library would discard a good key.',
       predict: {
         prompt: `Another 400, now ${ended.reply.error}. The seal is valid. Which repair works?`,
         options: [FIX_NAME.fix, FIX_NAME.refresh, FIX_NAME['new-session']],
         answer: FIX_NAME[ended.fix],
       },
-      caption: 'Suppose the shop had sent 401 for that bad seal. The OAuth library in this example treats 401 as a signal to discard the account token. The agent would have thrown out a perfectly good key. A 400 lets it keep that key while it checks the error name.',
+      caption: 'Suppose the shop had sent 401 for that bad seal. The OAuth library in this example treats 401 as a signal to discard the key. The agent would have thrown out a perfectly good one. A 400 lets it keep the key while it checks the error name.',
       shown: { whatIf: true },
     });
 
@@ -208,11 +208,13 @@ export default explain({
       shown: {},
       title: 'Another 400, this time without the cart',
       line: `${ended.reply.error} → ${ended.again.status}. Cart ${ended.cart ? 'kept' : 'lost'}.`,
-      caption: `This time the error says ${ended.reply.error}. The signature is fine. The shop really has ended the visit. Signing again would just give it fresh proof of a visit that’s over. The agent starts a new Session and retries once. Another session_ended would stop it.\n\nCompare the receipts. The repair for ${delegation.reply.error} got ${delegation.again.status}. This one gets ${ended.again.status}. Both exchanges succeeded. The first kept the cart. The second lost it.`,
+      caption: `This time the error says ${ended.reply.error}. The seal is fine. The shop really has ended the Session, so signing again would prove nothing new. The agent starts a new Session and retries once.\n\nCompare the receipts. The repair for ${delegation.reply.error} got ${delegation.again.status}. This one gets ${ended.again.status}. Both exchanges succeeded. The first kept the cart. The second lost it. That’s why it matters which part of a failed request the agent replaces.`,
     });
 
+    // Three more refusals, each with its own remedy: details, so the reading path ends on the two receipts.
     say('version', { send: STEPS[5],
       title: 'A third 400 sends the agent back to the directory',
+      kind: 'detail',
       line: `${answered('old-copy').reply.error} means check the advertised versions.`,
       caption: `The agent used version 0.4 from an old copy of the shop’s directory, poppy.json. The shop replies 400 ${answered("old-copy").reply.error}. A new Session using 0.4 would fail again.\n\nThe agent fetches a fresh copy and finds version 1.0. Each Session uses one version throughout, so now it makes sense to start a new one and try again.`,
     });
@@ -220,15 +222,17 @@ export default explain({
     const door = answered('mcp').reply;
     say('one-door', { send: STEPS[6],
       title: 'An expired key, or the wrong door?',
-      line: 'An invalid token can still work elsewhere.',
-      caption: `Suppose the shop’s sizing tool reads past orders on a separate service, an MCP server. The agent brings its usual orders token. The server replies ${door.status} ${door.error}, just like the expired key at the start, but includes a link to its service information.\n\nThe key still works at the orders API. It was issued for that address. Your approval covers both services here, so the agent requests another key specifically for the sizing service.`,
+      kind: 'detail',
+      line: 'A key refused here can still work elsewhere.',
+      caption: `Suppose the shop’s sizing tool reads past orders on a separate service, an MCP server. The agent brings its usual key. The server replies ${door.status} ${door.error}, just like the expired key at the start, but includes a link to its service information.\n\nThe key still works at the orders API. It was issued for that address. Your approval covers both services here, so the agent requests another key specifically for the sizing service.`,
     });
 
     const pace = answered('too-fast').reply;
     say('pace', { send: STEPS[7],
       title: 'When the right move is to wait',
-      line: 'The shop needs a pause. The cart and credentials can stay.',
-      caption: `One last refusal. The shop replies ${pace.status}. Its Retry-After instruction means wait at least ${pace.retryAfter} seconds. Here the retry succeeds. A real shop might ask the agent to wait again.\n\nYou wanted the exchange and the medium in your cart. A 200 tells you the exchange succeeded. It says nothing about the cart. That’s why it matters which part of a failed request the agent replaces.`,
+      kind: 'detail',
+      line: 'The shop needs a pause. Nothing has to be replaced.',
+      caption: `The shop replies ${pace.status}. Its Retry-After instruction means wait at least ${pace.retryAfter} seconds. The agent replaces nothing. It sends the same request after the pause, and here the retry succeeds. A real shop might ask it to wait again.\n\nThe empty cart in the picture dates from the ended Session, not from this wait.`,
     });
   },
 });

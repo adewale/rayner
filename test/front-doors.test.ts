@@ -20,12 +20,16 @@ test('the README opens with PRODUCT’s summary and audience, then its descripti
   assert.equal(second, PRODUCT.description);
 });
 
-test('package.json and the Skill describe Rayner with PRODUCT.summary, and the README says early what no check establishes', () => {
+test('package.json and the Skill describe Rayner with PRODUCT.summary, and the README says who it is for before what no check establishes', () => {
   assert.equal((JSON.parse(read('package.json')) as { description: string }).description, PRODUCT.summary);
   assert.ok(read('skills/rayner-explainers/SKILL.md').includes(PRODUCT.summary), 'the Skill introduces Rayner the same way');
   const readme = read('README.md');
-  const caveat = readme.indexOf('**Passing the checks does not make an explanation true.**');
-  assert.ok(caveat > 0 && caveat < readme.indexOf('\n## '), 'the caveat comes before the first heading');
+  // Who it is for and what it adds come before the quick start, with a link to the limits; the
+  // caveat itself opens the Limits section, so a reader who looks for the limits meets it first.
+  const who = readme.indexOf('\n## Who it’s for\n'), start = readme.indexOf('\n## Quick start\n'), limits = readme.indexOf('\n## Limits\n');
+  assert.ok(who > 0 && who < start && start < limits);
+  assert.ok(readme.slice(who, start).includes('[limits](#limits)'), 'the first screen links to the limits');
+  assert.ok(readme.slice(limits).startsWith('\n## Limits\n\n**Passing the checks does not make an explanation true.**'), 'the caveat opens Limits');
 });
 
 test('the README’s clone comes before any rayner command, so its commands work in the order they are read', () => {
@@ -90,8 +94,8 @@ test('the quick start builds and installs the one archive of the version this ch
   const [first, starter, review, block] = [...section.matchAll(/```sh\n([\s\S]*?)```/g)].map(m => m[1]!);
   // A finished explainer that moves, then the starter an author edits.
   assert.equal(first, 'git clone https://github.com/adewale/rayner\ncd rayner\nnpm ci\nnpm run rayner -- preview scenes/tutorial/hanoi\n');
-  assert.equal(starter, 'npm run rayner -- init sort\nnpm run rayner -- preview sort --watch\n');
-  assert.equal(review?.trim(), 'npm run rayner -- review sort --out public/sort.html');
+  assert.equal(starter, 'npm run rayner -- init leap-year\nnpm run rayner -- preview leap-year --watch\n');
+  assert.equal(review?.trim(), 'npm run rayner -- review leap-year --out public/leap-year.html');
   assert.ok(block);
   assert.match(block, /\(cd rayner && npm ci && npm pack\)/);
   assert.ok(block.includes(`npm install --save-dev ../rayner/rayner-${version}.tgz\n`), block);

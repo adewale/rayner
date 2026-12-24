@@ -110,6 +110,28 @@ test('s.focus moves the camera, not the diagram; a view’s notes, marks, dims a
   await new (bound(Zoom))(new NullSink()).run();
 });
 
+test('however often a reader enlarges and returns, every part comes back to the points it was built with', async () => {
+  // Each move of the diagram's own view rounds its float32 points. A return computed from those
+  // rounded points drifted a little further from home each time (nightly seed 298291826).
+  class Often extends Scene {
+    override state = { done: false };
+    override async construct() {
+      const s = stage(this);
+      await this.step('one');
+      const d = await s.show(spec, { box: 'left' });
+      const points = () => ['A', 'B', 'C'].map((id) => d.get(id).family().map((m) => m.pointArrays().map((a) => [...a])));
+      const built = points();
+      for (let i = 0; i < 40; i++) {
+        await d.enlarge([i % 2 ? 'B' : 'C'], { zoom: 3.4, runTime: 0 });
+        await d.enlarge('all', { runTime: 0 });
+      }
+      assert.deepEqual(points(), built);
+      this.state.done = true;
+    }
+  }
+  await new (bound(Often))(new NullSink()).run();
+});
+
 test('an enlargement does not depend on the camera', async () => {
   class Away extends Scene {
     override state = { done: false };

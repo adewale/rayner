@@ -76,8 +76,8 @@ test('the ledger rejects a blank or misplaced reason, missing evidence, invented
 
 test('a scene with a stage keeps the heading in view when moving the camera', async () => {
   const zoomed = { ...u, code: new Map(u.code) };
-  zoomed.code.set('tutorial/sort', zoomed.code.get('tutorial/sort') + '\nawait this.play(this.frame.animate.fit(sun));');
-  assert.match((await problems(ledger, ROOT, zoomed)).join('\n'), /tutorial\/sort moves the camera with frame\.animate on a stage; keep the heading visible/);
+  zoomed.code.set('tutorial/leap-year', zoomed.code.get('tutorial/leap-year') + '\nawait this.play(this.frame.animate.fit(sun));');
+  assert.match((await problems(ledger, ROOT, zoomed)).join('\n'), /tutorial\/leap-year moves the camera with frame\.animate on a stage; keep the heading visible/);
 });
 
 test('the usage inventory excludes private fixtures', () => {
@@ -90,17 +90,17 @@ test('the tables cannot claim what their scenes do not do', async () => {
     edit(l);
     return (await problems(l, ROOT, usage)).join('\n');
   };
-  const row = ledger.examples.findIndex((r) => r.scenes.includes('tutorial/sort'));
+  const row = ledger.examples.findIndex((r) => r.scenes.includes('tutorial/leap-year'));
   assert.ok(row >= 0);
   assert.match(await found(l => { l.examples[row]!.scenes = []; }), /name a working example/);
   // All the catalogued examples now use explain. Inject a missing import.
   const missing = structuredClone(u);
   assert.ok(missing.names.get('rayner/explain')!.get('explain')!.delete('unified-diff'));
   assert.match(await found(l => { l.examples[row]!.scenes.push('unified-diff'); }, missing), /unified-diff does not use the public explain entry point/);
-  assert.match(await found((l) => l.examples[row]!.names.push('BraceLabel')), /none of tutorial\/sort uses BraceLabel/);
+  assert.match(await found((l) => l.examples[row]!.names.push('BraceLabel')), /none of tutorial\/leap-year uses BraceLabel/);
   assert.match(await found((l) => (l.examples[row]!.shows += ', `NumberLine`')), /it names NumberLine but does not list it in names/);
   assert.match(await found((l) => l.examples[row]!.scenes.push('no-such-scene')), /no-such-scene is not a scene/);
-  assert.match(await found((l) => (l.examples[row]!.patterns = { 's.sketch': '\\bs\\.sketch\\(' })), /none of tutorial\/sort shows s\.sketch/);
+  assert.match(await found((l) => (l.examples[row]!.patterns = { 's.sketch': '\\bs\\.sketch\\(' })), /none of tutorial\/leap-year shows s\.sketch/);
   // A feature row's "used by" is computed, so a scene that stops using a name drops out of it.
   const changed = structuredClone(u);
   changed.names.get('rayner')!.get('TransformDiff')!.delete('unified-diff');
@@ -126,10 +126,10 @@ test('the feature index points each feature at a catalogued explainer that uses 
   assert.match(await found((l) => (l.lookup[restore]!.scenes = ['tutorial/door'])), /tutorial\/door is not a catalogued explainer/);
   assert.match(await found((l) => (l.lookup[restore]!.scenes = ['feature-tour'])), /feature-tour is not a scene/);
   assert.match(await found((l) => (l.lookup[restore]!.uses += ', `Succession`')), /it names Succession but does not list it in names/);
-  assert.match(await found((l) => l.lookup[restore]!.scenes.push('glyph')), /lookup "An object put back where it was": glyph uses none of saveState, Transform\(m, 'saved'\)/);
+  assert.match(await found((l) => l.lookup[restore]!.scenes.push('python-dict')), /lookup "An object put back where it was": python-dict uses none of saveState, Transform\(m, 'saved'\)/);
   // A feature no explainer uses says so, until one does.
   const arcs = (l: Ledger) => l.lookup.push({ feature: 'An arc of a circle', uses: '`Arc`', guide: '[Scene](REFERENCE.md#scene)', scenes: [], names: ['Arc'] });
-  assert.match(await found(arcs), /lookup "An arc of a circle": great-circle, seasons use Arc; name one in its scenes/);
+  assert.match(await found(arcs), /lookup "An arc of a circle": seasons uses Arc; name it in its scenes/);
   // The page links the file that uses the feature, in the repository, since the package does not ship the collection.
   const index = rendered(ledger, ROOT, u);
   const page = index.get([...index.keys()].find((f) => f.endsWith('FEATURE-TOUR.md'))!)!;

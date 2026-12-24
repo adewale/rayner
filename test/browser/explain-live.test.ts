@@ -16,7 +16,8 @@ import type { Live } from '../../explain/live.ts';
 const enabled = !!process.env.EXPLAIN_BROWSER;
 const options = { skip: enabled ? false : 'set EXPLAIN_BROWSER=1 for served live machine checks' };
 const LIVE_STEPS = {
-  'ring-buffer': ['result', 'implementation-result'],
+  'ring-buffer': ['result'],
+  'ring-buffer-code': ['result', 'implementation-result'],
   'cache-policies': ['evict', 'try'],
   'state-machine': ['send'],
   statecharts: ['parent', 'frother'],

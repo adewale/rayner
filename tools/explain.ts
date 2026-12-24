@@ -1,12 +1,12 @@
 #!/usr/bin/env node
-import { mkdir, readFile, writeFile, rm, realpath } from 'node:fs/promises';
+import { cp, mkdir, readFile, writeFile, rm, realpath } from 'node:fs/promises';
 import { realpathSync, existsSync, watch } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { serve, watchedPage } from './lib/explain-serve.ts';
-import { collectProject, defaultScenario, sceneSlug } from './lib/explain-project.ts';
+import { collectProject, defaultScenario, scenePath, sceneSlug } from './lib/explain-project.ts';
 import { buildExplainer, buildLoader } from './lib/explain-build.ts';
-import { BLANK_FILES, MACHINE_STARTER, MACHINE_STARTER_FILES, STARTER, STARTER_FILES, blankStarter, packageImports } from './lib/explain-init.ts';
+import { BLANK_FILES, DIAGRAM_STARTER, DIAGRAM_STARTER_FILES, DIAGRAM_STARTER_SNAPSHOTS, MACHINE_STARTER, MACHINE_STARTER_FILES, STARTER, STARTER_FILES, blankStarter, packageImports } from './lib/explain-init.ts';
 import { DIAGRAM_PACKAGES, installCommand, missingPackage } from './lib/addons.ts';
 import { invocation } from './lib/explain-cli.ts';
 
@@ -72,9 +72,14 @@ export async function main(args: string[], io: CommandIO): Promise<void> {
       print(`Created ${join(dir, 'script.md')}, model.ts, model.test.ts and scene.ts beside it: an explainer to write, each part still to write marked TODO:. rayner check ${join(dir, 'scene.ts')} lists them in order: the script's intent header, its Checked against and Grounding lines, the model's oracle test, then the picture`);
       return;
     }
-    const [from, files] = flags.machine ? [MACHINE_STARTER, MACHINE_STARTER_FILES] : [STARTER, STARTER_FILES];
+    const [from, files] = flags.machine ? [MACHINE_STARTER, MACHINE_STARTER_FILES] : flags.diagram ? [DIAGRAM_STARTER, DIAGRAM_STARTER_FILES] : [STARTER, STARTER_FILES];
     for (const file of files)
       await writeFile(join(dir, file), packageImports(await readFile(join(from, file), 'utf8')));
+    if (flags.diagram) {
+      await cp(join(from, DIAGRAM_STARTER_SNAPSHOTS), join(dir, DIAGRAM_STARTER_SNAPSHOTS), { recursive: true });
+      print(`Created ${join(dir, 'scene.ts')}, an explainer whose picture is a Mermaid state diagram, with its model, the model's test, script.md and the captured diagram in scene.snapshots/. It passes rayner check as written. Changing the diagram's source needs the diagram add-on: rayner preview ${JSON.stringify(input)} says how to install it.`);
+      return;
+    }
     print(flags.machine
       ? `Created ${join(dir, 'script.md')}, the intent to write first, and ${join(dir, 'scene.ts')}, a machine explainer: its picture in picture.ts, its model in model.ts (next refuses with a reason), the model's test in model.test.ts, and the review's subjects in scene.review.json`
       : `Created ${dir}. Edit the inputs in model.ts and the steps in scene.ts. Run rayner preview ${JSON.stringify(input)} --watch.`);
@@ -86,6 +91,8 @@ export async function main(args: string[], io: CommandIO): Promise<void> {
   const collection = { refresh: flags.refresh, write: preparing, capture: preparing, captureLettering: preparing };
   // Explicit destinations identify the previous success before authored code can fail to load.
   if (command === 'review' && flags.out) await invalidateReviewOutput(flags.out);
+  // The scene's own types, before it runs: a wrong call reads better as a line than as its picture.
+  if (command === 'check' || command === 'review') (await import('./lib/explain-types.ts')).assertTypes(await scenePath(input));
   const project = await collectProject(input, collection);
   const slug = sceneSlug(project);
   const parent = dirname(dirname(project.file));

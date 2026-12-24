@@ -20,9 +20,11 @@ import type { CharId, Predicate } from './model.ts';
 export function check(trace: Trace, values: Record<string, string>): void {
   const c = CHARS[values.char as CharId],
     guard = values.guard as Predicate;
-  assertStepState(trace, 'lineup', {
-    lineup: LINEUP.map((k) => ({ char: CHARS[k].char, type: numericType(CHARS[k]), int: intOf(CHARS[k]) })),
+  // The lineup step merged into outcome, which places the eight characters among the sets by numeric type.
+  assertStepState(trace, 'outcome', {
+    lineup: LINEUP.map((k) => ({ char: CHARS[k].char, type: numericType(CHARS[k]) })),
   });
+  assert.ok(!trace.steps.some((s) => s.step === 'lineup'));
   assertStepState(trace, 'ucd', { fields: fields(c), numericType: numericType(c) });
   // The flags step is gone; the ucd step, which now says which field each check reads, holds the flags and answers.
   assertStepState(trace, 'ucd', { flags: flags(c), predicates: predicates(c) });

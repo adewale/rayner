@@ -10,9 +10,9 @@ You can follow it without having read the tutorial. Do each step in a terminal a
 
 What the guide prints is checked. The finished explainer is in [`scenes/tutorial/sort-as-text/`](../scenes/tutorial/sort-as-text/), and every file this guide prints is that folder's file, with package imports. Every output is what the command printed. [`test/explain-writing.test.ts`](https://github.com/adewale/rayner/blob/main/test/explain-writing.test.ts), part of `npm test`, builds each stage in a fresh folder, runs the guide's `init` and `check` commands there and fails when what they print differs from this page. [`test/browser/explain-writing-review.test.ts`](https://github.com/adewale/rayner/blob/main/test/browser/explain-writing-review.test.ts) does the same for `review` in Chromium (with `EXPLAIN_BROWSER=1`).
 
-You need what [the tutorial's "Before you start"](TUTORIAL.md#before-you-start) lists: Node 24 or later, and the `rayner` package installed, as [the quick start](../README.md#quick-start) shows. Only the last command, `rayner review`, also needs Chromium.
+You need Node 24 or later, and the `rayner` package installed, as [the quick start](../README.md#quick-start) shows. Only the last command, `rayner review`, also needs Chromium.
 
-If you only need to show named values, start with the [two-step example](OVERVIEW.md#start-with-what-you-have). The generated `scene.ts` already draws and describes those rows. This guide adds a custom drawing and a setting to compare two ways of sorting the same numbers. For a recording, diagram or code change, try a [worked example](WORKED-EXAMPLES.md#from-one-input-to-a-picture).
+If you only need to show named values, start with [the tutorial](TUTORIAL.md). The generated `scene.ts` already draws and describes those rows. This guide adds a custom drawing and a setting to compare two ways of sorting the same numbers. For a recording, diagram or code change, try a [worked example](WORKED-EXAMPLES.md#from-one-input-to-a-picture).
 
 ## What you will build
 
@@ -188,7 +188,7 @@ These labels describe the evidence an author cites. Check the test log to see wh
 
 Three rules keep the grade honest:
 
-- **Grade the evidence you have.** A fixture captured once is `recorded`, however thorough the tests that read it. A test that runs the tool when it is installed and otherwise skips is `live` only where it runs. In your own project, skip with `t.skip(reason)`, and make the run that matters fail when the tool is missing. This repository does that with `skipOracle` ([`scenes/explainers/lib/oracle.ts`](https://github.com/adewale/rayner/blob/main/scenes/explainers/lib/oracle.ts)): CI sets `RAYNER_REQUIRE_ORACLES=1`, so a live oracle that cannot run there fails instead of skipping. [Testing](TESTING.md#oracles-ci-runs-and-recordings) lists which oracles CI runs and which are recordings.
+- **Grade the evidence you have.** A fixture captured once is `recorded`, however thorough the tests that read it. A test that runs the tool when it is installed and otherwise skips is `live` only where it runs. In your own project, skip with `t.skip(reason)`, and make the run that matters fail when the tool is missing. This repository does that with `skipOracle` ([`scenes/explainers/lib/oracle.ts`](https://github.com/adewale/rayner/blob/main/scenes/explainers/lib/oracle.ts)): CI sets `RAYNER_REQUIRE_ORACLES=1`, so a live oracle that cannot run there fails instead of skipping. [Testing](https://github.com/adewale/rayner/blob/main/docs/TESTING.md#oracles-ci-runs-and-recordings) lists which oracles CI runs and which are recordings.
 - **A second version you wrote is not an outside check.** It catches slips, not a shared misunderstanding, so on its own the grade is `none`: **birthday-paradox** recounts its odds with a separate script and still says so. A standard library's own function counts, because someone else wrote and tested it.
 - **Name the version.** `live: Git` is weaker than `live: Git's own apply and diff (2.43.0 when written)`. A live oracle runs whatever version the machine has, so say which one you wrote against.
 
@@ -716,7 +716,7 @@ A passing `check` does not say the captions are true. That part is yours. Print 
 npx rayner see sort-as-text/scene.ts answer --scenario compare=numbers
 ```
 
-`see` prints one step's picture drawn in text, then its title, line and caption. Run it for `ask`, `answer` and `add`, with `compare=none` and `compare=numbers`, and ask of each sentence whether the other scenario would make it false. [The tutorial](TUTORIAL.md#tell-the-reader-what-you-checked) shows a false caption that passes every check.
+`see` prints one step's picture drawn in text, then its title, line and caption. Run it for `ask`, `answer` and `add`, with `compare=none` and `compare=numbers`, and ask of each sentence whether the other scenario would make it false. [The tutorial](TUTORIAL.md#6-check-it-then-look-at-it) shows a false caption that passes every check.
 
 ## 10. Review it, and hand it over
 

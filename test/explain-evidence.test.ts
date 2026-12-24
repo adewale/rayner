@@ -213,7 +213,7 @@ test('evidence resolves inside the canonical folder, including internal symlinks
   } finally { await rm(root, { recursive: true, force: true }); }
 });
 
-const dirs = [...TEST_SCENES.map((e) => `scenes/explainers/${e.id}`), 'scenes/tutorial/door', 'scenes/tutorial/hanoi', 'scenes/tutorial/lru-mru', 'scenes/tutorial/sort', 'scenes/tutorial/sort-as-text'];
+const dirs = [...TEST_SCENES.map((e) => `scenes/explainers/${e.id}`), 'scenes/tutorial/breaker', 'scenes/tutorial/door', 'scenes/tutorial/hanoi', 'scenes/tutorial/leap-year', 'scenes/tutorial/lru-mru', 'scenes/tutorial/sort-as-text'];
 
 test('every explainer’s Checked against line names its evidence by files in its own folder, each there', async () => {
   const named: string[] = [];

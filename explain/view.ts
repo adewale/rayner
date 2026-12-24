@@ -150,7 +150,7 @@ export class View<M extends Mobject = Mobject, S extends object = any, Sh extend
    * @internal An action that sets the scene's state to `stateAt(t)` at each frame and redraws the view.
    * The eased progress t is clamped to [0, 1], and the play keeps its last sample
    * (`stateAt(0)` with thereAndBack). For a seek to draw the same frame as a full play,
-   * `stateAt` must depend only on t, return JSON, and preserve the family shape the view draws.
+   * `stateAt` must depend only on t, return JSON, and keep the keyed parts the view draws: text may change length, and a part with no key may change shape.
    */
   tween(stateAt: (t: number) => S, opts: TweenOptions = {}): Action {
     return sampledState<S, Sh>(this.host, stateAt, { ...opts, views: [this] }, 'view.tween()');
@@ -435,7 +435,8 @@ export class StateTween<S extends object, Sh extends object> extends Enclosing {
 /**
  * Sample the scene's model once at each eased time. Redraw its attached model pictures
  * at playback, or just the views selected explicitly.
- * `stateAt(t)` must depend only on t, return JSON, and preserve each view's family shape. The
+ * `stateAt(t)` must depend only on t, return JSON, and keep each view's keyed parts (text may
+ * change length, and a part with no key may change shape). The
  * action reserves the scene's state: a simultaneous model writer is refused before it begins.
  * Like view.tween(), this is seekable and single-use; a preceding sync's new picture is used.
  */

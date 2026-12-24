@@ -26,6 +26,9 @@ const FOREIGN: Record<string, string> = {
   'e011177': 'a commit of kitlangton/2password (specs/rayner.md)',
   '6398654': "the glyph typesetter's commit (docs/REFERENCE.md)",
   '698884227': 'a property-test seed (docs/TESTING.md)',
+  '1379296889': 'a property-test seed (docs/TESTING.md)',
+  '765104598': 'a property-test seed (docs/TESTING.md)',
+  '298291826': 'a property-test seed (docs/TESTING.md)',
   'd65fd1d': 'a commit of ivarvong/lantern (docs/UPSTREAM.md)',
 };
 const archive = JSON.parse(readFileSync(join(ROOT, 'docs/evidence/archive.json'), 'utf8')) as { bundles: { unpushedCommits?: { cites: string }[] }[] };

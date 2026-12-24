@@ -24,7 +24,10 @@ export function check(trace: Trace, values: Record<string, string>): void {
   });
   assertStepState(trace, 'reader-display', { original: reading(requested), replacement: reading(substitute) });
   assertStepState(trace, 'srgb-edge', { palette: all.map((r) => [r.family, r.L, r.C, r.h]), srgbEdge: all.map((r) => r.srgb) });
-  assert.equal(trace.steps.find(s => s.step === 'palette')!.meta.predict?.answer, shade === '300' ? 'Yes' : 'No');
+  // The rulers settle lime against cyan; the radar steps state who leads without asking again.
+  assert.equal(trace.steps.find(s => s.step === 'palette')!.meta.predict, undefined);
+  const leaderChanges = String(trace.steps.find(s => s.step === 'share')!.meta.caption).includes(`lower than ${sum.furthest.family}’s`);
+  assert.equal(leaderChanges, shade !== '300');
   assertStepState(trace, 'palette', { outsideSrgb: sum.outsideSrgb, furthest: sum.furthest });
   assertStepState(trace, 'share', { ofSrgb: all.map((r) => r.ofSrgb) });
   assertStepState(trace, 'p3-edge', { outsideP3: [], nearestP3: sum.nearestP3, p3OfSrgb: all.map((r) => r.p3OfSrgb) });
@@ -46,7 +49,7 @@ export function check(trace: Trace, values: Record<string, string>): void {
   // The headings say the model's counts.
   const title = (step: string) => String(trace.steps.find((s) => s.step === step)!.meta.title);
   assert.ok(title('palette').startsWith(`${sum.outsideSrgb.length} of the ${all.length} ${shade} shades`), title('palette'));
-  assert.ok(title('share').startsWith(shade === '300' ? 'Yes. ' : 'No. '), title('share'));
+  assert.ok(title('share').startsWith('As a share of its edge, '), title('share'));
   assert.ok(title('share').endsWith(`${sum.mostOfSrgb.value.toFixed(1)}%`), title('share'));
   // The scenario's screen picks its last step.
   assertSteps(trace, ['srgb-edge', 'palette', 'share', 'p3-edge', screen === 'srgb' ? 'srgb-screen' : 'p3-screen']);

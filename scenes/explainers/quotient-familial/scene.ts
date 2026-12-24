@@ -150,7 +150,7 @@ export default explain({
     say('revenu', {
       render: paintRevenu,
       title: `Un couple ${enfants ? `avec ${ENFANTS[enfants]}` : 'sans enfant'} déclare ${rniTexte}`,
-      line: `Prédire${deux} diviser par des parts puis multiplier, cela change-t-il l’impôt${nb}?`,
+      line: `Diviser par des parts puis multiplier, cela change-t-il l’impôt${nb}?`,
       caption: `Un couple marié ou pacsé prépare sa déclaration pour 2024. Son revenu net imposable est de ${rniTexte}. Pour comprendre ce qu’il va payer, le couple refait le calcul du fisc.\n\nPremière surprise. On commence par diviser le revenu par ${partsTexte(r.parts)}. Un peu plus loin, on multiplie par ${partsTexte(r.parts)}. Pourquoi se donner cette peine si les deux opérations s’annulent${nb}?` });
     say('parts', {
       render: paintParts,
@@ -201,15 +201,17 @@ export default explain({
         answer: eur2(r.quotient * tauxUnique * r.parts) === eur2(rni * tauxUnique) ? 'Non' : 'Oui',
       },
       caption:
-        `Imaginons un instant qu’on applique le barème une seule fois aux ${rniTexte}. Seuls ${eur2(rep[0]!.entier)} bénéficieraient du taux zéro. Dans la tranche la plus élevée atteinte par ce revenu, ${eur2(wHaut)} seraient taxés à ${tHaut}.\n\nAvec ${partsTexte(r.parts)} parts, on recommence à zéro pour chaque part. Au total, ${eur2(rep[0]!.parts)} échappent ainsi à l’impôt. ${pHaut > 0 ? `Il ne reste que ${eur2(pHaut)} dans la tranche à ${tHaut}.` : `Plus aucun euro n’atteint la tranche à ${tHaut}.`} Le même revenu se répartit autrement entre les tranches.` });
+        `Imaginons le barème appliqué une seule fois aux ${rniTexte}. Seuls ${eur2(rep[0]!.entier)} bénéficieraient du taux zéro. Les ${eur2(wHaut)} du haut seraient taxés à ${tHaut}.\n\nAvec ${partsTexte(r.parts)} parts, on recommence à zéro pour chaque part. Au total, ${eur2(rep[0]!.parts)} échappent ainsi à l’impôt. ${pHaut > 0 ? `Il ne reste que ${eur2(pHaut)} dans la tranche à ${tHaut}.` : `Plus aucun euro n’atteint la tranche à ${tHaut}.`} Le même revenu se répartit autrement entre les tranches.` });
     // --------------------------------------------------------- multiplie
     const gros = bareme(rni),
       enGros = gros.total;
+    // The page shows one part's tax to the cent; where that figure times the parts misses the gross tax by a cent, say why.
+    const auCentime = Math.round((Math.round(r.parPart * 100) / 100) * r.parts * 100) === Math.round(r.brut * 100);
     say('multiplie', {
       render: paintMultiplie,
       title: `Pourquoi la multiplication ne défait pas la division`,
       line: `Barres${deux} ${partsTexte(r.parts)} × l’impôt d’une part, par tranche${pv} ligne${deux} le barème sur le revenu entier.`,
-      caption: `À taux unique, le couple aurait raison. À ${pourcent(tauxUnique)} sur chaque euro, on trouverait ${eur2(rni * tauxUnique)} dans les deux cas.\n\n${this.answer}. On multiplie l’impôt d’une part par ${partsTexte(r.parts)} et on obtient ${eur2(r.brut)} d’impôt brut, contre ${eur2(enGros)} en appliquant le barème au revenu entier. Les montants affichés sont arrondis au centime après calcul.` });
+      caption: `À taux unique, le couple aurait raison. À ${pourcent(tauxUnique)} sur chaque euro, on trouverait ${eur2(rni * tauxUnique)} dans les deux cas.\n\n${this.answer}. L’impôt d’une part, multiplié par ${partsTexte(r.parts)}${auCentime ? '' : ' avant arrondi'}, donne ${eur2(r.brut)} d’impôt brut, contre ${eur2(enGros)} sur le revenu entier.` });
     say('reference', {
       render: paintReference,
       predict: {
@@ -241,7 +243,7 @@ export default explain({
           ? `${eur2(r.sansEnfants)} − ${euros(r.plafond)} = ${eur2(r.plafQf)} d’impôt retenu.`
           : `Plafond${deux} ${r.demiParts} demi-part${r.demiParts > 1 ? 's' : ''} × ${plafondTexte}${pv} l’impôt reste ${eur2(r.brut)}.`,
       caption:
-        `En 2024, les enfants ne peuvent réduire l’impôt de plus de ${plafondTexte} par demi-part supplémentaire dans ce cas. ${enfants ? `Pour ce foyer, le maximum autorisé est de ${euros(r.plafond)}. Le gain calculé est de ${eur2(r.avantage)}. On garde le plus petit des deux, soit ${eur2(Math.min(r.avantage, r.plafond))}. On retranche ce gain de l’impôt sur deux parts. Il reste ${eur2(r.plafQf)}.` : "Le couple n’a pas de demi-part supplémentaire. Le calcul sur deux parts reste valable."}\n\n${rni === 65673.88 ? `À ce même revenu, le plafond intervient avec un enfant. Avec deux, le gain atteint ${eur2(tous[2]!.avantage)}, mais le plafond passe à ${euros(tous[2]!.plafond)}. Le couple garde alors tout le gain.` : liesTexte}` });
+        `En 2024, les enfants ne peuvent réduire l’impôt de plus de ${plafondTexte} par demi-part supplémentaire dans ce cas. ${enfants ? `Pour ce foyer, le maximum est de ${euros(r.plafond)} et le gain calculé de ${eur2(r.avantage)}. On retient le plus petit, ${eur2(Math.min(r.avantage, r.plafond))}. Retranché de l’impôt sur deux parts, il laisse ${eur2(r.plafQf)}.` : "Le couple n’a pas de demi-part supplémentaire. Le calcul sur deux parts reste valable."}\n\n${rni === 65673.88 && enfants === 1 ? `Avec deux enfants, le gain de ${eur2(tous[2]!.avantage)} resterait sous le plafond de ${euros(tous[2]!.plafond)}.` : liesTexte}` });
     // ------------------------------------------------------------ décote
     const seuil = PARAMS[2024].decoteSeuil,
       taux = PARAMS[2024].decoteTaux,
@@ -276,7 +278,7 @@ export default explain({
         r25.impot === r.impot
           ? `Taux inchangés${pv} ce foyer paierait le même impôt, ${euros(r.impot)}.`
           : `Taux inchangés${pv} ce foyer paierait ${euros(r25.impot)} au lieu de ${euros(r.impot)}.`,
-      caption: `Changeons seulement l’année. Pour les revenus de 2025, les taux restent les mêmes et les seuils montent. Chaque part peut donc accueillir davantage d’euros à taux zéro. Le plafond par demi-part passe à ${euros(PARAMS[2025].plafond)} et la formule de la décote part de ${euros(PARAMS[2025].decoteSeuil)}.\n\nÀ revenu et famille identiques, ce couple paierait ${r25.impot === r.impot ? `le même impôt, ${euros(r.impot)}` : `${euros(r25.impot)} au lieu de ${euros(r.impot)}`}. Pour vérifier sa déclaration, il lui faut donc le barème de la bonne année et deux comparaisons distinctes. Le quotient détermine quels euros changent de tranche. Le calcul sur deux parts mesure le gain soumis au plafond. Ici le calcul s’arrête avant les réductions et crédits d’impôt.` });
+      caption: `Changeons seulement l’année. Pour les revenus de 2025, les taux restent les mêmes et les seuils montent. Chaque part accueille donc davantage d’euros à taux zéro. Le plafond par demi-part passe à ${euros(PARAMS[2025].plafond)} et la décote part de ${euros(PARAMS[2025].decoteSeuil)}.\n\nÀ revenu et famille identiques, ce couple paierait ${r25.impot === r.impot ? `le même impôt, ${euros(r.impot)}` : `${euros(r25.impot)} au lieu de ${euros(r.impot)}`}. Pour vérifier sa déclaration, il lui faut donc le barème de la bonne année.` });
 
     const { scene: canvas, stage: s } = studio(this);
     // The pipeline sits on top for the first ten steps; each step's picture is below it.

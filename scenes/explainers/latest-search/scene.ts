@@ -1,6 +1,6 @@
 import { explain, setting } from '../../../explain/index.ts';
 import type { DrawContext } from '../../../explain/drawing.ts';
-import { story, raceOf, raceTimeline, raceTransition, raceWords } from './picture.ts';
+import { story, raceOf, raceTimeline, raceTransition, raceWords, FIRST_REPLY } from './picture.ts';
 import type { LatestSearchState } from './picture.ts';
 import { TYPED, raceStart, raceNext, raceShowsStale, repeatedPages, RACE_EVENTS } from './model.ts';
 import type { RaceState, RaceEvent } from './model.ts';
@@ -30,9 +30,9 @@ export default explain({
     ],
   },
   settings: [
-    setting('order', 'First reply', [
-      ['new-first', 'Newest search'],
-      ['old-first', 'Oldest search'],
+    setting('order', FIRST_REPLY.setting, [
+      ['new-first', FIRST_REPLY['new-first']],
+      ['old-first', FIRST_REPLY['old-first']],
     ], 'old-first'),
   ],
   style: 'github-dark', headingSize: 0.6,
@@ -102,7 +102,7 @@ export default explain({
 
     say('page-only', {
       title: 'The same reply can be current or stale',
-      line: `This view shows only the published result. Can you make A land without ever showing “${TYPED.A}”?`,
+      line: `This view shows only the published result. Which start order lets A land without showing “${TYPED.A}”?`,
       caption: `If A (“${TYPED.A}”) finishes before B (“${TYPED.B}”) starts, A can publish. Start B a moment earlier and the very same reply must be dropped.\n\nThe ticket check belongs just before the write. It can prevent a late update. It can’t cancel work already under way or erase a result published before you changed your mind. To test it, check the page after each reply.`,
       kind: 'detail', ...rules, start: raceStart(true), live: true,
       // Keep the expected page independent of its displayed wording.

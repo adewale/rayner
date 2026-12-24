@@ -9,19 +9,19 @@ test('only prose uses the small owner; every tracked executable input forces ful
   const files = execFileSync('git', ['ls-files'], {encoding: 'utf8'}).trim().split('\n');
   for (const file of files.filter(path => !path.endsWith('.md')))
     assert.equal(proseOnly(['README.md', file]), false, file);
-  for (const file of ['docs/REFERENCE.md', 'docs/LETTERING.md', 'docs/UPSTREAM.md', 'new-file', '.github/workflows/ci.yml', 'docs/example.json'])
+  for (const file of ['docs/REFERENCE.md', 'docs/TESTING-REFERENCE.md', 'docs/LETTERING.md', 'docs/UPSTREAM.md', 'new-file', '.github/workflows/ci.yml', 'docs/example.json'])
     assert.equal(proseOnly([file]), false, file);
 });
 test('reusing a campaign requires every owner to have run successfully, the unprotected macOS 26 Safari lane included', () => {
   const jobs = requiredJobs.map(name => ({name, conclusion: 'success'}));
-  assert.equal(jobs.length, 12);
+  assert.equal(jobs.length, 10);
   assert.ok(requiredJobs.includes('check-core'));
   assert.ok(requiredJobs.includes('check-browser'));
   assert.ok(requiredJobs.includes('minimum-node-core'));
   assert.ok(requiredJobs.includes('compatibility (macos-26, 24)'));
   assert.equal(completedCampaign(jobs), true);
   assert.equal(completedCampaign(jobs.filter(job => !['check-core', 'check-browser'].includes(job.name))), false, 'an old aggregate success without both workers is not reusable proof');
-  assert.equal(completedCampaign(jobs.filter(job => job.name !== 'minimum-node-core')), false, 'an eleven-owner campaign cannot stand in for the separate minimum standard worker');
+  assert.equal(completedCampaign(jobs.filter(job => job.name !== 'minimum-node-core')), false, 'a nine-owner campaign cannot stand in for the separate minimum standard worker');
   for (let i = 0; i < jobs.length; i++) {
     for (const conclusion of ['skipped', 'failure', 'cancelled', null])
       assert.equal(completedCampaign(jobs.map((job, j) => i === j ? {...job, conclusion} : job)), false);
@@ -53,13 +53,13 @@ test('a prose run reports every required compatibility context, and is never a c
       .filter(combination => !excluded.includes(combination)).map(combination => `compatibility (${combination})`);
   };
   const required = requiredJobs.filter(name => name.startsWith('compatibility'));
-  // One macOS 26 job: the Node 24 lane, which runs the WebKit and Safari checks.
-  assert.deepEqual(required.filter(name => name.includes('macos-26')), ['compatibility (macos-26, 24)']);
+  // One macOS job: the Node 24 lane on macOS 26, which runs the WebKit and Safari checks.
+  assert.deepEqual(required.filter(name => name.includes('macos')), ['compatibility (macos-26, 24)']);
   const explicit = /^    name: (.+)$/m.exec(job('minimum-node-browser'))![1]!;
   assert.equal(explicit, 'compatibility (ubuntu-24.04, 24.0.0)');
   for (const owner of ['compatibility', 'compatibility-prose']) {
     const matrix = contexts(owner);
-    assert.equal(matrix.length, 4); assert.equal(new Set([...matrix, explicit]).size, 5);
+    assert.equal(matrix.length, 2); assert.equal(new Set([...matrix, explicit]).size, 3);
     assert.deepEqual([...matrix, explicit].sort(), [...required].sort());
   }
   assert.match(job('compatibility-prose'), /if: needs\.scope\.outputs\.full == 'false'/);
@@ -191,7 +191,7 @@ test('minimum Node separates standard and native owners without changing setup, 
   assert.doesNotMatch(steps[0]!, /^        if:/m, 'the required scope/result guard cannot be conditionally skipped');
   for (const step of steps.slice(1)) assert.match(step, /^        if: needs.scope.outputs.full == 'true'$/m, 'every setup/native/smoke step is selected only for full scope');
   assert.ok(!matrix.includes(standard) && !matrix.includes(native), 'moved commands have one owner each');
-  assert.ok(matrix.includes(smoke), 'the other four platforms retain the exact candidate smoke');
+  assert.ok(matrix.includes(smoke), 'the other two platforms retain the exact candidate smoke');
 });
 
 test('minimum compatibility executes its actual guard and cannot pass with a missing, failed or skipped standard worker', async () => {

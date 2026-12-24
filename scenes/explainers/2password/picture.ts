@@ -30,7 +30,7 @@ export function frames(answer: string, launched: ReturnType<typeof run>) {
   const secondPicture = {
     kind: 'short' as const, id: 'reader-boundary',
     title: 'At launch, only the app gets a different value',
-    line: `Switch the fictional key. The reference stays the same.`,
+    line: `Switch the Fictional key setting. The reference stays the same.`,
     caption: `The command carries an address, ${ref}. “Personal” names the vault, “Cloud API” the item and “credential” the field. The 1Password command line tool, op, looks up that address each time it launches the app.\n\n${answer}. You can replace what’s in the field without changing its address. How did the agent get that address in the first place?`,
     example: childProcess,
     draw: (st: typeof childProcess, s: DrawContext) =>

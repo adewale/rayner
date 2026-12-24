@@ -287,7 +287,7 @@ test('predictions distinguish an expired token from a missing token and a read-o
   const { steps } = project.scenarios[0]!.trace;
   assert.equal(steps.find(s => s.step === 'turned-back')!.meta.predict?.answer, 'Refresh');
   const trial = steps.find(s => s.step === 'slip')!.meta.predict!;
-  assert.match(trial.prompt!, /without an access token/);
+  assert.match(trial.prompt!, /without its key/);
   assert.equal(trial.answer, 'orders:write');
   assert.match(steps.find(s => s.step === 'scope')!.meta.caption!, /401.*orders:write.*no error code.*invalid_token.*read-only.*orders:write.*403 insufficient_scope/);
 });

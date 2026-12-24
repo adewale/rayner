@@ -58,7 +58,7 @@ export default explain({
       state: { ...hindiParts, view: 'points' }, draw: [pointRow, identifiers], describe: describeHindi,
       title: `${Count(hi.points)} code points: the numbered parts the word is stored as`,
       line: 'Each cell is one code point; U+0928 is its number in Unicode.',
-      caption: `Start by asking Python for the length of ${hi.text}. It says ${hi.points}. Python counts code points, the numbers Unicode assigns to letters and marks.\n\nThe first, U+0928, stands for न. Four of the six numbers stand for letters. The other two are a virama (U+094D), which joins consonants here, and a vowel mark. A dotted ring shows where a mark sits on a letter.` });
+      caption: `Suppose you ask Python for the length of ${hi.text}. It says ${hi.points}. Python counts code points, the numbers Unicode assigns to letters and marks.\n\nThe first, U+0928, stands for न. Four of the six numbers stand for letters. The other two are a virama (U+094D), which joins consonants here, and a vowel mark. A dotted ring shows where a mark sits on a letter.` });
     say('bytes', {
       state: { ...hindiParts, view: 'bytes' }, draw: [pointRow, identifiers, storage], describe: describeHindi,
       title: `${Count(hi.bytes)} bytes: UTF-8 writes each of these code points as three`,
@@ -69,7 +69,7 @@ export default explain({
       match: 'key', runTime: 1.3,
       title: `${Count(hi.characters)} characters: a mark or a joined letter belongs to the letter before`,
       line: 'What a reader sees, and a cursor steps over, as one: a grapheme cluster.',
-      caption: `Try moving the cursor backwards from the end of ${hi.text}. An editor that steps over whole grapheme clusters can cross the last four code points in one move. Two consonants, the virama and a vowel mark make ${hi.read.at(-1)}.\n\nCounting each cluster as one character gives न, म and स्ते. That explains why the form accepted the word. The last character alone costs ${lengths(hi.read.at(-1)!).bytes} bytes.` });
+      caption: `Suppose you move the cursor backwards from the end of ${hi.text}. An editor that steps over whole grapheme clusters can cross the last four code points in one move. Two consonants, the virama and a vowel mark make ${hi.read.at(-1)}.\n\nCounting each cluster as one character gives न, म and स्ते. That explains why the form accepted the word. The last character alone costs ${lengths(hi.read.at(-1)!).bytes} bytes.` });
     const hebrew = { text: he.text, ...lengths(he.text) };
     say('predict', {
       state: { ...hebrew, view: 'characters' }, draw: shalom,
@@ -83,7 +83,7 @@ export default explain({
     say('hebrew', {
       state: { ...hebrew, view: 'points', shown: shown(he) }, draw: shalom,
       predict: {
-        prompt: 'Replace é in café with e followed by an accent. Which count stays the same?',
+        prompt: 'Suppose é in café is replaced by e followed by an accent. Which count stays the same?',
         options: ['Bytes', 'Code points', 'Characters'],
         answer: 'Characters',
       },
@@ -111,7 +111,7 @@ export default explain({
       },
       title: 'Why does café take more bytes in the last row?',
       line: 'Only hello has one length.',
-      caption: `Take a five-byte field. The letters in “hello” each use one byte. Only hello has one length among these examples. The two characters in 你好 already cost six bytes.\n\nNow enter “café”. After “caf” you have two bytes left. A single é (U+00E9) fits exactly. An e followed by a separate acute accent takes one byte plus two. The field overflows even though both spellings look alike.` });
+      caption: `Suppose a field holds five bytes. The letters in “hello” each use one byte. Only hello has one length among these examples. The two characters in 你好 already cost six bytes.\n\nNow suppose you enter “café”. After “caf” you have two bytes left. A single é (U+00E9) fits exactly. An e followed by a separate acute accent takes one byte plus two. The field overflows even though both spellings look alike.` });
     function labels(c: typeof byteCut) {
       const used = lengths(c.text).bytes;
       switch (c.unit) {
@@ -149,6 +149,6 @@ export default explain({
         })),
       title: 'Cut by bytes or code points and a character can be cut in half',
       line: 'Crossed out means discarded. Taller boxes exceed the ten-byte limit.',
-      caption: `Keep ${limit} bytes of namaste. Byte ten starts the virama. Dropping it leaves ${validBytes} bytes and splits the last cluster. Keep ${points.n} code points and you need twelve bytes, ending on a joiner. Keep ${fit} characters and both are whole. They use ${safeBytes} bytes.\n\n${this.answer}. Specify the unit. Cut between whole clusters.` });
+      caption: `Keep ${limit} bytes of namaste and byte ten starts the virama. Dropping it leaves ${validBytes} bytes and splits the last cluster. Keep ${points.n} code points and you need twelve bytes, ending on a joiner. Keep ${fit} characters and both are whole. They use ${safeBytes} bytes.\n\n${this.answer}. Specify the unit. Cut between whole clusters.` });
   },
 });

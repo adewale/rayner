@@ -14,8 +14,8 @@ function painted(mapped: ReturnType<typeof cssMap>): string {
 }
 
 /**
- * The opening: the shade's colour that goes furthest past sRGB, as written and as an sRGB screen paints
- * it. The comparison is the same whichever screen the reader picks; the screen decides the last step.
+ * The opening: the shade's colour that goes furthest past sRGB, as written and as the CSS mapping to sRGB
+ * leaves it. The comparison is the same whichever screen the reader picks; the screen decides the last step.
  */
 export function frames(sum: Summary, screen: Space) {
   const { shade, rows } = sum;
@@ -59,8 +59,8 @@ export function frames(sum: Summary, screen: Space) {
   const ratios = {
     kind: 'short' as const, id: 'ratios',
     title: `${leader.family[0]!.toUpperCase() + leader.family.slice(1)} uses more of its own limit`,
-    line: 'Align the ticks by dividing each length by the limit on that row.',
-    caption: `Hold lightness and hue fixed and increase chroma until you reach the last colour sRGB can make. That’s the limit. Divide each request by its own limit.\n\n${chromaRows.pair.map(([family, request, limit], i) => `For ${family}, ${request} ÷ ${limit} gives about ${pair[i]!.ofSrgb.toFixed(1)}%.`).join(' ')} ${pair.every(r => r.outsideSrgb) ? 'Both exceed 100%. A screen limited to sRGB will have to substitute another colour for each.' : 'Both fit below 100%. Neither needs a substitute on sRGB.'}`,
+    line: 'Dividing each length by the limit on its row aligns the ticks.',
+    caption: `Suppose you hold lightness and hue fixed and raise chroma until you reach the last colour sRGB can make. That’s the limit. The rulers now divide each request by its own limit.\n\n${chromaRows.pair.map(([family, request, limit], i) => `For ${family}, ${request} ÷ ${limit} gives about ${pair[i]!.ofSrgb.toFixed(1)}%.`).join(' ')} ${pair.every(r => r.outsideSrgb) ? 'Both exceed 100%. A screen limited to sRGB will have to substitute another colour for each.' : 'Both fit below 100%. Neither needs a substitute on sRGB.'}`,
     example: chromaRows,
     draw: (st: typeof chromaRows, s: DrawContext) => rulers(st, s, true),
   };
@@ -75,7 +75,7 @@ export function frames(sum: Summary, screen: Space) {
     kind: 'short' as const, id: 'reader-display',
     title: `Why the substitute for ${name} fits sRGB`,
     line: `The sRGB limit moves from ${original.limit} to ${replacement.limit} when lightness and hue change.`,
-    caption: `${name} uses the largest share of its limit among these ${sum.count} colours. Its ${written} lies outside the sRGB gamut, the colours sRGB can show. Hatching marks the unavailable colour.\n\nOne CSS mapping lowers chroma and clips RGB channels to their allowed range. This shifts lightness to ${replacement.lightness} and hue to ${replacement.hue}. That moves the limit from ${original.limit} to ${replacement.limit}. So a chroma of about ${mapped.C.toFixed(3)} fits. The swatch previews it as ${preview}.`,
+    caption: `Of the ${sum.count} colours at this shade, ${name} uses the largest share of its limit. Its ${written} lies outside the sRGB gamut, the colours sRGB can show. Hatching marks the unavailable colour.\n\nColor.js’s mapping to sRGB lowers chroma, then clips the RGB channels. That shifts lightness to ${replacement.lightness} and hue to ${replacement.hue}, which moves the limit from ${original.limit} to ${replacement.limit}. So a chroma of about ${mapped.C.toFixed(3)} fits. The swatch previews it as ${preview}.`,
     example: display,
     draw: (st: typeof display, s: DrawContext) => {
       const w = 5.2,
@@ -104,7 +104,7 @@ export function frames(sum: Summary, screen: Space) {
       g.add(
         new Rectangle({ width: w, height: h, fill: st.preview, stroke: s.look.soft, strokeWidth: 0.03 }).moveTo([right, y]),
         label(s, 'As written', { at: [left, y + h / 2 + 0.5], size: 0.66 }),
-        label(s, 'On an sRGB screen', { at: [right, y + h / 2 + 0.5], size: 0.66 }),
+        label(s, 'Mapped to sRGB', { at: [right, y + h / 2 + 0.5], size: 0.66 }),
       );
       for (const [x, colour] of [[left, st.original], [right, st.replacement]] as const) {
         const lines = [`Lightness ${colour.lightness}`, `Hue ${colour.hue}`, `Chroma ${colour.chroma}`, `Limit ${colour.limit}`];

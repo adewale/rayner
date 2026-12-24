@@ -345,7 +345,7 @@ export function sayWorld(w: World, shown: Shown): string {
     : `The agent sent the ${WHAT[last.trouble]} with its key for the MCP server: ${sayReply(last.reply)}, no refusal; the ticket rests docked at its stop.`;
   const t = temptation(w);
   const why = last?.fix && t ? ` On the remedy rail, ${FIX_NAME[last.fix]} is lit and ${FIX_NAME[t.fix]} is struck through: ${t.reason}.` : refused ? ' The remedy rail is idle: which remedy fits is for you to predict.' : '';
-  const known = `The Company knows Session ${w.cart ? SID : 'a new one'}${refused && last!.trouble === 'end' ? ', which it has ended' : ''}, whose cart ${w.cart ? 'holds the medium' : 'is empty: the old cart stayed with the old Session'}.`;
+  const known = `The Company knows ${w.cart ? `Session ${SID}` : 'a new Session'}${refused && last!.trouble === 'end' ? ', which it has ended' : ''}, whose cart ${w.cart ? 'holds the medium' : 'is empty: the old cart stayed with the old Session'}.`;
   const whatIf = shown.whatIf ? ' Beside it: an OAuth library keeps the key on a 400, and would throw a good key away on a 401.' : '';
   return `${map} ${holds} ${sent}${why} ${known}${whatIf}`;
 }

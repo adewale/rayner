@@ -32,8 +32,8 @@ export default explain({
     say('locked', {
       live: true,
       title: 'The same push, twice',
-      line: 'Watch the bolt between the two pushes.',
-      caption: 'First, push the door. A bolt sticks out of the door into the frame. The bolt catches. The door stays locked.\n\nNow turn the key. The bolt slides back into the door. Try that same push again.',
+      line: 'Picture one push before the key turns and one after.',
+      caption: 'Suppose you push the door now. A bolt sticks out of the door into the frame. The bolt catches, and the door stays locked.\n\nNow suppose you turn the key first. The bolt slides back into the door. What would the same push do then?',
     });
     say('rule', {
       send: ['unlock'], shown: { compare: true },

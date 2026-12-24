@@ -27,7 +27,7 @@ type LayoutState = { field?: number; cards?: Record<string, ReturnType<typeof la
 
 export default production({
   meta: {
-    sources: ['https://github.com/adewale/rayner/blob/main/docs/REFERENCE.md#stage'],
+    sources: ['https://github.com/adewale/rayner/blob/main/docs/TESTING-REFERENCE.md#stage'],
     watch: [{ source: 'derived', key: 'startLabelSide', label: 'Field name on Start' }],
     // The code step's sentence speaks of the code panel it draws.
     claims: [{ says: 'This layout never says left or right', shown: true as const }],

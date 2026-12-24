@@ -287,7 +287,7 @@ export default explain({
       title: '“Check my order. Don’t change it yet.”',
       line: 'How could the shop enforce that limit if you shared a password?',
       caption:
-        'You’re wondering whether to exchange a jacket. You ask your agent to look up the order at example.com. You could share your password and trust the agent to stop there. But if it signs in as you, how would the shop know to let it look and refuse an exchange? The shop has no separate permissions for that agent. To stop the agent, it can only block it entirely.\n\nThe 13 November 2026 draft of Poppy, the Personal Agent Protocol, gives the shop a way to enforce your decision.',
+        'You’re wondering whether to exchange a jacket. You ask your agent to look up the order at example.com. You could share your password and trust the agent to stop there. But if it signs in as you, the shop sees you. To stop the agent, it can only block it entirely.\n\nThe 13 November 2026 draft of Poppy, the Personal Agent Protocol, gives the shop a way to enforce your decision.',
     });
 
     const answers = after.map(state => state.last);
@@ -307,7 +307,7 @@ export default explain({
           title: 'You see exactly what the agent asked for',
           line: 'It asks for two scopes, and nothing more.',
           caption:
-            'Poppy uses OAuth. The agent opens the shop’s own page with a request for two permissions, called scopes. It needs orders:read to see the order and orders:write to change it. The shop warns you that changes can be irreversible.\n\nThe agent has also sent a fingerprint of a secret it kept, called a PKCE verifier. The shop will ask for that secret later so only the agent can finish this sign-in. The request specifies prompt=consent so even a forwarded link requires fresh approval.',
+            'Poppy uses OAuth. The agent opens the shop’s own page with a request for two permissions, called scopes. It needs orders:read to see the order and orders:write to change it. The shop warns you that changes can be irreversible.\n\nThe request specifies prompt=consent, so even a forwarded link requires fresh approval.',
         }) });
 
     say('approve', { send: ['approve-read'],
@@ -344,7 +344,7 @@ export default explain({
         : {
             title: 'A one-time code only the agent can redeem',
             line: `The key comes back with one tooth: ${granted}.`,
-            caption: `Your browser returns with a one-time code. The shop checks that the return address exactly matches the one the agent registered. To redeem it, the agent presents signed proof of its identity, called a client assertion, and the secret verifier. The shop checks the verifier against the fingerprint it received earlier.\n\nThe agent gets an access token, the key to your account, and a refresh token, a tag it can use to renew the key. This key has one tooth, ${granted}. Now the agent can look up the jacket.`,
+            caption: `Your browser returns with a one-time code, sent only to the agent’s registered address. To redeem it, the agent presents a client assertion, signed proof of its identity, and a secret whose fingerprint it sent earlier. That is PKCE, so only the agent can finish this sign-in.\n\nIt gets an access token, the key to your account, and a refresh token, a tag for renewing the key. This key has one tooth, ${granted}.`,
           }) });
     };
     // These two answers arrive in a different order in each flow.
@@ -363,7 +363,7 @@ export default explain({
       line: 'Which order operations work before the new tokens arrive?',
       predict: { options: ['Read only', 'Read and exchange'], answer: prior.scopes.includes('orders:write') ? 'Read and exchange' : 'Read only' },
       caption:
-        'You decide to exchange the jacket. The agent requests both permissions again because a new grant replaces the old one. Asking just for write access could cost it the ability to look up the order.\n\nYou tick both boxes. Suppose the agent tries the exchange this very instant. The key it can present to the shop’s orders API still allows reading alone.',
+        'You decide to exchange the jacket. The agent requests both permissions again because a new grant replaces the old one. Asking just for write access could cost it the ability to look up the order.\n\nYou tick both boxes. Suppose the agent tries the exchange this very instant, before it has collected anything new.',
     });
 
     say('replace', { send: ['collect'],
@@ -382,7 +382,7 @@ export default explain({
     say('sign-out', { send: ['sign-out'],
       title: 'You can change your mind again',
       line: 'Who revokes the tag? Either way, it can’t get another key.',
-      caption: 'You sign the agent out. It revokes every refresh token it holds for your account. The visit continues signed out. You could also disconnect the agent in your shop settings after it collects the tokens. Its next attempt to refresh would fail.\n\nAn agent using your password could only have been blocked. With its own permissions, “Check my order. Don’t change it yet” became a limit the shop could enforce. You could change that limit or withdraw access altogether and keep your password.',
+      caption: 'You sign the agent out. It revokes every refresh token it holds for your account. The visit continues signed out. Disconnecting the agent in your shop settings would work too. Its next refresh would fail.\n\nAn agent using your password could only have been blocked. With its own permissions, “Check my order. Don’t change it yet” became a limit the shop could enforce. You could change it or withdraw it and keep your password.',
     });
   },
 });

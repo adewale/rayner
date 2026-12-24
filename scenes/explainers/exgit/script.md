@@ -6,7 +6,7 @@
 - **Reader's own work:** predict whether tree two still names the original hello blob before the change step; compare the ids before and after a rename; answer the check questions on a rename, a copy and two machines.
 - **Checked against:** real Git. `model.test.ts` checks every object id the model computes against `git hash-object`, and makes each of the four second commits (add, edit, and the rename and copy the check questions ask about) with the Git CLI, under the model's author and dates, and checks that the commit id and the set of objects Git writes are the model's; `answers.ts` computes the check answers from the model.
 - **Grounding:** live: Git, run by the model’s tests
-- **Leaves out:** how objects sit on disk (compression, packfiles and delta compression), garbage collection, SHA-256 repositories and merges. The hash comparison shows only that ids change with any byte; matching hex digits say nothing about how similar two file versions are.
+- **Leaves out:** how objects sit on disk (compression, packfiles and delta compression), garbage collection, SHA-256 repositories and merges.
 
 ## Check yourself
 
@@ -23,4 +23,4 @@
 
 Every id on the page comes from the model's own SHA-1 over the exact bytes, and the real Git CLI agrees, so the reader can type the same commands and get ce01362. The two scenarios are the two cases a reader needs: adding a file shares the old blob, editing one changes every id above it. Rename and copy are kept for the check questions, where the reader has to apply the rule to a change the page did not draw; their answers came from the same model and the same Git comparison covers them.
 
-A new commit is always a new object even when its tree is unchanged, because its parent and metadata differ; the moving branch at the end makes the point that refs change while objects never do. The hash-detail step exists to stop readers reading shared hex digits as similarity.
+A new commit is always a new object even when its tree is unchanged, because its parent and metadata differ; the moving branch at the end makes the point that refs change while objects never do.

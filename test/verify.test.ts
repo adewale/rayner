@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Scene, MoveAlongPath, Rectangle, Circle, FadeIn, FadeOut, Transform, Create, Line, linear } from '../src/index.ts';
+import { Scene, MoveAlongPath, Rectangle, Circle, FadeIn, FadeOut, Transform, Create, Line, Text, linear } from '../src/index.ts';
 import { thereAndBack } from '../extras/index.ts';
 import { MotionSink, analyzeMotion } from '../src/internal.ts';
 import type { Vec } from '../src/index.ts';
@@ -104,6 +104,27 @@ test('a left-anchored counter changing digit count is not a resize', async () =>
     await s.play(new Transform(n, n.copy().setValue(9)), { runTime: 0.3 });
   });
   assert.deepEqual(kinds, []);
+});
+
+test('a run of text rewritten in place is another word, not a resize; one that also jumps is still a teleport', async () => {
+  for (const [from, to] of [['9', '10'], ['100', '99'], ['open', 'closed'], ['ace', 'bed']]) {
+    const kinds = await run(async (s) => {
+      const t = new Text(from!); await s.play(new FadeIn(t));
+      t.setText(to!); await s.wait(0.3);
+    });
+    assert.deepEqual(kinds, [], `${from} to ${to}`);
+  }
+  const jumped = await run(async (s) => {
+    const t = new Text('9'); await s.play(new FadeIn(t));
+    t.setText('10').shift([3, 0]); await s.wait(0.3);
+  });
+  assert.deepEqual(jumped, ['teleport']);
+  // The same string at another size is a resize, as for any shape.
+  const scaled = await run(async (s) => {
+    const t = new Text('10'); await s.play(new FadeIn(t));
+    t.scale(2); await s.wait(0.3);
+  });
+  assert.deepEqual(scaled, ['resize']);
 });
 
 // Each kind the verifier reports, seeded once into an otherwise smooth scene: the explain

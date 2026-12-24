@@ -23,9 +23,9 @@ const servers: Awaited<ReturnType<typeof serve>>[] = [];
 before(async () => {
   if (!enabled) return;
   folder = await mkdtemp(join(tmpdir(), 'rayner-still-browser-'));
-  const project = await collectProject('scenes/tutorial/sort/scene.ts', { write: false });
+  const project = await collectProject('scenes/tutorial/leap-year/scene.ts', { write: false });
   described = await describeExplainer(project.Scene, { snapshots: project.store });
-  await buildStillExplainer(project, join(folder, 'page', 'sort.html'));
+  await buildStillExplainer(project, join(folder, 'page', 'leap-year.html'));
   browser = await launch();
 });
 after(async () => {
@@ -42,7 +42,7 @@ const watched = async (page?: Page) => {
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
   return { page, errors };
 };
-const fileUrl = (query = '') => pathToFileURL(join(folder, 'page', 'sort.html')).href + query;
+const fileUrl = (query = '') => pathToFileURL(join(folder, 'page', 'leap-year.html')).href + query;
 const caption = (page: Page) => page.locator('.caption').innerText();
 const current = (page: Page) => page.locator('.steps [aria-current=step]').innerText();
 const firstParagraph = (text: string) => text.split(/\n{2,}/)[0]!;
@@ -119,10 +119,10 @@ test('a setting switches scenario and keeps the step; a link opens a step of a s
 });
 
 test('the loader frames a still page from another origin and sizes it to its content', options, async () => {
-  const pageServer = await serve(join(folder, 'page'), 0, 'sort.html');
+  const pageServer = await serve(join(folder, 'page'), 0, 'leap-year.html');
   servers.push(pageServer);
   await buildLoader(join(folder, 'host', 'loader.js'));
-  await writeFile(join(folder, 'host', 'index.html'), `<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><div id="reader"></div><script src="loader.js" data-src="${pageServer.url}/sort.html" data-target="reader" data-title="Sort"></script>`);
+  await writeFile(join(folder, 'host', 'index.html'), `<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><div id="reader"></div><script src="loader.js" data-src="${pageServer.url}/leap-year.html" data-target="reader" data-title="Leap year"></script>`);
   const hostServer = await serve(join(folder, 'host'), 0, 'index.html');
   servers.push(hostServer);
   const { page, errors } = await watched();

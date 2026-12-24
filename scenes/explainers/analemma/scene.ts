@@ -77,7 +77,7 @@ export default explain({
     say('stride', {
       title: 'How the sundial loses ten minutes',
       line: 'In each row, gold dots show successive days. Vertical ticks show the clock’s allowance.',
-      caption: `The clock allows an extra 0.986° of turn per day. On 22 March the Sun advances just 0.905° east. On 21 June it advances 1.075°. That June excess of 0.089° costs about 21 seconds, at four minutes per degree.\n\nFollow the red arc from the ring on 21 June to the gold dot on 6 August. The daily losses shrink. On the last day the sundial even gains half a second. Add all 46 changes and it goes from 0.11 minutes ahead to 9.86 minutes behind.`,
+      caption: `The clock allows the same extra turn every day. On 22 March the Sun advances less than that eastward. On 21 June it advances more, which costs the sundial about 21 seconds.\n\nFollow the red arc from the ring on 21 June to the gold dot on 6 August. The daily losses shrink. On the last day the sundial even gains half a second. Add all 46 changes and it ends almost ten minutes behind.`,
       stateAt: t => ({ ...circle, through: YEAR, day: 171 + 46 * t }), runTime: 4.6,
       draw: (st, c) => strides(c, st),
       describe: st => {

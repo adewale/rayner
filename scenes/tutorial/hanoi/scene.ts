@@ -22,7 +22,7 @@ export default explain({
 
     say('start', {
       title: `Move the tower from ${from} to ${goal}`,
-      caption: `There are three pegs. All ${n} disks start on ${from}, smallest on top. You can move one top disk at a time, onto an empty peg or onto a larger disk. How few moves will get the whole tower to ${goal}?\n\nDisk 1 can go either way. Before you choose, think about the disk at the bottom. What would have to be true for disk ${n} to go straight to ${goal}?`,
+      caption: `There are three pegs. All ${n} disks start on ${from}, smallest on top. You can move one top disk at a time, onto an empty peg or onto a larger disk. How few moves will get the whole tower to ${goal}?\n\nDisk 1 can go either way. Think about the disk at the bottom first. What would have to be true for disk ${n} to go straight to ${goal}?`,
       predict: { prompt: `Where must the smaller disks wait so disk ${n} can go straight to ${goal}?`, options: pegs, answer: spare },
     });
 

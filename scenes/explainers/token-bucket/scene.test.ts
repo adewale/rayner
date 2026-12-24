@@ -48,7 +48,12 @@ test('R10 asks about the capped balance before spending, then reveals it at ever
     assert.match(later.line, gross > 5 ? /runs flat/ : gross === 5 ? /just as R10 arrives/ : /under the cap/);
     assert.equal(refill.predict!.reveal, later.step);
     assert.equal(refill.predict!.options[refill.predict!.answer], String(found));
-    assert.equal(later.predict!.options[later.predict!.answer], 'R8');
+    // The prediction compares this rate with another the setting offers: one token a second, or two from there.
+    const other = rate === 1 ? 2 : 1, here = run(rate), there = run(other);
+    const first = here.findIndex((call, i) => call.ok !== there[i]!.ok);
+    assert.equal(first, 6, 'R7 is the first answer the two rates disagree on');
+    assert.equal(later.predict!.options[later.predict!.answer], `R${first + 1}`);
+    assert.match(later.predict!.prompt!, new RegExp(`Refill per second at ${other} token`));
     assert.equal(later.predict!.reveal, 'trace');
     assert.equal(later.state.tokens, found - 1);
     assert.match(later.title, new RegExp(`${found} tokens`));

@@ -203,13 +203,15 @@ export default explain({
     const gone = l.blocks - sp.users;
     const held = sp.root + sp.kernel;
     const gib = (blocks: number) => `${((blocks * BLOCK) / 2 ** 30).toFixed(1)} GiB`;
+    // The opening asks in GiB (MiB on the 1 GiB disk); the card beside the pie keeps the exact block counts.
+    const amount = (blocks: number) => (size === '1g' ? bytesOf(blocks) : gib(blocks));
     say('df', {
       render: paintDf,
       title: `On a new ${name} disk, users can write only ${of(sp.users)}`,
-      line: `Predict: you haven’t added files yet. Where did ${size === '1g' ? bytesOf(gone) : gib(gone)} go?`,
+      line: `Predict: you haven’t added files yet. Where did ${amount(gone)} go?`,
       predict: { options: ['Mostly free but reserved', 'Mostly in use'], answer: held > l.metadata ? 'Mostly free but reserved' : 'Mostly in use' },
       // Linux super.c:6807-6831 ext4_statfs; measured with statfs on the mounted filesystem.
-      caption: `You format a disk for a backup. Before copying a single file, you run df. The Available column comes up ${size === '1g' ? bytesOf(gone) : gib(gone)} short of the disk’s capacity. Did formatting really use that much space?\n\nCount in blocks of ${grouped(BLOCK)} bytes. With the defaults in mkfs.ext4 1.47.3, the disk holds ${grouped(l.blocks)} blocks. Linux says an ordinary user can write ${grouped(sp.users)} of them.` });
+      caption: `You format a disk for a backup. Before copying a single file, you run df. The Available column comes up ${amount(gone)} short of the disk’s capacity. Did formatting really use that much space?\n\nCount in blocks of ${grouped(BLOCK)} bytes. With the defaults in mkfs.ext4 1.47.3, the disk holds ${grouped(l.blocks)} blocks. Linux says an ordinary user can write ${grouped(sp.users)} of them.` });
     // ------------------------------------------------------------------ the answer: the reserve
     const kernelDrawn = names.includes('Kernel reserve');
     say('reserve', {
@@ -218,7 +220,7 @@ export default explain({
       line: `Which needs more space, file records (inode tables) or the recovery log (journal)?`,
       predict: { options: ['Inode tables', 'Journal'], answer: l.inodeTables > l.journal ? 0 : 1, reveal: 'journal' },
       // mke2fs.c:2375-2378, 2832-2833; mke2fs.8.in:637-644; Linux super.c:4255-4283, balloc.c:620-665.
-      caption: `Ext4 occupies ${grouped(l.metadata)} blocks with its own records, called metadata. That leaves ${grouped(l.free)} free.\n\nThe formatter holds back ${sp.percent}% of the disk for root, the administrator. That’s ${grouped(sp.root)} blocks. Linux keeps another ${grouped(sp.kernel)} for the kernel${kernelDrawn ? '' : `, just ${of(sp.kernel)} of this disk`}. Of the ${grouped(gone)} blocks missing from your allowance, ${grouped(held)} are still free. An administrator can still work after your backup runs out of space.` });
+      caption: `Ext4 occupies ${amount(l.metadata)} with its own records, called metadata. That leaves ${of(l.free)} of the disk free.\n\nThe formatter holds back ${sp.percent}% of the disk for root, the administrator. That’s ${amount(sp.root)}. Linux keeps another ${bytesOf(sp.kernel)} for the kernel${kernelDrawn ? '' : `, just ${of(sp.kernel)} of this disk`}. Of the ${amount(gone)} missing from your allowance, ${amount(held)} is still free. An administrator can still work after your backup runs out of space.` });
     // ------------------------------------------------------------------ inode tables
     const perInode = l.inodeRatio / 1024;
     say('inodes', {
@@ -239,7 +241,7 @@ export default explain({
       title: `The remaining ${grouped(l.other)} blocks`,
       line: `Superblock copies in ${l.superGroups} of ${grouped(l.groups)} groups; two bitmaps in every group.`,
       // closefs.c:23-55 (sparse_super); initialize.c:58-86 (reserved GDT); mke2fs.c:475-555, 3656-3667.
-      caption: `Ext4 divides the disk into ${grouped(l.groups)} groups. Every group has two bitmaps, one to track blocks and one to track inodes. Groups 0 and 1 and those numbered with powers of 3, 5 or 7 store copies of the filesystem layout. That makes ${l.superGroups} copies${l.reservedGdt ? `, each with ${l.reservedGdt} spare descriptor blocks for growth` : ''}.\n\nEven a fresh filesystem has a root directory, lost+found and an orphan file. Together with ${l.files.resize + l.files.journalTree > 1 ? 'two index blocks' : 'an index block'}, they account for ${l.filesTotal} blocks.` });
+      caption: `Ext4 divides the disk into ${grouped(l.groups)} groups. Every group has two bitmaps, one tracking blocks and one tracking inodes. Groups 0 and 1 and those numbered with powers of 3, 5 or 7 store copies of the filesystem layout. That makes ${l.superGroups} copies${l.reservedGdt ? `, each with ${l.reservedGdt} spare descriptor blocks for growth` : ''}.\n\nEven a fresh filesystem has a root directory, lost+found and an orphan file. Together with ${l.files.resize + l.files.journalTree > 1 ? 'two index blocks' : 'an index block'}, they account for ${l.filesTotal} blocks.` });
     const gained = chosen.users - sp.users;
     if (m !== DEFAULT_RESERVE) {
       say('chosen', {
@@ -250,7 +252,7 @@ export default explain({
               ? `Only the kernel’s ${grouped(chosen.kernel)} blocks are held back; users gain ${bytesOf(gained)}.`
               : `Root keeps ${grouped(chosen.root)} blocks; users gain ${bytesOf(gained)}.`,
           // mke2fs.c:1905-1907 reads -m; mke2fs.c:2832-2833; tune2fs.8.in:475-477 for tune2fs -m.
-          caption: `Change just one setting. The -m option lowers root’s reserve from ${DEFAULT_RESERVE}% to ${m}% of the whole disk. Your backup gains ${grouped(gained)} blocks, or ${bytesOf(gained)}. The number of free blocks stays at ${grouped(l.free)}. No inode table shrinks. The journal stays put. So does the kernel reserve.\n\n${m === 0 ? 'Root now has no emergency allowance of its own.' : `Root still has ${grouped(chosen.root)} blocks in reserve.`}` });
+          caption: `One setting has changed. The -m option lowers root’s reserve from ${DEFAULT_RESERVE}% to ${m}% of the whole disk. Your backup gains ${grouped(gained)} blocks, or ${bytesOf(gained)}. The number of free blocks stays at ${grouped(l.free)}. No inode table shrinks. The journal stays put. So does the kernel reserve.\n\n${m === 0 ? 'Root now has no emergency allowance of its own.' : `Root still has ${grouped(chosen.root)} blocks in reserve.`}` });
     }
     // ------------------------------------------------------------------ three sizes
     const share = (x: Space, n: number) => percent(n, x.layout.blocks);
@@ -258,7 +260,7 @@ export default explain({
       render: paintSizes,
       title: 'How much can your backup gain?',
       line: `Metadata falls from ${all.map((a) => share(a.x, a.x.layout.metadata)).join(' to ')} of the disk as disks grow.`,
-      caption: `${answer}.\n\nImagine 6,000 blocks still free on the 1 GiB disk. Subtract 13,107 for root and 4,096 for the kernel. Availability stops at zero. Removing root’s reserve with tune2fs -m 0 makes 1,904 available. All 6,000 remain free. You gain space by giving up emergency room for root.` });
+      caption: `So where did the missing space go? ${answer}.\n\nRunning tune2fs -m 0 hands that reserve to your backup and leaves the metadata where it is. You gain space by giving up emergency room for root.` });
 
     const { scene: canvas, stage: s } = studio(this);
     const mark = (view: View, slice: string, as = 'this step') => {

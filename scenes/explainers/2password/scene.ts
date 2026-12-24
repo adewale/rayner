@@ -93,17 +93,17 @@ export default explain({
       title: 'The wrapper sees more than it tells the agent',
       line: `${found.opCalls.length} op calls; every sample value is searched for in the output.`,
       predict: {
-        prompt: 'Rotate the key and relaunch. Which API_KEY entry changes?',
+        prompt: 'Suppose you rotate the key and relaunch. Which API_KEY entry changes?',
         options: ['Both', 'App only', 'Neither'],
         answer: launched.opEnv.API_KEY !== rotated.opEnv.API_KEY ? 'Both'
           : launched.childEnv.API_KEY !== rotated.childEnv.API_KEY ? 'App only' : 'Neither',
       },
-      caption: `The wrapper asks op for the details of ${found.fetched.join(' and ')}. Those details include the values. The wrapper removes them before it replies to the agent.\n\nThat distinction matters when you review the system. The agent gets references. The wrapper is trusted with secrets. Even a reference can tell someone the names of your vault and its items.` });
+      caption: `To get that address, the agent asked 2password, a wrapper around op, to find ${counted(QUERIES.length, 'item', { words: true })} by title. The wrapper asks op for the details of ${found.fetched.join(' and ')}. Those details include the values. The wrapper removes them before it replies to the agent.\n\nThe agent gets references. The wrapper is trusted with secrets. Even a reference can tell someone the names of your vault and its items.` });
     say('run', {
       render: paintRun,
       title: 'op swaps the reference for the key as it starts the app',
-      line: 'The model ends at launch. Later app output is outside the model.',
-      caption: `In this example, op starts with API_KEY set to ${ref}. The app starts with API_KEY set to ${launched.childEnv.API_KEY}. Change the fictional key in the vault and the same command gives the app ${rotated.childEnv.API_KEY}.\n\nTwo identical command logs can’t tell you which value the app got. And the check ends at launch. The app can read the key and could print or send it. Choose the program you launch accordingly.` });
+      line: 'This explainer stops at launch. It leaves out what the app prints or sends later.',
+      caption: `In this example, op starts with API_KEY set to ${ref}. The app starts with API_KEY set to ${launched.childEnv.API_KEY}.\n\nThe app can read the key and could print or send it, so choose the program you launch with care.\n\nSwitch Fictional key to ${options.credential === 'rotated' ? 'Original' : 'Rotated'} and the same command gives the app ${rotated.childEnv.API_KEY}. Two identical command logs can’t tell you which value the app got.` });
 
     const { scene: canvas, stage: s } = studio(this);
     const hot = s.look.emphasis;
@@ -178,7 +178,9 @@ export default explain({
       s.diagramView(sequence, state => state.leaked === undefined ? {} : {
         marks: { [reply]: sequence.emphasis },
         notes: [
-          { id: 'O', text: `${having(state, 'found').found.opCalls.length} calls, ${counted(approvals, 'approval')}`, side: 'right' },
+          // The approval count is the upstream README's, which nobody observed here: the note says where it comes from,
+          // in no more width than the phone's close-ups allow. The line above the picture counts the calls.
+          { id: 'O', text: `docs: ${counted(approvals, 'approval')}`, side: 'right' },
           { id: reply, text: `values in reply: ${state.leaked || 'none'}`, side: 'below' },
         ],
       });

@@ -55,7 +55,7 @@ export default explain({
       title: shared.length
         ? `This room of ${people} already has ${numberWord(shared.length)} shared birthdays`
         : `No shared birthday in this room of ${people}`,
-      line: `Is that typical for ${people} people? Try ${alternatives.at(-1)!.label} and compare the odds.`,
+      line: `Is that typical for ${people} people? Set ${roomSize.label} to ${alternatives.at(-1)!.label} and compare the odds.`,
       caption: `${shared.length ? `Your friend finds ${listed(shared)} more than once. ` : `Your friend checks the whole pile and finds no repeated date. `}One party settles tonight’s question. To plan the next one, try ${grouped(sample.trials)} random rooms of the same size. In ${sample.matched} of them someone got to cut the cake. For this model the exact chance is ${percent(chance)}. Why might your own question give such a different impression?`,
       // `days` and `dates`: the room's cards, as the room step recorded them.
       example: { people, shared: m.shared, chance, sample, days, dates },
@@ -108,7 +108,7 @@ export default explain({
     say('arrival', {
       title: `Fresh room, no matches yet. Card ${people + 1} adds ${people} pairs`,
       line: `Pairs rise from ${pairs} to ${pairCount(people + 1)}. The chance rises from ${percent(chance)} to ${percent(birthdayChance(people + 1, 'any'))}.`,
-      caption: `Card ${people + 1} adds one square for every card before it. ${matchedPairs.length ? `Our first party used only ${new Set(days).size} dates, but we’ve already cut that cake. ` : ''}Among parties with a whole cake, the first ${people} birthdays are all different. The newcomer must avoid ${people} dates.\n\nMultiply ${pct2(noMatch)} by ${365 - people}/365 to find the share still whole. Subtract from one. Now you cut the cake at ${percent(birthdayChance(people + 1, 'any'))} of parties.`,
+      caption: `Card ${people + 1} adds one square for every card before it. Take a party whose cake is still whole. Its ${people} birthdays are all different, so the newcomer must avoid ${people} dates.\n\nMultiply ${pct2(noMatch)} by ${365 - people}/365 to find the share still whole. Subtract from one. Now you cut the cake at ${percent(birthdayChance(people + 1, 'any'))} of parties.`,
       example: { people: people + 1, pairs: pairCount(people + 1), chance: birthdayChance(people + 1, 'any'), matchedPairs: [], free: 365 - people },
       draw: (st, s) => pairGrid(s, {
         you: false, newcomer: true, people: st.people, count: st.pairs, chance: st.chance,

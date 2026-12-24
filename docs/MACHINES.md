@@ -19,7 +19,7 @@ const stale = routes.find(r => raceShowsStale(r.state));
 console.log(stale?.path); // ['start A', 'start B', 'A lands']
 ```
 
-Try `raceStart(true)`. The same search finds no stale publication. Run the returned events against an independent implementation before generalising. [Replay both pictures](DOMAIN-MODEL.md#a-difference-you-can-investigate).
+Try `raceStart(true)`. The same search finds no stale publication. Run the returned events against an independent implementation before generalising. [Replay both pictures](OVERVIEW.md#a-difference-you-can-investigate).
 
 `exploreModel({ start, events, next, bound?, end?, limit? })` takes the model fields of a `MachineSpec`. It returns `{ state, path }[]` in breadth-first order, starting with an empty path. Ties follow event order. Inputs to the rules are frozen copies of JSON states. The search respects refusals, `bound` and `end`. It throws if another distinct state exists beyond `limit` (default 256). The regular scene report can describe a sample. This test helper requires the complete reachable set within the supplied rules.
 
@@ -76,7 +76,7 @@ Rayner prepares the moves in order, then gives `words` the read-only state after
 
 [Ring Buffer](https://github.com/adewale/rayner/blob/main/scenes/explainers/ring-buffer/scene.ts) puts an empty ring beside a full one. Both pointers are at zero in both rings. The fourth argument to `draw(state, context, shown, stops)` lets the opening picture put `stops.fill` beside the current state. Compare `stops.slots` and `stops.fill` to see which field gives the difference away.
 
-The walkthrough then shows the same operations with code visible. Both calls share the empty `start`, rules and groups of moves. Rayner reuses the last matching run on this stage, even when the step IDs, drawings and timing change. Omit `start` to continue where the preceding story left off. Ring Buffer’s `bound` explains why the demonstration stops at nine values even though the queue can accept more.
+[The ring buffer's code walkthrough](https://github.com/adewale/rayner/blob/main/scenes/explainers/ring-buffer-code/scene.ts), which the published explainer no longer plays and the repository keeps as a regression fixture (`ring-buffer-code`), then shows the same operations with code visible. Both calls share the empty `start`, rules and groups of moves. Rayner reuses the last matching run on this stage, even when the step IDs, drawings and timing change. Omit `start` to continue where the preceding story left off. Ring Buffer’s `bound` explains why the demonstration stops at nine values even though the queue can accept more.
 
 A model test can begin from the initial state or from the state reached by the story.
 
@@ -160,7 +160,7 @@ one chapter of a state that changes shape ([typed state](REFERENCE.md#typed-stat
 `machine.send(event, from?)` builds one event's schedule for one state (the scene's state by
 default) and refuses to play from any other, so a replay cannot drift from the model.
 `sendSequence(events, from?)` chains them. Each returns an
-[action](REFERENCE.md#actions): await it, or hand it to `play()`, a `Succession` or a group, and a
+[action](TESTING-REFERENCE.md#actions): await it, or hand it to `play()`, a `Succession` or a group, and a
 step that ends with one never played fails, as it does for a stage verb.
 
 For a prediction about a named step, use [the step’s own result](#comparing-two-moments).
@@ -220,7 +220,7 @@ With one drawing, `t.choreograph()` uses it automatically. With several drawings
 The transition's `t.choreograph(view)`
 names the keyed parts of a view's picture and of its target, and each call animates some of
 them in the author's order; `rest()` moves every part no call named to its target, so a transition that
-forgets a part still ends on the target. From `ring-buffer`, with the refused push left out:
+forgets a part still ends on the target. From `ring-buffer-code`, with the refused push left out:
 
 ```ts
 transition: {
@@ -247,11 +247,11 @@ transition: {
 | `leave(key)` | A part only the current picture has fades out and leaves the picture |
 | `insert(key, like)` | An unseen copy of `like`, for the author to animate; it must end as the target part, or leave when the target has none (a token walking a link) |
 | `own(key)` | The author animates this current part (with `follow`, say) and must end it as the target part |
-| `follow(spec, { targets })` | Targets, by key or mobject, follow one number through the transition, each drawn afresh at every sampled value ([following one number](CHOREOGRAPHY.md#following-one-number)) |
+| `follow(spec, { targets })` | Targets, by key or mobject, follow one number through the transition, each drawn afresh at every sampled value ([following one number](https://github.com/adewale/rayner/blob/main/docs/CHOREOGRAPHY.md#following-one-number)) |
 | `travel(key, token, path)` | A token passing along a path, which the target does not have (a message on its arrow, an event walking a link): returns `appear`, `move` and `leave` for the author to place beside other motion. state-machine, statecharts and oauth-pkce use it |
 | `rest()` | Every keyed part not yet handled: morphed, faded in or faded out |
 
-`from(key)`, `to(key)`, `has(key, side?)` and `keys(side)` read the two pictures without animating. `t.choreograph(view)` returns a `Choreography`, the type a helper that builds part of a transition takes (`ring-buffer`'s `arrive(c, …)`).
+`from(key)`, `to(key)`, `has(key, side?)` and `keys(side)` read the two pictures without animating. `t.choreograph(view)` returns a `Choreography`, the type a helper that builds part of a transition takes (`ring-buffer-code`'s `arrive(c, …)`).
 
 A transition, typed `Transition<State, Event>` from `rayner/drawing`, is built from `{ event, before, after, target(view), choreograph(view) }` when its
 turn comes, from the pictures on screen then, and begun through the scene, so a part that fades
@@ -384,17 +384,17 @@ key under no keyed part fade the same way. An explicit `runTime` or `match` keep
 halves even for one-sided changes. Each view ends exactly on the state's picture.
 
 **Why staged.** Drawn frame by frame (`runLive` with an animating sink), for python-dict, which
-authors no transitions, and for ring-buffer with its transitions taken out, the other defaults
+authors no transitions, and for ring-buffer-code with its transitions taken out, the other defaults
 put words on top of each other:
 
 - **An unstaged keyed sync** (`match: 'key'`, `staged: false`) fades out every part that goes
   while every part that comes fades in, over the same time. Midway through a transition python-dict's panel
   shows "KeyError" and "not found", and "pear is still stored, in entry 1." and "Slot 0 has
   never been used…", on top of each other, half faded, for about a third of the transition;
-  ring-buffer's operation card shows "push 7" and "pop" overlapping.
+  ring-buffer-code's operation card shows "push 7" and "pop" overlapping.
 - **`t.choreograph(view).rest()`, staged**, morphs a keyed part that persists whole, so a cell
   whose word changes morphs "KeyError" into "not found" letter shape by letter shape. And
-  `rest()` sees only keyed parts: python-dict's note and ring-buffer's readouts, which are
+  `rest()` sees only keyed parts: python-dict's note and ring-buffer-code's readouts, which are
   unkeyed, jump to the new words in the last frame.
 
 The keyed sync, staged, shows no two words in one place: the old words are gone by halfway and
@@ -483,7 +483,7 @@ Ten catalog lessons outside the Poppy series use machines.
 | Explainer | Probe at | State | Events | What is drawn from state | Explored |
 | --- | --- | --- | --- | --- | --- |
 | `statecharts` | `parent`, `frother` | A chart's configuration and the boxes it is in | The chart's events, through the model's `send` (`drivenNext`); an event the configuration does not handle is refused, as SCXML discards it, naming the boxes without its arrow | The chart, its active boxes and the arrows they light | 5 and 9 configurations; every event authored: a token runs along the arrow of the state that handled it |
-| `ring-buffer` | `result`, `implementation-result` | `RingState` holds the slots, markers, last operation and next value | `push` and `pop`. An empty ring refuses a pop, a full one reports Full on a push, and the story stops pushing after 9 | Fixed slots, markers and queue order on the reading path. Details adds the code, pointer motion and operation readouts | Each machine samples 256 states from an empty ring and reaches all 98 states from its result step in either scenario |
+| `ring-buffer` | `result` | `RingState` holds the slots, markers, last operation and next value | `push` and `pop`. An empty ring refuses a pop, a full one reports Full on a push, and the story stops pushing after 9 | Fixed slots, markers and queue order. The fixture `ring-buffer-code` adds the code, pointer motion and operation readouts at `implementation-result` | Each machine samples 256 states from an empty ring and reaches all 98 states from its result step in either scenario |
 | `cache-policies` | `evict`, `try` | Two independent three-slot caches and their shared request history | Each of A, B, C and D goes to both caches. Probes cover requests five through eight after the first eviction or nine through eleven after the worked example | Both newest-first orders, hit and miss counts, last results, evictions and request history | 341 prefixes after four requests and 85 after eight in each scenario |
 | `state-machine` | `send`, `closed` | `SocketState`: a WebSocket's readyState, the last event and what it did, the branch of `send()` it ran, the messages the server got, the links travelled | `send()`, `close()`, `server accepts`, `server answers close()`; the server's two answers are refused outside CONNECTING and CLOSING, `close()` before open and a third message are past the story's bound, and a `send()` that throws or sends nothing is an answer the picture shows | The diagram with its trail (`Diagram.picture`), the ring, `send()`'s branch boxed in Node's own code; the card | 23 states from a new socket, 14 from an open one; every transition played |
 | `token-bucket` | `later` | `BucketState`: tokens, last refill and every call so far (arrival, 200 or 429, balance found and left) | `request`: the next of the client's ten scheduled requests arrives; the bucket refills on arrival, so there is no tick, and an eleventh request is past the story's bound | The bucket's level, the balance chart, the request boxes and the readout | 11 states per rate; a request's refill climb is one `g.follow`, then a token leaves for its box or a 429 ring appears |

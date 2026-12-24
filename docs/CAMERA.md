@@ -65,7 +65,7 @@ this.frame.scale(0.5).addUpdater((f) => f.moveTo(token));
 - **Text** (a step's picture drawn as text, in `describeExplainer` and `rayner see`): the grid shows the frame box, so zoomed content reads larger.
 - **Pages and PNGs**: they render through the sinks above. `rayner contact-sheet`
   and the gallery tiles turn on culling (below). A page's reader zoom narrows the `viewBox` inside the camera's box, so an
-  author's camera move keeps playing under it ([reference](REFERENCE.md#controls-and-accessibility)).
+  author's camera move keeps playing under it ([reference](PUBLISHING.md#controls-and-accessibility)).
 
 ## Rendering off-screen content
 
@@ -102,16 +102,13 @@ so a camera that glides past a small label does not make it read
 
 ## In the explainers
 
-- [seasons](https://github.com/adewale/rayner/blob/main/scenes/explainers/seasons/scene.ts), "noon": the stage's `s.focus(box, { exact: true })`
-  onto a box the scene computes, a 2× zoom onto the noon angle with labels sized for the zoomed
-  view, played in one play with the fades of what the close-up leaves out
-  (`this.play(s.focus(box, { exact: true, runTime: 1.2 }), new FadeOut(sun, { runTime: 1.2 }))`),
-  and `s.focus('all')` at the start of the next step. The stage keeps the heading and its
-  line on screen over a paper band while the camera is away, so the box keeps the band's strip
-  free of content.
-- [lantern](https://github.com/adewale/rayner/blob/main/scenes/explainers/lantern/scene.ts), "begin": `s.focus(box, { exact: true })` onto
-  the classes the step is about and the listing below them, with the heading kept on screen.
+- [seasons](https://github.com/adewale/rayner/blob/main/scenes/explainers/seasons/scene.ts), "noon": an `explain` step does not move the
+  camera. Its `draw` returns the noon angle already enlarged, a group shifted and scaled about the
+  origin so that the box the scene computes fills the stage, with labels sized for that view. The
+  heading stays where it is, since nothing moved the camera away from it.
+- On a phone, the player frames what a step changed and the parts its `opening` names
+  ([reference](REFERENCE.md#the-phones-opening-emphasis-and-review-subjects)), again without a camera move in the scene.
 
 The diagram helper `d.enlarge(ids)` does not move the camera: it enlarges the artwork inside the
 diagram's box ([reference](REFERENCE.md#diagrams)). With a raw `this.frame` move, the heading falls
-outside the view while zoomed; `s.focus` (the [stage](REFERENCE.md#stage)) keeps it on screen.
+outside the view while zoomed; `s.focus` (the [stage](TESTING-REFERENCE.md#stage)) keeps it on screen.

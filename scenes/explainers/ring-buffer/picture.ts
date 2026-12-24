@@ -1,8 +1,8 @@
-import { Group, Arrow, Circle, Text, SurroundingRectangle, VMobject, keyed } from '../../../src/index.ts';
+import { Group, Arrow, Circle, Text, keyed } from '../../../src/index.ts';
 import type { Vec } from '../../../src/index.ts';
-import { keyedParts, TYPE, label, tile, emphasised } from '../../../explain/drawing.ts';
-import type { DrawContext, Look } from '../../../explain/drawing.ts';
-import { LAST_PUSH, queueOrder, ringBound, type RingState } from './model.ts';
+import { TYPE, label, tile } from '../../../explain/drawing.ts';
+import type { DrawContext } from '../../../explain/drawing.ts';
+import { queueOrder, ringBound, type RingState } from './model.ts';
 
 /**
  * The queue a ring buffer replaces: values kept in array order, popped with
@@ -63,158 +63,9 @@ export function shiftExample() {
 
 // ---------------------------------------------------------------- the ring, drawn from the machine's state
 
-export const SLOTS = 5,
-  C: Vec = [-4.3, -0.23],
-  R = 1.8,
-  SLOT = 0.56,
-  /** Where push(v)'s argument waits before it is copied into the ring. */
-  IN: Vec = [-1.25, 2.7];
-const TAIL = '#7fc8b8';
-/** Leave room below the pointer labels for a whole run of five pops. */
-const TRAY_Y = -3.94, TOKEN = 0.46;
-export const angle = (i: number) => Math.PI / 2 - (i * 2 * Math.PI) / SLOTS;
-export const polar = (a: number, r: number): Vec => [C[0] + Math.cos(a) * r, C[1] + Math.sin(a) * r];
-/** The value a push hands the buffer, read back from the operation the model ran ("push 6" -> 6). */
-export const pushArg = (operation: unknown): number | null =>
-  typeof operation === 'string' && operation.startsWith('push ') ? Number(operation.slice(5)) : null;
-
-export const outcome = (st: RingState) => st.error ?? (st.returned ? `returned ${st.returned.join(', ')}` : 'ok');
-
-/** The stage's colours the ring is drawn in: `emphasis` is the head pointer's and a pop's colour, `bad` a refusal's. */
-export type Ink = Pick<Look, 'ink' | 'soft' | 'paper' | 'emphasis' | 'bad'>;
-
-// Native pieces of the ring, rebuilt from a model snapshot.
-const slotCircle = (k: Ink, filled: boolean, fresh = false) =>
-  new Circle({
-    radius: SLOT,
-    fill: filled ? k.ink : k.paper,
-    fillOpacity: filled ? 0.13 : 1,
-    stroke: fresh ? TAIL : filled ? k.ink : k.soft,
-    strokeWidth: fresh ? 0.05 : filled ? 0.035 : 0.025,
-    ...(filled ? {} : { dashArray: '0.09 0.07' }),
-  });
-// Copies fly between the incoming View (View > token > ring, digit), stored
-// values and tray tokens. A Transform pairs families tree by tree, so all three
-// share that tree: ring morphs into ring and digit into digit.
-/** A stored value: its number, and an unseen slot-sized ring a token's ring can grow into or out of. */
-const stored = (k: Ink, v: number, at: Vec) =>
-  new Group(
-    new Group(
-      new Circle({ radius: SLOT, fill: 'none', stroke: k.ink, strokeWidth: 0.03, opacity: 0 }).moveTo(at),
-      new Text(String(v), { fontSize: TYPE.title, color: k.ink }).moveTo(at),
-    ),
-  );
-const token = (k: Ink, v: number, refused: boolean) => {
-  const color = refused ? k.bad : k.soft;
-  const ring = new Circle({
-    radius: TOKEN,
-    fill: k.paper,
-    stroke: color,
-    strokeWidth: 0.03,
-    ...(refused ? { dashArray: '0.08 0.06' } : {}),
-  });
-  return new Group(ring, new Text(String(v), { fontSize: TYPE.small, color: k.ink }).moveTo(ring.center()));
-};
-/** A refusal X around the digit: retain its four diagonal arms without striking through the value.
- * The outer corners are the former cross's, so tray spacing and the authored camera stay the same.
- */
-function refusalCross(value: Group, k: Ink): VMobject {
-  const ring = value.children[0]!, digit = value.children[1]!;
-  const [left, bottom, right, top] = ring.box()!, [cx, cy] = ring.center();
-  const rx = (right - left) * .95 / 2, ry = (top - bottom) * .95 / 2;
-  const ink = digit.family().flatMap(part => !part.children.length && part.hasPoints() ? [part.box()!] : []);
-  const width = .035;
-  // One antialias pixel at the smallest supported phone (320 px, 16 px gutters), plus half the stroke.
-  const clearance = width / 2 + 16 / (320 - 2 * 16);
-  const dx = Math.max(...ink.flatMap(box => [Math.abs(box[0] - cx), Math.abs(box[2] - cx)])) + clearance;
-  const dy = Math.max(...ink.flatMap(box => [Math.abs(box[1] - cy), Math.abs(box[3] - cy)])) + clearance;
-  const stop = Math.max(dx / rx, dy / ry);
-  const cross = new VMobject({ stroke: k.bad, strokeWidth: width, fill: 'none' });
-  for (const x of [-1, 1]) for (const y of [-1, 1])
-    cross.startNewPath([cx + x * rx, cy + y * ry]).addLineTo([cx + x * rx * stop, cy + y * ry * stop]);
-  return cross;
-}
-export const pointerRadius = R + 0.91;
-/** A pointer at any angle round the ring: its arrow toward the slot there, its word upright beside it. */
-export const pointerAt = (k: Ink, name: 'head' | 'tail', at: number) => {
-  const a = at + (name === 'head' ? 0.22 : -0.22),
-    color = name === 'head' ? k.emphasis : TAIL;
-  const start = polar(a, pointerRadius),
-    slot = polar(at, R),
-    dir = [start[0] - slot[0], start[1] - slot[1]],
-    len = Math.hypot(dir[0]!, dir[1]!),
-    end: Vec = [slot[0] + (dir[0]! / len) * (SLOT + 0.07), slot[1] + (dir[1]! / len) * (SLOT + 0.07)];
-  // Reuse the overview's H and T markers beside the arrows.
-  const label = new Text(name === 'head' ? 'H' : 'T', { fontSize: TYPE.small, font: 'mono', color, weight: 'bold' }).moveTo(
-    polar(a, R + 1.22),
-  );
-  return new Group(
-    keyed(new Arrow(start, end, { stroke: color, strokeWidth: 0.035, tipLength: 0.16, tipWidth: 0.14 }), `ring:pointer:${name}:arrow`),
-    label,
-  );
-};
-export const pointer = (k: Ink, name: 'head' | 'tail', i: number) => pointerAt(k, name, angle(i));
-/** An outline that stays on the slot an operation touched until the next operation. */
-const mark = (k: Ink, i: number, color: string) =>
-  new SurroundingRectangle(slotCircle(k, false).moveTo(polar(angle(i), R)), {
-    buff: 0.09,
-    cornerRadius: SLOT + 0.09,
-    stroke: color,
-    strokeWidth: 0.045,
-  });
-
-/**
- * The ring, drawn from the machine's state: every piece keyed, so a transition can move each. What it
- * marks is emphasis the phone's close-ups visit first and review holds to the caption: each outlined
- * slot, and the value the tray took last.
- */
-export function drawRing(st: RingState, k: Ink): Group {
-  const { add, group } = keyedParts();
-  for (let i = 0; i < SLOTS; i++) {
-    add(slotCircle(k, st.data[i] != null, st.reused[i]!).moveTo(polar(angle(i), R)), `ring:slot:${i}`);
-    add(new Text(String(i), { fontSize: TYPE.small, font: 'mono', color: k.soft }).moveTo(polar(angle(i), R - 1.02)), `ring:index:${i}`);
-  }
-  st.data.forEach((v, i) => { if (v != null) add(stored(k, v, polar(angle(i), R)), `ring:value:${i}`); });
-  add(pointer(k, 'head', st.head), 'ring:pointer:head');
-  add(pointer(k, 'tail', st.tail), 'ring:pointer:tail');
-  const colour = { push: TAIL, pop: k.emphasis, refused: k.bad } as const;
-  for (const m of st.marks) add(emphasised(mark(k, m.slot, colour[m.kind]), `outlined: ${m.kind} at slot ${m.slot}`), `ring:mark:${m.slot}`);
-  const v = pushArg(st.operation);
-  // No argument (a pop): an unseen ring holds the place.
-  add(v == null ? new Group(new Circle({ radius: TOKEN, opacity: 0 }).moveTo(IN)) : new Group(token(k, v, false)).moveTo(IN), `ring:incoming:${v ?? 'none'}`);
-  if (st.operation != null) {
-    if (v != null) add(new Text('v', { fontSize: TYPE.small, font: 'mono', color: k.soft }).moveTo([IN[0] - 0.8, IN[1]]), 'ring:arg');
-    add(new Text(ringBound(st, 'push') ? `Limit ${LAST_PUSH}` : `Next ${st.next}`, { fontSize: TYPE.small, color: k.soft }).moveTo([-7.8, 2.86], [-1, 0]), `ring:next:${st.next}`);
-  }
-  if (st.tray) {
-    const label = new Text(st.tray.refused ? 'Refused' : 'Popped', { fontSize: TYPE.small, color: k.soft }).moveTo([-7.65, TRAY_Y], [-1, 0]);
-    add(label, `ring:tray:${st.tray.label}`);
-    st.tray.values.forEach((value, i, all) => {
-      const valueToken = token(k, value, st.tray!.refused);
-      const bad = new Group(valueToken).moveTo([-5 + i * 0.97, TRAY_Y]);
-      if (i === all.length - 1) emphasised(bad, `${st.tray!.label} ${value}`);
-      add(bad, `ring:tray:${i}`);
-      if (st.tray!.refused) add(refusalCross(valueToken, k), `ring:tray:${i}:cross`);
-    });
-  }
-  return group();
-}
-
-/** What the ring shows, in words. */
-export function sayRing(st: RingState): string {
-  const why = { push: (i: number) => `in the tail colour, where ${st.data[i]} was just written`, pop: () => 'in the head colour, popped and now empty', refused: () => `in red, where ${st.operation} would have gone` };
-  const said = [
-    `A ring of five slots: ${st.data.map((v, i) => `slot ${i} ${v == null ? 'empty' : `holds ${v}`}`).join(', ')}`,
-    `The head arrow points at slot ${st.head} and the tail arrow at slot ${st.tail}`,
-    ...st.marks.map((m) => `Slot ${m.slot} is outlined ${why[m.kind](m.slot)}`),
-  ];
-  const v = pushArg(st.operation);
-  if (v != null) said.push(`push(v) holds ${v}`);
-  if (st.operation != null) said.push(ringBound(st, 'push') ?? `The next push hands it ${st.next}`);
-  if (st.tray?.values.length)
-    said.push(`Under the ring, ${st.tray.refused ? 'refused' : 'popped'}: ${st.tray.values.join(', ')}${st.tray.refused ? ', crossed out' : ''}`);
-  return said.join('. ') + '.';
-}
+export const SLOTS = 5;
+const angle = (i: number) => Math.PI / 2 - (i * 2 * Math.PI) / SLOTS;
+const outcome = (st: RingState) => st.error ?? (st.returned ? `returned ${st.returned.join(', ')}` : 'ok');
 
 const nextPush = (st: RingState) => ringBound(st, 'push') ? 'No more pushes' : `Next push: ${st.next}`;
 
@@ -264,7 +115,7 @@ export function drawOverview(st: RingState, s: DrawContext, full: RingState): Gr
   return g;
 }
 
-/** Words for the compact picture, without referring to the implementation's arrows or tray. */
+/** The picture in words. */
 export function sayOverview(st: RingState): string {
   if (st.operation === null) return 'Two five-slot rings. Both markers point at slot zero in both rings. Contents and counts are hidden.';
   const order = queueOrder(st);

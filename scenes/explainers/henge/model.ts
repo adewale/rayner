@@ -11,7 +11,7 @@
 // Left out: the day's weather (refraction is the standard 34′), terrain and buildings above the flat
 // horizon, the observer's height, UT1 − UTC (under a second) and ΔT's drift (fixed at 69.2 s).
 //
-// The idealised sky, for the dome, the year's turn, the camera and the tilted Earths: a fixed 23.44° tilt
+// The idealised sky, for the dome and the year's turn: a fixed 23.44° tilt
 // and a circular orbit, longitude 0 at the March equinox, the Sun's centre at a flat geometric horizon. It
 // shows the geometry of a sunset sweeping north and back; its calendar is conceptual. sky() is checked
 // against ERFA's hd2ae (fixtures/henge-erfa.json, from oracle/henge.py).

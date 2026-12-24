@@ -148,10 +148,10 @@ export default explain({
     const same = more === 0;
     const swapWhy =
       column === 'int4'
-        ? `With int4 the tuple measures ${t.lpLen} bytes, leaving ${t.stored - t.lpLen} bytes of padding. Widen it to int8 and the extra bytes go straight into that gap.`
+        ? `With int4 the tuple measures ${t.lpLen} bytes, leaving ${t.stored - t.lpLen} bytes of padding. In the int8 tuple the extra bytes go straight into that gap.`
         : column === 'int8'
-          ? `Shrink int8 to int4 and the tuple measures ${w.tuple.lpLen} bytes. The page still gives it ${w.tuple.stored}. The four bytes you saved become padding.`
-          : `The text and its length byte take ${TEXT_CHARS + 1} bytes. After int4 they start at byte ${narrow.tuple.hoff + 4} and end just before ${narrow.tuple.lpLen}. After int8 they start at ${wide.tuple.hoff + 8} and run past ${narrow.tuple.stored} to ${wide.tuple.lpLen} bytes in total. That costs another ${wide.tuple.stored - narrow.tuple.stored} bytes of space.`;
+          ? `The int4 tuple measures ${w.tuple.lpLen} bytes. The page still gives it ${w.tuple.stored}. The four bytes you saved become padding.`
+          : `The text and its length byte take ${TEXT_CHARS + 1} bytes. After int4 they start at byte ${narrow.tuple.hoff + 4} and end just before ${narrow.tuple.lpLen}. After int8 they start at ${wide.tuple.hoff + 8} and run past ${narrow.tuple.stored} to ${wide.tuple.lpLen} bytes in total. That costs another ${wide.tuple.stored - narrow.tuple.stored} bytes.`;
     say('swap', {
       render: paintSwap,
       title: same ? 'Four more bytes, no more space' : 'Four more bytes cost eight',
@@ -173,7 +173,7 @@ export default explain({
         options: [p.free, p.heapFree, p.free + LINE_POINTER].map(n => `${n} bytes`),
         answer: `${p.heapFree} bytes`,
       },
-      caption: `Keep inserting ${c.label} rows. Every time, the list of pointers grows from the front and the tuples grow from the back. After ${p.rows} rows, you’ve used ${used} bytes of the original ${BLCKSZ - PAGE_HEADER}. Only ${percent(sh.data)} of the whole page holds the data you supplied${isText ? ', including the text length bytes' : ''}.\n\nThere’s still a gap of ${p.free} bytes. Could we squeeze in one more row?` });
+      caption: `More ${c.label} rows follow. Every time, the list of pointers grows from the front and the tuples grow from the back. After ${p.rows} rows, you’ve used ${used} bytes of the original ${BLCKSZ - PAGE_HEADER}. Only ${percent(sh.data)} of the whole page holds the data you supplied${isText ? ', including the text length bytes' : ''}.\n\nThere’s still a gap of ${p.free} bytes. Could we squeeze in one more row?` });
     // ------------------------------------------------------------------ why that many
     say('why', {
       render: paintWhy,
@@ -187,7 +187,7 @@ export default explain({
       render: paintCompare,
       title: 'Count the pages after rounding',
       line: `Both integer rows take ${i4.tuple.perRow} bytes; with text, ${i4t.tuple.perRow} and ${i8t.tuple.perRow}.`,
-      caption: `On this 64-bit PostgreSQL 18.6 build, 10,000 one-integer rows take ${i4.pagesFor10000} pages either way. Padding consumes the entire 40,000-byte saving.\n\nAppend ${TEXT_CHARS} ASCII characters and a length byte. The tuples now measure ${i4t.tuple.lpLen} and ${i8t.tuple.lpLen} bytes, rounded to ${i4t.tuple.stored} and ${i8t.tuple.stored}. Now int4 saves ${i8t.pagesFor10000 - i4t.pagesFor10000} pages, ${i4t.pagesFor10000} against ${i8t.pagesFor10000}.\n\nThese fresh heap pages have no null values or space reserved for updates. Lay out the whole row before estimating savings. Look for a change that crosses an alignment boundary.` });
+      caption: `On this 64-bit PostgreSQL 18.6 build, 10,000 one-integer rows take ${i4.pagesFor10000} pages either way. Padding consumes the entire 40,000-byte saving.\n\nWith ${TEXT_CHARS} ASCII characters and a length byte after the integer, the tuples measure ${i4t.tuple.lpLen} and ${i8t.tuple.lpLen} bytes, rounded to ${i4t.tuple.stored} and ${i8t.tuple.stored}. Now int4 saves ${i8t.pagesFor10000 - i4t.pagesFor10000} pages, ${i4t.pagesFor10000} against ${i8t.pagesFor10000}.\n\nLay out the whole row before estimating savings. Look for a change that crosses an alignment boundary.` });
 
     const { scene: canvas, stage: s } = studio(this);
     const colours = s.look;

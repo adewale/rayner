@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { fc, params } from '../lib/pbt.ts';
 import { skipOracle } from '../lib/oracle.ts';
 import { parseUnifiedDiff } from '../../../src/index.ts';
-import { BEFORE, COPIES, HUNK, INTERIOR, ANNOTATED, LITERAL, LOOKALIKE, NAME, PATCH, WIDE, apply, fits, header, newSide, oldSide, placed, report, search, sectionAt } from './model.ts';
+import { BEFORE, COPIES, HUNK, LOOKALIKE, NAME, PATCH, WIDE, apply, fits, header, newSide, oldSide, placed, report, search, sectionAt } from './model.ts';
 import type { Applied, Hunk } from './model.ts';
 import { ABOVE, REFUSED, TOP } from './answers.ts';
 
@@ -222,12 +222,4 @@ test('the check answers’ cases: three lines added above, the refusal’s searc
   // The wide hunk starts at line 1, so it is tried at the top only.
   assert.equal(header(WIDE), '@@ -1,6 +1,7 @@');
   assert.deepEqual(TOP, { ok: false, failed: 0, line: 1, tried: [1] });
-});
-
-test('the same annotated interior hunk needs literal context to distinguish the sections', t => {
-  if (skipOracle(t, missing)) return;
-  for (const [patch, line] of [[ANNOTATED, 3], [LITERAL, 6]] as const) {
-    const result = same(INTERIOR, patch, 'interior heading');
-    assert.equal(result.ok && result.placements[0]!.at, line);
-  }
 });

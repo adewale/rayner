@@ -296,7 +296,11 @@ type Recorded<S, Sh> = Shared<Visual<S, Sh>> & { shown?: Sh; send?: never; live?
 );
 type Guided<E, Sh, D> = Shared<D> & {
   send?: readonly E[]; state?: never; shown?: Sh; change?: never;
-  /** Let readers try the rules here. Mark every such step, or omit for the last move. */
+  /**
+   * Have `check` and developer probes try the machine's other events from this step. The page offers
+   * readers no event controls: they follow the authored steps. Mark every such step, or omit for the
+   * last move.
+   */
   live?: boolean; stateAt?: never; runTime?: never;
 };
 type Rules<S extends object, E extends string> = Pick<MachineSpec<S, E>, 'events' | 'next' | 'end' | 'runTime' | 'labels' | 'bound' | 'liveStart' | 'limit' | 'observe'> & {
@@ -456,7 +460,18 @@ export function stage<S extends object, Sh extends object>(scene: SceneInputs<S,
   // Without a style or palette, the stage adopts the first diagram's palette, and only the first's.
   let adopt = !options.palette && !options.style;
   const shaping = scene.textShaping ?? installedTextContext();
-  const contextFor = (colors: Palette) => drawContext({ palette: colors, direction, lang: langOf(scene), shaping });
+  // Diagrams the explanation declared, by name: measured once where they will sit, then drawn whole
+  // by any picture (drawing.diagram). They never go on stage themselves, so each picture owns its keys.
+  const declared = new Map<string, Diagram>();
+  const drawDeclared: DrawContext['diagram'] = (name, picture = {}) => {
+    const d = declared.get(name);
+    if (!d) throw new RangeError(`drawing.diagram(): no diagram named ${JSON.stringify(name)} is declared; ${declared.size ? `this explanation declares ${[...declared.keys()].map((n) => JSON.stringify(n)).join(', ')}` : `name its Mermaid source in explain({ diagrams: { ${JSON.stringify(name)}: source } })`}`);
+    const marks = Array.isArray(picture.marks)
+      ? Object.fromEntries((picture.marks as readonly string[]).map((id) => [id, d.emphasis]))
+      : picture.marks as DiagramPicture['marks'];
+    return d.picture(marks, { notes: picture.notes, dim: picture.dim, prefix: picture.prefix });
+  };
+  const contextFor = (colors: Palette) => drawContext({ palette: colors, direction, lang: langOf(scene), shaping, diagram: drawDeclared });
   let drawing = contextFor(options.palette ?? palette(options.style ?? 'nord'));
   let colors = drawing.palette;
   const mode = options.heading ?? 'step';
@@ -834,18 +849,29 @@ export function stage<S extends object, Sh extends object>(scene: SceneInputs<S,
     ...(step.audio ? { audio: step.audio } : {}), ...(kind !== 'main' ? { kind } : {}), ...(step.predict ? { predict: step.predict } : {}),
   });
 
+  // A timed change writes each sampled drawing into the picture on screen (become), which keeps every
+  // keyed part and so refuses a drawing whose keyed parts differ. Say that of the step, in its terms.
+  const sampledRefusal = (id: string, error: unknown): unknown => {
+    const lost = error instanceof TypeError ? /^m\.become\(\): .* the part keyed ("(?:[^"\\]|\\.)*") would be lost/.exec(error.message) : null;
+    return lost ? new TypeError(`s.present(): ${id} gives its change a duration, so its pictures are redrawn at every sampled state, and at one of them the drawing has ` +
+      `different keyed parts: the part keyed ${lost[1]} would be lost. Keep the same parts through the change and change only what they show, ` +
+      'or make the change without runTime, so the step morphs from one picture to the other', { cause: error }) : error;
+  };
+
   // Playback and scrubbing sample the same model whether the drawing is shared or local.
   async function animate(id: string, pictures: View<Mobject, S, Sh>[], stateAt: (t: number) => S, runTime = 1) {
     const request = seeking.get(scene);
     if (request?.step === id) {
       const tween = new StateTween(scene, pictures, stateAt, { runTime, rateFunc: linear }, 's.present()');
       request.sample = frame => {
-        sampleAnimation(tween, Math.min(1, frame / scene.fps / runTime));
+        try { sampleAnimation(tween, Math.min(1, frame / scene.fps / runTime)); }
+        catch (error) { throw sampledRefusal(id, error); }
         return scene;
       };
       throw new StopScene();
     }
-    await tweenState(scene, stateAt, { views: pictures, runTime, rateFunc: linear });
+    try { await tweenState(scene, stateAt, { views: pictures, runTime, rateFunc: linear }); }
+    catch (error) { throw sampledRefusal(id, error); }
   }
 
   // A group selector such as "sun:" follows all its distinct marks,
@@ -1511,6 +1537,19 @@ export function stage<S extends object, Sh extends object>(scene: SceneInputs<S,
       }, { ready: reading, late: true });
     },
     /**
+     * explain({ diagrams }): measure each declared source once, in the region it will be drawn in
+     * (`box`, by default the whole stage under the heading), for `drawing.diagram(name)`. A
+     * source that names no style takes the stage's, so the diagram and the stage share one paper.
+     */
+    async declareDiagrams(specs: Readonly<Record<string, string | DeclaredDiagram>>): Promise<void> {
+      for (const [name, value] of Object.entries(specs)) {
+        const { box, ...given } = typeof value === 'string' ? { source: value } : value;
+        if (typeof given.source !== 'string' || !given.source.trim()) throw new TypeError(`explain(): the diagram ${JSON.stringify(name)} needs its Mermaid source, as a string or { source, style?, box? }`);
+        const style = given.style ?? options.style ?? (options.palette ? undefined : 'nord');
+        declared.set(name, await Diagram.measure(scene, style == null ? given : { ...given, style }, { box: physical(box) }));
+      }
+    },
+    /**
      * Resolve a finite set of sources before drawing. The returned synchronous function makes a
      * fresh, complete picture for a declared source, suitable for draw: state => draw(sourceOf(state)).
      */
@@ -1790,7 +1829,15 @@ type Author<S extends object, Sh extends object, D extends readonly Setting[], T
   narrative(this: { readonly state: Readonly<S>; readonly shown: Readonly<Sh>; readonly answer: string; readonly drawing: DrawContext;
     observe: Stage<S,Sh>['observe']; addInvariant: Scene['addInvariant'] }, say: Tell, settings: Settings<D>): undefined;
 };
+/** A diagram an explanation declares by name: its Mermaid source, with an optional style and the region it is drawn in. */
+export type DeclaredDiagram = DiagramSpec & { box?: Box | StageRegion };
 type Setup<D extends readonly Setting[], S extends object, Sh extends object> = Omit<StageOptions, 'direction'> & {
+    /**
+     * Mermaid diagrams by name, each its source or `{ source, style?, box? }`. A drawing shows one
+     * with `drawing.diagram(name, { marks, notes, dim })`. `rayner snapshots` or `preview` captures
+     * them with the diagram add-on; every other command draws from the captured files.
+     */
+    diagrams?: Readonly<Record<string, string | DeclaredDiagram>>;
     direction?: LayoutDirection | ((settings: Settings<D>) => LayoutDirection);
     settings?: D;
     meta?: ExplainerMeta;
@@ -1848,6 +1895,7 @@ export function explain<const D extends readonly Setting[] = [], S extends objec
       const settings = settingsOf(this, Explanation);
       const direction = typeof spec.direction === 'function' ? spec.direction(settings) : spec.direction;
       const story = stage<S, Sh>(this, { ...spec, direction });
+      if (spec.diagrams) await story.declareDiagrams(spec.diagrams);
       const rows: (Story & { render?: Paint })[] = [];
       const ids = new Set<string>();
       let open = true;

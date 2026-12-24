@@ -12,7 +12,6 @@ const tutorials = await readdir('scenes/tutorial');
 const lessons = [
   ...EXPLAINERS.map(({id}) => [id, 'scenes/explainers/' + id] as const),
   ...tutorials.map(id => [id, 'scenes/tutorial/' + id] as const),
-  ['pythagoras', 'recipes/how-rayner-works'] as const,
 ];
 const files = await readdir(import.meta.dirname);
 assert.deepEqual(files.filter(f => f.endsWith('.mjs') && !['run.mjs', 'check.mjs'].includes(f)).sort(),

@@ -133,7 +133,7 @@ export default explain({
         challenge: {
           title: 'The shop knows the agent and still refuses',
           line: `Exchange refused: ${challenge.status}, it needs ${challenge.needs}.`,
-          caption: `The jacket you bought is on a paid order. Anyone can start a visit, so a Session header never grants account access. The shop accepts the seal and still replies ${challenge.status}. It asks for ${challenge.needs}, permission to change orders. Poppy calls a permission like this a scope.\n\n${this.answer}.`,
+          caption: `The jacket you bought is on a paid order. Anyone can start a visit, so a Session header never grants account access. Under the draft the shop accepts the seal and must still reply ${challenge.status}. It asks for ${challenge.needs}, permission to change orders. Poppy calls a permission like this a scope.\n\n${this.answer}.`,
         },
         approve: {
           title: 'You choose what the agent can do',

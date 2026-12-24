@@ -1,6 +1,6 @@
 // How the henge explainer draws its flat pictures: the overhead grid with the Sun's directions, and the
-// year's sunset directions against the street. The street views and the globe are in ./place.ts; the
-// idealised 3D pictures (the dome, the year's turn, the camera and the tilted Earths) in ./sky.ts.
+// year's sunset directions against the street. The street views are in ./place.ts; the idealised 3D
+// pictures (the dome and the year's turn) in ./sky.ts.
 //
 // Visual decisions: the overhead grid is schematic, turned to the street's bearing, not the city's real
 // blocks; its sunrise direction is the idealised day's path reached at the opposite hour angle.

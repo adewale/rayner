@@ -67,7 +67,9 @@ test('every link to a file on the repository\'s main branch names a file in the 
 /** The anchors GitHub gives a Markdown file's headings (repeats numbered from -1) and its explicit `<a id>` targets. */
 export function headingAnchors(markdown: string): Set<string> {
   const out = new Set<string>(), seen = new Map<string, number>();
-  for (const [, heading] of markdown.replace(/```[\s\S]*?```/g, '').matchAll(/^#{1,6} (.+)$/gm)) {
+  // A fence opens and closes at the start of a line. Three backticks inside a sentence are not one,
+  // and pairing two of them would swallow every heading between.
+  for (const [, heading] of markdown.replace(/^[ \t]*```[\s\S]*?^[ \t]*```/gm, '').matchAll(/^#{1,6} (.+)$/gm)) {
     const anchor = slug(heading!.replace(/`/g, '')), n = seen.get(anchor) ?? 0;
     out.add(n ? `${anchor}-${n}` : anchor);
     seen.set(anchor, n + 1);
@@ -78,12 +80,13 @@ export function headingAnchors(markdown: string): Set<string> {
 
 test('headingAnchors numbers repeated headings and keeps explicit ids', () => {
   assert.deepEqual([...headingAnchors('# A b\n## `x()` and y\n## A b\n```\n# not\n```\n<a id="z"></a>')], ['a-b', 'x-and-y', 'a-b-1', 'z']);
+  assert.deepEqual([...headingAnchors('Reply in a ```html block.\n## Kept\nAnd close the ```html block.')], ['kept']);
 });
 
 // A renamed heading leaves every link to its old anchor opening the top of the file. The skill is
 // the guide most likely to be followed literally, so it is checked with the README, FAQ and docs/.
 test('every link to a heading in a guide names a heading that exists', () => {
-  const guides = ['README.md', 'FAQ.md', 'CHANGELOG.md', 'skills/rayner-explainers/SKILL.md', 'specs/rayner.md',
+  const guides = ['README.md', 'FAQ.md', 'CHANGELOG.md', 'skills/rayner-explainers/SKILL.md', 'skills/rayner-explainers/STORY.md', 'specs/rayner.md',
     ...readdirSync(join(ROOT, 'docs')).filter((f) => f.endsWith('.md')).map((f) => `docs/${f}`)];
   const dead: string[] = [];
   let checked = 0;

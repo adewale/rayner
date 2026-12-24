@@ -5,7 +5,7 @@ These runs overlap. Counts should not be added across runs. The raw logs, extrac
 ## Frozen comparison
 
 - Baseline `a6bbdb905`. Built all 60 existing subjects and all 60 evidence-backed pages. All 60 unaided pages were independently authored. Rebuilding the method pages after source cleanup produced byte-identical HTML.
-- `node --test --test-concurrency=3 scenes/*/*/model.test.ts recipes/how-rayner-works/model.test.ts` ran 578 tests. 572 passed. The six skipped checks were live sabre/vobject in Docker, a Python interpreter with Unicode 17, three live rustc checks and re-reading an external WCAG checkout. See `models.log`.
+- `node --test --test-concurrency=3 scenes/*/*/model.test.ts scenes/tutorial/pythagoras/model.test.ts` ran 578 tests. 572 passed. The six skipped checks were live sabre/vobject in Docker, a Python interpreter with Unicode 17, three live rustc checks and re-reading an external WCAG checkout. See `models.log`.
 - The browser sample covered 180 pages at two widths. Three unaided phone overflows are listed in [the report](README.md). 439 Rayner stops per width, one default scenario each. Every browser record carries its HTML hash. The report checks for a changed reading before reusing preferences. This is a text comparison with a browser smoke test.
 - All 60 have three judgments and three sampled claim assessments per subject. The reviewers are agents, not participants in a learning study. Reviewers reported some additional local oracle subprocess failures, including Rust unavailability and Node launching Python. Recorded fixtures and direct checks were used. A support judgment is not a claim of reproducing every upstream oracle.
 

@@ -180,8 +180,8 @@ export default explain({
 
     say('three', {
       title: 'Three turns. Find every way to reach the second bin.',
-      line: 'Trace a route with your finger. L means left and R means right.',
-      caption: `Watch a handful of balls tumble through rows of pegs on a Galton board. A hump usually builds up under the middle peg. Why should the middle win if no peg favours either side?\n\nTry just three rows. Write L for left and R for right. LLL takes a ball to the far left. Change the last turn to R and it lands one bin over.`,
+      line: 'Follow a route down the pegs. L means left and R means right.',
+      caption: `When balls tumble through the rows of pegs on a Galton board, a hump usually builds up under the middle peg. Why should the middle win if no peg favours either side?\n\nTry just three rows. Write L for left and R for right. LLL takes a ball to the far left. Change the last turn to R and it lands one bin over.`,
       predict: { prompt: 'How many routes finish in that bin?', options: ['1', '2', '3', '4'], answer: String(short.length) },
       example: { ...small, routes: [short[0]!] },
       draw: (st, d) => new Group(drawBoard(d, st.rows), drawLattice(d, st.rows),
@@ -191,7 +191,7 @@ export default explain({
     });
     say('orders', {
       title: `${short.length} routes, one destination`,
-      line: 'Move R one place earlier each time.',
+      line: 'R moves one place earlier each time.',
       caption: `Imagine catching a ball just as it drops into that second bin. If it came in from the left, you know its whole story. It went LLR. If it came in from the right, that final L could finish either LRL or RLL.\n\nTwo routes merged at a peg. They still count twice. Add the one from the other side and you have three ways in.`,
       example: small,
       draw: (st, d) => new Group(drawBoard(d, st.rows),
@@ -241,13 +241,13 @@ export default explain({
     say('pile', {
       title: `The middle bin gets ${peak} balls, each edge bin ${edgeCount}`,
       line: `${this.answer}.`,
-      caption: `From left to right the counts are ${totals.join(', ')}. ${peak} of those routes end in the middle bin while only ${edgeCount} ends in each edge bin. ${this.answer}. Since every route is equally likely, a ball is ${peak / edgeCount} times as likely to finish in the middle as at the far left.\n\nRandom drops can repeat routes. Our sample takes ${all[twice]!.join('')} twice and misses ${all[missing]!.join('')}.`,
+      caption: `From left to right the counts are ${totals.join(', ')}. One ball stood for each route, so ${peak} routes end in the middle bin while only ${edgeCount} ends in each edge bin. Since every route is equally likely, a ball is ${peak / edgeCount} times as likely to finish in the middle as at the far left.\n\nRandom drops can repeat routes. Our sample takes ${all[twice]!.join('')} twice and misses ${all[missing]!.join('')}.`,
       stateAt: arrivals, runTime: pileTime, draw: stream,
       describe: st => `${st.dropped} balls landed. Bins filled to ${st.counts.join(', ')} balls, left to right.`,
     });
     say('paths', {
       title: `One way to reach the edge, ${peak} ways to reach the middle`,
-      line: 'Make another route to the middle. Can you do the same at the edge?',
+      line: 'Look for another route to the middle. Is there a second one to the edge?',
       caption: `Start with six lefts. To reach the middle, choose three positions to change to rights. You have six choices for the first position, five for the next and four for the last. That gives 120 choices in order.\n\nBut picking positions 1, 3, 5 gives exactly the same route as picking 5, 3, 1. Each set appears 3 × 2 × 1 times. Divide 120 by six and there are your ${peak} routes.`,
       stateAt: t => t === 1 ? examples : { ...examples, elapsed: t * 2.6 }, runTime: 2.6, draw: comparison,
       describe: st => (st.elapsed ?? Infinity) < 1.6
@@ -271,7 +271,7 @@ export default explain({
     say('edges', {
       title: 'At the edges the curve drifts from the count',
       line: 'The board ends at its last bin; the curve runs on past it.',
-      caption: `One route reaches the far left. That’s ${pct(m.edgeExact, 2)} of the balls; the curve gives that bin ${pct(m.edgeCurve, 2)}. It even runs past the board, putting ${pct(m.beyond, 2)} of its area beyond each end.\n\nDrop a million balls and the middle share will tend toward ${peak}/${total}. You’ll still have seven bins. To make more bins you need more rows of pegs. The curve estimates the pile. Counting all the different ways to arrive explains it.`,
+      caption: `One route reaches the far left. That’s ${pct(m.edgeExact, 2)} of the balls; the curve gives that bin ${pct(m.edgeCurve, 2)}. It even runs past the board, putting ${pct(m.beyond, 2)} of its area beyond each end.\n\nThe curve estimates the pile. Counting all the different ways to arrive explains it.`,
       example: { ...full, tails: { beyond: m.beyond, edgeCurve: m.edgeCurve, edgeExact: m.edgeExact } } satisfies BoardState,
       draw: (st, s) => {
         const t = st.tails, total = st.dropped;

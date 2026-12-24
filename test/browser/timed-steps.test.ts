@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -60,20 +60,6 @@ test('a reader can pause, resume, replay or leave a timed step, and change only 
     await slider.press('ArrowLeft');
     await slider.press('ArrowLeft');
     assert.match(page.url(), /step=street$/);
-    const storyMax = await slider.getAttribute('max');
-    await go('look&rayner.frame=60');
-    const detail = page.getByRole('slider', { name: /Details/ });
-    assert.match(await detail.getAttribute('aria-valuetext') ?? '', /40%/);
-    const sky = await ink();
-    await detail.press('ArrowLeft');
-    assert.match(page.url(), /step=look&rayner.frame=59$/);
-    await detail.press('ArrowRight');
-    assert.match(page.url(), /step=look&rayner.frame=60$/);
-    assert.ok(sky.equals(await ink()));
-    await detail.press('End');
-    assert.match(page.url(), /step=look$/);
-    await button('Back to the explanation').click();
-    assert.equal(await slider.getAttribute('max'), storyMax);
     await go('sunset');
     assert.equal(await page.getByRole('slider').count(), 0);
     const authored = await ink();
@@ -89,6 +75,68 @@ test('a reader can pause, resume, replay or leave a timed step, and change only 
     await page.waitForSelector('[data-ready=true]', { state: 'attached' });
     assert.equal(await page.locator('.stage svg.leaving').count(), 0);
     assert.ok((await ink()).equals(flat));
+    assert.deepEqual(errors, []);
+  } finally {
+    await browser.close();
+    await rm(folder, { recursive: true, force: true });
+  }
+});
+
+// A timed step under Details, on a scene of this test's own: the collection need not keep one.
+const TIMED_DETAIL = `import { Rectangle } from 'rayner';
+import { explain } from 'rayner/explain';
+
+export default explain({
+  model: () => ({ turn: 0 }),
+  draw: (state: { turn: number }, ctx) => ({
+    track: new Rectangle({ width: 8, height: 0.5, stroke: ctx.look.ink, strokeWidth: 0.04, fill: ctx.look.paper }),
+    mark: new Rectangle({ width: 0.4, height: 1.4, stroke: 'none', fill: ctx.look.emphasis }).moveTo([-4 + 8 * state.turn, 0]),
+  }),
+  describe: (state: { turn: number }) => \`A mark \${Math.round(state.turn * 100)}% of the way along a track.\`,
+  narrative(say) {
+    say('rest', { title: 'A mark at rest', caption: 'The mark has not moved.' });
+    say('half', { title: 'The mark slides halfway', caption: 'Watch the mark slide to the middle.', runTime: 1, change: { turn: 0.5 } });
+    say('look', { kind: 'detail', title: 'A closer look at the slide', caption: 'The mark swings out and back to the middle.',
+      runTime: 5, stateAt: (t: number) => ({ turn: 0.5 + 0.25 * Math.sin(Math.PI * t) }) });
+    say('whole', { title: 'The mark slides to the end', caption: 'The mark is at the far end.', runTime: 1, change: { turn: 1 } });
+  },
+});
+`;
+
+test('scrub a timed detail frame by frame, share the frame, and return to the same story', {
+  skip: !process.env.EXPLAIN_BROWSER && 'set EXPLAIN_BROWSER=1 for Chromium',
+}, async () => {
+  const folder = await mkdtemp(join(tmpdir(), 'timed-detail-'));
+  const browser = await launch();
+  try {
+    await mkdir(join(folder, 'dial'));
+    await writeFile(join(folder, 'dial/scene.ts'), TIMED_DETAIL);
+    const file = join(folder, 'dial.html');
+    await buildExplainer(await collectProject(join(folder, 'dial'), { write: false }), file);
+    const page = await browser.newPage({ offline: true, viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' });
+    const errors: string[] = [];
+    page.on('pageerror', e => errors.push(e.message));
+    const go = async (step: string) => {
+      await page.goto(pathToFileURL(file).href + '?step=' + step);
+      await page.waitForSelector('[data-ready=true]', { state: 'attached' });
+    };
+    const ink = () => page.locator('.stage svg').first().screenshot();
+    await go('half');
+    const slider = page.getByRole('slider', { name: 'Scrub through the story' });
+    const storyMax = await slider.getAttribute('max');
+    await go('look&rayner.frame=60');
+    const detail = page.getByRole('slider', { name: /Details/ });
+    assert.match(await detail.getAttribute('aria-valuetext') ?? '', /40%/);
+    const shown = await ink();
+    await detail.press('ArrowLeft');
+    assert.match(page.url(), /step=look&rayner.frame=59$/);
+    await detail.press('ArrowRight');
+    assert.match(page.url(), /step=look&rayner.frame=60$/);
+    assert.ok(shown.equals(await ink()));
+    await detail.press('End');
+    assert.match(page.url(), /step=look$/);
+    await page.getByRole('button', { name: 'Back to the explanation', exact: true }).click();
+    assert.equal(await slider.getAttribute('max'), storyMax);
     assert.deepEqual(errors, []);
   } finally {
     await browser.close();

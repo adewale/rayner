@@ -10,7 +10,7 @@ import type { Policy } from './model.ts';
 /** Each authored scenario's steps against the model of the draft: the story's worlds in order, and the answer the model computed in the picture's words. */
 export async function check(trace: Trace, values: Record<string, string>, {scenario}: FidelityRun): Promise<void> {
   const worlds = worldsOf(start(values.company as Policy), next, STORY);
-  assertFollowsStory(trace, worlds, (world) => answersIn(world.last).flatMap((answer) => [String(answer.status), ...(answer.error ? [answer.error] : [])]), ['first-use', 'late-copy']);
+  assertFollowsStory(trace, worlds, (world) => answersIn(world.last).flatMap((answer) => [String(answer.status), ...(answer.error ? [answer.error] : [])]), ['late-copy']);
   const detail = trace.steps.filter(step => step.step === 'late-copy');
   assert.equal(detail.length, 1, 'one late-copy ending in each policy');
   const expected = worldsOf(start(values.company as Policy), next, ['send', 'late']).at(-1)!;

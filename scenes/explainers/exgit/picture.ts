@@ -126,32 +126,3 @@ export const commitRows = (r: RowsState, colours: Ink) =>
 /** The shared blob's box alone, in row `row`'s place: over commit one's box, or in tree two's row. */
 export const sharedBlob = (r: RowsState, row: number, colours: Ink) =>
   keyed(commitRow(r.commits[row]!, ROW_Y[row]!, { lit: r.shared, skip: r.shared }, colours).blobs.get(r.shared!)!, 'exgit-shared-blob');
-
-/** Where each changed id sits in the hash step: old above new, tree above commit. */
-const ID_Y = { tree: { old: -1.8, new: -2.1 }, commit: { old: -2.6, new: -2.9 } };
-/** A line of secondary text in the hash step's column, starting at `x`. */
-export const idLabel = (text: string, x: number, y: number, soft: string) =>
-  new Text(text, { fontSize: 0.22, color: soft, anchor: 'start' }).moveTo([x, y], [-1, 0]);
-/** An id in mono, with the digits it shares, place for place, with `other` in the emphasis colour. */
-function hex(id: string, other: string, x: number, y: number, color: string, emphasis: string) {
-  const t = new Text(id, { fontSize: 0.2, font: 'mono', color, anchor: 'start' }).moveTo([x + 1.45, y], [-1, 0]);
-  if (t.children.length !== id.length) throw new Error('Expected one glyph per hex digit');
-  t.children.forEach((g, i) => id[i] === other[i] && g.setFill(emphasis));
-  return t;
-}
-/**
- * One changed id, old or new, coloured where it agrees with the other place for place. Until `changed`, the new id
- * is a copy of the old one in its place, so the morph can change it.
- */
-export function changedId(ids: { old: string; now: string }, kind: 'tree' | 'commit', age: 'old' | 'new', changed: boolean, x: number, { ink, soft, emphasis }: Ink) {
-  const { old, now } = ids;
-  const y = ID_Y[kind][age];
-  if (age === 'new' && !changed) return keyed(hex(old, now, x, y + 0.3, soft, emphasis), `exgit-id:${kind}:${age}`);
-  return keyed(age === 'old' ? hex(old, now, x, y, soft, emphasis) : hex(now, old, x, y, ink, emphasis), `exgit-id:${kind}:${age}`);
-}
-/** What the two id morphs paired, beside the digits that are equal in place. */
-export const pairCounts = (paired: { tree: number; commit: number }, same: { tree: number; commit: number }, x: number, soft: string) =>
-  new Group(
-    idLabel(`Paired with an equal digit anywhere: tree ${paired.tree}, commit ${paired.commit} of 40`, x, -3.4, soft),
-    idLabel(`Same digit in the same place, coloured: tree ${same.tree}, commit ${same.commit} of 40`, x, -3.8, soft),
-  );
